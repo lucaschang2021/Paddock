@@ -73,7 +73,7 @@ struct LiveryMist: View {
 
             Image("f1-mark")
                 .resizable().renderingMode(.template).scaledToFit()
-                .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.42 : 0.36))
+                .foregroundStyle(Color(paddockHex: "E10600"))
                 .frame(width: immersive ? 90 : 58)
                 .padding(.top, immersive ? 17 : 12)
                 .padding(.leading, 22)
