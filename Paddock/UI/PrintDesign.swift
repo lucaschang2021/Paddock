@@ -92,38 +92,29 @@ extension DropEvent {
     }
 }
 
-struct ThemeMenu: View {
+struct AppearanceMenu: View {
     let garage: Garage
     var body: some View {
         @Bindable var garage = garage
         GlassEffectContainer {
             Menu {
-                Section("主队涂装") {
-                    Picker("主队", selection: $garage.team) {
-                        ForEach(TeamLivery.allCases) { team in
-                            Text(team.title).tag(team.rawValue)
-                        }
+                Picker("外观", selection: $garage.appearance) {
+                    ForEach(Appearance.allCases) { item in
+                        Text(item.title).tag(item.rawValue)
                     }
-                    .pickerStyle(.inline)
                 }
-                Section("外观") {
-                    Picker("外观", selection: $garage.appearance) {
-                        ForEach(Appearance.allCases) { item in
-                            Text(item.title).tag(item.rawValue)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                }
+                .pickerStyle(.inline)
             } label: {
-                Image(systemName: "flag.checkered.2.crossed")
+                Image(systemName: "circle.lefthalf.filled")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 48, height: 48)
-                    .glassEffect(.regular.tint(Color(paddockHex: (TeamLivery(rawValue: garage.team) ?? .mercedes).hex).opacity(0.35)).interactive(), in: .circle)
+                    .glassEffect(.regular.interactive(), in: .circle)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("主队涂装与外观")
-            .accessibilityValue((TeamLivery(rawValue: garage.team) ?? .mercedes).title)
+            .accessibilityLabel("外观设置")
+            .accessibilityValue((Appearance(rawValue: garage.appearance) ?? .system).title)
+            .accessibilityIdentifier("appearance-menu")
         }
     }
 }

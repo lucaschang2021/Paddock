@@ -29,8 +29,6 @@ struct PaddockHome: View {
     @State private var path: [DropRoute] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var team: TeamLivery { TeamLivery(rawValue: garage.team) ?? .mercedes }
-
     var body: some View {
         NavigationStack(path: $path) {
             Group {
@@ -45,7 +43,7 @@ struct PaddockHome: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { LiveryMist(accent: Color(paddockHex: team.hex)) }
+            .background { LiveryMist(accent: .gray, companion: .gray) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 GlassEffectContainer(spacing: 6) {
                     VStack(spacing: 8) {

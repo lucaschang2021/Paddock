@@ -32,7 +32,7 @@ struct DiscoverView: View {
                         Text("围场").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     }
                     Spacer()
-                    ThemeMenu(garage: garage)
+                    AppearanceMenu(garage: garage)
                 }
                 .padding(.horizontal, 22)
 

@@ -10,6 +10,26 @@ final class DiscoverFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testAppearanceMenuSwitchesBetweenSystemLightAndDark() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        let menu = app.buttons["appearance-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        XCTAssertEqual(menu.value as? String, "跟随系统")
+        for mode in ["深色", "浅色", "跟随系统"] {
+            menu.tap()
+            let option = app.buttons[mode]
+            XCTAssertTrue(option.waitForExistence(timeout: 3))
+            option.tap()
+            let selected = NSPredicate(format: "value == %@", mode)
+            let updated = XCTNSPredicateExpectation(predicate: selected, object: menu)
+            XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 4), .completed)
+            keepScreen("Appearance-" + mode)
+        }
+    }
+
+    @MainActor
     func testFeaturedAndGlobalMiniBarOpenTheSameDrop() {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
