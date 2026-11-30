@@ -70,7 +70,10 @@ struct PaddockHome: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DropRoute.self) { route in
                 if let event = events.first(where: { $0.id == route.id }) {
-                    let detail = DropDetailSheet(event: event, garage: garage)
+                    let detail = DropDetailSheet(event: event, garage: garage) {
+                        guard path.last == route else { return }
+                        path.removeLast()
+                    }
                     if reduceMotion {
                         detail
                     } else {

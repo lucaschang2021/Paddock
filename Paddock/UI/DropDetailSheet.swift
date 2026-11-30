@@ -20,7 +20,7 @@ struct BookingDateLabel: View {
 struct DropDetailSheet: View {
     let event: DropEvent
     let garage: Garage
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var type
     @State private var saving = false
@@ -63,17 +63,19 @@ struct DropDetailSheet: View {
             GlassEffectContainer(spacing: 8) {
                 HStack {
                     Spacer()
-                    Button { dismiss() } label: {
+                    Button(action: onClose) {
                         Image(systemName: "chevron.backward").font(.headline)
                             .frame(width: 46, height: 46)
-                            .glassEffect(.regular.interactive(), in: .circle)
+                            .contentShape(.circle)
                     }
+                    .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("返回").accessibilityIdentifier("close-detail")
                     Button { togglePlan() } label: {
                         Image(systemName: planned ? "bookmark.fill" : "bookmark").font(.headline)
                             .frame(width: 46, height: 46)
-                            .glassEffect(.regular.interactive(), in: .circle)
+                            .contentShape(.circle)
                     }
+                    .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel(planned ? "移出行程" : "加入行程")
                     .accessibilityIdentifier("toggle-plan")
                 }

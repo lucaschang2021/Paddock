@@ -17,6 +17,8 @@
 
 ## 验证
 
-在上述模拟器按 **⌘U** 运行共享 scheme 中的两项 UI 测试。用例分别覆盖精选与全局迷你条进入同一活动，以及从网格打开待公布活动后的日历禁用与预约信息复制。测试使用独立内存数据库。
+在上述模拟器按 **⌘U** 运行共享 scheme 中的三项 UI 测试。用例覆盖精选与迷你条的导航、书签与返回、四张活动卡片，以及待公布活动的日历禁用与预约信息复制。测试使用独立内存数据库。
+
+Windows 端可使用云端 iOS 模拟器。手动运行 GitHub Actions 的 `iOS 26 simulator` 工作流后，从 `Paddock-ios26-simulator` 产物中取出同名 ZIP 上传到 Appetize，选择 iPhone 与 iOS 26。另一个产物 `Paddock-native-preview` 提供模拟器原始录屏与截图。
 
 工程设计约束见 [AGENTS.md](AGENTS.md)。

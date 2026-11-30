@@ -22,8 +22,9 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["梅赛德斯-AMG 上海站快闪"].exists)
         keepScreen("Silver-Arrows")
         app.buttons["toggle-plan"].tap()
+        XCTAssertEqual(app.buttons["toggle-plan"].label, "移出行程")
         app.buttons["close-detail"].tap()
-
+        XCTAssertTrue(app.buttons["tab-schedule"].waitForExistence(timeout: 4))
         app.buttons["tab-schedule"].tap()
         XCTAssertTrue(app.buttons["schedule-silver-arrows"].exists)
         app.buttons["global-mini-drop"].tap()
@@ -31,6 +32,28 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["梅赛德斯-AMG 上海站快闪"].exists)
         app.buttons["close-detail"].tap()
         XCTAssertTrue(app.buttons["tab-schedule"].exists)
+    }
+
+    @MainActor
+    func testMerchAndMonzaOpenWithTheirOwnPoster() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["global-mini-drop"].waitForExistence(timeout: 8))
+        for (poster, title) in [("team-kit", "adidas × Mercedes-AMG 围场系列"), ("monza", "蒙扎 · Tifosi 观赛之夜")] {
+            let card = app.buttons["grid-\(poster)"]
+            for _ in 0..<5 {
+                if card.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(card.isHittable)
+            card.tap()
+            XCTAssertTrue(app.buttons["close-detail"].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.staticTexts[title].exists)
+            keepScreen(poster)
+            app.buttons["close-detail"].tap()
+            XCTAssertTrue(app.buttons["tab-discover"].waitForExistence(timeout: 4))
+        }
     }
 
     @MainActor
