@@ -1,0 +1,171 @@
+import SwiftUI
+import UIKit
+
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .system: "跟随系统"
+        case .light: "浅色"
+        case .dark: "深色"
+        }
+    }
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+extension Color {
+    init(paddockHex hex: String) {
+        let rgb = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0
+        self.init(.sRGB, red: Double(rgb >> 16 & 255) / 255,
+                  green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255, opacity: 1)
+    }
+
+    static let pearl = Color(paddockHex: "F5F5F7")
+    static let charcoal = Color(paddockHex: "141417")
+    static let silverArrow = Color(paddockHex: "C0C4C8")
+}
+
+extension View {
+    func timingType() -> some View {
+        fontDesign(.monospaced).monospacedDigit()
+    }
+}
+
+struct LiveryMist: View {
+    let accent: Color
+    var companion: Color = .silverArrow
+    var immersive = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        let base: Color = scheme == .dark ? .black : .pearl
+        let paper = base.mix(with: companion, by: immersive ? 0.14 : 0.04)
+        let wash = paper.mix(with: accent, by: immersive ? 0.47 : 0.16)
+        let ink = paper.mix(with: companion, by: immersive ? 0.57 : 0.22)
+        let edge = paper.mix(with: accent, by: immersive ? 0.28 : 0.09)
+        ZStack(alignment: .topLeading) {
+            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: reduceMotion || scenePhase != .active)) { tick in
+                let phase = reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate / 11
+                let x = Float(0.53 + 0.13 * sin(phase))
+                let y = Float(0.46 + 0.10 * cos(phase))
+                MeshGradient(width: 3, height: 3, points: [
+                    [0, 0], [0.5, 0], [1, 0],
+                    [0, 0.5], [x, y], [1, 0.5],
+                    [0, 1], [0.5, 1], [1, 1]
+                ], colors: [
+                    ink, edge, wash,
+                    paper, paper, edge,
+                    wash, ink, paper
+                ])
+            }
+            .ignoresSafeArea()
+
+            Image("f1-mark")
+                .resizable().renderingMode(.template).scaledToFit()
+                .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.42 : 0.36))
+                .frame(width: immersive ? 90 : 58)
+                .padding(.top, immersive ? 17 : 12)
+                .padding(.leading, 22)
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
+extension DropEvent {
+    var posterInk: Color {
+        guard let ink = UIColor(named: "\(posterName)-ink") else {
+            return Color(paddockHex: accentHex).mix(with: .silverArrow, by: 0.5)
+        }
+        return Color(uiColor: ink)
+    }
+}
+
+struct ThemeMenu: View {
+    let garage: Garage
+    var body: some View {
+        @Bindable var garage = garage
+        GlassEffectContainer {
+            Menu {
+                Section("主队涂装") {
+                    Picker("主队", selection: $garage.team) {
+                        ForEach(TeamLivery.allCases) { team in
+                            Text(team.title).tag(team.rawValue)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                }
+                Section("外观") {
+                    Picker("外观", selection: $garage.appearance) {
+                        ForEach(Appearance.allCases) { item in
+                            Text(item.title).tag(item.rawValue)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                }
+            } label: {
+                Image(systemName: "flag.checkered.2.crossed")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 48, height: 48)
+                    .glassEffect(.regular.tint(Color(paddockHex: (TeamLivery(rawValue: garage.team) ?? .mercedes).hex).opacity(0.35)).interactive(), in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("主队涂装与外观")
+            .accessibilityValue((TeamLivery(rawValue: garage.team) ?? .mercedes).title)
+        }
+    }
+}
+
+struct CoverArt: View {
+    let event: DropEvent
+    var feature = false
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(feature ? 1.46 : 1, contentMode: .fit)
+            .overlay {
+                GeometryReader { geometry in
+                    let width = geometry.size.width
+                    ZStack(alignment: .bottomLeading) {
+                        Image(event.posterName)
+                            .resizable().scaledToFill()
+                            .frame(width: width, height: geometry.size.height)
+                            .clipped()
+                        LinearGradient(colors: [.clear, .black.opacity(0.08), .black.opacity(0.82)],
+                                       startPoint: .top, endPoint: .bottom)
+                        VStack(alignment: .leading, spacing: feature ? 6 : 4) {
+                            HStack(spacing: 6) {
+                                Rectangle().fill(Color(paddockHex: event.accentHex))
+                                    .frame(width: feature ? 22 : 12, height: 3)
+                                Text(verbatim: event.edition)
+                                    .font(.system(size: feature ? 11 : 9, weight: .bold, design: .monospaced))
+                                    .tracking(1.3)
+                            }
+                            Text(verbatim: event.coverTitle)
+                                .font(.system(size: width * (feature ? 0.135 : 0.163), weight: .black))
+                                .fontWidth(.condensed)
+                                .italic().tracking(-1.8)
+                                .lineSpacing(-width * 0.028)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(feature ? 18 : 12)
+                    }
+                }
+            }
+            .clipShape(.rect(cornerRadius: feature ? 14 : 9))
+            .accessibilityHidden(true)
+    }
+}

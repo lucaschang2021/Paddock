@@ -1,0 +1,73 @@
+name: iOS 26 simulator
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode and an available iOS 26 iPhone
+        shell: bash
+        run: |
+          set -euo pipefail
+          for version in 26.5 26.4.1 26.3 26.2 26.1.1 26.0.1; do
+            export DEVELOPER_DIR="/Applications/Xcode_${version}.app/Contents/Developer"
+            [[ -d "$DEVELOPER_DIR" ]] || continue
+            UDID=$(xcrun simctl list devices available --json | python3 -c '
+          import json,sys
+          items=[(int(runtime.split("-")[-1]), "iPhone 17 Pro" == d["name"], d["name"], d["udid"]) for runtime,devices in json.load(sys.stdin)["devices"].items() if ".iOS-26-" in runtime for d in devices if d["name"].startswith("iPhone") and d["isAvailable"]]
+          print(max(items)[-1] if items else "")')
+            if [[ -n "$UDID" ]]; then break; fi
+          done
+          test -n "${UDID:-}"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcodebuild -version
+          mkdir -p "$RUNNER_TEMP/preview"
+      - name: Build the app and UI tests
+        run: |
+          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" build-for-testing
+          ditto -c -k --keepParent "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/Paddock.app" "$RUNNER_TEMP/preview/Paddock-ios26-simulator.zip"
+      - name: Save the Appetize simulator bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paddock-ios26-simulator
+          path: ${{ runner.temp }}/preview/Paddock-ios26-simulator.zip
+          retention-days: 1
+          compression-level: 0
+      - name: Record the native app on an iPhone simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/evidence"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time '9:41'
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/Paddock.app"
+          xcrun simctl launch "$UDID" app.paddock.ios -ephemeral-edition
+          xcrun simctl io "$UDID" recordVideo --codec=h264 "$RUNNER_TEMP/evidence/Paddock-iOS26.mp4" &
+          recorder=$!
+          finish() { kill -INT "$recorder" 2>/dev/null || true; wait "$recorder" || true; }
+          trap finish EXIT
+          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
+      - name: Collect native screenshots
+        if: always()
+        run: |
+          if [[ -d "$RUNNER_TEMP/preview/flow.xcresult" ]]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/preview/flow.xcresult" --output-path "$RUNNER_TEMP/evidence/screens"
+          fi
+      - name: Save native simulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paddock-native-preview
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
