@@ -29,6 +29,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/preview"
       - name: Verify network, data mapping and SwiftData cache
         run: swift test
+      - name: Build iPhone IPA for personal signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO build
+          mkdir -p "$RUNNER_TEMP/iphone/Payload"
+          ditto "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/Paddock.app" "$RUNNER_TEMP/iphone/Payload/Paddock.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/iphone/Payload" "$RUNNER_TEMP/iphone/Paddock-iPhone.ipa"
+      - name: Save iPhone IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paddock-iPhone-personal-signing
+          path: ${{ runner.temp }}/iphone/Paddock-iPhone.ipa
+          retention-days: 7
+          compression-level: 0
       - name: Build the app and UI tests
         run: |
           xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
@@ -53,7 +69,8 @@ jobs:
             -addext 'extendedKeyUsage=serverAuth' \
             -keyout "$RUNNER_TEMP/radar.key" -out "$RUNNER_TEMP/radar.crt"
           xcrun simctl keychain "$UDID" add-root-cert "$RUNNER_TEMP/radar.crt"
-          python3 tests/fixtures/radar_server.py --cert "$RUNNER_TEMP/radar.crt" --key "$RUNNER_TEMP/radar.key" --port 18443 &
+          python3 tests/fixtures/radar_server.py --cert "$RUNNER_TEMP/radar.crt" --key "$RUNNER_TEMP/radar.key" \
+            --port 18443 --booking-receipt "$RUNNER_TEMP/evidence/booking-page.txt" &
           fixture_pid=$!
           trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
           curl --retry 8 --retry-connrefused --cacert "$RUNNER_TEMP/radar.crt" -fsS https://localhost:18443/health
@@ -68,6 +85,11 @@ jobs:
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
             -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
+          for attempt in {1..20}; do
+            [[ -s "$RUNNER_TEMP/evidence/booking-page.txt" ]] && break
+            sleep 1
+          done
+          grep -Fx '/booking/watch-party' "$RUNNER_TEMP/evidence/booking-page.txt"
       - name: Collect native screenshots
         if: always()
         run: |

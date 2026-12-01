@@ -4,6 +4,7 @@ import argparse
 import json
 import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urlsplit
 
 
@@ -19,6 +20,8 @@ class RadarHandler(BaseHTTPRequestHandler):
         if path in ("/booking/watch-party", "/source/watch-party"):
             page = b"<!doctype html><title>Paddock test fixture</title><p>Synthetic watch party fixture</p>"
             self.respond(200, "text/html; charset=utf-8", page)
+            if path == "/booking/watch-party" and self.server.booking_receipt:
+                self.server.booking_receipt.write_text(path, encoding="utf-8")
             return
         cancelled = path.startswith("/revised/")
         if cancelled:
@@ -63,9 +66,11 @@ if __name__ == "__main__":
     parser.add_argument("--cert", required=True)
     parser.add_argument("--key", required=True)
     parser.add_argument("--port", type=int, default=18443)
+    parser.add_argument("--booking-receipt", type=Path)
     args = parser.parse_args()
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(args.cert, args.key)
     with ThreadingHTTPServer(("127.0.0.1", args.port), RadarHandler) as server:
+        server.booking_receipt = args.booking_receipt
         server.socket = context.wrap_socket(server.socket, server_side=True)
         server.serve_forever()

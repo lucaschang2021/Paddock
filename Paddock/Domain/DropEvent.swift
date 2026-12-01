@@ -96,7 +96,7 @@ struct DropEvent: Identifiable, Codable, Hashable {
     // Accept a complete backend-provided link. Descriptive booking channels remain text.
     static func webURL(_ text: String) -> URL? {
         guard !text.isEmpty, text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
-              let parts = URLComponents(string: text), parts.scheme?.lowercased() == "https",
+              let parts = URLComponents(string: text, encodingInvalidCharacters: false), parts.scheme?.lowercased() == "https",
               let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil
         else { return nil }
         return parts.url
@@ -112,7 +112,7 @@ struct DropEvent: Identifiable, Codable, Hashable {
     }
 
     static func next(in events: [Self], after now: Date) -> Self? {
-        events.compactMap { event -> (Date, Self)? in
+        events.lazy.compactMap { event -> (Date, Self)? in
             guard event.lifecycle == .scheduled, let start = event.bookingStartTime, start > now else { return nil }
             return (start, event)
         }.min { $0.0 < $1.0 }?.1

@@ -21,13 +21,17 @@ struct LibraryView: View {
     @State private var configuring = false
 
     private var base: String {
+        if ProcessInfo.processInfo.arguments.contains("-ephemeral-radar") {
+            return ProcessInfo.processInfo.environment["PADDOCK_API_BASE_URL"] ?? ""
+        }
         if !savedBase.isEmpty { return savedBase }
         return ProcessInfo.processInfo.environment["PADDOCK_API_BASE_URL"]
             ?? Bundle.main.object(forInfoDictionaryKey: "PaddockAPIBaseURL") as? String ?? ""
     }
 
     var body: some View {
-        let sample = previewSample || ProcessInfo.processInfo.arguments.contains("-ephemeral-edition") || sampleSelected
+        let arguments = ProcessInfo.processInfo.arguments
+        let sample = previewSample || arguments.contains("-ephemeral-edition") || (sampleSelected && !arguments.contains("-ephemeral-radar"))
         let endpoint = try? RadarEndpoint(base)
         Group {
             if sample || endpoint != nil {
@@ -93,6 +97,7 @@ private struct EditionReader: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
     @State private var store = PaddockStore()
+    @State private var returningFromBackground = false
 
     var body: some View {
         Group {
@@ -131,8 +136,12 @@ private struct EditionReader: View {
             }
         }
         .task { await load() }
-        .onChange(of: phase) { previous, next in
-            if previous == .background && next == .active && endpoint != nil { Task { await load() } }
+        .onChange(of: phase) { _, next in
+            if next == .background { returningFromBackground = true }
+            if next == .active && returningFromBackground {
+                returningFromBackground = false
+                if endpoint != nil { Task { await load() } }
+            }
         }
     }
 

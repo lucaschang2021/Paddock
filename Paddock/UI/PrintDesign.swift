@@ -49,6 +49,7 @@ struct LiveryMist: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         let base: Color = scheme == .dark ? .black : .pearl
@@ -57,7 +58,7 @@ struct LiveryMist: View {
         let ink = paper.mix(with: companion, by: immersive ? 0.57 : 0.22)
         let edge = paper.mix(with: accent, by: immersive ? 0.28 : 0.09)
         ZStack(alignment: .topLeading) {
-            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: reduceMotion || scenePhase != .active)) { tick in
+            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: reduceMotion || lowPower || scenePhase != .active)) { tick in
                 let phase = reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate / 11
                 let x = Float(0.53 + 0.13 * sin(phase))
                 let y = Float(0.46 + 0.10 * cos(phase))
@@ -84,6 +85,9 @@ struct LiveryMist: View {
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
     }
 }
 

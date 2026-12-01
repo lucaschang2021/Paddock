@@ -36,6 +36,11 @@ struct PaddockHome: View {
     @State private var path: [DropRoute] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var wallEvents: [DropEvent] {
+        let ids = Set((garage.collectedPosters ?? []) + (garage.attendance ?? []).map(\.eventID))
+        return library.filter { ids.contains($0.id) }
+    }
+
     private var library: [DropEvent] {
         let ids = Set(events.map(\.id))
         return events + savedEvents.filter { !ids.contains($0.id) }
@@ -53,14 +58,12 @@ struct PaddockHome: View {
                 case .discover:
                     DiscoverView(events: events, garage: garage, zoom: zoom, configureSource: configureSource)
                 case .wall:
-                    PosterWall(events: library.filter { event in
-                        garage.collectedPosters?.contains(event.id) == true ||
-                        garage.attendance?.contains(where: { $0.eventID == event.id }) == true
-                    }, zoom: zoom)
+                    PosterWall(events: wallEvents, zoom: zoom)
                 case .profile:
                     ReaderProfile(garage: garage, configureSource: configureSource)
                 case .schedule:
-                    ScheduleIndex(events: library.filter { garage.planned.contains($0.id) }, zoom: zoom)
+                    let planned = Set(garage.planned)
+                    ScheduleIndex(events: library.filter { planned.contains($0.id) }, zoom: zoom)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -296,7 +299,7 @@ private struct ReaderProfile: View {
                 }
                 Text("车迷偏好").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Picker("支持的车队", selection: $garage.team) {
-                    ForEach(TeamLivery.allCases) { team in
+                    ForEach(TeamLivery.allCases.filter { $0 != .official }) { team in
                         Text(team.title).tag(team.rawValue)
                     }
                 }

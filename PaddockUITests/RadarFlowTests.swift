@@ -57,7 +57,9 @@ final class RadarFlowTests: XCTestCase {
         let feature = app.buttons["feature-" + id]
         XCTAssertTrue(feature.waitForExistence(timeout: 15))
         feature.tap()
-        XCTAssertTrue(app.staticTexts["已取消"].exists)
+        let state = app.descendants(matching: .any).matching(identifier: "event-lifecycle").firstMatch
+        XCTAssertTrue(state.waitForExistence(timeout: 5))
+        XCTAssertEqual(state.value as? String, "已取消")
         XCTAssertFalse(app.buttons["写入日历"].isEnabled)
         app.swipeUp()
         app.swipeUp()

@@ -2,6 +2,12 @@
 
 在 macOS 的 Xcode 26 或更高版本中打开 `Paddock.xcodeproj`，选中 **Paddock** scheme 和 iOS 26 或更高版本的 iPhone 模拟器，按 **⌘R** 运行。也可在 `PaddockApp.swift` 的 Preview 中浏览内存版特辑。工程仅依赖系统框架。
 
+## Sprint 002 在线活动
+
+首次启动时，在「活动来源」输入后端提供的 HTTPS 服务根地址。也可以在 Xcode 通过 `PADDOCK_API_BASE_URL` 构建设置预配置，或在运行 scheme 中设置同名环境变量。应用读取 `GET /v1/events` 的全部分页，进入详情时按 UUID 读取最新修订。「我的 → 活动来源」可切换服务或访问原有的本机示例收藏。下拉刷新可重新核验列表。在已有完整缓存时，网络失败会显示缓存及上次更新时间。
+
+真实预约入口来自后端的 `booking_channel`。只有该字段本身为完整 HTTPS 链接、且活动状态为按计划举行时才提供「前往预约」。[Sprint 002 验收与 Windows 真机安装](docs/frontend/SPRINT_002.md)
+
 ## 体验路径
 
 1. 从「发现」横向滑动精选海报，或点开活动目录中的正方形封面。返回时缩放到相应入口。
@@ -14,11 +20,11 @@
 
 四条活动及海报均为离线演示内容。首次打开时基于当时的时间生成放号日期，之后从 SwiftData 恢复同一份特辑，重启不会重置倒计时。所有已知放号时间都过去后，不再显示即将放号的迷你条。行程收藏、日历写入标记、外观设置也保存在本机。
 
-「行程」保存想参加的活动，「收藏墙」单独保存喜欢的海报，「我的」显示本机偏好。本次公开赛历采集实验已单独记录，应用启动仍使用 `MockFlowTracerClient`。后续读取真实活动的边界是 `FlowTracerClient`。见 [Sprint 状态](PROJECT_STATUS.md) 与 [事件接口契约](contracts/README.md)。
+「行程」保存想参加的活动，「收藏墙」保存海报与明确记录的到场活动，「我的」显示本机偏好。在线版通过 `HTTPFlowTracerClient` 读取活动。本机示例通过 `MockFlowTracerClient` 读取原有特辑。[Sprint 001 记录](PROJECT_STATUS.md) · [事件接口契约](contracts/README.md)
 
 ## 验证
 
-在上述模拟器按 **⌘U** 运行共享 scheme 中的五项 UI 测试。用例覆盖外观切换、精选与迷你条的导航、书签与返回、四张活动卡片、待公布活动的日历禁用与预约信息复制，以及手动调光、收藏墙和个人页。测试使用独立内存数据库。详见 [iOS 验证记录](docs/frontend/TEST_REPORT.md)。
+在 macOS 的仓库根目录运行 `swift test`，可检查网络映射、分页、离线缓存与旧数据库升级。共享 scheme 保留五项 Sprint 001 UI 测试，并加入 HTTPS 活动和取消场景。GitHub 工作流为新增测试启动隔离的 TLS 测试服务。[Sprint 001 测试报告](docs/frontend/TEST_REPORT.md) · [Sprint 002 测试说明](docs/frontend/SPRINT_002.md)
 
 Windows 端可使用云端 iOS 模拟器。手动运行 GitHub Actions 的 `iOS 26 simulator` 工作流后，从 `Paddock-ios26-simulator` 产物中取出同名 ZIP 上传到 Appetize，选择 iPhone 与 iOS 26。另一个产物 `Paddock-native-preview` 提供模拟器原始录屏与截图。
 

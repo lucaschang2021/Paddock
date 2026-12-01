@@ -46,6 +46,10 @@ struct DropDetailSheet: View {
                 if !event.isSample {
                     VStack(alignment: .leading, spacing: 8) {
                         LabeledContent("状态", value: event.statusText)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("活动状态")
+                            .accessibilityValue(event.statusText)
+                            .accessibilityIdentifier("event-lifecycle")
                         LabeledContent("主办方", value: "待公布")
                         Text(event.occurrenceText).timingType().accessibilityLabel("举办时间，\(event.occurrenceText)")
                         if inCalendar {
