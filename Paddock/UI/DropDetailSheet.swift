@@ -34,7 +34,7 @@ struct DropDetailSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                CoverArt(event: event, feature: true)
+                HolographicPoster(event: event, interactive: true)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(event.team.title)  /  \(event.category.title)").font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -43,6 +43,22 @@ struct DropDetailSheet: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 CountdownPanel(event: event, accent: accent)
+                Button {
+                    var ids = garage.collectedPosters ?? []
+                    if ids.contains(event.id) { ids.removeAll { $0 == event.id } }
+                    else { ids.append(event.id) }
+                    garage.collectedPosters = ids
+                    do { try context.save() }
+                    catch {
+                        context.rollback()
+                        message = "海报保存失败：\(error.localizedDescription)"
+                    }
+                } label: {
+                    Label(garage.collectedPosters?.contains(event.id) == true ? "移出收藏墙" : "收藏海报",
+                          systemImage: "square.stack.3d.up").frame(minHeight: 44)
+                }
+                .buttonStyle(.glass)
+                .accessibilityIdentifier("toggle-poster")
                 VStack(alignment: .leading, spacing: 10) {
                     Text("活动情报").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Text(event.summary).font(.body).lineSpacing(4)

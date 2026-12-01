@@ -9,6 +9,7 @@ final class Garage {
     var team: String
     var appearance: String
     var planned: [UUID]
+    var collectedPosters: [UUID]?
     var calendarEntries: [UUID]
 
     init(editionData: Data) {

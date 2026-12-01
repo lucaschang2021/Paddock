@@ -30,6 +30,7 @@ extension Color {
     }
 
     static let pearl = Color(paddockHex: "F5F5F7")
+    static let paddockRed = Color(paddockHex: "E10600")
     static let charcoal = Color(paddockHex: "141417")
     static let silverArrow = Color(paddockHex: "C0C4C8")
 }
@@ -44,6 +45,7 @@ struct LiveryMist: View {
     let accent: Color
     var companion: Color = .silverArrow
     var immersive = false
+    var showsMark = true
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -71,12 +73,14 @@ struct LiveryMist: View {
             }
             .ignoresSafeArea()
 
-            Image("f1-mark")
+            if showsMark {
+                Image("f1-mark")
                 .resizable().renderingMode(.template).scaledToFit()
-                .foregroundStyle(Color(paddockHex: "E10600"))
+                .foregroundStyle(Color.paddockRed)
                 .frame(width: immersive ? 90 : 58)
                 .padding(.top, immersive ? 17 : 12)
                 .padding(.leading, 22)
+            }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -122,6 +126,7 @@ struct AppearanceMenu: View {
 struct CoverArt: View {
     let event: DropEvent
     var feature = false
+    var parallax: CGSize = .zero
 
     var body: some View {
         Color.clear
@@ -133,6 +138,8 @@ struct CoverArt: View {
                         Image(event.posterName)
                             .resizable().scaledToFill()
                             .frame(width: width, height: geometry.size.height)
+                            .scaleEffect(1 + max(abs(parallax.width), abs(parallax.height)) * 0.0125)
+                            .offset(parallax)
                             .clipped()
                         LinearGradient(colors: [.clear, .black.opacity(0.08), .black.opacity(0.82)],
                                        startPoint: .top, endPoint: .bottom)

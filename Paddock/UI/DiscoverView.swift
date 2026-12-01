@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Entrance: String, Hashable {
-    case feature, grid, mini, schedule
+    case feature, grid, mini, schedule, wall
 }
 
 struct DropRoute: Hashable {
@@ -19,6 +19,7 @@ struct DiscoverView: View {
     let garage: Garage
     let zoom: Namespace.ID
     @State private var featuredID: UUID?
+    @Environment(\.dynamicTypeSize) private var type
 
     private var features: [DropEvent] { Array(events.prefix(2)) }
 
@@ -27,9 +28,16 @@ struct DiscoverView: View {
             VStack(alignment: .leading, spacing: 25) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("PADDOCK").font(.caption.weight(.heavy)).fontDesign(.monospaced)
-                            .tracking(2.1).padding(.leading, 70)
-                        Text("围场").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                        HStack(spacing: 10) {
+                            Image("f1-mark")
+                                .resizable().renderingMode(.template).scaledToFit()
+                                .frame(width: 52).foregroundStyle(Color.paddockRed)
+                                .accessibilityHidden(true)
+                            Text("PADDOCK").font(.caption.weight(.heavy)).fontDesign(.monospaced)
+                                .tracking(2.1)
+                            Text("示例特辑").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text("发现").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     }
                     Spacer()
                     AppearanceMenu(garage: garage)
@@ -38,7 +46,7 @@ struct DiscoverView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("本期精选").font(.headline).accessibilityAddTraits(.isHeader)
+                        Text("本期精选").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Spacer()
                         if let index = features.firstIndex(where: { $0.id == featuredID }) {
                             pageNumber(index + 1)
@@ -53,10 +61,10 @@ struct DiscoverView: View {
                                 let route = DropRoute(event, .feature)
                                 NavigationLink(value: route) {
                                     VStack(alignment: .leading, spacing: 8) {
-                                        CoverArt(event: event, feature: true)
+                                        HolographicPoster(event: event)
                                             .matchedTransitionSource(id: route, in: zoom)
                                         Text(event.title).font(.title3.bold())
-                                        Text(event.location).font(.subheadline).foregroundStyle(.secondary)
+                                        Label(event.location, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
@@ -74,13 +82,14 @@ struct DiscoverView: View {
                     .scrollPosition(id: $featuredID)
                 }
 
+                Divider().padding(.horizontal, 22)
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("活动目录").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        Text("示例特辑").font(.caption).foregroundStyle(.secondary)
+                        Text("\(events.count) 项").font(.caption).timingType().foregroundStyle(.secondary)
                     }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())],
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: type.isAccessibilitySize ? 1 : 2),
                               alignment: .leading, spacing: 20) {
                         ForEach(events) { event in
                             let route = DropRoute(event, .grid)
