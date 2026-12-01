@@ -8,11 +8,15 @@
 | 解析 Info.plist、共享 scheme 和资源目录 | 运动使用说明存在，scheme 包含 PaddockUITests，资源清单引用的文件均存在。 |
 | git diff --check | 通过。Git 提示本机检出设置会转换行尾。 |
 
-当前 Windows 环境缺少 Xcode、iOS SDK 和模拟器。下列测试仍待在新版工程上运行；工作区既有 Simulator 截图、视频和二进制对应先前版本。
+Windows 本地完成工程与资源检查。原生编译和 XCTest 在下面的 GitHub macOS runner 上执行。仓库原有 Simulator 目录的旧截图和安装包属于先前版本。
 
 ## 模拟器
 
-用 Xcode 26+ 打开 Paddock.xcodeproj，选择 Paddock scheme 与 iOS 26 iPhone，⌘R 运行，⌘U 运行以下五个 UI 测试。仓库的 iOS 26 simulator 工作流也会执行相同 scheme 并保存录屏与截图。
+2026-12-01，提交 `b4dd796eea3addb57b805361ef132d61276c978f` 在 Xcode 26.5（17F42）上通过 build-for-testing。iPhone 17 Pro 模拟器运行共享 scheme 的五项 UI 测试，5 通过、0 失败，XCTest 总计 87.257 秒。工作流导出了原始录屏与截图。可用 Xcode 26+ 打开工程，通过 ⌘R 启动、⌘U 复测。[模拟器运行日志与产物](https://github.com/lucaschang2021/Paddock/actions/runs/46588536208)
+
+下载的模拟器 ZIP 通过完整性校验，大小 8,343,168 字节，SHA-256 为 `1e8caa79f88baa4e775425903faa952a2e711adcfc6e3a5c0bcf7bf327335a26`。包内标识为 `app.paddock.ios`，最低系统 26.0，SDK 为 `iphonesimulator26.5`。
+
+复核了这次导出的发现页浅色、深色及 Silver Arrows 详情截图。两种发现页均可见红色 F1 标识、示例标签、横向精选、双列目录、全局迷你条和四栏导航。详情截图可见调光滑块、放号倒计时和底部操作按钮。
 
 | 用例 | 验证路径 |
 | --- | --- |

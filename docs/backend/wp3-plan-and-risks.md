@@ -1,0 +1,39 @@
+# WP-3 reactivation and Browser Worker deployment decision
+
+**Decision for Sprint 001.** Keep the FlowTracer product browser disabled. Use an approved static source or external observation producer for the F1 radar. Reconsider a Browser Worker when a named source needs JavaScript-rendered facts that its permitted static or official feed does not supply. The existing [acquisition audit](flowtracer-audit.md) identifies reusable work and its verification limits.
+
+## Deployment options
+
+| Placement | Evidence and decision |
+| --- | --- |
+| Existing web/API service | The checked-in backend Dockerfile installs the ordinary product lock and copies the API, migrations and supervisor. Vercel uses the web API entrypoint. Neither deployment manifest provisions an isolated browser runtime, browser queue or controlled egress boundary. Keep this path for product reads and existing collection. |
+| Existing general Celery worker | SaaS Compose includes an ordinary worker. The optional cloud container supervisor runs its embedded worker with a solo pool. Browser memory pressure and stalled renders would share capacity with ordinary work. Keep its acquisition routes limited to the existing RSS/native paths. |
+| Dedicated worker and isolated renderer | Candidate for a future pilot. Assign the new worker a dedicated queue and credentials scoped to collection handoff. Give each render a short-lived process, fresh storage and an approved egress path. Start with a single active render per worker. Real queue isolation, cleanup and capacity under the approved limits are dependencies. |
+
+The current repository supplies no production browser capacity, cost baseline or F1 browser latency measurements. Hardware sizing and hosting cost depend on a representative source, observed job duration, peak concurrent memory/process count and arrival rate. [SaaS Compose](https://github.com/lucaschang2021/FlowTracer/blob/81b470f5beaa1733f380790f0383ddba7a35bd00/infra/compose.saas.yaml) · [Product Dockerfile](https://github.com/lucaschang2021/FlowTracer/blob/81b470f5beaa1733f380790f0383ddba7a35bd00/backend/Dockerfile) · [Cloud supervisor](https://github.com/lucaschang2021/FlowTracer/blob/81b470f5beaa1733f380790f0383ddba7a35bd00/backend/scripts/run_cloud_container.py)
+
+## Reactivation sequence
+
+| Step and accountable role | Work and exit evidence |
+| --- | --- |
+| 1. Coordinator and source owner | Identify one named source, missing field, operator terms and allowed access method. Compare a captured static/official feed observation with the source page. If those data satisfy the field requirement, keep the radar on that path. |
+| 2. FlowTracer owner and backend lead | Select an exact candidate revision from the worktrees and review the pending diffs and architecture findings. Bind image, lock, policy, fixture and test-plan hashes. Check the accepted R1E/R2C-A4 runtime and controlled-egress evidence against this candidate. List the evidence invalidated by any dependency or image change. Agree the resource envelope or obtain a reviewed change to it. |
+| 3. Backend and isolation reviewer, R3 | Use the existing R3 evidence model to bind a navigation decision to an owned process, application policy and independent egress observation. Cover ordinary navigation, allowed subresources, redirects and default-denied browser features. An incomplete installation, lost receipt, timeout or policy failure must terminate the attempt and prevent publication. Review actual fixture receipts and retained policy decisions on the exact candidate before accepting R3. |
+| 4. Runtime owner, R4 | Under the agreed CPU, memory, PID, duration and temporary-storage caps, measure repeated valid jobs and exercise cancellation, crash, OOM and loss of the worker. Record the sample size, peak resources, time to stop, missing samples and any residual processes or files. Accept when valid jobs succeed under the cap and affected attempts demonstrably stop and reclaim their resources. |
+| 5. Worker owner, R5 | Run real browser and ordinary workers against separate queues. Prove each consumes only its own jobs. Record ordinary worker progress under load, forced worker restart and recovery after duplicate delivery. Fence claims and make the terminal state change atomic so a stale job cannot publish an observation. |
+| 6. Coordinator and independent reviewer | Review the evidence and the production adapter, queue, monitoring and rollback changes. Authorize a bounded, supervised pilot for the named source only after FlowTracer's own admission decision. Compare extracted fields with the publisher's record. Verify manual disable/drain, outstanding attempt reconciliation and uninterrupted static collection before expanding. |
+
+R1E/R2C-A4 have historical accepted evidence. R3, R4 and R5 require their own verdicts. The closure checkout's diagnostic worker and cleanup outcomes can narrow later tests, but its composite verdict remains blocked. [Acquisition isolation contract](https://github.com/lucaschang2021/FlowTracer/blob/81b470f5beaa1733f380790f0383ddba7a35bd00/docs/23-ACQ1-ACQUISITION-CONTRACT.md) · [R3–R5 evidence criteria](https://github.com/lucaschang2021/FlowTracer/blob/81b470f5beaa1733f380790f0383ddba7a35bd00/docs/41-ACQ1-WP3-REMEDIATION-EVIDENCE-ADMISSION.md)
+
+## Technical risks and dependencies
+
+| Risk | Impact, owner and control |
+| --- | --- |
+| Incomplete policy coverage | **Release blocker.** The final composite reports outstanding worker and secondary-window policy findings. The isolation reviewer needs correlated, complete evidence across the admitted surfaces. Failures must close the individual attempt, including its egress. |
+| Resource contract incompatible with candidate | **Release blocker.** The historical closure report lists 128 as the frozen PID limit, 136 as an observed failing threshold and 144 as the lowest repeatable benign pass in that experiment. The runtime owner must demonstrate representative success under approved limits or submit a resource-contract change. Treat those samples as diagnostics when estimating production capacity. |
+| Partial handoff and duplicate jobs | **Release blocker.** The draft internal contract describes a continuation, lease and budget handoff. The research adapter has no durable implementation. The worker owner must persist run identity, remaining limits and deadline before dispatch, reject expired or stale claims, recover lost dispatches and verify idempotent ingestion on repeated delivery. |
+| Cross-workload failure | **Release blocker.** One diagnostic isolated workload does not establish R5. Separate the browser job lane, strictly bound renderer ownership, and retain the ability to stop browser collection while the ordinary worker completes its queue. |
+| Dependency and architecture drift | **Release blocker.** The control checkout's venv lacks Scrapling, and the staged closure report records unresolved architecture findings. Use the locked, reviewed runtime for each purpose and reproduce the checks on the chosen candidate. Identify remaining findings by owner before enabling a product route. |
+| Missing or misleading event facts | **Publication risk.** A missing or changed listing can mean rescheduling, withdrawal or source failure. The ingestion owner must attach the original source identity, observation time and evidence digest. The resolver reviews ambiguous matches and conflicting dates. A failed fetch carries no cancellation authority. |
+
+For a future pilot, retain counts for started, rejected, timed-out, retried and published jobs, observed queue delay, render duration, resource peaks, forced cleanup and source freshness. On a policy or cleanup failure, pause dispatch for that source, close the active attempt, mark the run failed and keep the last verified event record available with its observation time. Sprint 001 includes the audit and design only for this worker.
