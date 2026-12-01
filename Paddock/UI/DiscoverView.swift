@@ -18,10 +18,17 @@ struct DiscoverView: View {
     let events: [DropEvent]
     let garage: Garage
     let zoom: Namespace.ID
+    var configureSource: () -> Void = {}
+    @State private var selectedKind = ""
+    @State private var selectedPlace = ""
     @State private var featuredID: UUID?
     @Environment(\.dynamicTypeSize) private var type
 
-    private var features: [DropEvent] { Array(events.prefix(2)) }
+    private var filtered: [DropEvent] {
+        events.filter { (selectedKind.isEmpty || $0.category.rawValue == selectedKind) &&
+            (selectedPlace.isEmpty || $0.location == selectedPlace) }
+    }
+    private var features: [DropEvent] { Array(filtered.prefix(2)) }
 
     var body: some View {
         ScrollView {
@@ -35,7 +42,7 @@ struct DiscoverView: View {
                                 .accessibilityHidden(true)
                             Text("PADDOCK").font(.caption.weight(.heavy)).fontDesign(.monospaced)
                                 .tracking(2.1)
-                            Text("示例特辑").font(.caption).foregroundStyle(.secondary)
+                            Text(garage.key == "reader" ? "示例特辑" : "活动雷达").font(.caption).foregroundStyle(.secondary)
                         }
                         Text("发现").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     }
@@ -44,6 +51,20 @@ struct DiscoverView: View {
                 }
                 .padding(.horizontal, 22)
 
+                if garage.key != "reader" {
+                    ViewThatFits(in: .horizontal) {
+                        HStack { filters }
+                        VStack(alignment: .leading) { filters }
+                    }.padding(.horizontal, 22)
+                }
+                if filtered.isEmpty {
+                    ContentUnavailableView {
+                        Label(events.isEmpty ? "暂无活动" : "没有符合条件的活动", systemImage: "flag.checkered")
+                    } actions: {
+                        if events.isEmpty { Button("配置数据来源", action: configureSource) }
+                        else { Button("清除筛选") { selectedKind = ""; selectedPlace = "" } }
+                    }
+                } else {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("本期精选").font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -64,13 +85,14 @@ struct DiscoverView: View {
                                         HolographicPoster(event: event)
                                             .matchedTransitionSource(id: route, in: zoom)
                                         Text(event.title).font(.title3.bold())
-                                        Label(event.location, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)
+                                        Label(event.location.isEmpty ? "地点待公布" : event.location, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)
+                                        if !event.isSample { eventFacts(event) }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
                                 .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.94, 510) }
-                                .accessibilityIdentifier("feature-\(event.posterName)")
+                                .accessibilityIdentifier("feature-\(event.displayID)")
                                 .id(event.id)
                             }
                         }
@@ -87,11 +109,11 @@ struct DiscoverView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text("活动目录").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        Text("\(events.count) 项").font(.caption).timingType().foregroundStyle(.secondary)
+                        Text("\(filtered.count) 项").font(.caption).timingType().foregroundStyle(.secondary)
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: type.isAccessibilitySize ? 1 : 2),
                               alignment: .leading, spacing: 20) {
-                        ForEach(events) { event in
+                        ForEach(filtered) { event in
                             let route = DropRoute(event, .grid)
                             NavigationLink(value: route) {
                                 VStack(alignment: .leading, spacing: 6) {
@@ -100,19 +122,45 @@ struct DiscoverView: View {
                                     Text(event.category.title).font(.caption).foregroundStyle(.secondary)
                                     Text(event.title).font(.subheadline.weight(.semibold))
                                         .fixedSize(horizontal: false, vertical: true)
+                                    if !event.isSample {
+                                        Text(event.location.isEmpty ? "地点待公布" : event.location).font(.caption)
+                                        eventFacts(event)
+                                    }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityIdentifier("grid-\(event.posterName)")
+                            .accessibilityIdentifier("grid-\(event.displayID)")
                         }
                     }
                 }
                 .padding(.horizontal, 22)
+                }
             }
             .padding(.top, 12)
             .padding(.bottom, 20)
         }
+    }
+
+    @ViewBuilder private var filters: some View {
+        Picker("活动类型", selection: $selectedKind) {
+            Text("全部类型").tag("")
+            ForEach(Array(Set(events.map { $0.category.rawValue })).sorted(), id: \.self) { kind in
+                Text(events.first { $0.category.rawValue == kind }?.category.title ?? kind).tag(kind)
+            }
+        }.accessibilityIdentifier("filter-kind")
+        Picker("活动地点", selection: $selectedPlace) {
+            Text("全部地点").tag("")
+            ForEach(Array(Set(events.map(\.location).filter { !$0.isEmpty })).sorted(), id: \.self) { Text($0).tag($0) }
+        }.accessibilityIdentifier("filter-location")
+    }
+
+    private func eventFacts(_ event: DropEvent) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(event.occurrenceText).timingType()
+            Text("\(event.statusText) · 主办方待公布")
+            Text(event.scheduled && event.bookingURL != nil ? "提供预约入口" : "暂无预约入口")
+        }.font(.caption).foregroundStyle(.secondary)
     }
 
     private func pageNumber(_ number: Int) -> some View {

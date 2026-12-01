@@ -6,6 +6,12 @@
 	};
 	objectVersion = 56;
 	objects = {
+		000000000000000000000034 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/HTTPFlowTracerClient.swift; sourceTree = "<group>"; };
+		000000000000000000000035 = {isa = PBXBuildFile; fileRef = 000000000000000000000034; };
+		000000000000000000000036 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/EventActions.swift; sourceTree = "<group>"; };
+		000000000000000000000037 = {isa = PBXBuildFile; fileRef = 000000000000000000000036; };
+		000000000000000000000038 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarFlowTests.swift; sourceTree = "<group>"; };
+		000000000000000000000039 = {isa = PBXBuildFile; fileRef = 000000000000000000000038; };
 		000000000000000000000032 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -117,6 +123,8 @@
 				000000000000000000000007,
 				000000000000000000000008,
 				000000000000000000000032,
+				000000000000000000000034,
+				000000000000000000000036,
 				00000000000000000000000A,
 				000000000000000000000009,
 			);
@@ -127,6 +135,7 @@
 			isa = PBXGroup;
 			children = (
 				00000000000000000000000B,
+				000000000000000000000038,
 			);
 			path = PaddockUITests;
 			sourceTree = "<group>";
@@ -339,6 +348,8 @@
 				000000000000000000000023,
 				000000000000000000000024,
 				000000000000000000000033,
+				000000000000000000000035,
+				000000000000000000000037,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -396,6 +407,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				00000000000000000000002D,
+				000000000000000000000039,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

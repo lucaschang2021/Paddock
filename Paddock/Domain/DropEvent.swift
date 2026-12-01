@@ -2,6 +2,8 @@ import Foundation
 
 enum TeamLivery: String, CaseIterable, Codable, Identifiable {
     case mercedes, ferrari, mclaren, redbull
+    case astonMartin = "aston_martin", alpine, williams, rb, haas, audi, cadillac
+    case official = "f1_official"
 
     var id: Self { self }
 
@@ -11,6 +13,14 @@ enum TeamLivery: String, CaseIterable, Codable, Identifiable {
         case .ferrari: "法拉利"
         case .mclaren: "迈凯伦"
         case .redbull: "红牛"
+        case .astonMartin: "阿斯顿·马丁"
+        case .alpine: "Alpine"
+        case .williams: "威廉姆斯"
+        case .rb: "Racing Bulls"
+        case .haas: "哈斯"
+        case .audi: "奥迪"
+        case .cadillac: "凯迪拉克"
+        case .official: "Formula 1"
         }
     }
 
@@ -20,26 +30,39 @@ enum TeamLivery: String, CaseIterable, Codable, Identifiable {
         case .ferrari: "DC0000"
         case .mclaren: "FF8000"
         case .redbull: "3671C6"
+        default: "77777D"
         }
     }
 }
 
 enum EventCategory: String, Codable {
-    case popup, merchDrop, watchParty
+    case popup, merchDrop, watchParty, raceWeekend, other
 
     var title: String {
         switch self {
         case .popup: "线下快闪"
         case .merchDrop: "限定发售"
         case .watchParty: "观赛派对"
+        case .raceWeekend: "比赛周末"
+        case .other: "其他活动"
         }
     }
+}
+
+enum EventLifecycle: String, Codable {
+    case scheduled, postponed, cancelled, completed
+}
+
+struct EventSource: Codable, Hashable {
+    let sourceID: String
+    let sourceURL: URL
+    let observedAt: Date
 }
 
 struct DropEvent: Identifiable, Codable, Hashable {
     let id: UUID
     let title: String
-    let team: TeamLivery
+    let team: TeamLivery?
     let category: EventCategory
     let location: String
     let bookingStartTime: Date?
@@ -52,20 +75,45 @@ struct DropEvent: Identifiable, Codable, Hashable {
     let coverTitle: String
     let edition: String
     let timeZoneID: String
-    let announcedAt: Date
+    let announcedAt: Date?
 
-    var posterName: String { URL(string: posterURL)?.host ?? "" }
+    // Absent in the original, on-device Sprint 001 edition.
+    var revision: Int?
+    var publishedLifecycle: EventLifecycle?
+    var startDate: String?
+    var endDate: String?
+    var startsAt: Date?
+    var endsAt: Date?
+    var attributions: [EventSource]?
+
+    var sources: [EventSource] { attributions ?? [] }
+    var lastVerifiedAt: Date? { sources.map(\.observedAt).max() }
+    var lifecycle: EventLifecycle { publishedLifecycle ?? .scheduled }
+    var isSample: Bool { revision == nil }
+    var bookingURL: URL? { isSample ? nil : Self.webURL(bookingChannel) }
+    var remotePosterURL: URL? { isSample ? nil : Self.webURL(posterURL) }
+
+    // Accept a complete backend-provided link. Descriptive booking channels remain text.
+    static func webURL(_ text: String) -> URL? {
+        guard !text.isEmpty, text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
+              let parts = URLComponents(string: text), parts.scheme?.lowercased() == "https",
+              let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil
+        else { return nil }
+        return parts.url
+    }
+
+    var posterName: String { isSample ? URL(string: posterURL)?.host ?? "" : id.uuidString.lowercased() }
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .gmt }
 
     func progress(at now: Date) -> Double? {
-        guard let start = bookingStartTime, start > announcedAt else { return nil }
+        guard lifecycle == .scheduled, let announcedAt, let start = bookingStartTime, start > announcedAt else { return nil }
         return min(1, max(0, now.timeIntervalSince(announcedAt) / start.timeIntervalSince(announcedAt)))
     }
 
     static func next(in events: [Self], after now: Date) -> Self? {
         events.compactMap { event -> (Date, Self)? in
-            guard let start = event.bookingStartTime, start > now else { return nil }
+            guard event.lifecycle == .scheduled, let start = event.bookingStartTime, start > now else { return nil }
             return (start, event)
         }.min { $0.0 < $1.0 }?.1
     }

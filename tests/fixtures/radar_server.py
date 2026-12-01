@@ -1,0 +1,71 @@
+"""Loopback HTTPS fixture for the Paddock iOS simulator's real HTTP client."""
+
+import argparse
+import json
+import ssl
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+
+EVENT_ID = "82966a76-4601-4ebb-b95c-32aeebdb601a"
+
+
+class RadarHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path == "/health":
+            self.send_json({"ready": True})
+            return
+        if path in ("/booking/watch-party", "/source/watch-party"):
+            page = b"<!doctype html><title>Paddock test fixture</title><p>Synthetic watch party fixture</p>"
+            self.respond(200, "text/html; charset=utf-8", page)
+            return
+        cancelled = path.startswith("/revised/")
+        if cancelled:
+            path = path.removeprefix("/revised")
+        detail = path == "/v1/events/" + EVENT_ID
+        if not detail and path != "/v1/events":
+            self.send_error(404)
+            return
+
+        origin = f"https://localhost:{self.server.server_port}"
+        event = {
+            "id": EVENT_ID,
+            "revision": 3 if cancelled else (2 if detail else 1),
+            "kind": "watch_party",
+            "lifecycle": "cancelled" if cancelled else "scheduled",
+            "title": "测试围场观赛夜",
+            "location": "模拟器测试会场",
+            "summary": "详情核验完成，观赛入口已更新。" if detail else "列表中的测试观赛活动。",
+            "start_date": "2099-10-03",
+            "end_date": "2099-10-04",
+            "booking_at": "2099-09-01T09:00:00Z",
+            "booking_channel": origin + "/booking/watch-party",
+            "sources": [{"source_id": "simulator-fixture", "source_url": origin + "/source/watch-party",
+                         "observed_at": "2026-12-02T12:00:00Z" if detail else "2026-12-01T12:00:00Z"}],
+        }
+        self.send_json(event if detail else {"items": [event], "next_cursor": None})
+
+    def send_json(self, document):
+        self.respond(200, "application/json; charset=utf-8", json.dumps(document, ensure_ascii=False).encode())
+
+    def respond(self, status, content_type, body):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cert", required=True)
+    parser.add_argument("--key", required=True)
+    parser.add_argument("--port", type=int, default=18443)
+    args = parser.parse_args()
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(args.cert, args.key)
+    with ThreadingHTTPServer(("127.0.0.1", args.port), RadarHandler) as server:
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+        server.serve_forever()

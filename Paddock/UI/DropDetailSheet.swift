@@ -26,6 +26,7 @@ struct DropDetailSheet: View {
     @State private var saving = false
     @State private var message: String?
     @State private var copied = false
+    @State private var settingReminder = false
 
     private var accent: Color { Color(paddockHex: event.accentHex) }
     private var planned: Bool { garage.planned.contains(event.id) }
@@ -36,13 +37,24 @@ struct DropDetailSheet: View {
             VStack(alignment: .leading, spacing: 24) {
                 HolographicPoster(event: event, interactive: true)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(event.team.title)  /  \(event.category.title)").font(.subheadline.weight(.semibold))
+                    Text([event.team?.title, event.category.title].compactMap { $0 }.joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text(event.title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    Label(event.location, systemImage: "mappin.and.ellipse")
+                    Label(event.location.isEmpty ? "地点待公布" : event.location, systemImage: "mappin.and.ellipse")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
-                CountdownPanel(event: event, accent: accent)
+                if !event.isSample {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LabeledContent("状态", value: event.statusText)
+                        LabeledContent("主办方", value: "待公布")
+                        Text(event.occurrenceText).timingType().accessibilityLabel("举办时间，\(event.occurrenceText)")
+                        if inCalendar {
+                            Text("系统日历保存的是写入时的活动信息。时间或状态有变时，请核对已保存的日程。")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if event.scheduled { CountdownPanel(event: event, accent: accent) }
                 Button {
                     var ids = garage.collectedPosters ?? []
                     if ids.contains(event.id) { ids.removeAll { $0 == event.id } }
@@ -59,16 +71,59 @@ struct DropDetailSheet: View {
                 }
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("toggle-poster")
+                if !event.isSample {
+                    Button {
+                        if attended { garage.removeAttendance(event.id) }
+                        else { garage.markAttended(event.id, at: .now) }
+                        saveChanges()
+                    } label: {
+                        Label(attended ? "撤销到场记录" : "记录我已到场", systemImage: attended ? "checkmark.circle.fill" : "checkmark.circle")
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("toggle-attendance")
+                    if reminding || event.reminderTime(now: .now) != nil {
+                        Button {
+                            settingReminder = true
+                            Task { await changeReminder() }
+                        } label: {
+                            Label(reminding ? "取消本地提醒" : "提醒我", systemImage: reminding ? "bell.fill" : "bell")
+                                .frame(minHeight: 44)
+                        }.disabled(settingReminder).accessibilityIdentifier("toggle-reminder")
+                        if let time = event.reminderTime(now: .now) {
+                            Text("提醒时刻 · " + event.timestamp(time)).font(.caption).timingType()
+                        }
+                    }
+                }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("活动情报").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(event.summary).font(.body).lineSpacing(4)
+                    Text(event.summary.isEmpty ? "活动说明待公布" : event.summary).font(.body).lineSpacing(4)
                 }
                 Divider()
                 VStack(alignment: .leading, spacing: 7) {
                     Text("预约渠道").font(.headline)
-                    Text(event.bookingChannel)
-                    Text("内置示例活动 · 时间与预约信息仅供体验")
-                        .font(.caption).foregroundStyle(.secondary)
+                    if event.isSample {
+                        Text(event.bookingChannel)
+                        Text("内置示例活动 · 时间与预约信息仅供体验").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        if event.scheduled, let url = event.bookingURL {
+                            Link("前往预约", destination: url).frame(minHeight: 44)
+                                .accessibilityIdentifier("booking-link")
+                        } else {
+                            if !event.bookingChannel.isEmpty && event.bookingURL == nil { Text(event.bookingChannel) }
+                            Text("暂无可用预约入口").foregroundStyle(.secondary)
+                        }
+                        Divider()
+                        Text("信息来源").font(.headline)
+                        ForEach(Array(event.sources.enumerated()), id: \.offset) { _, source in
+                            Link(destination: source.sourceURL) {
+                                Label(source.sourceID, systemImage: "arrow.up.right.square")
+                                    .frame(minHeight: 44)
+                            }
+                        }
+                        if let verified = event.lastVerifiedAt {
+                            Text("最近核验 · " + event.timestamp(verified)).font(.caption).timingType()
+                        }
+                    }
                 }
             }
             .frame(maxWidth: 620, alignment: .leading)
@@ -113,14 +168,14 @@ struct DropDetailSheet: View {
         GlassEffectContainer(spacing: 8) {
             let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                Button {
+                if event.isSample { Button {
                     UIPasteboard.general.string = event.bookingChannel
                     copied = true
                 } label: {
                     Label(copied ? "已复制" : "复制预约信息", systemImage: copied ? "checkmark" : "doc.on.doc")
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .glassEffect(.regular.interactive(), in: .capsule)
-                }
+                } }
                 Button {
                     guard !saving, !inCalendar else { return }
                     saving = true
@@ -131,7 +186,7 @@ struct DropDetailSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .glassEffect(.regular.tint(accent.opacity(0.35)).interactive(), in: .capsule)
                 }
-                .disabled(saving || inCalendar || event.bookingStartTime == nil)
+                .disabled(saving || inCalendar || event.occurrence == nil)
             }
             .font(.subheadline.weight(.semibold))
             .buttonStyle(.plain)
@@ -150,33 +205,45 @@ struct DropDetailSheet: View {
         }
     }
 
+    private var attended: Bool { garage.attendance?.contains { $0.eventID == event.id } == true }
+    private var reminding: Bool { garage.reminderIDs?.contains(event.id) == true }
+
+    private func saveChanges() {
+        do { try context.save() }
+        catch { context.rollback(); message = "保存失败：\(error.localizedDescription)" }
+    }
+
+    @MainActor
+    private func changeReminder() async {
+        defer { settingReminder = false }
+        do {
+            if reminding {
+                garage.reminderIDs?.removeAll { $0 == event.id }
+                try context.save()
+                LocalEventReminder.remove(event.id, garage: garage)
+            } else {
+                try await LocalEventReminder.schedule(event, garage: garage, askPermission: true)
+                var ids = garage.reminderIDs ?? []
+                if !ids.contains(event.id) { ids.append(event.id) }
+                garage.reminderIDs = ids
+                do { try context.save() }
+                catch { LocalEventReminder.remove(event.id, garage: garage); throw error }
+            }
+        } catch {
+            context.rollback()
+            message = error.localizedDescription
+        }
+    }
+
     @MainActor
     private func addToCalendar() async {
         defer { saving = false }
-        guard let start = event.bookingStartTime, !inCalendar else { return }
-        let store = EKEventStore()
+        guard let occurrence = event.occurrence, !inCalendar else { return }
         do {
-            guard try await store.requestWriteOnlyAccessToEvents() else {
-                message = "请在系统设置中允许「围场」添加日历事件。"
-                return
-            }
-            guard let calendar = store.defaultCalendarForNewEvents else {
-                message = "系统中没有可写入的默认日历。"
-                return
-            }
-            let entry = EKEvent(eventStore: store)
-            entry.calendar = calendar
-            entry.title = "【围场示例】\(event.title) · 开放预约"
-            entry.startDate = start
-            entry.endDate = start.addingTimeInterval(15 * 60)
-            entry.timeZone = event.timeZone
-            entry.location = event.location
-            entry.notes = event.bookingChannel
-            try store.save(entry, span: .thisEvent)
-        } catch {
-            message = "日历写入失败：\(error.localizedDescription)"
-            return
-        }
+            try await occurrence.write(title: event.isSample ? "【围场示例】\(event.title) · 开放预约" : event.title,
+                                       location: event.location.isEmpty ? nil : event.location,
+                                       notes: event.isSample ? event.bookingChannel : event.sources.first?.sourceURL.absoluteString)
+        } catch { message = error.localizedDescription; return }
         garage.calendarEntries.append(event.id)
         do { try context.save() }
         catch { message = "已写入系统日历，本地写入记录暂时无法保存。" }
@@ -208,12 +275,12 @@ private struct CountdownPanel: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     BookingDateLabel(event: event).timingType()
-                    Text(event.timeZoneID).fontDesign(.monospaced)
+                    Text(event.timeZone.identifier).fontDesign(.monospaced)
                 }
                 .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("时间待公布").font(.title2.bold())
-                Text("可以先加入行程，留存预约渠道。")
+                Text("可以先将活动加入行程。")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         }

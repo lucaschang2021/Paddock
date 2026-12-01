@@ -89,7 +89,7 @@ struct LiveryMist: View {
 
 extension DropEvent {
     var posterInk: Color {
-        guard let ink = UIColor(named: "\(posterName)-ink") else {
+        guard isSample, let ink = UIColor(named: "\(posterName)-ink") else {
             return Color(paddockHex: accentHex).mix(with: .silverArrow, by: 0.5)
         }
         return Color(uiColor: ink)
@@ -135,8 +135,7 @@ struct CoverArt: View {
                 GeometryReader { geometry in
                     let width = geometry.size.width
                     ZStack(alignment: .bottomLeading) {
-                        Image(event.posterName)
-                            .resizable().scaledToFill()
+                        EventArtwork(event: event)
                             .frame(width: width, height: geometry.size.height)
                             .scaleEffect(1 + max(abs(parallax.width), abs(parallax.height)) * 0.0125)
                             .offset(parallax)
@@ -156,6 +155,8 @@ struct CoverArt: View {
                                 .fontWidth(.condensed)
                                 .italic().tracking(-1.8)
                                 .lineSpacing(-width * 0.028)
+                                .lineLimit(3)
+                                .minimumScaleFactor(0.7)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .foregroundStyle(.white)
@@ -165,5 +166,22 @@ struct CoverArt: View {
             }
             .clipShape(.rect(cornerRadius: feature ? 14 : 9))
             .accessibilityHidden(true)
+    }
+}
+
+struct EventArtwork: View {
+    let event: DropEvent
+    var body: some View {
+        if event.isSample {
+            Image(event.posterName).resizable().scaledToFill()
+        } else if let url = event.remotePosterURL {
+            AsyncImage(url: url) { phase in
+                if case let .success(image) = phase { image.resizable().scaledToFill() }
+                else { placeholder }
+            }
+        } else { placeholder }
+    }
+    private var placeholder: some View {
+        LinearGradient(colors: [event.posterInk, .charcoal, .black], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }

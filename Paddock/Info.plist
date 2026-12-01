@@ -2,10 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>PaddockAPIBaseURL</key>
+    <string>$(PADDOCK_API_BASE_URL)</string>
     <key>NSMotionUsageDescription</key>
     <string>倾斜手机即可改变活动海报的反光角度。</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
-    <string>将你选择的活动放号时间添加到系统日历。</string>
+    <string>将你选择的活动时间添加到系统日历。</string>
     <key>UISupportedInterfaceOrientations</key>
     <array>
         <string>UIInterfaceOrientationPortrait</string>

@@ -5,38 +5,139 @@ import SwiftData
 struct PaddockApp: App {
     var body: some Scene {
         WindowGroup { LibraryView() }
-            .modelContainer(for: Garage.self, inMemory: ProcessInfo.processInfo.arguments.contains("-ephemeral-edition"))
+            .modelContainer(for: Garage.self, inMemory: ProcessInfo.processInfo.arguments.contains("-ephemeral-edition")
+                             || ProcessInfo.processInfo.arguments.contains("-ephemeral-radar"))
     }
 }
 
 #Preview {
-    LibraryView().modelContainer(for: Garage.self, inMemory: true)
+    LibraryView(previewSample: true).modelContainer(for: Garage.self, inMemory: true)
 }
 
 struct LibraryView: View {
+    var previewSample = false
+    @AppStorage("paddock.reader.api-base") private var savedBase = ""
+    @AppStorage("paddock.reader.sample") private var sampleSelected = false
+    @State private var configuring = false
+
+    private var base: String {
+        if !savedBase.isEmpty { return savedBase }
+        return ProcessInfo.processInfo.environment["PADDOCK_API_BASE_URL"]
+            ?? Bundle.main.object(forInfoDictionaryKey: "PaddockAPIBaseURL") as? String ?? ""
+    }
+
+    var body: some View {
+        let sample = previewSample || ProcessInfo.processInfo.arguments.contains("-ephemeral-edition") || sampleSelected
+        let endpoint = try? RadarEndpoint(base)
+        Group {
+            if sample || endpoint != nil {
+                EditionReader(endpoint: sample ? nil : endpoint) { configuring = true }
+                    .id(sample ? "reader" : endpoint?.cacheKey ?? "")
+            } else {
+                sourcePicker
+            }
+        }
+        .sheet(isPresented: $configuring) { sourcePicker }
+    }
+
+    private var sourcePicker: some View {
+        SourcePicker(initial: base, connect: { endpoint in
+            savedBase = endpoint.base.absoluteString
+            sampleSelected = false
+            configuring = false
+        }, openSample: {
+            sampleSelected = true
+            configuring = false
+        })
+    }
+}
+
+private struct SourcePicker: View {
+    @State private var address: String
+    @State private var message: String?
+    let connect: (RadarEndpoint) -> Void
+    let openSample: () -> Void
+
+    init(initial: String, connect: @escaping (RadarEndpoint) -> Void, openSample: @escaping () -> Void) {
+        _address = State(initialValue: initial)
+        self.connect = connect
+        self.openSample = openSample
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("HTTPS API 根地址", text: $address)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .keyboardType(.URL).accessibilityIdentifier("api-base-url")
+                    Button("连接活动雷达") {
+                        do { connect(try RadarEndpoint(address)) }
+                        catch { message = error.localizedDescription }
+                    }
+                    if let message { Text(message).foregroundStyle(.red) }
+                } header: { Text("在线活动") }
+                  footer: { Text("输入团队提供的服务根地址，不含 /v1/events。") }
+                Section {
+                    Button("打开本机示例特辑", action: openSample)
+                } footer: { Text("可在此找回原有示例海报与行程。在线活动单独保存。") }
+            }
+            .navigationTitle("活动来源")
+        }
+    }
+}
+
+private struct EditionReader: View {
+    let endpoint: RadarEndpoint?
+    let configure: () -> Void
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var phase
     @State private var store = PaddockStore()
-    @State private var attempt = 0
 
     var body: some View {
         Group {
             if let garage = store.garage {
-                PaddockHome(events: store.events, garage: garage)
+                PaddockHome(events: store.events, garage: garage, configureSource: configure,
+                            savedEvents: store.savedEvents, refreshDetail: { id in
+                    if let endpoint { await store.refreshDetail(id, in: context, from: HTTPFlowTracerClient(endpoint: endpoint)) }
+                })
                     .preferredColorScheme(Appearance(rawValue: garage.appearance)?.scheme)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if let message = store.errorMessage {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(store.refreshedAt == nil ? "未能核验在线活动" : "正在显示上次保存的活动")
+                                    .font(.subheadline.bold())
+                                Text(message).font(.caption)
+                                if let date = store.refreshedAt { Text(date.formatted()).font(.caption).timingType() }
+                                Button("重新连接") { Task { await load() } }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).background(.background)
+                        } else if endpoint != nil && store.isRefreshing && store.refreshedAt == nil {
+                            ProgressView("正在读取在线活动")
+                        }
+                    }
+                    .refreshable { await load() }
             } else if let message = store.errorMessage {
                 ContentUnavailableView {
                     Label("无法打开围场", systemImage: "flag.checkered")
                 } description: {
                     Text(message)
                 } actions: {
-                    Button("重试") { attempt += 1 }
+                    Button("重试") { Task { await load() } }
+                    Button("活动来源", action: configure)
                 }
             } else {
                 ProgressView("正在读取围场")
             }
         }
-        .task(id: attempt) {
-            await store.load(in: context, from: MockFlowTracerClient(anchor: .now))
+        .task { await load() }
+        .onChange(of: phase) { previous, next in
+            if previous == .background && next == .active && endpoint != nil { Task { await load() } }
         }
+    }
+
+    @MainActor private func load() async {
+        if let endpoint { await store.refresh(in: context, from: HTTPFlowTracerClient(endpoint: endpoint)) }
+        else { await store.loadSample(in: context, from: MockFlowTracerClient(anchor: .now)) }
     }
 }

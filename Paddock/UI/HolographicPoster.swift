@@ -10,6 +10,12 @@ struct HolographicPoster: View {
     @State private var tilt = CGSize.zero
     @State private var manualLight = 0.0
     @State private var usingSensor = false
+    @State private var visible = false
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+
+    private var shouldSample: Bool {
+        interactive && visible && !reduceMotion && !lowPower && scenePhase == .active
+    }
 
     var body: some View {
         let x = reduceMotion ? 0 : usingSensor ? Double(tilt.width) : manualLight
@@ -42,8 +48,12 @@ struct HolographicPoster: View {
                 }
             }
         }
-        .task(id: interactive && !reduceMotion && scenePhase == .active) {
-            guard interactive, !reduceMotion, scenePhase == .active else { return }
+        .onScrollVisibilityChange(threshold: 0.12) { visible = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        .task(id: shouldSample) {
+            guard shouldSample else { return }
             let manager = CMMotionManager()
             guard manager.isDeviceMotionAvailable,
                   !ProcessInfo.processInfo.arguments.contains("-manual-poster-light") else { return }
@@ -55,14 +65,19 @@ struct HolographicPoster: View {
                 tilt = .zero
             }
             var origin: CMAcceleration?
+            var missedSamples = 0
             while !Task.isCancelled {
                 if let gravity = manager.deviceMotion?.gravity {
+                    missedSamples = 0
                     let reference = origin ?? gravity
                     origin = reference
                     let x = min(1, max(-1, (gravity.x - reference.x) * 2.2))
                     let y = min(1, max(-1, (gravity.y - reference.y) * 2.2))
                     tilt = CGSize(width: x, height: y)
                     usingSensor = true
+                } else {
+                    missedSamples += 1
+                    if missedSamples >= 30 { break }
                 }
                 do { try await Task.sleep(for: .milliseconds(33)) }
                 catch { break }

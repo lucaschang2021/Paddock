@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 enum PaddockTab: String, CaseIterable, Identifiable {
     case discover, schedule, wall, profile
@@ -26,23 +27,40 @@ enum PaddockTab: String, CaseIterable, Identifiable {
 struct PaddockHome: View {
     let events: [DropEvent]
     let garage: Garage
+    var configureSource: () -> Void = {}
+    var savedEvents: [DropEvent] = []
+    var refreshDetail: (UUID) async -> Void = { _ in }
+    @Environment(\.modelContext) private var context
     @Namespace private var zoom
     @State private var tab = PaddockTab.discover
     @State private var path: [DropRoute] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var library: [DropEvent] {
+        let ids = Set(events.map(\.id))
+        return events + savedEvents.filter { !ids.contains($0.id) }
+    }
+
+    private struct ReminderInputs: Equatable {
+        let events: [DropEvent]
+        let ids: [UUID]
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             Group {
                 switch tab {
                 case .discover:
-                    DiscoverView(events: events, garage: garage, zoom: zoom)
+                    DiscoverView(events: events, garage: garage, zoom: zoom, configureSource: configureSource)
                 case .wall:
-                    PosterWall(events: events.filter { garage.collectedPosters?.contains($0.id) == true }, zoom: zoom)
+                    PosterWall(events: library.filter { event in
+                        garage.collectedPosters?.contains(event.id) == true ||
+                        garage.attendance?.contains(where: { $0.eventID == event.id }) == true
+                    }, zoom: zoom)
                 case .profile:
-                    ReaderProfile(garage: garage)
+                    ReaderProfile(garage: garage, configureSource: configureSource)
                 case .schedule:
-                    ScheduleIndex(events: events.filter { garage.planned.contains($0.id) }, zoom: zoom)
+                    ScheduleIndex(events: library.filter { garage.planned.contains($0.id) }, zoom: zoom)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -70,15 +88,41 @@ struct PaddockHome: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DropRoute.self) { route in
-                if let event = events.first(where: { $0.id == route.id }) {
+                if let event = library.first(where: { $0.id == route.id }) {
                     let detail = DropDetailSheet(event: event, garage: garage) {
                         guard path.last == route else { return }
                         path.removeLast()
                     }
-                    if reduceMotion {
+                    Group { if reduceMotion {
                         detail
                     } else {
                         detail.navigationTransition(.zoom(sourceID: route, in: zoom))
+                    } }.task(id: route.id) { if !event.isSample { await refreshDetail(route.id) } }
+                }
+            }
+        }
+        .task(id: ReminderInputs(events: library, ids: garage.reminderIDs ?? [])) {
+            guard !(garage.reminderIDs ?? []).isEmpty else { return }
+            let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
+            for event in library where garage.reminderIDs?.contains(event.id) == true {
+                if Task.isCancelled { return }
+                let request = pending.first { $0.identifier == LocalEventReminder.identifier(event.id, garage: garage) }
+                if !event.scheduled || request == nil {
+                    LocalEventReminder.remove(event.id, garage: garage)
+                    garage.reminderIDs?.removeAll { $0 == event.id }
+                    try? context.save()
+                } else if let request, request.content.userInfo["revision"] as? Int != event.revision {
+                    do {
+                        try await LocalEventReminder.schedule(event, garage: garage, askPermission: false,
+                                                              existingKind: request.content.userInfo["timing"] as? String)
+                    } catch {
+                        if Task.isCancelled { return }
+                        LocalEventReminder.remove(event.id, garage: garage)
+                        garage.reminderIDs?.removeAll { $0 == event.id }
+                        try? context.save()
+                    }
+                    if garage.reminderIDs?.contains(event.id) != true {
+                        LocalEventReminder.remove(event.id, garage: garage)
                     }
                 }
             }
@@ -97,7 +141,7 @@ private struct MiniDropBar: View {
         let route = DropRoute(event, .mini)
         NavigationLink(value: route) {
             HStack(spacing: 10) {
-                Image(event.posterName).resizable().scaledToFill()
+                EventArtwork(event: event)
                     .frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 9))
                     .accessibilityHidden(true)
                 let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) :
@@ -172,23 +216,27 @@ private struct ScheduleIndex: View {
                     ContentUnavailableView("还没有收藏的活动", systemImage: "bookmark",
                                            description: Text("在活动详情中轻点书签，即可加入行程。"))
                 } else {
-                    ForEach(events.sorted { ($0.bookingStartTime ?? .distantFuture) < ($1.bookingStartTime ?? .distantFuture) }) { event in
+                    ForEach(events.sorted { ($0.publishedOccurrence?.start ?? .distantFuture) < ($1.publishedOccurrence?.start ?? .distantFuture) }) { event in
                         let route = DropRoute(event, .schedule)
                         NavigationLink(value: route) {
                             HStack(spacing: 12) {
-                                Image(event.posterName).resizable().scaledToFill()
+                                EventArtwork(event: event)
                                     .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
                                     .matchedTransitionSource(id: route, in: zoom)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(event.title).font(.headline)
-                                    BookingDateLabel(event: event).font(.caption).foregroundStyle(.secondary)
+                                    if event.isSample { BookingDateLabel(event: event).font(.caption).foregroundStyle(.secondary) }
+                                    else {
+                                        Text(event.occurrenceText).font(.caption).timingType()
+                                        Text(event.statusText).font(.caption).foregroundStyle(.secondary)
+                                    }
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
                             }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("schedule-\(event.posterName)")
+                        .accessibilityIdentifier("schedule-\(event.displayID)")
                     }
                 }
             }
@@ -223,7 +271,7 @@ private struct PosterWall: View {
                                 }
                             }
                             .buttonStyle(.plain)
-                            .accessibilityIdentifier("wall-\(event.posterName)")
+                            .accessibilityIdentifier("wall-\(event.displayID)")
                         }
                     }
                 }
@@ -236,6 +284,7 @@ private struct PosterWall: View {
 
 private struct ReaderProfile: View {
     @Bindable var garage: Garage
+    let configureSource: () -> Void
 
     var body: some View {
         ScrollView {
@@ -256,7 +305,8 @@ private struct ReaderProfile: View {
                 Divider()
                 LabeledContent("行程活动", value: String(garage.planned.count))
                 LabeledContent("收藏海报", value: String(garage.collectedPosters?.count ?? 0))
-                Text("本机示例特辑 · 偏好与收藏保存在此设备上。")
+                Button("配置数据来源", action: configureSource).accessibilityIdentifier("configure-source")
+                Text(garage.key == "reader" ? "本机示例特辑 · 偏好与收藏保存在此设备上。" : "活动雷达 · 行程、收藏与到场记录保存在此设备上。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             .frame(maxWidth: 620, alignment: .leading)
