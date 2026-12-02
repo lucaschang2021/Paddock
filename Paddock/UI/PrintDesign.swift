@@ -130,7 +130,6 @@ struct AppearanceMenu: View {
 struct CoverArt: View {
     let event: DropEvent
     var feature = false
-    var parallax: CGSize = .zero
 
     var body: some View {
         Color.clear
@@ -139,13 +138,8 @@ struct CoverArt: View {
                 GeometryReader { geometry in
                     let width = geometry.size.width
                     ZStack(alignment: .bottomLeading) {
-                        EventArtwork(event: event)
+                        HolographicPoster(event: event, shadesTitle: true)
                             .frame(width: width, height: geometry.size.height)
-                            .scaleEffect(1 + max(abs(parallax.width), abs(parallax.height)) * 0.0125)
-                            .offset(parallax)
-                            .clipped()
-                        LinearGradient(colors: [.clear, .black.opacity(0.08), .black.opacity(0.82)],
-                                       startPoint: .top, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: feature ? 6 : 4) {
                             HStack(spacing: 6) {
                                 Rectangle().fill(Color(paddockHex: event.accentHex))

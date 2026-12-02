@@ -5,7 +5,7 @@
     <key>PaddockAPIBaseURL</key>
     <string>$(PADDOCK_API_BASE_URL)</string>
     <key>NSMotionUsageDescription</key>
-    <string>倾斜手机即可改变活动海报的反光角度。</string>
+    <string>轻轻转动或晃动手机，活动海报上的反光会随动作变色。</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
     <string>将你选择的活动时间添加到系统日历。</string>
     <key>UISupportedInterfaceOrientations</key>

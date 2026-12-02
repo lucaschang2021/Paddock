@@ -104,6 +104,7 @@ struct PaddockHome: View {
                 }
             }
         }
+        .modifier(PosterMotionScope())
         .task(id: ReminderInputs(events: library, ids: garage.reminderIDs ?? [])) {
             guard !(garage.reminderIDs ?? []).isEmpty else { return }
             let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
@@ -144,7 +145,7 @@ private struct MiniDropBar: View {
         let route = DropRoute(event, .mini)
         NavigationLink(value: route) {
             HStack(spacing: 10) {
-                EventArtwork(event: event)
+                HolographicPoster(event: event, tracksScroll: false)
                     .frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 9))
                     .accessibilityHidden(true)
                 let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) :
@@ -223,7 +224,7 @@ private struct ScheduleIndex: View {
                         let route = DropRoute(event, .schedule)
                         NavigationLink(value: route) {
                             HStack(spacing: 12) {
-                                EventArtwork(event: event)
+                                HolographicPoster(event: event)
                                     .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
                                     .matchedTransitionSource(id: route, in: zoom)
                                 VStack(alignment: .leading, spacing: 4) {

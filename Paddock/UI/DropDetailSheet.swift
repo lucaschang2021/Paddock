@@ -35,7 +35,7 @@ struct DropDetailSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                HolographicPoster(event: event, interactive: true)
+                CoverArt(event: event, feature: true)
                 VStack(alignment: .leading, spacing: 8) {
                     Text([event.team?.title, event.category.title].compactMap { $0 }.joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)

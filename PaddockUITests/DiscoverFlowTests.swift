@@ -1,16 +1,16 @@
+import UIKit
 import XCTest
 
 final class DiscoverFlowTests: XCTestCase {
     @MainActor
-    func testWallCollectionAndManualLight() {
+    func testWallCollectionWithoutManualLighting() {
         let app = XCUIApplication()
-        app.launchArguments = ["-ephemeral-edition", "-manual-poster-light", "-AppleLanguages", "(zh-Hans)"]
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
         app.launch()
         XCTAssertTrue(app.buttons["feature-silver-arrows"].waitForExistence(timeout: 8))
         app.buttons["feature-silver-arrows"].tap()
-        let slider = app.sliders["poster-light"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 4))
-        slider.adjust(toNormalizedSliderPosition: 0.8)
+        XCTAssertTrue(app.buttons["close-detail"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.sliders["poster-light"].exists)
         let collect = app.buttons["toggle-poster"]
         for _ in 0..<5 {
             if collect.isHittable { break }
@@ -27,6 +27,45 @@ final class DiscoverFlowTests: XCTestCase {
         app.buttons["tab-profile"].tap()
         XCTAssertTrue(app.buttons["profile-team"].exists)
         XCTAssertTrue(app.buttons["appearance-menu"].exists)
+    }
+
+    @MainActor
+    func testFeaturedFoilChangesBetweenTwoSimulatedPhoneAngles() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        func capture(_ pose: String) throws -> [UInt8] {
+            app.launchEnvironment["PADDOCK_TEST_REFLECTION"] = pose
+            app.launch()
+            let card = app.buttons["feature-silver-arrows"]
+            XCTAssertTrue(card.waitForExistence(timeout: 8))
+            let shot = card.screenshot()
+            let attachment = XCTAttachment(screenshot: shot)
+            attachment.name = "Poster-\(pose)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            let cg = try XCTUnwrap(shot.image.cgImage)
+            // Sample only the engraved section of the artwork, above the changing event metadata.
+            let w = CGFloat(cg.width)
+            let h = w / 1.46
+            let region = try XCTUnwrap(cg.cropping(to: CGRect(x: 0.26 * w, y: 0.46 * h,
+                                                             width: 0.62 * w, height: 0.47 * h)))
+            let side = 128
+            var rgba = [UInt8](repeating: 0, count: side * side * 4)
+            try rgba.withUnsafeMutableBytes { bytes in
+                let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: side, height: side,
+                    bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(region, in: CGRect(x: 0, y: 0, width: side, height: side))
+            }
+            app.terminate()
+            return rgba
+        }
+        let left = try capture("left")
+        let right = try capture("right")
+        let visiblyChanged = stride(from: 0, to: left.count, by: 4).filter { i in
+            (0..<3).contains { abs(Int(left[i + $0]) - Int(right[i + $0])) > 32 }
+        }
+        XCTAssertGreaterThan(visiblyChanged.count, left.count / 4 / 50)
     }
 
     @MainActor

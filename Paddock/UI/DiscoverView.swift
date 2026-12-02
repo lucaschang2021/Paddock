@@ -82,7 +82,7 @@ struct DiscoverView: View {
                                 let route = DropRoute(event, .feature)
                                 NavigationLink(value: route) {
                                     VStack(alignment: .leading, spacing: 8) {
-                                        HolographicPoster(event: event)
+                                        CoverArt(event: event, feature: true)
                                             .matchedTransitionSource(id: route, in: zoom)
                                         Text(event.title).font(.title3.bold())
                                         Label(event.location.isEmpty ? "地点待公布" : event.location, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)

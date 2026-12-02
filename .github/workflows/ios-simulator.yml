@@ -29,6 +29,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/preview"
       - name: Verify network, data mapping and SwiftData cache
         run: swift test
+      - name: Prepare the Metal compiler for poster reflections
+        run: |
+          if ! xcrun --sdk iphoneos metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcrun --sdk iphoneos metal --version
+          fi
       - name: Build iPhone IPA for personal signing
         shell: bash
         run: |
