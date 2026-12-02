@@ -102,6 +102,31 @@ jobs:
           if [[ -d "$RUNNER_TEMP/preview/flow.xcresult" ]]; then
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/preview/flow.xcresult" --output-path "$RUNNER_TEMP/evidence/screens"
           fi
+      - name: Select keepsake angle screenshots
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          screens = root / "evidence/screens"
+          output = root / "keepsake-angles"
+          output.mkdir()
+          attachments = [a for test in json.loads((screens / "manifest.json").read_text())
+                         for a in test["attachments"]]
+          for edition in ["silver-arrows", "team-kit", "pit-coffee", "monza"]:
+              for pose in ["left", "right"]:
+                  name = f"Keepsake-{edition}-{pose}"
+                  match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
+                  shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
+          PY
+      - name: Save the eight keepsake screenshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paddock-keepsake-angles
+          path: ${{ runner.temp }}/keepsake-angles
+          retention-days: 7
       - name: Save native simulator evidence
         if: always()
         uses: actions/upload-artifact@v4

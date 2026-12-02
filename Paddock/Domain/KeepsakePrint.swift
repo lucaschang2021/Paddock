@@ -1,7 +1,7 @@
 import Foundation
 
-/// The four bundled prints are registered to the photographed subjects in their square covers.
-/// Online posters use their own image contours and pigments, in their native card crop.
+/// A hand-aligned print belongs to both an event and a specific photograph.
+/// Other editions derive their ink from their own artwork in the native card crop.
 struct KeepsakePrint: Equatable {
     enum Subject: Int {
         case airflow, textile, espresso, tifosi, track, letterpress
@@ -11,11 +11,22 @@ struct KeepsakePrint: Equatable {
     let registeredCover: Bool
     let variation: SIMD3<Float>
 
+    private struct Registration {
+        let artwork: String
+        let subject: Subject
+    }
+
+    private static let registrations: [String: Registration] = [
+        "764E2901-D46A-4B48-95D2-7E8B2DB10001": Registration(artwork: "asset://silver-arrows", subject: .airflow),
+        "764E2901-D46A-4B48-95D2-7E8B2DB10002": Registration(artwork: "asset://team-kit", subject: .textile),
+        "764E2901-D46A-4B48-95D2-7E8B2DB10003": Registration(artwork: "asset://pit-coffee", subject: .espresso),
+        "764E2901-D46A-4B48-95D2-7E8B2DB10004": Registration(artwork: "asset://monza", subject: .tifosi)
+    ]
+
     init(event: DropEvent) {
-        let plates: [String: Subject] = ["silver-arrows": .airflow, "team-kit": .textile,
-                                          "pit-coffee": .espresso, "monza": .tifosi]
-        if event.isSample, let plate = plates[event.posterName] {
-            subject = plate
+        if let plate = Self.registrations[event.id.uuidString], plate.artwork == event.posterURL,
+           event.isSample || event.remotePosterURL != nil {
+            subject = plate.subject
             registeredCover = true
         } else {
             subject = Self.subject(for: event)
@@ -32,14 +43,15 @@ struct KeepsakePrint: Equatable {
     }
 
     private static func subject(for event: DropEvent) -> Subject {
-        let title = [event.title, event.coverTitle, event.edition].joined(separator: " ")
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-        if ["咖啡", "coffee", "cafe", "espresso"].contains(where: title.contains) { return .espresso }
-        if ["服饰", "夹克", "队服", "teamwear", "jersey", "apparel", "jacket"].contains(where: title.contains) {
-            return .textile
-        }
-        if ["展车", "赛车展", "show car", "showcar", "car exhibition"].contains(where: title.contains) {
-            return .airflow
+        let headline = [event.title, event.coverTitle, event.edition].joined(separator: " ")
+        let subjects: [(Subject, [String])] = [
+            (.espresso, ["咖啡", "coffee", "cafe", "espresso"]),
+            (.textile, ["服饰", "夹克", "队服", "teamwear", "jersey", "apparel", "jacket"]),
+            (.airflow, ["展车", "赛车展", "show car", "showcar", "car exhibition"])
+        ]
+        for text in [headline, event.summary] where !text.isEmpty {
+            let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            if let match = subjects.first(where: { $0.1.contains(where: folded.contains) }) { return match.0 }
         }
         switch event.category {
         case .raceWeekend: return .track
