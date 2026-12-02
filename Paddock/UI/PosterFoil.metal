@@ -1,44 +1,171 @@
 #include <metal_stdlib>
+#include <SwiftUI/SwiftUI_Metal.h>
 using namespace metal;
 
-// Staggered concentric rows engraved in the card. Only the reflected light moves.
-[[ stitchable ]] half4 posterFoil(float2 position, half4 ink, float2 size, float3 motion, half4 accent, float cut) {
-    constexpr float tau = 6.2831853;
-    float width = max(size.x, 1.0);
-    float2 p = (position - float2(size.x * 0.74, size.y * 1.04)) / width;
-    float radius = length(p);
-    float envelope = smoothstep(0.09, 0.22, radius) * (1.0 - smoothstep(0.50, 0.56, radius));
-    if (envelope < 0.001 || ink.a < 0.001h) return half4(0.0h);
+struct Impression {
+    float coverage;
+    float exposure;
+    float3 pigment;
+};
 
-    float pitch = 1.0 / clamp(width / 8.2, 12.0, 38.0);
-    float row = max(1.0, round(radius / pitch));
-    float count = round(tau * row);
-    float angle = atan2(p.y, p.x);
-    float sector = angle * count / tau + fmod(row, 2.0) * 0.5;
-    float2 cell = float2((fract(sector + 0.5) - 0.5) * tau * row / count, radius / pitch - row);
-    float dist = length(cell);
-    if (cut == 1.0) dist = mix(dist, max(abs(cell.x), abs(cell.y)), 0.65);
-    if (cut == 2.0) dist = length(float2(cell.x + cell.y * 0.34, cell.y * 1.28));
-    float radialOffset = (radius - 0.365) / 0.112;
-    float band = exp(-radialOffset * radialOffset);
-    float dotSize = (0.12 + 0.235 * band) * envelope;
-    float aa = min(0.115, 0.38 / max(1.0, width * pitch));
-    float disc = 1.0 - smoothstep(dotSize - aa, dotSize + aa, dist);
-    // A recessed chevron in the largest stamps catches the two sides differently.
-    float notch = (1.0 - smoothstep(0.024, 0.055, abs(cell.y + 0.055 - abs(cell.x) * 0.72)))
-                * (1.0 - smoothstep(0.065, 0.13, abs(cell.x))) * band;
-    disc *= 1.0 - 0.74 * notch;
+static float stroke(float distance, float thickness, float aa) {
+    return 1.0 - smoothstep(max(0.0, thickness - aa), thickness + aa, abs(distance));
+}
 
-    float2 direction = p / max(radius, 0.001);
-    float sweep = dot(direction, float2(0.63, -0.78)) + motion.x * 1.15 + motion.y * 0.72;
-    float angularOffset = (sweep - 0.42) * 2.35;
-    float glint = exp(-angularOffset * angularOffset);
-    float hue = 0.71 + direction.x * 0.17 + radius * 0.28 + motion.x * 0.62 - motion.y * 0.44 + motion.z * 0.40;
-    float3 spectrum = 0.57 + 0.43 * cos(tau * (hue + float3(0.0, 0.667, 0.333)));
-    spectrum = mix(spectrum, float3(accent.rgb), 0.38);
-    float3 foil = mix(float3(0.65, 0.68, 0.71), spectrum, min(1.0, motion.z * 1.75));
-    foil = mix(foil, float3(1.0), glint * motion.z * 0.28);
-    float amount = disc * envelope * (0.17 + motion.z * (0.47 + 0.34 * glint));
-    half alpha = half(amount) * ink.a;
-    return half4(half3(foil) * alpha, alpha);
+static float window(float x, float a, float b, float soft) {
+    return smoothstep(a, a + soft, x) * (1.0 - smoothstep(b - soft, b, x));
+}
+
+static float luma(float3 c) { return dot(c, float3(0.26, 0.64, 0.10)); }
+
+// Shanghai: pressure streamlines divide around the nose and rejoin over the front wing.
+static Impression airflow(float2 p, float3 m, float3 seed, float aa, float edge) {
+    float x = p.x;
+    float axis = 0.425 + 0.53 * (x - 0.37) + 0.17 * (x - 0.37) * (x - 0.37);
+    float offset = p.y - axis;
+    float spread = 0.021 + 0.021 * exp(-35.0 * (x - 0.68) * (x - 0.68));
+    float lane = abs(offset) / spread;
+    float lines = stroke((lane - round(lane)) * spread, 0.0020, aa);
+    float print = lines * window(lane, 0.45, 5.8, 0.65) * window(x, 0.27, 1.13, 0.14);
+    float body = edge * window(x, 0.4, 1.03, 0.1) * (1.0 - smoothstep(0.035, 0.10, abs(offset)));
+    float sweep = 1.0 - smoothstep(0.025, 0.32, abs(x + 0.065 * lane - (0.73 + m.x * 0.41 - m.y * 0.18)));
+    float metal = smoothstep(-0.7, 0.85, m.x * 1.1 + 0.12 * lane - 0.2 + 0.1 * seed.y);
+    return {saturate(print + body), sweep,
+            mix(float3(0.07, 0.85, 0.76), float3(0.91, 0.97, 1.0), metal)};
+}
+
+// Teamwear: the silver shoulder tapes and the bias-cut twill have different grain directions.
+static Impression textile(float2 p, float3 m, float3 seed, float aa, float lightness) {
+    float dx = p.x - 0.42;
+    float top = 0.19 + 0.44 * dx + 0.57 * dx * dx;
+    float tapes = window(p.y - top, -0.017, 0.133, 0.025) * smoothstep(0.38, 0.49, p.x)
+                * smoothstep(0.23, 0.65, lightness);
+    float selvedge = 0.36 + 0.86 * p.x + 0.055 * sin(8.0 * p.x);
+    float swatch = window(p.x, 0.29, 0.98, 0.12) * window(p.y - selvedge + 0.29, -0.18, 0.04, 0.04);
+    float2 loom = float2((p.x + p.y * 0.53) * 43.0, (p.y - p.x * 0.57) * 35.0);
+    loom *= 0.92 + 0.16 * seed.x;
+    float pick = fmod(floor(loom.y) + 3.0 * floor(loom.x) + 512.0, 4.0);
+    float threads = stroke(fract(loom.y) - 0.5, 0.18, aa * 34.0)
+                  * window(fract(loom.x), 0.02, 0.98, 0.23) * (pick < 2.0 ? 1.0 : 0.27);
+    float gleam = 0.5 + 0.5 * cos((p.y - p.x * 0.44) * 13.0 - m.y * 5.4 + m.x * 2.8);
+    float3 mint = mix(float3(0.16, 0.53, 0.48), float3(0.77, 1.0, 0.87), gleam);
+    float3 silver = mix(float3(0.57, 0.70, 0.81), float3(1.0, 0.95, 0.80), saturate(0.48 + 0.62 * m.x));
+    return {saturate(tapes * 0.92 + swatch * threads), gleam, mix(mint, silver, tapes)};
+}
+
+// The Bund: two variable-width steam ribbons open above the photographed espresso cup.
+static Impression espresso(float2 p, float3 m, float3 seed, float aa) {
+    float rise = (0.636 - p.y) / 0.40;
+    float t = saturate(rise);
+    float center = 0.515 - 0.054 * sin(6.0 * t) + 0.046 * t + 0.017 * sin(13.2 * t);
+    float opening = (0.012 + 0.055 * sin(3.05 * t)) * sin(6.6 * t - 0.47 + 0.25 * seed.x);
+    float left = p.x - center - opening;
+    float right = p.x - center + opening * 0.73;
+    float vapor = window(rise, -0.03, 1.05, 0.13);
+    float main = stroke(left, 0.0035 + 0.009 * sin(3.14 * t), aa);
+    float fine = stroke(left - 0.017, 0.002, aa) + stroke(right, 0.0045, aa);
+    float rim = length((p - float2(0.513, 0.638)) / float2(0.085, 0.018));
+    float copper = stroke((rim - 1.0) * 0.025, 0.0023, aa);
+    float warmth = smoothstep(-0.65, 0.7, m.y * 0.9 - m.x * 0.62 + t - 0.38);
+    float gleam = 1.0 - smoothstep(0.04, 0.48, abs(t - (0.44 + m.y * 0.44 - m.x * 0.24)));
+    float3 pigment = mix(float3(0.93, 0.39, 0.15), float3(1.0, 0.88, 0.60), warmth);
+    return {saturate(vapor * (main + 0.77 * fine) + copper), max(gleam, copper * warmth), pigment};
+}
+
+// Monza: a swept crowd banner with three ink separations. Light catches fold after fold.
+static Impression tifosi(float2 p, float3 m, float3 seed, float aa) {
+    float x = p.x;
+    float along = (x - 0.34) / 0.74;
+    float fold = sin(along * (8.4 + seed.x * 1.8) - 1.1);
+    float hem = 0.37 + 0.047 * fold - 0.085 * along + 0.024 * sin(12.2 * along);
+    float width = 0.10 + 0.045 * smoothstep(0.0, 1.0, along) + 0.017 * fold;
+    float across = (p.y - hem) / width;
+    float tip = 1.0 - smoothstep(0.0, 0.06, 0.13 * abs(across - 0.5) - along);
+    float cloth = window(across, 0.0, 1.0, aa / width * 1.8) * tip * smoothstep(-0.02, 0.16, along);
+    // The thin gaps in the screenprint keep the trees visible through the fabric.
+    float hatching = 0.50 + 0.50 * smoothstep(-0.3, 0.35, sin((along + across * 0.028) * 195.0));
+    float gleam = 0.5 + 0.5 * cos(along * 10.2 + across * 0.81 - m.x * 3.9 - m.y * 1.2);
+    float3 red = mix(float3(0.56, 0.035, 0.075), float3(1.0, 0.31, 0.20), gleam);
+    float3 pigment = across < 0.31 ? float3(0.18, 0.67, 0.46) : (across < 0.58 ? float3(0.98, 0.90, 0.73) : red);
+    return {cloth * hatching, gleam, pigment};
+}
+
+// Incoming editions: spot varnish follows the actual poster contrast. With no image it picks
+// up the event's own relief lettering. The screen position, pitch and phase belong to this UUID.
+static Impression editionPrint(float2 p, float3 m, float3 seed, float3 accent, float3 paper,
+                               float edge, int subject) {
+    float2 axis = normalize(float2(0.38 + seed.x, seed.y * 1.5 - 0.65));
+    float field = dot(p, axis);
+    float across = dot(p, float2(-axis.y, axis.x));
+    float pitch = 14.0 + 11.0 * seed.z;
+    float grain;
+    float3 metal = mix(accent, float3(0.94, 0.89, 0.77), 0.50);
+    switch (subject) {
+        case 0:
+            field += 0.18 * sin(5.0 * p.y);
+            grain = stroke(fract(field * pitch) - 0.5, 0.065, 0.035);
+            break;
+        case 1: {
+            field = p.x - p.y * (0.45 + seed.y);
+            float2 cell = fract(float2(field, across) * (1.8 * pitch));
+            grain = stroke(cell.y - 0.5, 0.14, 0.045) * window(cell.x, 0.02, 0.95, 0.19);
+            break;
+        }
+        case 2:
+            field = p.y + 0.11 * sin(7.0 * p.x + seed.z * 3.0) + 0.05 * sin(14.0 * across);
+            grain = stroke(fract(field * pitch * 0.65) - 0.5, 0.08 + 0.055 * sin(p.x * 6.0), 0.028);
+            metal = float3(1.0, 0.78, 0.53);
+            break;
+        case 3: {
+            field += 0.15 * sin(p.x * 10.0 + seed.z * 5.0);
+            float fold = fract(field * (3.5 + 2.0 * seed.y));
+            grain = window(fold, 0.16, 0.65, 0.08) * (0.55 + 0.45 * cos(across * pitch * 7.0));
+            break;
+        }
+        case 4:
+            field = p.x + 0.32 * p.y + 0.18 * sin(p.x * 5.0);
+            grain = window(fract(field * pitch), 0.10, 0.82, 0.08)
+                  * stroke(fract(across * pitch * 0.7) - 0.50, 0.10, 0.035);
+            break;
+        default:
+            grain = pow(0.5 + 0.5 * cos(field * pitch * 7.0 + luma(paper) * 8.0), 4.0);
+            break;
+    }
+    float density = luma(paper);
+    float midtones = window(density, 0.08, 0.82, 0.17);
+    float sweep = 0.5 + 0.5 * cos(field * 7.3 - m.x * (2.9 + seed.x) + m.y * (1.9 + seed.z) + seed.y * 4.0);
+    float3 localInk = mix(accent, paper / max(0.30, max(paper.r, max(paper.g, paper.b))), 0.42);
+    return {saturate(edge * 0.91 + grain * midtones * 0.68),
+            sweep, mix(localInk, metal, smoothstep(0.06, 0.91, sweep))};
+}
+
+[[ stitchable ]] half4 posterFoil(float2 position, SwiftUI::Layer artwork, float2 size, float3 motion,
+                                 half4 accent, float style, float registered, float3 seed) {
+    half4 ink = artwork.sample(position);
+    if (ink.a < 0.001h || any(size < 1.0)) return ink;
+    float2 uv = position / size;
+    float2 photo = (position - size * 0.5) / max(size.x, size.y) + 0.5;
+    float3 paper = float3(ink.rgb) / float(ink.a);
+    int subject = int(style);
+    float edge = 0.0;
+    if (registered < 0.5 || subject == 0) {
+        float3 right = float3(artwork.sample(position + float2(1.25, 0.0)).rgb);
+        float3 down = float3(artwork.sample(position + float2(0.0, 1.25)).rgb);
+        edge = saturate((length(right - paper) + length(down - paper)) * 2.30);
+    }
+    float aa = 0.48 / max(size.x, size.y);
+    Impression mark;
+    if (registered < 0.5) mark = editionPrint(uv, motion, seed, float3(accent.rgb), paper, edge, subject);
+    else if (subject == 0) mark = airflow(photo, motion, seed, aa, edge);
+    else if (subject == 1) mark = textile(photo, motion, seed, aa, luma(paper));
+    else if (subject == 2) mark = espresso(photo, motion, seed, aa);
+    else mark = tifosi(photo, motion, seed, aa);
+
+    float intensity = saturate(motion.z + 0.13 * abs(motion.x));
+    float varnish = mark.coverage * (0.23 + intensity * (0.29 + 0.46 * mark.exposure));
+    float3 reflected = mix(mark.pigment, float3(1.0), 0.19 * intensity * mark.exposure * mark.exposure);
+    float header = 1.0 - smoothstep(0.04, 0.37, uv.y);
+    float footer = smoothstep(0.45, 1.0, uv.y) * (0.42 + 0.58 * (1.0 - smoothstep(0.28, 0.86, uv.x)));
+    float shade = 0.87 - 0.44 * header - 0.62 * footer;
+    return half4(half3(mix(paper * shade, reflected, varnish)) * ink.a, ink.a);
 }

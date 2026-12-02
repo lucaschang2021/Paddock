@@ -172,6 +172,7 @@ struct CoverArt: View {
 
 struct EventArtwork: View {
     let event: DropEvent
+    var relief: String?
     var body: some View {
         if event.isSample {
             Image(event.posterName).resizable().scaledToFill()
@@ -184,5 +185,17 @@ struct EventArtwork: View {
     }
     private var placeholder: some View {
         LinearGradient(colors: [event.posterInk, .charcoal, .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay(alignment: .trailing) {
+                if let relief, !relief.isEmpty {
+                    GeometryReader { geometry in
+                        Text(verbatim: relief)
+                            .font(.system(size: geometry.size.width * 0.31, weight: .black, design: .serif))
+                            .lineLimit(1).minimumScaleFactor(0.55)
+                            .foregroundStyle(event.posterInk.mix(with: .white, by: 0.44))
+                            .frame(width: geometry.size.width * 0.66, height: geometry.size.height)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }.accessibilityHidden(true)
+                }
+            }
     }
 }

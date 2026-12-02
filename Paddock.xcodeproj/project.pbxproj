@@ -6,6 +6,8 @@
 	};
 	objectVersion = 56;
 	objects = {
+		00000000000000000000003E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/KeepsakePrint.swift; sourceTree = "<group>"; };
+		00000000000000000000003F = {isa = PBXBuildFile; fileRef = 00000000000000000000003E; };
 		00000000000000000000003A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/PosterLight.swift; sourceTree = "<group>"; };
 		00000000000000000000003B = {isa = PBXBuildFile; fileRef = 00000000000000000000003A; };
 		00000000000000000000003C = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = UI/PosterFoil.metal; sourceTree = "<group>"; };
@@ -130,6 +132,7 @@
 				000000000000000000000034,
 				000000000000000000000036,
 				00000000000000000000003A,
+				00000000000000000000003E,
 				00000000000000000000003C,
 				00000000000000000000000A,
 				000000000000000000000009,
@@ -357,6 +360,7 @@
 				000000000000000000000035,
 				000000000000000000000037,
 				00000000000000000000003B,
+				00000000000000000000003F,
 				00000000000000000000003D,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

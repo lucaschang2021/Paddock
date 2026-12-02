@@ -250,6 +250,7 @@ private struct PosterWall: View {
     let garage: Garage
     let zoom: Namespace.ID
     @Environment(\.dynamicTypeSize) private var type
+    @State private var showsExamples = false
 
     var body: some View {
         let lookup = RadarSnapshot.latest(events)
@@ -286,13 +287,36 @@ private struct PosterWall: View {
                         }
                     }
                 }
-                if garage.key == "reader", let example = events.first(where: { $0.category == .watchParty && $0.isSample }) {
-                    let route = DropRoute(example, .sampleKeepsake)
-                    NavigationLink(value: route) {
-                        Label("预览示例纪念卡", systemImage: "ticket")
+                if garage.key == "reader", events.contains(where: \.isSample) {
+                    Button {
+                        showsExamples.toggle()
+                    } label: {
+                        HStack {
+                            Label("预览示例纪念卡", systemImage: "ticket")
+                            Spacer()
+                            Image(systemName: showsExamples ? "chevron.up" : "chevron.down")
+                        }.frame(minHeight: 44)
                     }
-                    .matchedTransitionSource(id: route, in: zoom)
+                    .accessibilityValue(showsExamples ? "已展开" : "已收起")
                     .accessibilityIdentifier("sample-keepsake")
+                    if showsExamples {
+                        ForEach(events.filter(\.isSample)) { example in
+                            let route = DropRoute(example, .sampleKeepsake)
+                            NavigationLink(value: route) {
+                                HStack(spacing: 12) {
+                                    EventArtwork(event: example)
+                                        .frame(width: 48, height: 42).clipShape(.rect(cornerRadius: 6))
+                                        .accessibilityHidden(true)
+                                    Text(example.title)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption)
+                                }.frame(minHeight: 44)
+                                .matchedTransitionSource(id: route, in: zoom)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("sample-\(example.displayID)")
+                        }
+                    }
                 }
                 Divider()
                 Text("收藏海报").font(.title2.bold()).accessibilityAddTraits(.isHeader)

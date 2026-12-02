@@ -113,13 +113,13 @@ extension DropEvent {
 }
 
 private extension EventCategory {
-    var stamp: (symbol: String, cut: Float) {
+    var keepsakeSymbol: String {
         switch self {
-        case .watchParty: ("flag.checkered", 1)
-        case .raceWeekend: ("flag.2.crossed.fill", 1)
-        case .merchDrop: ("tshirt.fill", 2)
-        case .popup: ("ticket.fill", 0)
-        case .other: ("sparkle", 0)
+        case .watchParty: "flag.checkered"
+        case .raceWeekend: "flag.2.crossed.fill"
+        case .merchDrop: "tshirt.fill"
+        case .popup: "ticket.fill"
+        case .other: "sparkle"
         }
     }
 }
@@ -131,14 +131,14 @@ struct KeepsakeCard: View {
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        let accent = Color(paddockHex: event.accentHex)
+        let print = KeepsakePrint(event: event)
         let heading = record == nil ? "示例纪念卡" : "参与纪念卡"
         let date = event.keepsakeDate(record: record)
         ZStack(alignment: .bottomLeading) {
             Color.clear.aspectRatio(type.isAccessibilitySize ? 1.0 : 1.55, contentMode: .fit)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: event.category.stamp.symbol)
+                    Image(systemName: event.category.keepsakeSymbol)
                     Text(heading)
                     Spacer()
                     Text(event.edition.isEmpty ? event.category.title : event.edition)
@@ -147,10 +147,9 @@ struct KeepsakeCard: View {
                 .font(.caption.weight(.bold))
                 Spacer(minLength: 26)
                 Text(verbatim: event.coverTitle.isEmpty ? event.title : event.coverTitle)
-                    .font(.largeTitle.weight(.black)).fontWidth(.condensed)
+                    .font(titleFont(for: print.subject))
                     .lineLimit(3).minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Rectangle().fill(accent).frame(height: 2).accessibilityHidden(true)
                 ViewThatFits(in: .horizontal) {
                     HStack {
                         Text(event.location).fixedSize()
@@ -167,14 +166,24 @@ struct KeepsakeCard: View {
             .padding(18)
         }
         .foregroundStyle(.white)
-        .background { KeepsakeArtwork(event: event) }
+        .background { KeepsakeArtwork(event: event, print: print).accessibilityHidden(true) }
         .clipShape(.rect(cornerRadius: 14))
         .accessibilityElement(children: .combine)
+    }
+
+    private func titleFont(for subject: KeepsakePrint.Subject) -> Font {
+        switch subject {
+        case .espresso: .system(.largeTitle, design: .serif, weight: .semibold).italic()
+        case .textile: .system(.title, design: .monospaced, weight: .bold)
+        case .airflow, .track: .largeTitle.weight(.black).width(.condensed).italic()
+        case .tifosi, .letterpress: .largeTitle.weight(.black).width(.condensed)
+        }
     }
 }
 
 private struct KeepsakeArtwork: View {
     let event: DropEvent
+    let print: KeepsakePrint
     @Environment(PosterMotionSource.self) private var source
     @State private var id = UUID()
     @State private var inViewport = false
@@ -186,33 +195,18 @@ private struct KeepsakeArtwork: View {
             let travel = min(1.8, min(size.width, size.height) * 0.008)
             let x = light.horizontal * travel
             let y = light.vertical * travel
-            ZStack(alignment: .trailing) {
-                EventArtwork(event: event)
-                if !event.isSample && event.remotePosterURL == nil {
-                    Image(systemName: event.category.stamp.symbol)
-                        .font(.system(size: size.width * 0.31, weight: .black))
-                        .foregroundStyle(Color(paddockHex: event.accentHex).mix(with: .white, by: 0.35))
-                        .opacity(0.45).rotationEffect(.degrees(-12)).padding(.trailing, size.width * 0.08)
-                }
-            }
-                .frame(width: size.width + 2 * abs(x), height: size.height + 2 * abs(y))
+            EventArtwork(event: event, relief: KeepsakePrint.imprint(for: event))
+                .frame(width: size.width, height: size.height)
+                .clipped()
+                .layerEffect(ShaderLibrary.posterFoil(
+                    .float2(size), .float3(Float(light.horizontal), Float(light.vertical), Float(light.highlight)),
+                    .color(Color(paddockHex: event.accentHex)), .float(Float(print.subject.rawValue)),
+                    .float(print.registeredCover ? 1 : 0), .float3(print.variation.x, print.variation.y, print.variation.z)),
+                    maxSampleOffset: CGSize(width: 1.25, height: 1.25))
+                .scaleEffect(1 + max(abs(x), abs(y)) * 2 / max(1, min(size.width, size.height)))
                 .offset(x: x, y: y)
                 .frame(width: size.width, height: size.height)
                 .clipped()
-                .overlay {
-                    LinearGradient(stops: [.init(color: .black.opacity(0.52), location: 0),
-                                           .init(color: .black.opacity(0.15), location: 0.36),
-                                           .init(color: .black.opacity(0.83), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-                .overlay {
-                    Rectangle().fill(.white)
-                        .colorEffect(ShaderLibrary.posterFoil(.float2(size),
-                            .float3(Float(light.horizontal), Float(light.vertical), Float(light.highlight)),
-                            .color(Color(paddockHex: event.accentHex)), .float(event.category.stamp.cut)))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
         }
         .onScrollVisibilityChange(threshold: 0.02) { visible in
             inViewport = visible

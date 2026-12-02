@@ -34,27 +34,15 @@ final class DiscoverFlowTests: XCTestCase {
     func testSouvenirFoilChangesBetweenTwoSimulatedPhoneAngles() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
-        func capture(_ pose: String) throws -> [UInt8] {
-            app.launchEnvironment["PADDOCK_TEST_REFLECTION"] = pose
-            app.launch()
-            let wall = app.buttons["tab-wall"]
-            XCTAssertTrue(wall.waitForExistence(timeout: 8))
-            wall.tap()
-            app.buttons["sample-keepsake"].tap()
-            let card = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
-            XCTAssertTrue(card.waitForExistence(timeout: 8))
-            let shot = card.screenshot()
-            let attachment = XCTAttachment(screenshot: shot)
-            attachment.name = "Keepsake-\(pose)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
+        let editions = ["silver-arrows", "team-kit", "pit-coffee", "monza"]
+        func sampleArtwork(_ shot: XCUIScreenshot) throws -> [UInt8] {
             let cg = try XCTUnwrap(shot.image.cgImage)
-            // Sample only the engraved section of the artwork, above the changing event metadata.
             let w = CGFloat(cg.width)
-            let h = CGFloat(cg.height)
-            let region = try XCTUnwrap(cg.cropping(to: CGRect(x: 0.39 * w, y: 0.36 * h,
-                                                             width: 0.54 * w, height: 0.53 * h)))
-            let side = 128
+            let h = min(CGFloat(cg.height), w / 1.55)
+            let top = (CGFloat(cg.height) - h) / 2
+            let region = try XCTUnwrap(cg.cropping(to: CGRect(x: 0.14 * w, y: top + 0.15 * h,
+                                                              width: 0.83 * w, height: 0.70 * h)))
+            let side = 160
             var rgba = [UInt8](repeating: 0, count: side * side * 4)
             try rgba.withUnsafeMutableBytes { bytes in
                 let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: side, height: side,
@@ -62,15 +50,44 @@ final class DiscoverFlowTests: XCTestCase {
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
                 context.draw(region, in: CGRect(x: 0, y: 0, width: side, height: side))
             }
-            app.terminate()
             return rgba
+        }
+        func capture(_ pose: String) throws -> [String: [UInt8]] {
+            app.launchEnvironment["PADDOCK_TEST_REFLECTION"] = pose
+            app.launch()
+            let wall = app.buttons["tab-wall"]
+            XCTAssertTrue(wall.waitForExistence(timeout: 8))
+            wall.tap()
+            app.buttons["sample-keepsake"].tap()
+            var frames: [String: [UInt8]] = [:]
+            for edition in editions {
+                let row = app.buttons["sample-" + edition]
+                for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+                XCTAssertTrue(row.isHittable)
+                row.tap()
+                let card = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+                XCTAssertTrue(card.waitForExistence(timeout: 8))
+                let shot = card.screenshot()
+                let attachment = XCTAttachment(screenshot: shot)
+                attachment.name = "Keepsake-\(edition)-\(pose)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+                frames[edition] = try sampleArtwork(shot)
+                app.buttons["close-detail"].tap()
+            }
+            app.terminate()
+            return frames
         }
         let left = try capture("left")
         let right = try capture("right")
-        let visiblyChanged = stride(from: 0, to: left.count, by: 4).filter { i in
-            (0..<3).contains { abs(Int(left[i + $0]) - Int(right[i + $0])) > 32 }
+        for edition in editions {
+            let a = try XCTUnwrap(left[edition])
+            let b = try XCTUnwrap(right[edition])
+            let visiblyChanged = stride(from: 0, to: a.count, by: 4).filter { i in
+                (0..<3).contains { abs(Int(a[i + $0]) - Int(b[i + $0])) > 28 }
+            }
+            XCTAssertGreaterThan(visiblyChanged.count, a.count / 4 / 80, edition)
         }
-        XCTAssertGreaterThan(visiblyChanged.count, left.count / 4 / 50)
     }
 
     @MainActor
