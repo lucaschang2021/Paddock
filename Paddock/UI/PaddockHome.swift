@@ -36,11 +36,6 @@ struct PaddockHome: View {
     @State private var path: [DropRoute] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var wallEvents: [DropEvent] {
-        let ids = Set((garage.collectedPosters ?? []) + (garage.attendance ?? []).map(\.eventID))
-        return library.filter { ids.contains($0.id) }
-    }
-
     private var library: [DropEvent] {
         let ids = Set(events.map(\.id))
         return events + savedEvents.filter { !ids.contains($0.id) }
@@ -58,7 +53,7 @@ struct PaddockHome: View {
                 case .discover:
                     DiscoverView(events: events, garage: garage, zoom: zoom, configureSource: configureSource)
                 case .wall:
-                    PosterWall(events: wallEvents, zoom: zoom)
+                    PosterWall(events: library, garage: garage, zoom: zoom)
                 case .profile:
                     ReaderProfile(garage: garage, configureSource: configureSource)
                 case .schedule:
@@ -92,7 +87,7 @@ struct PaddockHome: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DropRoute.self) { route in
                 if let event = library.first(where: { $0.id == route.id }) {
-                    let detail = DropDetailSheet(event: event, garage: garage) {
+                    let detail = DropDetailSheet(event: event, garage: garage, entrance: route.entrance) {
                         guard path.last == route else { return }
                         path.removeLast()
                     }
@@ -145,7 +140,7 @@ private struct MiniDropBar: View {
         let route = DropRoute(event, .mini)
         NavigationLink(value: route) {
             HStack(spacing: 10) {
-                HolographicPoster(event: event, tracksScroll: false)
+                EventArtwork(event: event)
                     .frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 9))
                     .accessibilityHidden(true)
                 let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) :
@@ -224,7 +219,7 @@ private struct ScheduleIndex: View {
                         let route = DropRoute(event, .schedule)
                         NavigationLink(value: route) {
                             HStack(spacing: 12) {
-                                HolographicPoster(event: event)
+                                EventArtwork(event: event)
                                     .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
                                     .matchedTransitionSource(id: route, in: zoom)
                                 VStack(alignment: .leading, spacing: 4) {
@@ -252,20 +247,61 @@ private struct ScheduleIndex: View {
 
 private struct PosterWall: View {
     let events: [DropEvent]
+    let garage: Garage
     let zoom: Namespace.ID
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
+        let lookup = RadarSnapshot.latest(events)
+        let records = (garage.attendance ?? []).sorted { $0.attendedAt > $1.attendedAt }
+        let saved = Set(garage.collectedPosters ?? [])
+        let posters = events.filter { saved.contains($0.id) }
+        let deadlines = records.compactMap { lookup[$0.eventID]?.keepsakeUnlockDate }.filter { $0 > .now }
+        TimelineView(.explicit([Date.now] + deadlines.sorted())) { tick in
+            wallContent(records: records.filter { lookup[$0.eventID]?.hasFinished(at: tick.date) == true },
+                        lookup: lookup, posters: posters)
+        }
+    }
+
+    private func wallContent(records: [AttendanceRecord], lookup: [UUID: DropEvent], posters: [DropEvent]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("收藏墙").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                if events.isEmpty {
-                    ContentUnavailableView("还没有海报", systemImage: "square.stack.3d.up",
-                                           description: Text("在活动详情中轻点「收藏海报」，即可把它贴到这里。"))
+                Text("参与纪念卡").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                if records.isEmpty {
+                    Text("在活动详情记录到场，活动结束后，纪念卡会出现在这里。")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    ForEach(records, id: \.eventID) { record in
+                        if let event = lookup[record.eventID] {
+                            let route = DropRoute(event, .keepsake)
+                            NavigationLink(value: route) {
+                                KeepsakeCard(event: event, record: record)
+                                    .matchedTransitionSource(id: route, in: zoom)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("参与纪念卡，\(event.title)，\(event.location)，\(event.keepsakeDate(record: record))")
+                            .accessibilityIdentifier("keepsake-\(event.displayID)")
+                        }
+                    }
+                }
+                if garage.key == "reader", let example = events.first(where: { $0.category == .watchParty && $0.isSample }) {
+                    let route = DropRoute(example, .sampleKeepsake)
+                    NavigationLink(value: route) {
+                        Label("预览示例纪念卡", systemImage: "ticket")
+                    }
+                    .matchedTransitionSource(id: route, in: zoom)
+                    .accessibilityIdentifier("sample-keepsake")
+                }
+                Divider()
+                Text("收藏海报").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                if posters.isEmpty {
+                    Text("在活动详情轻点「收藏海报」即可保存封面。").font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: type.isAccessibilitySize ? 1 : 2)
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                        ForEach(events) { event in
+                        ForEach(posters) { event in
                             let route = DropRoute(event, .wall)
                             NavigationLink(value: route) {
                                 VStack(alignment: .leading, spacing: 6) {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Entrance: String, Hashable {
-    case feature, grid, mini, schedule, wall
+    case feature, grid, mini, schedule, wall, keepsake, sampleKeepsake
 }
 
 struct DropRoute: Hashable {

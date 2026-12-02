@@ -5,7 +5,7 @@
     <key>PaddockAPIBaseURL</key>
     <string>$(PADDOCK_API_BASE_URL)</string>
     <key>NSMotionUsageDescription</key>
-    <string>轻轻转动或晃动手机，活动海报上的反光会随动作变色。</string>
+    <string>轻轻转动或晃动手机，收藏墙上的参与纪念卡会随动作泛起彩色反光。</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
     <string>将你选择的活动时间添加到系统日历。</string>
     <key>UISupportedInterfaceOrientations</key>

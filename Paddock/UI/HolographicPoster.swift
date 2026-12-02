@@ -1,11 +1,11 @@
 import CoreMotion
 import SwiftUI
 
-/// One motion stream follows the visible artwork across the navigation stack.
+/// Only visible attendance keepsakes subscribe to this motion stream.
 @MainActor @Observable
 final class PosterMotionSource {
     private(set) var light = PosterLight()
-    @ObservationIgnored private lazy var manager = CMMotionManager()
+    @ObservationIgnored private var sensor: CMMotionManager?
     @ObservationIgnored private var visible: Set<UUID> = []
     @ObservationIgnored private var frequency = 0
     @ObservationIgnored private var origin: CMAttitude?
@@ -25,7 +25,7 @@ final class PosterMotionSource {
 
     private func reconcile() {
         guard frequency > 0, !visible.isEmpty else {
-            if manager.isDeviceMotionActive {
+            if let manager = sensor, manager.isDeviceMotionActive {
                 generation += 1
                 manager.stopDeviceMotionUpdates()
             }
@@ -48,6 +48,8 @@ final class PosterMotionSource {
             return
         }
         #endif
+        let manager = sensor ?? CMMotionManager()
+        sensor = manager
         guard manager.isDeviceMotionAvailable else { return }
         manager.deviceMotionUpdateInterval = 1 / Double(frequency)
         guard !manager.isDeviceMotionActive else { return }
@@ -99,10 +101,80 @@ struct PosterMotionScope: ViewModifier {
     }
 }
 
-struct HolographicPoster: View {
+extension DropEvent {
+    func keepsakeDate(record: AttendanceRecord?) -> String {
+        if let startDate { return startDate + (endDate.flatMap { $0 == startDate ? nil : " – " + $0 } ?? "") }
+        let style = Date.FormatStyle(date: .abbreviated, time: .omitted,
+                                     locale: Locale(identifier: "zh_CN"), timeZone: timeZone)
+        if let startsAt { return startsAt.formatted(style) }
+        if let record { return "记录于 " + record.attendedAt.formatted(style) }
+        return ""
+    }
+}
+
+private extension EventCategory {
+    var stamp: (symbol: String, cut: Float) {
+        switch self {
+        case .watchParty: ("flag.checkered", 1)
+        case .raceWeekend: ("flag.2.crossed.fill", 1)
+        case .merchDrop: ("tshirt.fill", 2)
+        case .popup: ("ticket.fill", 0)
+        case .other: ("sparkle", 0)
+        }
+    }
+}
+
+/// A souvenir face shares its photographic artwork, ink and editorial title with the event.
+struct KeepsakeCard: View {
     let event: DropEvent
-    var shadesTitle = false
-    var tracksScroll = true
+    let record: AttendanceRecord?
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        let accent = Color(paddockHex: event.accentHex)
+        let heading = record == nil ? "示例纪念卡" : "参与纪念卡"
+        let date = event.keepsakeDate(record: record)
+        ZStack(alignment: .bottomLeading) {
+            Color.clear.aspectRatio(type.isAccessibilitySize ? 1.0 : 1.55, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: event.category.stamp.symbol)
+                    Text(heading)
+                    Spacer()
+                    Text(event.edition.isEmpty ? event.category.title : event.edition)
+                        .lineLimit(1)
+                }
+                .font(.caption.weight(.bold))
+                Spacer(minLength: 26)
+                Text(verbatim: event.coverTitle.isEmpty ? event.title : event.coverTitle)
+                    .font(.largeTitle.weight(.black)).fontWidth(.condensed)
+                    .lineLimit(3).minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Rectangle().fill(accent).frame(height: 2).accessibilityHidden(true)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text(event.location).fixedSize()
+                        Spacer(minLength: 8)
+                        Text(date).timingType().fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        if !event.location.isEmpty { Text(event.location) }
+                        if !date.isEmpty { Text(date).timingType() }
+                    }
+                }
+                .font(.caption.weight(.semibold))
+            }
+            .padding(18)
+        }
+        .foregroundStyle(.white)
+        .background { KeepsakeArtwork(event: event) }
+        .clipShape(.rect(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct KeepsakeArtwork: View {
+    let event: DropEvent
     @Environment(PosterMotionSource.self) private var source
     @State private var id = UUID()
     @State private var inViewport = false
@@ -110,35 +182,42 @@ struct HolographicPoster: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let light = (!tracksScroll || inViewport) ? source.light : PosterLight()
+            let light = inViewport ? source.light : PosterLight()
             let travel = min(1.8, min(size.width, size.height) * 0.008)
             let x = light.horizontal * travel
             let y = light.vertical * travel
-            EventArtwork(event: event)
+            ZStack(alignment: .trailing) {
+                EventArtwork(event: event)
+                if !event.isSample && event.remotePosterURL == nil {
+                    Image(systemName: event.category.stamp.symbol)
+                        .font(.system(size: size.width * 0.31, weight: .black))
+                        .foregroundStyle(Color(paddockHex: event.accentHex).mix(with: .white, by: 0.35))
+                        .opacity(0.45).rotationEffect(.degrees(-12)).padding(.trailing, size.width * 0.08)
+                }
+            }
                 .frame(width: size.width + 2 * abs(x), height: size.height + 2 * abs(y))
                 .offset(x: x, y: y)
                 .frame(width: size.width, height: size.height)
                 .clipped()
                 .overlay {
-                    if shadesTitle {
-                        LinearGradient(colors: [.clear, .black.opacity(0.08), .black.opacity(0.82)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
+                    LinearGradient(stops: [.init(color: .black.opacity(0.52), location: 0),
+                                           .init(color: .black.opacity(0.15), location: 0.36),
+                                           .init(color: .black.opacity(0.83), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
                 }
                 .overlay {
                     Rectangle().fill(.white)
                         .colorEffect(ShaderLibrary.posterFoil(.float2(size),
-                            .float3(Float(light.horizontal), Float(light.vertical), Float(light.highlight))))
+                            .float3(Float(light.horizontal), Float(light.vertical), Float(light.highlight)),
+                            .color(Color(paddockHex: event.accentHex)), .float(event.category.stamp.cut)))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
         }
         .onScrollVisibilityChange(threshold: 0.02) { visible in
-            guard tracksScroll else { return }
             inViewport = visible
             source.show(id, visible)
         }
-        .onAppear { if !tracksScroll { source.show(id, true) } }
         .onDisappear { inViewport = false; source.show(id, false) }
     }
 }

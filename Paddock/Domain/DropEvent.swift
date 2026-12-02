@@ -106,6 +106,48 @@ struct DropEvent: Identifiable, Codable, Hashable {
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .gmt }
 
+    /// The final published civil day is inclusive in the venue's time zone.
+    static func localDays(first: String, last: String?, zone: TimeZone) -> DateInterval? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = calendar
+        format.timeZone = zone
+        format.dateFormat = "yyyy-MM-dd"
+        format.isLenient = false
+        let lastDay = last ?? first
+        guard let start = format.date(from: first), let inclusive = format.date(from: lastDay),
+              format.string(from: start) == first, format.string(from: inclusive) == lastDay,
+              inclusive >= start, let end = calendar.date(byAdding: .day, value: 1, to: inclusive)
+        else { return nil }
+        return DateInterval(start: start, end: end)
+    }
+
+    var keepsakeUnlockDate: Date? {
+        guard !isSample, lifecycle == .scheduled else { return nil }
+        if let endsAt { return endsAt }
+        guard let endDate, let zone = TimeZone(identifier: timeZoneID) else { return nil }
+        return Self.localDays(first: endDate, last: nil, zone: zone)?.end
+    }
+
+    func hasFinished(at time: Date) -> Bool {
+        !isSample && (lifecycle == .completed || keepsakeUnlockDate.map { $0 <= time } == true)
+    }
+
+    func canRecordAttendance(at time: Date) -> Bool {
+        guard !isSample else { return false }
+        if lifecycle == .completed { return true }
+        guard lifecycle == .scheduled else { return false }
+        if let startsAt { return startsAt <= time }
+        // Even without a venue zone, a civil date which has not begun anywhere is in the future.
+        if let startDate, let zone = TimeZone(identifier: timeZoneID) ?? TimeZone(secondsFromGMT: 14 * 3600),
+           let days = Self.localDays(first: startDate, last: nil, zone: zone) {
+            return days.start <= time
+        }
+        return true
+    }
+
     func progress(at now: Date) -> Double? {
         guard lifecycle == .scheduled, let announcedAt, let start = bookingStartTime, start > announcedAt else { return nil }
         return min(1, max(0, now.timeIntervalSince(announcedAt) / start.timeIntervalSince(announcedAt)))

@@ -23,20 +23,8 @@ struct CalendarOccurrence {
 
     /// Gregorian date arithmetic keeps a published civil date intact across DST.
     static func civil(first: String, last: String?, zone: TimeZone) -> Self? {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.calendar = calendar
-        format.timeZone = zone
-        format.dateFormat = "yyyy-MM-dd"
-        format.isLenient = false
-        let lastDay = last ?? first
-        guard let start = format.date(from: first), let inclusive = format.date(from: lastDay),
-              format.string(from: start) == first, format.string(from: inclusive) == lastDay,
-              inclusive >= start, let end = calendar.date(byAdding: .day, value: 1, to: inclusive)
-        else { return nil }
-        return Self(start: start, end: end, zone: zone, allDay: true)
+        guard let days = DropEvent.localDays(first: first, last: last, zone: zone) else { return nil }
+        return Self(start: days.start, end: days.end, zone: zone, allDay: true)
     }
 
     @MainActor

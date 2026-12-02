@@ -24,8 +24,11 @@ class RadarHandler(BaseHTTPRequestHandler):
                 self.server.booking_receipt.write_text(path, encoding="utf-8")
             return
         cancelled = path.startswith("/revised/")
+        completed = path.startswith("/completed/")
         if cancelled:
             path = path.removeprefix("/revised")
+        elif completed:
+            path = path.removeprefix("/completed")
         detail = path == "/v1/events/" + EVENT_ID
         if not detail and path != "/v1/events":
             self.send_error(404)
@@ -36,13 +39,15 @@ class RadarHandler(BaseHTTPRequestHandler):
             "id": EVENT_ID,
             "revision": 3 if cancelled else (2 if detail else 1),
             "kind": "watch_party",
-            "lifecycle": "cancelled" if cancelled else "scheduled",
+            "lifecycle": "cancelled" if cancelled else ("completed" if completed else "scheduled"),
             "title": "测试围场观赛夜",
             "location": "模拟器测试会场",
             "summary": "详情核验完成，观赛入口已更新。" if detail else "列表中的测试观赛活动。",
-            "start_date": "2099-10-03",
-            "end_date": "2099-10-04",
-            "booking_at": "2099-09-01T09:00:00Z",
+            "start_date": "2025-10-03" if completed else "2099-10-03",
+            "end_date": "2025-10-04" if completed else "2099-10-04",
+            "time_zone": "Asia/Shanghai",
+            "accent_hex": "E44C2F",
+            "booking_at": "2025-09-01T09:00:00Z" if completed else "2099-09-01T09:00:00Z",
             "booking_channel": origin + "/booking/watch-party",
             "sources": [{"source_id": "simulator-fixture", "source_url": origin + "/source/watch-party",
                          "observed_at": "2026-12-02T12:00:00Z" if detail else "2026-12-01T12:00:00Z"}],

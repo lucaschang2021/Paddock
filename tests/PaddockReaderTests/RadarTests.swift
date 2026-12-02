@@ -45,6 +45,35 @@ final class RadarTests: XCTestCase {
 
     override func tearDown() { StubTransport.reply = nil; super.tearDown() }
 
+    func testKeepsakeWaitsForVenueEndAndHonorsCorrections() async throws {
+        var row = record()
+        row["time_zone"] = "Asia/Shanghai"
+        row["end_date"] = "2026-12-07"
+        let reply = try page([row])
+        StubTransport.reply = { _ in (200, [:], reply) }
+        let events = try await client().events()
+        var event = try XCTUnwrap(events.first)
+        let end = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-07T16:00:00Z"))
+        XCTAssertEqual(event.keepsakeUnlockDate, end)
+        XCTAssertFalse(event.hasFinished(at: end.addingTimeInterval(-1)))
+        XCTAssertTrue(event.hasFinished(at: end))
+        XCTAssertTrue(event.canRecordAttendance(at: end))
+        XCTAssertFalse(event.canRecordAttendance(at: end.addingTimeInterval(-3 * 86400)))
+        event.endsAt = end.addingTimeInterval(-3600)
+        XCTAssertEqual(event.keepsakeUnlockDate, event.endsAt)
+        for status in [EventLifecycle.cancelled, .postponed] {
+            event.publishedLifecycle = status
+            XCTAssertFalse(event.hasFinished(at: end))
+            XCTAssertFalse(event.canRecordAttendance(at: end))
+        }
+        event.publishedLifecycle = .scheduled
+        event.endDate = nil
+        event.endsAt = nil
+        XCTAssertFalse(event.hasFinished(at: end))
+        event.publishedLifecycle = .completed
+        XCTAssertTrue(event.hasFinished(at: end))
+    }
+
     func testMappingPreservesPrecisionProvenanceAndSuppliedBookingURL() async throws {
         var row = record()
         row["booking_channel"] = "https://example.invalid/ticket?date=2026"

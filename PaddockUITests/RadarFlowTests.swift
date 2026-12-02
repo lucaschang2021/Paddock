@@ -31,11 +31,7 @@ final class RadarFlowTests: XCTestCase {
         let poster = app.buttons["toggle-poster"]
         reveal(poster, in: app)
         poster.tap()
-        let attendance = app.buttons["toggle-attendance"]
-        reveal(attendance, in: app)
-        XCTAssertEqual(attendance.label, "记录我已到场")
-        attendance.tap()
-        XCTAssertEqual(attendance.label, "撤销到场记录")
+        XCTAssertFalse(app.buttons["toggle-attendance"].exists)
         let intro = app.staticTexts["详情核验完成，观赛入口已更新。"]
         reveal(intro, in: app)
         let link = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
@@ -49,6 +45,52 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["schedule-" + id].exists)
         app.buttons["tab-wall"].tap()
         XCTAssertTrue(app.buttons["wall-" + id].exists)
+        XCTAssertFalse(app.buttons["keepsake-" + id].exists)
+    }
+
+    @MainActor
+    func testFinishedEventRequiresAttendanceAndKeepsPosterWhenItIsRevoked() {
+        let app = launch("https://localhost:18443/completed")
+        let feature = app.buttons["feature-" + id]
+        XCTAssertTrue(feature.waitForExistence(timeout: 15))
+        feature.tap()
+        let poster = app.buttons["toggle-poster"]
+        reveal(poster, in: app)
+        poster.tap()
+        app.buttons["close-detail"].tap()
+        app.buttons["tab-wall"].tap()
+        let saved = app.buttons["wall-" + id]
+        let keepsake = app.buttons["keepsake-" + id]
+        XCTAssertTrue(saved.waitForExistence(timeout: 4))
+        XCTAssertFalse(keepsake.exists)
+        saved.tap()
+        let attendance = app.buttons["toggle-attendance"]
+        reveal(attendance, in: app)
+        attendance.tap()
+        app.buttons["close-detail"].tap()
+        XCTAssertTrue(keepsake.waitForExistence(timeout: 4))
+        XCTAssertTrue(keepsake.label.contains("模拟器测试会场"))
+        XCTAssertTrue(keepsake.label.contains("2025-10-03"))
+        keepsake.tap()
+        let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+        XCTAssertTrue(face.waitForExistence(timeout: 4))
+        let attachment = XCTAttachment(screenshot: face.screenshot())
+        attachment.name = "Earned-keepsake"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        reveal(poster, in: app)
+        poster.tap()
+        app.buttons["close-detail"].tap()
+        XCTAssertTrue(keepsake.waitForExistence(timeout: 4))
+        XCTAssertFalse(saved.exists)
+        keepsake.tap()
+        reveal(poster, in: app)
+        poster.tap()
+        reveal(attendance, in: app)
+        attendance.tap()
+        app.buttons["close-detail"].tap()
+        XCTAssertTrue(saved.waitForExistence(timeout: 4))
+        XCTAssertFalse(keepsake.exists)
     }
 
     @MainActor

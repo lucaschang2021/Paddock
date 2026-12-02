@@ -21,6 +21,7 @@ final class DiscoverFlowTests: XCTestCase {
         app.buttons["tab-wall"].tap()
         let poster = app.buttons["wall-silver-arrows"]
         XCTAssertTrue(poster.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["keepsake-silver-arrows"].exists)
         poster.tap()
         XCTAssertTrue(app.buttons["close-detail"].waitForExistence(timeout: 4))
         app.buttons["close-detail"].tap()
@@ -30,25 +31,29 @@ final class DiscoverFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testFeaturedFoilChangesBetweenTwoSimulatedPhoneAngles() throws {
+    func testSouvenirFoilChangesBetweenTwoSimulatedPhoneAngles() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
         func capture(_ pose: String) throws -> [UInt8] {
             app.launchEnvironment["PADDOCK_TEST_REFLECTION"] = pose
             app.launch()
-            let card = app.buttons["feature-silver-arrows"]
+            let wall = app.buttons["tab-wall"]
+            XCTAssertTrue(wall.waitForExistence(timeout: 8))
+            wall.tap()
+            app.buttons["sample-keepsake"].tap()
+            let card = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
             XCTAssertTrue(card.waitForExistence(timeout: 8))
             let shot = card.screenshot()
             let attachment = XCTAttachment(screenshot: shot)
-            attachment.name = "Poster-\(pose)"
+            attachment.name = "Keepsake-\(pose)"
             attachment.lifetime = .keepAlways
             add(attachment)
             let cg = try XCTUnwrap(shot.image.cgImage)
             // Sample only the engraved section of the artwork, above the changing event metadata.
             let w = CGFloat(cg.width)
-            let h = w / 1.46
-            let region = try XCTUnwrap(cg.cropping(to: CGRect(x: 0.26 * w, y: 0.46 * h,
-                                                             width: 0.62 * w, height: 0.47 * h)))
+            let h = CGFloat(cg.height)
+            let region = try XCTUnwrap(cg.cropping(to: CGRect(x: 0.39 * w, y: 0.36 * h,
+                                                             width: 0.54 * w, height: 0.53 * h)))
             let side = 128
             var rgba = [UInt8](repeating: 0, count: side * side * 4)
             try rgba.withUnsafeMutableBytes { bytes in

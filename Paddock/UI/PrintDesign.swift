@@ -138,8 +138,11 @@ struct CoverArt: View {
                 GeometryReader { geometry in
                     let width = geometry.size.width
                     ZStack(alignment: .bottomLeading) {
-                        HolographicPoster(event: event, shadesTitle: true)
+                        EventArtwork(event: event)
                             .frame(width: width, height: geometry.size.height)
+                            .clipped()
+                        LinearGradient(colors: [.clear, .black.opacity(0.08), .black.opacity(0.82)],
+                                       startPoint: .top, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: feature ? 6 : 4) {
                             HStack(spacing: 6) {
                                 Rectangle().fill(Color(paddockHex: event.accentHex))
