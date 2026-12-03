@@ -139,6 +139,29 @@ static Impression editionPrint(float2 p, float3 m, float3 seed, float3 accent, f
             sweep, mix(localInk, metal, smoothstep(0.06, 0.91, sweep))};
 }
 
+// A diffuse graphite substrate, a brushed grain fixed to the stock, and a moving strip-light.
+// All lengths are in points so the bevel reads consistently on different display densities.
+static float3 cardStock(float2 position, float2 size, float3 motion, float3 accent, float seed) {
+    float2 uv = position / max(size, 1.0);
+    float2 grainCell = floor(position * float2(0.65, 2.7));
+    float3 hash = fract(float3(grainCell.xyx) * 0.1031 + seed);
+    hash += dot(hash, hash.yzx + 33.33);
+    float grain = fract((hash.x + hash.y) * hash.z) - 0.5;
+    float distance = uv.x * 0.71 + uv.y * 0.34 - 0.49 - 0.54 * motion.x + 0.32 * motion.y;
+    float satin = exp(-distance * distance * 14.0);
+    float narrow = exp(-distance * distance * 165.0);
+    float incidence = saturate(length(motion.xy));
+    float3 stock = float3(0.038, 0.042, 0.052) + accent * 0.027;
+    float3 sheen = mix(float3(0.73, 0.79, 0.85), accent, 0.13);
+    return stock + sheen * (satin * 0.087 + narrow * (0.018 + incidence * 0.076))
+         + grain * (0.025 + satin * 0.016);
+}
+
+[[ stitchable ]] half4 reverseStock(float2 position, half4 ink, float2 size, float3 motion,
+                                   half4 accent, float seed) {
+    return half4(half3(cardStock(position, size, motion, float3(accent.rgb), seed)) * ink.a, ink.a);
+}
+
 [[ stitchable ]] half4 posterFoil(float2 position, SwiftUI::Layer artwork, float2 size, float3 motion,
                                  half4 accent, float style, float registered, float3 seed) {
     half4 ink = artwork.sample(position);
@@ -167,5 +190,12 @@ static Impression editionPrint(float2 p, float3 m, float3 seed, float3 accent, f
     float header = 1.0 - smoothstep(0.04, 0.37, uv.y);
     float footer = smoothstep(0.45, 1.0, uv.y) * (0.42 + 0.58 * (1.0 - smoothstep(0.28, 0.86, uv.x)));
     float shade = 0.87 - 0.44 * header - 0.62 * footer;
-    return half4(half3(mix(paper * shade, reflected, varnish)) * ink.a, ink.a);
+    float3 stock = cardStock(position, size, motion, float3(accent.rgb), seed.z);
+    float density = luma(paper);
+    float3 etching = mix(float3(density), paper, 0.48) * shade;
+    float imageWeight = 0.46 + 0.28 * smoothstep(0.10, 0.70, density);
+    float3 surface = stock + etching * imageWeight;
+    float polish = pow(mark.exposure, 5.0) * intensity;
+    reflected = mix(reflected, float3(0.96, 0.97, 1.0), polish * 0.30);
+    return half4(half3(mix(surface, reflected, varnish)) * ink.a, ink.a);
 }

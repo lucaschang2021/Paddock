@@ -119,8 +119,12 @@ jobs:
                   name = f"Keepsake-{edition}-{pose}"
                   match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
                   shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
+          for angle in ["front", "oblique", "edge", "back"]:
+              name = "Orbit-" + angle
+              match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
+              shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
           PY
-      - name: Save the eight keepsake screenshots
+      - name: Save keepsake print and rotation screenshots
         if: success()
         uses: actions/upload-artifact@v4
         with:

@@ -87,7 +87,7 @@ struct PaddockHome: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DropRoute.self) { route in
                 if let event = library.first(where: { $0.id == route.id }) {
-                    let detail = DropDetailSheet(event: event, garage: garage, entrance: route.entrance) {
+                    let detail = EventDestination(event: event, garage: garage, entrance: route.entrance) {
                         guard path.last == route else { return }
                         path.removeLast()
                     }
@@ -125,6 +125,25 @@ struct PaddockHome: View {
                     }
                 }
             }
+        }
+    }
+}
+
+private struct EventDestination: View {
+    let event: DropEvent
+    let garage: Garage
+    let entrance: Entrance
+    let close: () -> Void
+    @State private var readingEvent = false
+
+    var body: some View {
+        if !readingEvent, entrance == .sampleKeepsake, event.isSample {
+            KeepsakeInspector(event: event, record: nil, onClose: close) { readingEvent = true }
+        } else if !readingEvent, entrance == .keepsake, event.hasFinished(at: .now),
+                  let record = garage.attendance?.first(where: { $0.eventID == event.id }) {
+            KeepsakeInspector(event: event, record: record, onClose: close) { readingEvent = true }
+        } else {
+            DropDetailSheet(event: event, garage: garage, onClose: close)
         }
     }
 }

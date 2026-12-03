@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>UIAppFonts</key>
+    <array>
+        <string>Fonts/BarlowCondensed-BoldItalic.ttf</string>
+        <string>Fonts/SpaceMono-Bold.ttf</string>
+        <string>Fonts/InstrumentSerif-Italic.ttf</string>
+        <string>Fonts/ArchivoBlack-Regular.ttf</string>
+    </array>
     <key>PaddockAPIBaseURL</key>
     <string>$(PADDOCK_API_BASE_URL)</string>
     <key>NSMotionUsageDescription</key>

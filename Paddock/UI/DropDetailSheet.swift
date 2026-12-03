@@ -20,7 +20,6 @@ struct BookingDateLabel: View {
 struct DropDetailSheet: View {
     let event: DropEvent
     let garage: Garage
-    let entrance: Entrance
     let onClose: () -> Void
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var type
@@ -36,16 +35,7 @@ struct DropDetailSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if entrance == .sampleKeepsake && event.isSample {
-                    KeepsakeCard(event: event, record: nil)
-                        .accessibilityIdentifier("keepsake-face")
-                } else if entrance == .keepsake, let record = garage.attendance?.first(where: { $0.eventID == event.id }),
-                          event.hasFinished(at: .now) {
-                    KeepsakeCard(event: event, record: record)
-                        .accessibilityIdentifier("keepsake-face")
-                } else {
-                    CoverArt(event: event, feature: true)
-                }
+                CoverArt(event: event, feature: true)
                 VStack(alignment: .leading, spacing: 8) {
                     Text([event.team?.title, event.category.title].compactMap { $0 }.joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)

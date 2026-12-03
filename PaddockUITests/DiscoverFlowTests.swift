@@ -91,6 +91,56 @@ final class DiscoverFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testKeepsakeCanOrbitAcrossBothEdgesAndReadTheBack() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        let wall = app.buttons["tab-wall"]
+        XCTAssertTrue(wall.waitForExistence(timeout: 8))
+        wall.tap()
+        app.buttons["sample-keepsake"].tap()
+        let sample = app.buttons["sample-pit-coffee"]
+        for _ in 0..<4 where !sample.isHittable { app.swipeUp() }
+        sample.tap()
+        let card = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let width = app.windows.firstMatch.frame.width / 1.21
+        func drag(_ x: CGFloat, _ y: CGFloat) {
+            let center = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let start = center.withOffset(CGVector(dx: -x * width / 2, dy: -y * width / 2))
+            let end = center.withOffset(CGVector(dx: x * width / 2, dy: y * width / 2))
+            start.press(forDuration: 0.12, thenDragTo: end)
+        }
+        func expect(_ side: String) {
+            let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", side), object: card)
+            XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 3), .completed, side)
+        }
+        expect("正面")
+        keepScreen("Orbit-front")
+        drag(0.19, -0.08)
+        keepScreen("Orbit-oblique")
+        let reset = app.buttons["keepsake-reset"]
+        reset.tap()
+        let upright = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: reset)
+        XCTAssertEqual(XCTWaiter.wait(for: [upright], timeout: 3), .completed)
+        expect("正面")
+        drag(0.36, 0)
+        expect("卡边")
+        keepScreen("Orbit-edge")
+        drag(0.36, 0)
+        expect("背面")
+        keepScreen("Orbit-back")
+        drag(0.72, 0)
+        expect("正面")
+        drag(0, 0.72)
+        expect("背面")
+        app.buttons["keepsake-flip"].tap()
+        expect("正面")
+        app.buttons["close-detail"].tap()
+        XCTAssertTrue(wall.waitForExistence(timeout: 4))
+    }
+
+    @MainActor
     private func keepScreen(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

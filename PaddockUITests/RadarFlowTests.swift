@@ -78,12 +78,14 @@ final class RadarFlowTests: XCTestCase {
         attachment.name = "Earned-keepsake"
         attachment.lifetime = .keepAlways
         add(attachment)
+        app.buttons["keepsake-event-details"].tap()
         reveal(poster, in: app)
         poster.tap()
         app.buttons["close-detail"].tap()
         XCTAssertTrue(keepsake.waitForExistence(timeout: 4))
         XCTAssertFalse(saved.exists)
         keepsake.tap()
+        app.buttons["keepsake-event-details"].tap()
         reveal(poster, in: app)
         poster.tap()
         reveal(attendance, in: app)

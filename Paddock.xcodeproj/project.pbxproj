@@ -6,6 +6,12 @@
 	};
 	objectVersion = 56;
 	objects = {
+		000000000000000000000040 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/CardOrientation.swift; sourceTree = "<group>"; };
+		000000000000000000000041 = {isa = PBXBuildFile; fileRef = 000000000000000000000040; };
+		000000000000000000000042 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/KeepsakeInspector.swift; sourceTree = "<group>"; };
+		000000000000000000000043 = {isa = PBXBuildFile; fileRef = 000000000000000000000042; };
+		000000000000000000000044 = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = "<group>"; };
+		000000000000000000000045 = {isa = PBXBuildFile; fileRef = 000000000000000000000044; };
 		00000000000000000000003E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/KeepsakePrint.swift; sourceTree = "<group>"; };
 		00000000000000000000003F = {isa = PBXBuildFile; fileRef = 00000000000000000000003E; };
 		00000000000000000000003A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/PosterLight.swift; sourceTree = "<group>"; };
@@ -133,6 +139,9 @@
 				000000000000000000000036,
 				00000000000000000000003A,
 				00000000000000000000003E,
+				000000000000000000000040,
+				000000000000000000000042,
+				000000000000000000000044,
 				00000000000000000000003C,
 				00000000000000000000000A,
 				000000000000000000000009,
@@ -361,6 +370,8 @@
 				000000000000000000000037,
 				00000000000000000000003B,
 				00000000000000000000003F,
+				000000000000000000000041,
+				000000000000000000000043,
 				00000000000000000000003D,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -380,6 +391,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000027,
+				000000000000000000000045,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
