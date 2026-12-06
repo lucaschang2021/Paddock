@@ -1,0 +1,622 @@
+{
+  "schema_version": "paddock-sprint-002-non-race-captures-v1.1",
+  "sprint": "Sprint 002",
+  "work_package": "WP-5",
+  "generated_at": "2026-12-01T12:57:00Z",
+  "flowtracer_runtime": {
+    "python_version": "3.13.7",
+    "scrapling_version": "0.4.15",
+    "httpx_version": "0.28.1",
+    "extractor_version": "static-extractor-v1",
+    "quality_version": "extraction-quality-v1",
+    "evidence_schema_version": "extraction-evidence-v1",
+    "router_version": "router-v1",
+    "browser_dynamic_enabled": false,
+    "safe_fetcher_note": "Direct SafeFetcher socket validation observed ssrf_blocked on local Windows Fake-IP TUN (198.18.0.0/15); HTTP fetches used httpx==0.28.1 with strict robots.txt preflight and static_scrapling.observe_html."
+  },
+  "robots_checks": {
+    "f1exhibition": {
+      "requested_url": "https://f1exhibition.com/robots.txt",
+      "final_url": "https://f1exhibition.com/robots.txt",
+      "fetched_at": "2026-12-01T07:48:18.259602Z",
+      "http_status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 2958,
+      "sha256": "9c9b81193c603550d43c448ca5c33ce2f60317b1c72169280677056d0bcb44bf",
+      "redirects": 0,
+      "error": null,
+      "allowed": true,
+      "crawl_delay_seconds": 0,
+      "ruling": "robots.txt returned 200 (Allow: /, Disallow: /wp-json/), but subsequent GET / returned Cloudflare HTTP 403 challenge; stopped immediately."
+    },
+    "silverstonemuseum": {
+      "requested_url": "https://www.silverstonemuseum.co.uk/robots.txt",
+      "final_url": "https://www.silverstonemuseum.co.uk/robots.txt",
+      "fetched_at": "2026-12-01T07:48:19.581388Z",
+      "http_status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 91,
+      "sha256": "f55fb8a28fdb42cf24311c1d762e088189bf361ab3f978a11c9329e1b097a9ff",
+      "redirects": 0,
+      "error": null,
+      "allowed": true,
+      "crawl_delay_seconds": 0,
+      "ruling": "HTTP 200; only /umbraco/ disallowed; /whats-on/* allowed."
+    },
+    "williamsf1": {
+      "requested_url": "https://www.williamsf1.com/robots.txt",
+      "final_url": "https://www.williamsf1.com/robots.txt",
+      "fetched_at": "2026-12-01T07:48:20.372538Z",
+      "http_status": 200,
+      "content_type": "text/plain;charset=UTF-8",
+      "bytes": 71,
+      "sha256": "6f91e66852b04a11923cdf012c2c0c9b8c0754c43ea498877c3269716ecae2d6",
+      "redirects": 0,
+      "error": null,
+      "allowed": true,
+      "crawl_delay_seconds": 0,
+      "ruling": "HTTP 200; User-agent: * Allow: /; /w50live allowed."
+    },
+    "mclaren": {
+      "requested_url": "https://www.mclaren.com/robots.txt",
+      "final_url": "https://www.mclaren.com/robots.txt",
+      "fetched_at": "2026-12-01T07:48:20.713660Z",
+      "http_status": 200,
+      "content_type": "text/plain",
+      "bytes": 102,
+      "sha256": "7ea04b4ac3985980a7122dd838bc631c7d0ef66f5d4b3d769331d3e811a08eb6",
+      "redirects": 0,
+      "error": null,
+      "allowed": true,
+      "crawl_delay_seconds": 0,
+      "ruling": "HTTP 200; Allow: /* (only /404 disallowed); /racing/mclaren-racing-club/* allowed."
+    },
+    "ferrari": {
+      "requested_url": "https://www.ferrari.com/robots.txt",
+      "final_url": "https://www.ferrari.com/robots.txt",
+      "fetched_at": "2026-12-01T07:48:22.123765Z",
+      "http_status": 403,
+      "content_type": "text/html",
+      "bytes": 919,
+      "sha256": "c0080c1ba0521189a288b020a1bc1e302eb434dfbae241251bb14e29107e7504",
+      "redirects": 0,
+      "error": null,
+      "allowed": false,
+      "crawl_delay_seconds": null,
+      "ruling": "HTTP 403 on /robots.txt (Akamai WAF); stopped immediately with zero page requests."
+    },
+    "yasmarina": {
+      "requested_url": "https://www.yasmarinacircuit.com/robots.txt",
+      "final_url": "https://www.yasmarinacircuit.com/robots.txt",
+      "fetched_at": "2026-12-01T07:48:22.462270Z",
+      "http_status": 200,
+      "content_type": "text/plain;charset=utf-8",
+      "bytes": 81,
+      "sha256": "42cf268060736a71968b76c99cc57b6665c81a2bd0a87793f1b9d16d6811ae9e",
+      "redirects": 0,
+      "error": null,
+      "allowed": true,
+      "crawl_delay_seconds": 0,
+      "ruling": "HTTP 200; empty Disallow allows all paths including /en/formula1."
+    },
+    "lego": {
+      "requested_url": "https://www.lego.com/robots.txt",
+      "final_url": "https://www.lego.com/robots.txt",
+      "fetched_at": "2026-12-01T07:48:23.518045Z",
+      "http_status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 784,
+      "sha256": "e6ed4b365a86e8bb081187911e9fc85ba46f7d9bee22a4a2949d619b69694949",
+      "redirects": 0,
+      "error": null,
+      "allowed": true,
+      "crawl_delay_seconds": 0,
+      "ruling": "HTTP 200; /en-gb/themes/formula-1 allowed by robots.txt (returned HTTP 404)."
+    },
+    "puma_about": {
+      "requested_url": "https://about.puma.com/robots.txt",
+      "final_url": "https://about.puma.com/robots.txt",
+      "fetched_at": "2026-12-01T07:48:23.913880Z",
+      "http_status": 200,
+      "content_type": "text/plain; charset=UTF-8",
+      "bytes": 1947,
+      "sha256": "f79c169669e80f94d6c29152221873ed24e823cd61ccc376baf80f4d43bf47ae",
+      "redirects": 0,
+      "error": null,
+      "allowed": true,
+      "crawl_delay_seconds": 0,
+      "ruling": "HTTP 200; /en/newsroom allowed."
+    },
+    "mercedes_shop": {
+      "requested_url": "https://shop.mercedesamgf1.com/robots.txt",
+      "final_url": "https://shop.mercedesamgf1.com/robots.txt",
+      "fetched_at": "2026-12-01T07:48:25.059436Z",
+      "http_status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 2232,
+      "sha256": "42db4c7c14d1ccf1ff22ca6b8411a36bcfcb3f099fd5a0d27789889356192b39",
+      "redirects": 0,
+      "error": null,
+      "allowed": true,
+      "crawl_delay_seconds": 0,
+      "ruling": "HTTP 200; /products/* allowed."
+    }
+  },
+  "captures": [
+    {
+      "capture_id": "williams-w50live",
+      "source_id": "williams-racing-fanzone",
+      "source_url": "https://www.williamsf1.com/w50live",
+      "retrieved_at": "2026-12-01T12:52:26.945587Z",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "response_bytes": 4103979,
+      "response_sha256": "e6e021f5e1f44944ee799b79bcbac1f7ea8b0777796d14d6e8f0bb4da07e4d62",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.8500",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 1676,
+          "visible_chars": 1676,
+          "navigation_chars": 0,
+          "executable_script_count": 75
+        },
+        "extracted": {
+          "title": "W50 Live | Atlassian Williams F1 Team",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://www.williamsf1.com/w50live",
+          "links_count": 56
+        }
+      },
+      "fragments": {
+        "og_title": {
+          "byte_offset": 3998,
+          "byte_length": 75,
+          "sha256": "a8e6b55c437835fc335356c8673dd583dbcbc556fdc76f7c590f08a5192237a2",
+          "utf8": "<meta property=\"og:title\" content=\"W50 Live | Atlassian Williams F1 Team\"/>"
+        },
+        "venue_and_dates": {
+          "byte_offset": 619233,
+          "byte_length": 655,
+          "sha256": "148d6b1a78d394cdd9abcea95a7a6d286f2ff6e4b12eca188477702c0e72f3e8",
+          "utf8": "<span data-style=\"1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-xcyub4 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-xcyub4 1skowng-uipiwb 1v3fz48-uipiwb 1x4n0lj-uipiwb 1v3fz48-8lw09x 1v3fz48-yuiycf 1v3fz48-1y2mimi 1v3fz48-1ityc7q 1v3fz48-1t0mp6o 1v3fz48-1scb0yu\" data-component-config=\"{&quot;componentName&quot;:&quot;Text&quot;,&quot;size&quot;:&quot;bodyMedium&quot;}\" class=\"css-1jxf684\"> is an immersive, actor-led journey through five decades at the pinnacle of motorsport. Running from 11-28 February 2027 at 26 Leake Street in Waterloo, it brings to life a story of triumph, tragedy and a relentless determination to succeed.</span>"
+        },
+        "booking_cta": {
+          "byte_offset": 621516,
+          "byte_length": 1820,
+          "sha256": "edf04dcc8f11d41eb84790308039d0aad473d6bf9334807c2444607cf31cf2a8",
+          "utf8": "<a href=\"https://www.universe.com/events/w50-live-tickets-SRLPTM\" role=\"link\" data-style=\"kir8h4-1tvu9mf 11ta8dk-1vfbce 1x4n0lj-uipiwb kir8h4-moxvzd kir8h4-tg2gz2 kir8h4-wzabvs 11ta8dk-1zzz5w kir8h4-10dvk4u kir8h4-moxvzd kir8h4-tg2gz2 kir8h4-wzabvs 11ta8dk-1zzz5w kir8h4-10dvk4u iimnwb-297swh kir8h4-1tvu9mf 11ta8dk-1vfbce 1x4n0lj-uipiwb kir8h4-moxvzd kir8h4-tg2gz2 kir8h4-wzabvs 11ta8dk-1zzz5w kir8h4-10dvk4u kir8h4-moxvzd kir8h4-tg2gz2 kir8h4-wzabvs 11ta8dk-1zzz5w kir8h4-10dvk4u iimnwb-297swh 1oq1q36-uipiwb 7x3900-1k0b74g 1x4n0lj-uipiwb\" data-component-config=\"{&quot;componentName&quot;:&quot;Link&quot;,&quot;states&quot;:{&quot;hover&quot;:false,&quot;focus&quot;:false,&quot;active&quot;:false,&quot;focusVisible&quot;:false}}\" tabindex=\"0\" class=\"css-g5y9jx r-1loqt21 r-1otgn73\"><div data-style=\"5b5r9d-ahsxrd 1x4n0lj-uipiwb kir8h4-1kj7o99 11ta8dk-79wshz 5b5r9d-ahsxrd 1x4n0lj-uipiwb kir8h4-1kj7o99 11ta8dk-79wshz 11exfmv-uipiwb 896xuz-uipiwb 1x4n0lj-uipiwb\" data-component-config=\"{&quot;componentName&quot;:&quot;View&quot;}\" class=\"css-g5y9jx\"><div dir=\"auto\" data-button-text=\"Get Tickets\" data-style=\"1styhwq-uipiwb 14r3vs0-8f239b 1x4n0lj-uipiwb kir8h4-1brlj1b 11ta8dk-6mo328 7x3900-15q8xz9 kir8h4-1vy3846 kir8h4-1sk9vm5 9e4twd-1cwijlm 9e4twd-1cwijlm 1styhwq-uipiwb 14r3vs0-8f239b 1x4n0lj-uipiwb kir8h4-1brlj1b 11ta8dk-6mo328 7x3900-15q8xz9 kir8h4-1vy3846 kir8h4-1sk9vm5 9e4twd-1cwijlm 9e4twd-1cwijlm 1skowng-uipiwb 1v3fz48-uipiwb 1x4n0lj-uipiwb 1v3fz48-12pow74 1v3fz48-myap3s 1v3fz48-x1fdja 1v3fz48-1c7rcol 1v3fz48-ws9pzp 1v3fz48-1mivdy1 1v3fz48-12pow74 1v3fz48-myap3s 1v3fz48-x1fdja 1v3fz48-1c7rcol 1v3fz48-ws9pzp 1v3fz48-1mivdy1 9e4twd-1cwijlm\" data-component-config=\"{&quot;componentName&quot;:&quot;Text&quot;,&quot;size&quot;:&quot;buttonMedium&quot;}\" class=\"css-146c3p1\">Get Tickets</div></div></a>"
+        },
+        "onsale_article": {
+          "byte_offset": 669537,
+          "byte_length": 6875,
+          "sha256": "ae5988b0dd2b262602bce073ad0634756d07c3b830b12588dabe9ac9d0bf6e50",
+          "utf8": "<a href=\"/articles/f95fb5b9-d373-4cac-a007-2ffdcde519d0/tickets-for-w50-live-are-on-sale-now\" role=\"link\" data-hover=\"false\" data-focus=\"false\" data-active=\"false\" data-disabled=\"false\" data-focus-visible=\"false\" data-style=\"1wubfqo-3fthpc ynoevl-1yjn0ji 1x4n0lj-uipiwb 1lnklp2-1rq7eb2 1wubfqo-3fthpc ynoevl-1yjn0ji 1x4n0lj-uipiwb 1lnklp2-1rq7eb2 1oq1q36-uipiwb 7x3900-1k0b74g 1x4n0lj-uipiwb 1mpcmjj-if0au7 1wubfqo-3fthpc ynoevl-1yjn0ji 1x4n0lj-uipiwb 1lnklp2-1rq7eb2 1wubfqo-3fthpc ynoevl-1yjn0ji 1x4n0lj-uipiwb 1lnklp2-1rq7eb2 1oq1q36-uipiwb 7x3900-1k0b74g 1x4n0lj-uipiwb 1mpcmjj-if0au7 s99urg-uipiwb 7x3900-1k0b74g 1x4n0lj-uipiwb 1wubfqo-3fthpc ynoevl-1yjn0ji 1x4n0lj-uipiwb 1lnklp2-1rq7eb2 1wubfqo-3fthpc ynoevl-1yjn0ji 1x4n0lj-uipiwb 1lnklp2-1rq7eb2 1oq1q36-uipiwb 7x3900-1k0b74g 1x4n0lj-uipiwb 1mpcmjj-if0au7 1wubfqo-3fthpc ynoevl-1yjn0ji 1x4n0lj-uipiwb 1lnklp2-1rq7eb2 1wubfqo-3fthpc ynoevl-1yjn0ji 1x4n0lj-uipiwb 1lnklp2-1rq7eb2 1oq1q36-uipiwb 7x3900-1k0b74g 1x4n0lj-uipiwb 1mpcmjj-if0au7 s99urg-uipiwb 7x3900-1k0b74g 1x4n0lj-uipiwb 1oq1q36-uipiwb 7x3900-1k0b74g 1x4n0lj-uipiwb\" data-component-config=\"{&quot;componentName&quot;:&quot;Link&quot;,&quot;states&quot;:{&quot;hover&quot;:false,&quot;focus&quot;:false,&quot;active&quot;:false,&quot;focusVisible&quot;:false}}\" tabindex=\"0\" class=\"css-g5y9jx r-1loqt21 r-1otgn73\"><div data-style=\"104c9em-1v661uq 1x4n0lj-uipiwb zemeua-1990t3e 104c9em-1v661uq 1x4n0lj-uipiwb zemeua-1990t3e 11exfmv-uipiwb 896xuz-uipiwb 1x4n0lj-uipiwb zemeua-1990t3e\" data-component-config=\"{&quot;componentName&quot;:&quot;View&quot;}\" class=\"css-g5y9jx\"><div data-style=\"11exfmv-uipiwb 896xuz-uipiwb 1x4n0lj-uipiwb r7wdwc-2x9tw3\" data-component-config=\"{&quot;componentName&quot;:&quot;View&quot;}\" class=\"css-g5y9jx\"><div data-style=\"11exfmv-uipiwb 896xuz-uipiwb 1x4n0lj-uipiwb u2pegg-1vx5f83\" data-component-config=\"{&quot;componentName&quot;:&quot;View&quot;}\" class=\"css-g5y9jx\"><div role=\"img\" data-style=\"1abezh-2a2k3l 1x4n0lj-uipiwb 3go13v-113iwdb 1abezh-2a2k3l 1x4n0lj-uipiwb 3go13v-113iwdb 1vt3re8-uipiwb 17oplgo-1go3ppx 1x4n0lj-uipiwb 17oplgo-75wrf4 17oplgo-75wrf4 3go13v-113iwdb\" data-component-config=\"{&quot;componentName&quot;:&quot;Image&quot;,&quot;size&quot;:&quot;md&quot;}\" class=\"css-g5y9jx r-1mlwlqe r-1udh08x r-417010\"><div class=\"css-g5y9jx r-1niwhzg r-vvn4in r-u6sd8q r-1p0dtai r-1pi2tsx r-1d2f490 r-u8s1d r-zchlnj r-ipm5af r-13qz1uu r-1wyyakw r-4gszlv\"></div></div></div><div data-style=\"1cbbhaj-uipiwb 1x4n0lj-uipiwb 1qg8365-kuxks8 1qg8365-1swzhkc 1qg8365-81wgur 1cbbhaj-uipiwb 1x4n0lj-uipiwb 1qg8365-kuxks8 1qg8365-1swzhkc 1qg8365-81wgur 11exfmv-uipiwb 896xuz-uipiwb 1x4n0lj-uipiwb 1qg8365-kuxks8 1qg8365-1swzhkc 1qg8365-81wgur\" data-component-config=\"{&quot;componentName&quot;:&quot;View&quot;}\" class=\"css-g5y9jx\"><div data-style=\"11exfmv-uipiwb 896xuz-uipiwb 1x4n0lj-uipiwb 1ybow5s-1neef2h\" data-component-config=\"{&quot;componentName&quot;:&quot;View&quot;}\" class=\"css-g5y9jx\"><div dir=\"auto\" data-style=\"2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-j12qs7 srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-j12qs7 srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q 1skowng-uipiwb 1v3fz48-uipiwb 1x4n0lj-uipiwb srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q\" data-component-config=\"{&quot;componentName&quot;:&quot;Text&quot;}\" class=\"css-146c3p1\">ARTICLE</div><div dir=\"auto\" data-style=\"2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-j12qs7 srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-j12qs7 srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q 1skowng-uipiwb 1v3fz48-uipiwb 1x4n0lj-uipiwb srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q\" data-component-config=\"{&quot;componentName&quot;:&quot;Text&quot;}\" class=\"css-146c3p1\">—</div><div dir=\"auto\" data-style=\"2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-j12qs7 srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 2ql1kv-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-j12qs7 srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q 1skowng-uipiwb 1v3fz48-uipiwb 1x4n0lj-uipiwb srel1n-b3wtee srel1n-gwksws srel1n-17ewr0u srel1n-c6u16z srel1n-lu36kz srel1n-3svh8q\" data-component-config=\"{&quot;componentName&quot;:&quot;Text&quot;}\" class=\"css-146c3p1\">29 OCT 2026</div></div><div dir=\"auto\" data-style=\"phsxy3-m9vbum 1x4n0lj-uipiwb z2yci6-1auwunx phsxy3-m9vbum 1x4n0lj-uipiwb z2yci6-1auwunx 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-sx6gcb 1aj83y4-sx6gcb 13acs2p-1auwunx 13acs2p-ah6t5w 13acs2p-1oepqgg 13acs2p-edm5zg 13acs2p-mmfcyy 13acs2p-16mxk9d phsxy3-m9vbum 1x4n0lj-uipiwb z2yci6-1auwunx phsxy3-m9vbum 1x4n0lj-uipiwb z2yci6-1auwunx 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-sx6gcb 1aj83y4-sx6gcb 13acs2p-1auwunx 13acs2p-ah6t5w 13acs2p-1oepqgg 13acs2p-edm5zg 13acs2p-mmfcyy 13acs2p-16mxk9d 1skowng-uipiwb 1v3fz48-uipiwb 1x4n0lj-uipiwb 13acs2p-1auwunx 13acs2p-ah6t5w 13acs2p-1oepqgg 13acs2p-edm5zg 13acs2p-mmfcyy 13acs2p-16mxk9d\" data-component-config=\"{&quot;componentName&quot;:&quot;Text&quot;}\" class=\"css-146c3p1 r-8akbws r-krxsd3 r-dnmrzs r-1qsk4np r-1udbk01\" style=\"-webkit-line-clamp:2\">Tickets for W50 Live are on sale now</div><div dir=\"auto\" data-style=\"1h9mmo-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1h9mmo-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-j12qs7 1j56hqo-b3wtee 1j56hqo-1ocz4rc 1j56hqo-pzjuhq 1j56hqo-jdva9h 1j56hqo-12qxph4 1j56hqo-9vc4c7 1h9mmo-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1h9mmo-uipiwb 1x4n0lj-uipiwb 8v47op-b3wtee 1aj83y4-2th3xg 1x4n0lj-uipiwb 1aj83y4-j12qs7 1aj83y4-j12qs7 1j56hqo-b3wtee 1j56hqo-1ocz4rc 1j56hqo-pzjuhq 1j56hqo-jdva9h 1j56hqo-12qxph4 1j56hqo-9vc4c7 1skowng-uipiwb 1v3fz48-uipiwb 1x4n0lj-uipiwb 1j56hqo-b3wtee 1j56hqo-1ocz4rc 1j56hqo-pzjuhq 1j56hqo-jdva9h 1j56hqo-12qxph4 1j56hqo-9vc4c7\" data-component-config=\"{&quot;componentName&quot;:&quot;Text&quot;}\" class=\"css-146c3p1 r-8akbws r-krxsd3 r-dnmrzs r-1qsk4np r-1udbk01\" style=\"-webkit-line-clamp:2\">Step inside 50 years of Williams in London during February 2027</div></div></div></div></a>"
+        }
+      }
+    },
+    {
+      "capture_id": "mclaren-hq-events",
+      "source_id": "mclaren-fan-events",
+      "source_url": "https://www.mclaren.com/racing/mclaren-racing-club/2026/mclaren-hq-events/",
+      "retrieved_at": "2026-12-01T12:52:29.445165Z",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "response_bytes": 446667,
+      "response_sha256": "13065acb8cbf22f31e78f924d097b48efa485b81f8c3dbf6b166cd513aed74d5",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.7052",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 2762,
+          "visible_chars": 5006,
+          "navigation_chars": 2244,
+          "executable_script_count": 76
+        },
+        "extracted": {
+          "title": "Experience McLaren like never before with events at the McLaren HQ",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://www.mclaren.com/racing/mclaren-racing-club/2026/mclaren-hq-events/",
+          "links_count": 54
+        }
+      },
+      "fragments": {
+        "event_heading": {
+          "byte_offset": 222085,
+          "byte_length": 46,
+          "sha256": "928b5c8caf8afa066b9fc0d887b3dbb77c94ae5cd5eb8561e79626e8e1c62592",
+          "utf8": "<h3><b>McLaren Racing Club Member Day</b></h3>"
+        },
+        "event_date": {
+          "byte_offset": 222131,
+          "byte_length": 178,
+          "sha256": "e4252207961b35ce0acc8ae1c30f3397a1e082e8f135b4a707050eb69b2d6816",
+          "utf8": "<p><b>Our very first McLaren Racing Club Member Day is almost here, taking place on Sunday, 15 November.</b> <b>A reminder that tickets are now sold out for this event. </b></p>"
+        },
+        "driver_guests": {
+          "byte_offset": 222748,
+          "byte_length": 300,
+          "sha256": "b81cd92f4b7cfab71b305fd0dbec51289e01f5cf159bd53d1d77556b5096b506",
+          "utf8": "<p>We’ll also be joined by a fantastic line up of special guests, including <b>Martin Brundle</b>, McLaren Hypercar Team World Endurance Championship drivers <b>Laurens Vanthoor, Alex Lynn, Leonardo Fornaroli and Grégoire Saucy</b>, and F1 Academy drivers <b>Ella Lloyd and Ella Stevens</b>. </p>"
+        }
+      }
+    },
+    {
+      "capture_id": "yasmarina-f1",
+      "source_id": "yas-marina-fan-events",
+      "source_url": "https://www.yasmarinacircuit.com/en/formula1",
+      "retrieved_at": "2026-12-01T12:48:30.490090Z",
+      "http_status": 200,
+      "content_type": "text/html;charset=UTF-8",
+      "response_bytes": 354151,
+      "response_sha256": "b6056176bfe5f90630cc92dd0c614b0c06f94501855b5cd3aec44768d1f93741",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.7277",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 2363,
+          "visible_chars": 7449,
+          "navigation_chars": 5029,
+          "executable_script_count": 57
+        },
+        "extracted": {
+          "title": "F1® Etihad Airways Abu Dhabi Grand Prix 5-8 Dec 2024 | Yas Marina Circuit",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://www.yasmarinacircuit.com/en/formula1",
+          "links_count": 83
+        }
+      },
+      "fragments": {
+        "intro_2026": {
+          "byte_offset": 271499,
+          "byte_length": 266,
+          "sha256": "820660a7c5030acbdde63ee1b937c711ce8670b1773d37e5da88fce9634bb3b3",
+          "utf8": "<p>Get ready for the ultimate spectacle at the Formula 1® Etihad Airways Abu Dhabi Grand Prix 2026! Experience the electrifying atmosphere in the capital with global entertainment, citywide celebrations and iconic racing, all under included with your ticket.​</p>"
+        },
+        "tickets_cta": {
+          "byte_offset": 270461,
+          "byte_length": 194,
+          "sha256": "a50fd1eba650f65571ae59ae17a7d696028027ced1b0332d7f6f6cf87b5d7f93",
+          "utf8": "<a href=\"https://www.abudhabigp.com/en/\" data-lfr-editable-id=\"cta-link1-desktop\" data-lfr-editable-type=\"link\" class=\"discover-more-cm-btn green-border new-fill-btn d-block\">BUY TICKETS NOW</a>"
+        }
+      }
+    },
+    {
+      "capture_id": "silverstone-fanatec-sim",
+      "source_id": "silverstone-museum-events",
+      "source_url": "https://www.silverstonemuseum.co.uk/whats-on/sim-suite-at-silverstone-powered-by-fanatec/",
+      "retrieved_at": "2026-12-01T12:52:33.043518Z",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "response_bytes": 109569,
+      "response_sha256": "0f784e104d4155371b48994c0ce9364c5374f5b0f6c508fa2efa8c92326e11ca",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.8406",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 4831,
+          "visible_chars": 5348,
+          "navigation_chars": 503,
+          "executable_script_count": 6
+        },
+        "extracted": {
+          "title": "Racing Simulator Experience | Sim Suite",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://www.silverstonemuseum.co.uk/whats-on/sim-suite-at-silverstone-powered-by-fanatec/",
+          "links_count": 33
+        }
+      },
+      "fragments": {
+        "offer_window": {
+          "byte_offset": 58583,
+          "byte_length": 179,
+          "sha256": "f6dcf38d43d3beeea16ab863d3c4ba83250cfb90910a51a1896ba54940a1379a",
+          "utf8": "<p>Enjoy 10% off Sim Suite at Silverstone bookings on weekends. Claiming the discount is easy, it will automatically be applied at check out! Offer ends on 6th December.&nbsp;</p>"
+        },
+        "fanatec_partner": {
+          "byte_offset": 61445,
+          "byte_length": 423,
+          "sha256": "bdc0e3f6e29a91d068800f5dccbc057e1e4f42eda97c936080dcf7ff567abac2",
+          "utf8": "<p>The Sim Suite at Silverstone is our state-of-the-art racing simulator arena at Silverstone Museum. Our 30 minute racing simulator experience allows you to try your skills out in the latest cars around Silverstone - the home of British motorsport. We have partnered with Sim Staff - a global leader in simulators using the very latest and best technology - and Fanatec to bring you this incredible driving experience!</p>"
+        },
+        "price_from": {
+          "byte_offset": 64667,
+          "byte_length": 53,
+          "sha256": "283af7446f8fca74ed6e71358be2a3bc6fb8badf3a785c2b7db152a678dc6810",
+          "utf8": "<p>Prices start from just £15 on selected dates!</p>"
+        },
+        "book_cta": {
+          "byte_offset": 26134,
+          "byte_length": 432,
+          "sha256": "cd7a40b2771ffb2344c13c0f92ee311ec77be1d440bfd8a7056326a689ddf5d5",
+          "utf8": "<a class=\"dropdown-item\" href=\"https://visit.silverstonemuseum.co.uk/book\"  >\n                            \n                            <span>\n                                <strong>\n                                    BOOK NOW\n                                    <i class=\"fa-regular fa-arrow-right\" aria-hidden=\"true\"></i>\n                                </strong>\n\n                            </span>\n                        </a>"
+        }
+      }
+    },
+    {
+      "capture_id": "mercedes-shop-wcc",
+      "source_id": "mercedes-official-store",
+      "source_url": "https://shop.mercedesamgf1.com/products/2026-constructors-world-championship-t-shirt-black",
+      "retrieved_at": "2026-12-01T12:48:40.815019Z",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "response_bytes": 504054,
+      "response_sha256": "f820cdf25187ed5c78b9c8fd8cc5c9aa13f365c09432fd106ab13953f8e816f5",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.2939",
+        "quality_bucket": "low",
+        "diagnostic_codes": [
+          "extraction_quality_low"
+        ],
+        "metrics": {
+          "meaningful_chars": 29,
+          "visible_chars": 5045,
+          "navigation_chars": 1491,
+          "executable_script_count": 142
+        },
+        "extracted": {
+          "title": "2026 Constructors' Championship T-shirt - Black | Mercedes-AMG PETRONAS F1 Team",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://shop.mercedesamgf1.com/products/2026-constructors-world-championship-t-shirt-black",
+          "links_count": 106
+        }
+      },
+      "fragments": {
+        "og_title": {
+          "byte_offset": 24141,
+          "byte_length": 120,
+          "sha256": "2f1ccc5c3aba142d306719bc4a4a97579b45424b2a7e7820c00419918dbc6d73",
+          "utf8": "<meta property=\"og:title\" content=\"2026 Constructors&#39; Championship T-shirt - Black | Mercedes-AMG PETRONAS F1 Team\">"
+        },
+        "og_description": {
+          "byte_offset": 24306,
+          "byte_length": 187,
+          "sha256": "9e1a8c71df6905790ababa9f3eb4da47171b37cf8f9ec52801f487a158b88d2b",
+          "utf8": "<meta property=\"og:description\" content=\"2026 Constructors Championship T-shirt in black by adidas x Mercedes-AMG PETRONAS F1 Team. Regular fit, crew neck and 100% cotton single jersey.\">"
+        },
+        "og_image_secure": {
+          "byte_offset": 24621,
+          "byte_length": 137,
+          "sha256": "e710f511fb66e3180579f8f864d261aa91a0d6a42eb4ff64fce3c451d2f7821a",
+          "utf8": "<meta property=\"og:image:secure_url\" content=\"https://shop.mercedesamgf1.com/cdn/shop/files/LZ9161_W_eCom_3.jpg?v=1794226566&width=3200\">"
+        },
+        "og_price_amount": {
+          "byte_offset": 24859,
+          "byte_length": 49,
+          "sha256": "91a7959e2200e3322eba0ec425e8552a73aecd68e118bb1e558d6c5368d7d166",
+          "utf8": "<meta property=\"og:price:amount\" content=\"35.00\">"
+        },
+        "og_price_currency": {
+          "byte_offset": 24911,
+          "byte_length": 49,
+          "sha256": "622d146b2e0f3bbb9319660b5749304af20dda1f07db878f4bbcda01a3fe26c5",
+          "utf8": "<meta property=\"og:price:currency\" content=\"GBP\">"
+        }
+      }
+    },
+    {
+      "capture_id": "mercedes-team-home-corroboration",
+      "source_id": "mercedes-team-events",
+      "source_url": "https://www.mercedesamgf1.com/",
+      "retrieved_at": "2026-12-01T06:33:08.098169Z",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "response_bytes": 818785,
+      "response_sha256": "0c773b748100253a853e22f9ddac915a195b0d9bbe10f597d59890e47ea69d78",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.8265",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 400,
+          "visible_chars": 1275,
+          "navigation_chars": 862,
+          "executable_script_count": 22
+        },
+        "extracted": {
+          "title": "Official Mercedes-AMG PETRONAS F1 Team Website - Mercedes-AMG PETRONAS F1 Team",
+          "author": null,
+          "published_at": "2026-12-01T06:31:33.442000Z",
+          "canonical_url": "https://www.mercedesamgf1.com/",
+          "links_count": 92
+        }
+      },
+      "fragments": {
+        "merch_drop_slide_0": {
+          "byte_offset": 118155,
+          "byte_length": 2511,
+          "sha256": "e061e775ca3f712d0bad5c9ba4386efae8e0ddb86a51f59bb26e1c0db188f5e2",
+          "utf8": "<a class=\"_8Id5W_card tRLMQW_card image-zoom-animation\" draggable=\"false\" target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://shop.mercedesamgf1.com/products/2026-constructors-world-championship-t-shirt-black\"><div class=\"vdHUEW_image-container _8Id5W_card-image tRLMQW_card-image vdHUEW_image-container--cover vdHUEW_image-container--cover--position-center\"><img alt=\"\" loading=\"lazy\" width=\"360\" height=\"450\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" sizes=\"(width &lt; 992px) 280px, 360px\" srcSet=\"https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=32 32w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=48 48w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=64 64w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=96 96w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=128 128w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=256 256w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 384w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 640w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 750w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 828w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 1080w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 1200w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 1920w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 2048w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 3840w\" src=\"https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360\"/></div><div class=\"tRLMQW_card-content\"><div class=\"tRLMQW_title\">2026 Constructors&#x27; World Championship T-shirt Black</div></div></a>"
+        }
+      }
+    },
+    {
+      "capture_id": "silverstone-watch-live",
+      "source_id": "silverstone-museum-events",
+      "source_url": "https://www.silverstonemuseum.co.uk/whats-on/watch-live-motorsport-at-silverstone-museum/",
+      "retrieved_at": "2026-12-01T12:52:33.601466Z",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "response_bytes": 77522,
+      "response_sha256": "620ed61486a36ed648d97ae5ffe3d807cf9478ec12e5d2bc7ec8d9c7202465fc",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.8331",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 2470,
+          "visible_chars": 2988,
+          "navigation_chars": 504,
+          "executable_script_count": 6
+        },
+        "extracted": {
+          "title": "Watch Live Motorsport at Silverstone Museum",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://www.silverstonemuseum.co.uk/whats-on/watch-live-motorsport-at-silverstone-museum/",
+          "links_count": 29
+        }
+      },
+      "fragments": {
+        "opening_hours": {
+          "byte_offset": 44024,
+          "byte_length": 462,
+          "sha256": "5c5b74d2c20282eef49d3de014b1a3ba10ff0b7631b4a68e37e93d1f56977be5",
+          "utf8": "<p style=\"text-align: center;\">Join us for the 2026 season where we will be showcasing live motorsport screenings, such as Formula 1, BTCC, &amp; British GT, on selected dates during our opening hours of 10am-4pm. This exciting opportunity is available at no extra cost for visitors with a same-day museum entry ticket or an annual pass. Immerse yourself in the thrilling world of Motorsport while exploring its rich history right here at Silverstone Museum.</p>"
+        },
+        "abu_dhabi_heading": {
+          "byte_offset": 50461,
+          "byte_length": 102,
+          "sha256": "6ac8f06f4900948b44fefb5a549758bc739a98b1e23043f40bff77b808c50c2f",
+          "utf8": "<h3 class=\"h4\" data-hm-section=\"panel-title\">\n\nF1 - Abu Dhabi Grand Prix            \n            </h3>"
+        },
+        "race_start": {
+          "byte_offset": 50775,
+          "byte_length": 64,
+          "sha256": "2c701036ddd9405d8d8d3781822b21ec93032e98f6bb97f2f4f8caa99999d85e",
+          "utf8": "<p><strong>RACE START: 13:00 on Sunday 6th December</strong></p>"
+        },
+        "book_cta": {
+          "byte_offset": 26252,
+          "byte_length": 432,
+          "sha256": "cd7a40b2771ffb2344c13c0f92ee311ec77be1d440bfd8a7056326a689ddf5d5",
+          "utf8": "<a class=\"dropdown-item\" href=\"https://visit.silverstonemuseum.co.uk/book\"  >\n                            \n                            <span>\n                                <strong>\n                                    BOOK NOW\n                                    <i class=\"fa-regular fa-arrow-right\" aria-hidden=\"true\"></i>\n                                </strong>\n\n                            </span>\n                        </a>"
+        }
+      }
+    },
+    {
+      "capture_id": "silverstone-christmas",
+      "source_id": "silverstone-museum-events",
+      "source_url": "https://www.silverstonemuseum.co.uk/whats-on/christmas-at-silverstone-museum/",
+      "retrieved_at": "2026-12-01T12:52:31.413104Z",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "response_bytes": 61710,
+      "response_sha256": "b2ad0ef7d0f1ebacbf2aa25001bc47485181b17eb038daf93572b476fe262a75",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.8167",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 977,
+          "visible_chars": 1485,
+          "navigation_chars": 494,
+          "executable_script_count": 6
+        },
+        "extracted": {
+          "title": "Christmas at Silverstone Museum",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://www.silverstonemuseum.co.uk/whats-on/christmas-at-silverstone-museum/",
+          "links_count": 29
+        }
+      },
+      "fragments": {
+        "page_heading": {
+          "byte_offset": 43415,
+          "byte_length": 40,
+          "sha256": "2e48b19cae9f6e0b8806288f91c17e4df8e8b30b2c93c1df51088c466ccbd285",
+          "utf8": "<h1>Christmas at Silverstone Museum</h1>"
+        },
+        "date_window": {
+          "byte_offset": 47869,
+          "byte_length": 287,
+          "sha256": "7e6bbfb28315f2f81ea8d20958a482a6b0173b2eb355c97b0b32404b90ed90c1",
+          "utf8": "<p>This year, we are a part of Christmas at Silverstone! We are also extending our opening hours to close at 6pm and last entry at 5pm, this lasts from 11th to 31st December which gives you plenty of time to experience the whole magic of Christmas at Silverstone Museum with no rush!</p>"
+        },
+        "book_cta": {
+          "byte_offset": 25982,
+          "byte_length": 432,
+          "sha256": "cd7a40b2771ffb2344c13c0f92ee311ec77be1d440bfd8a7056326a689ddf5d5",
+          "utf8": "<a class=\"dropdown-item\" href=\"https://visit.silverstonemuseum.co.uk/book\"  >\n                            \n                            <span>\n                                <strong>\n                                    BOOK NOW\n                                    <i class=\"fa-regular fa-arrow-right\" aria-hidden=\"true\"></i>\n                                </strong>\n\n                            </span>\n                        </a>"
+        }
+      },
+      "corroborating_hub_fragment": {
+        "hub_url": "https://www.silverstonemuseum.co.uk/whats-on/",
+        "hub_sha256": "94696674a8a6a281be9e4c5798d7d6470fb484751946edb272793e1444f50b1e",
+        "ascari_heading": {
+          "byte_offset": 52468,
+          "byte_length": 41,
+          "sha256": "12969e0e3c0f0c5d82af951001e0f16eee567fc514b087658568ecf691605a40",
+          "utf8": "<h2>Black Cats &amp; Chequered Flags</h2>"
+        }
+      }
+    }
+  ],
+  "negative_observations": [
+    {
+      "capture_id": "f1exhibition-home-cloudflare-403",
+      "source_id": "f1-exhibition-official",
+      "source_url": "https://f1exhibition.com/",
+      "retrieved_at": "2026-12-01T12:48:28.400140Z",
+      "http_status": 403,
+      "response_bytes": 5375,
+      "response_sha256": "c23756e673860c710d7d073565cc9056469b435d6e1ddb5b938885b4a6304f4c",
+      "signal_code": "anti_bot_challenge",
+      "note": "Returned HTTP 403 ('Just a moment...') Cloudflare challenge despite HTTP 200 on /robots.txt; stopped immediately without anti-bot bypass."
+    },
+    {
+      "capture_id": "ferrari-robots-akamai-403",
+      "source_id": "ferrari-museums-events",
+      "source_url": "https://www.ferrari.com/robots.txt",
+      "retrieved_at": "2026-12-01T07:48:22.123765Z",
+      "http_status": 403,
+      "response_bytes": 919,
+      "response_sha256": "c0080c1ba0521189a288b020a1bc1e302eb434dfbae241251bb14e29107e7504",
+      "signal_code": "http_403",
+      "note": "Returned HTTP 403 on https://www.ferrari.com/robots.txt (Akamai EdgeSuite); stopped immediately with zero page requests."
+    },
+    {
+      "capture_id": "lego-theme-path-404",
+      "source_id": "lego-f1-partnership",
+      "source_url": "https://www.lego.com/en-gb/themes/formula-1",
+      "retrieved_at": "2026-12-01T12:48:39.434376Z",
+      "http_status": 404,
+      "response_bytes": 1251713,
+      "response_sha256": "147ae9ab700df7f13dc24ff55e2c15eeb2afb7b685cbbe5c45fe37962a6ebe11",
+      "signal_code": "http_404",
+      "note": "Candidate theme URL returned HTTP 404; demonstrates why failed fetches never cancel or mutate published events."
+    }
+  ]
+}

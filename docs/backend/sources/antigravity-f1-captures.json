@@ -1,0 +1,695 @@
+{
+  "schema_version": "paddock-f1-captures-v1.1",
+  "sprint": "Sprint 001",
+  "generated_at": "2026-12-01T06:39:00Z",
+  "flowtracer_runtime": {
+    "python_version": "3.13.7",
+    "scrapling_version": "0.4.15",
+    "httpx_version": "0.28.1",
+    "extractor_version": "static-extractor-v1",
+    "quality_version": "extraction-quality-v1",
+    "evidence_schema_version": "extraction-evidence-v1",
+    "router_version": "router-v1",
+    "browser_dynamic_enabled": false,
+    "router_checks": {
+      "url_auto_static_retry": [
+        {
+          "stage": 1,
+          "backend": "native_http",
+          "reason": "native_static"
+        },
+        {
+          "stage": 2,
+          "backend": "scrapling_http",
+          "reason": "static_retry"
+        }
+      ],
+      "api_auto": {
+        "error_code": "acquisition_no_backend",
+        "message": "No acquisition backend is available for this source"
+      },
+      "url_allow_browser": {
+        "error_code": "acquisition_browser_not_admitted",
+        "message": "Browser acquisition is not admitted"
+      },
+      "url_dynamic_mode": {
+        "error_code": "acquisition_mode_unsupported",
+        "message": "Acquisition mode is not available in this worker"
+      }
+    }
+  },
+  "robots_checks": {
+    "fia": {
+      "requested_url": "https://www.fia.com/robots.txt",
+      "final_url": "https://www.fia.com/robots.txt",
+      "fetched_at": "2026-12-01T06:30:18.660130Z",
+      "http_status": 200,
+      "content_type": "text/plain; charset=UTF-8",
+      "bytes": 2270,
+      "sha256": "bdc7781259daf6e7d239561c7f2590e12ade319df443b9c44b01447e1956af13",
+      "redirects": 0,
+      "error": null,
+      "crawl_delay_seconds": 10,
+      "target_path_tested": "/news/fia-and-formula-1-announce-2026-calendar",
+      "allowed": true,
+      "note": "Crawl-delay: 10 respected (>60s elapsed before single GET); /news/* allowed."
+    },
+    "formula1": {
+      "requested_url": "https://www.formula1.com/robots.txt",
+      "final_url": "https://www.formula1.com/robots.txt",
+      "fetched_at": "2026-12-01T06:30:19.391032Z",
+      "http_status": 200,
+      "content_type": "text/plain",
+      "bytes": 97,
+      "sha256": "05ed0aafa11f3b1f0644bec7b1d4f9ad8adc9d9e462eef18a0494f905659d9f9",
+      "redirects": 0,
+      "error": null,
+      "crawl_delay_seconds": 0,
+      "target_path_tested": "/en/racing/2026",
+      "allowed": true,
+      "note": "Allow: / (only /en/latest/tags/* disallowed)."
+    },
+    "jolpica": {
+      "requested_url": "https://api.jolpi.ca/robots.txt",
+      "final_url": "https://api.jolpi.ca/robots.txt",
+      "fetched_at": "2026-12-01T06:30:19.696088Z",
+      "http_status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 2676,
+      "sha256": "3073d1e371afb3271c7666148766fedc5145f7d8440f7114062db79b7bd58add",
+      "redirects": 0,
+      "error": null,
+      "crawl_delay_seconds": 0,
+      "target_path_tested": "/ergast/f1/2026.json",
+      "allowed": true,
+      "note": "Allow: / with Content-Signal: search=yes,ai-train=no,use=reference."
+    },
+    "f1arcade": {
+      "requested_url": "https://f1arcade.com/robots.txt",
+      "final_url": null,
+      "fetched_at": "2026-12-01T06:30:20.886292Z",
+      "http_status": null,
+      "content_type": null,
+      "bytes": 0,
+      "sha256": null,
+      "redirects": 0,
+      "error": "ConnectError: [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)",
+      "crawl_delay_seconds": null,
+      "target_path_tested": "/uk/watch-parties",
+      "allowed": false,
+      "note": "Stopped immediately on TLS UNEXPECTED_EOF_WHILE_READING during robots.txt check; zero page requests issued."
+    },
+    "monza": {
+      "requested_url": "https://www.monzanet.it/robots.txt",
+      "final_url": "https://www.monzanet.it/robots.txt",
+      "fetched_at": "2026-12-01T06:30:25.890548Z",
+      "http_status": 404,
+      "content_type": "text/plain",
+      "bytes": 9,
+      "sha256": "0019dfc4b32d63c1392aa264aed2253c1e0c2fb09216f8e2cc269bbfb8bb49b5",
+      "redirects": 0,
+      "error": null,
+      "crawl_delay_seconds": 0,
+      "target_path_tested": "/en/",
+      "allowed": true,
+      "note": "HTTP 404 Not Found on /robots.txt; unrestricted per RFC 9309 §2.3.1.4."
+    },
+    "mercedes": {
+      "requested_url": "https://www.mercedesamgf1.com/robots.txt",
+      "final_url": "https://www.mercedesamgf1.com/robots.txt",
+      "fetched_at": "2026-12-01T06:30:27.390352Z",
+      "http_status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 134,
+      "sha256": "8f9823185ee89af729143dd6f4571c839cdead7bd97ed005bc7d66022d117121",
+      "redirects": 0,
+      "error": null,
+      "crawl_delay_seconds": 0,
+      "target_path_tested": "/",
+      "allowed": true,
+      "note": "User-agent: * Allow: /."
+    }
+  },
+  "captures": [
+    {
+      "capture_id": "fia-2026-calendar",
+      "source_id": "fia-f1-calendar",
+      "tier": 1,
+      "source_url": "https://www.fia.com/news/fia-and-formula-1-announce-2026-calendar",
+      "retrieved_at": "2026-12-01T06:33:03.469400Z",
+      "elapsed_ms": 1289.1,
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "cache_headers": {
+        "etag": null,
+        "last_modified": "Tue, 01 Dec 2026 06:33:05 GMT",
+        "cache_control": "public, max-age=179, stale-if-error=3600"
+      },
+      "response_bytes": 89576,
+      "response_sha256": "def19f7e91a9a1518a7660cd94ee1ba2928230324c581eea5f6ad0fc73b85dea",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.9500",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 10504,
+          "visible_chars": 10504,
+          "navigation_chars": 0,
+          "executable_script_count": 53
+        },
+        "fields": {
+          "title": {
+            "present": true,
+            "evidence_path": "html.og_title",
+            "confidence": "1.0000"
+          },
+          "text": {
+            "present": true,
+            "evidence_path": "html.body",
+            "confidence": "0.7500"
+          },
+          "author": {
+            "present": false,
+            "evidence_path": "missing",
+            "confidence": "0.0000"
+          },
+          "published_at": {
+            "present": true,
+            "evidence_path": "html.published_meta",
+            "confidence": "1.0000"
+          },
+          "canonical_url": {
+            "present": true,
+            "evidence_path": "html.canonical",
+            "confidence": "1.0000"
+          }
+        },
+        "extracted": {
+          "title": "FIA and Formula 1 announce 2026 calendar",
+          "author": null,
+          "published_at": "2025-06-09T17:13:00Z",
+          "canonical_url": "https://www.fia.com/news/fia-and-formula-1-announce-2026-calendar",
+          "links_count": 128
+        }
+      },
+      "fragments": {
+        "season_heading": {
+          "byte_offset": 68249,
+          "byte_length": 30,
+          "sha256": "a4c79d609a0f20198fc07353ca772a1ba337d45e87b6f8bdc5d6b887ee1881ad",
+          "utf8": "<p><b>2026 calendar: </b></p>"
+        },
+        "table_header": {
+          "byte_offset": 68336,
+          "byte_length": 201,
+          "sha256": "087268b31c46cf3bbe955ded42fd785883063d836c6f7c5fedfe8f8b43c3917c",
+          "utf8": "<tr><td style=\"width:193px\"><p><strong>Date </strong></p></td><td style=\"width:193px\"><p><strong>Country </strong></p></td><td style=\"width:193px\"><p><strong>Grand Prix venue </strong></p></td></tr>"
+        },
+        "row_china": {
+          "byte_offset": 68689,
+          "byte_length": 147,
+          "sha256": "ae41eac8f4ea052acd77c8f013ac5a20133174bc333060114f01e95dc648423d",
+          "utf8": "<tr><td style=\"width:193px\"><p>13-15 March </p></td><td style=\"width:193px\"><p>China </p></td><td style=\"width:193px\"><p>Shanghai </p></td></tr>"
+        },
+        "row_italy": {
+          "byte_offset": 70627,
+          "byte_length": 148,
+          "sha256": "0666b5ea06d45ff4fcd19e8aef2191046bec5f28862a07807e194b42f38653e4",
+          "utf8": "<tr><td style=\"width:193px\"><p>04-06 September </p></td><td style=\"width:193px\"><p>Italy </p></td><td style=\"width:193px\"><p>Monza </p></td></tr>"
+        },
+        "row_abu_dhabi": {
+          "byte_offset": 71992,
+          "byte_length": 156,
+          "sha256": "016b9416d2b7b15db54502aca504d38e03978d1e98f27327c4f45476e263055c",
+          "utf8": "<tr><td style=\"width:193px\"><p>04-06 December </p></td><td style=\"width:193px\"><p>Abu Dhabi </p></td><td style=\"width:193px\"><p>Yas Marina </p></td></tr>"
+        }
+      },
+      "derived_observations": [
+        {
+          "source_id": "fia-f1-calendar",
+          "external_key": "f1-2026-china",
+          "source_url": "https://www.fia.com/news/fia-and-formula-1-announce-2026-calendar",
+          "observed_at": "2026-12-01T06:33:03.469400Z",
+          "body_sha256": "def19f7e91a9a1518a7660cd94ee1ba2928230324c581eea5f6ad0fc73b85dea",
+          "facts": {
+            "kind": "race_weekend",
+            "title": "2026 Chinese Grand Prix",
+            "location": "Shanghai, China",
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-15",
+            "lifecycle": "scheduled"
+          }
+        },
+        {
+          "source_id": "fia-f1-calendar",
+          "external_key": "f1-2026-italy",
+          "source_url": "https://www.fia.com/news/fia-and-formula-1-announce-2026-calendar",
+          "observed_at": "2026-12-01T06:33:03.469400Z",
+          "body_sha256": "def19f7e91a9a1518a7660cd94ee1ba2928230324c581eea5f6ad0fc73b85dea",
+          "facts": {
+            "kind": "race_weekend",
+            "title": "2026 Italian Grand Prix",
+            "location": "Monza, Italy",
+            "start_date": "2026-09-04",
+            "end_date": "2026-09-06",
+            "lifecycle": "scheduled"
+          }
+        },
+        {
+          "source_id": "fia-f1-calendar",
+          "external_key": "f1-2026-abu-dhabi",
+          "source_url": "https://www.fia.com/news/fia-and-formula-1-announce-2026-calendar",
+          "observed_at": "2026-12-01T06:33:03.469400Z",
+          "body_sha256": "def19f7e91a9a1518a7660cd94ee1ba2928230324c581eea5f6ad0fc73b85dea",
+          "facts": {
+            "kind": "race_weekend",
+            "title": "2026 Abu Dhabi Grand Prix",
+            "location": "Yas Marina, Abu Dhabi",
+            "start_date": "2026-12-04",
+            "end_date": "2026-12-06",
+            "lifecycle": "scheduled"
+          }
+        }
+      ],
+      "empirical_note": "Full-body byte length (89,576) and row_abu_dhabi SHA-256 (016b9416... at offset 71992) match fia-2026-abu-dhabi.json byte-for-byte, while full-body SHA-256 rotated due to Drupal/Cloudflare shell metadata."
+    },
+    {
+      "capture_id": "formula1-2026-schedule",
+      "source_id": "formula1-race-page",
+      "tier": 2,
+      "source_url": "https://www.formula1.com/en/racing/2026",
+      "retrieved_at": "2026-12-01T06:33:04.759484Z",
+      "elapsed_ms": 515.8,
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "cache_headers": {
+        "etag": null,
+        "last_modified": null,
+        "cache_control": "max-age=0, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400"
+      },
+      "response_bytes": 655316,
+      "response_sha256": "220dd0ca2582659c1df39321232603350308a7228820b40114c1fafa0667e09f",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.7306",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 3670,
+          "visible_chars": 4555,
+          "navigation_chars": 885,
+          "executable_script_count": 41
+        },
+        "fields": {
+          "title": {
+            "present": true,
+            "evidence_path": "html.og_title",
+            "confidence": "1.0000"
+          },
+          "text": {
+            "present": true,
+            "evidence_path": "html.main",
+            "confidence": "0.7500"
+          },
+          "author": {
+            "present": false,
+            "evidence_path": "missing",
+            "confidence": "0.0000"
+          },
+          "published_at": {
+            "present": false,
+            "evidence_path": "missing",
+            "confidence": "0.0000"
+          },
+          "canonical_url": {
+            "present": true,
+            "evidence_path": "fallback.final_url",
+            "confidence": "0.0000"
+          }
+        },
+        "extracted": {
+          "title": "F1 - The Official Home of Formula 1® Racing",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://www.formula1.com/en/racing/2026",
+          "links_count": 95
+        }
+      },
+      "fragments": {
+        "next_race_banner_abu_dhabi": {
+          "byte_offset": 62802,
+          "byte_length": 1829,
+          "sha256": "44e9ece6ec14e8c2f98be6e9dc4016968895f73134d1347f526449004f971d6e",
+          "utf8": "<a class=\"group/schedule-card relative z-0 rounded-m overflow-hidden h-[312px] min-w-[312px] max-w-[676px] flex items-stretch bg-static-static-5 flex grow\" data-f1rd-a7s-click=\"event_tile_click\" data-f1rd-a7s-context=\"eyJhY3Rpb25UeXBlIjoicmFjZV9uZXh0X2NsaWNrIiwic3BvbnNvcl9uYW1lIjoiRVRJSEFEIEFJUldBWVMiLCJwYXRoIjoiL2VuL3JhY2luZy8yMDI2L3VuaXRlZC1hcmFiLWVtaXJhdGVzIiwicGF0aFR5cGUiOiJpbnRlcm5hbCIsInJhY2VOYW1lIjoiRk9STVVMQSAxIEVUSUhBRCBBSVJXQVlTIEFCVSBESEFCSSBHUkFORCBQUklYIDIwMjYiLCJ0cmFja0NvdW50cnkiOiJBYnUgRGhhYmkiLCJjbGlja1RleHQiOnRydWV9\" href=\"/en/racing/2026/united-arab-emirates\"><img src=\"https://media.formula1.com/image/upload/c_lfill,w_1296/q_auto/v1740000001/fom-website/static-assets/2026/races/card/abu-dhabi.webp\" alt=\"\" class=\"absolute z-10 inset-0 w-full h-full object-cover group-hover/schedule-card:scale-110 duration-300\"/><span class=\"absolute z-20 left-0 right-0 top-0 h-[250px] opacity-70\" style=\"background:linear-gradient(0deg, rgba(0, 0, 0, 0) 0%, #000000 100%)\"></span><span class=\"absolute z-20 left-0 right-0 bottom-0 h-[86px] opacity-70\" style=\"background:linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, #000000 100%)\"></span><span class=\"w-full h-full relative z-30 flex flex-col items-stretch gap-px-8 p-px-24 text-static-static-1\"><span class=\"min-h-px-24 flex justify-between items-center\"><span class=\"typography-module_body-2-xs-bold__M03Ei upper\">ROUND 23</span></span><span class=\"typography-module_display-xl-bold__Gyl5W group-hover/schedule-card:underline\">Abu Dhabi</span><span class=\"typography-module_technical-m-regular__zphCD grow\">04 - 06 DEC</span><span class=\"w-[66px] aspect-video\"><img src=\"https://media.formula1.com/image/upload/c_lfill,w_172/q_auto/v1740000001/common/f1/logo/etihadairways/logoetihadairwayswhite.webp\" alt=\"\" class=\"w-full h-full object-contain\"/></span></span></a>"
+        },
+        "featured_next_race_card_abu_dhabi": {
+          "byte_offset": 215855,
+          "byte_length": 3591,
+          "sha256": "f30129c6bb77aacaa5a22e0b5d8c3b5c5e33ce21000ce0123a464bddf63acd9d",
+          "utf8": "<a class=\"group\" data-f1rd-a7s-click=\"event_tile_click\" data-f1rd-a7s-context=\"eyJyYWNlTmFtZSI6IkZPUk1VTEEgMSBFVElIQUQgQUlSV0FZUyBBQlUgREhBQkkgR1JBTkQgUFJJWCAyMDI2Iiwic3BvbnNvcl9uYW1lIjoiRVRJSEFEIEFJUldBWVMiLCJ0cmFja0NvdW50cnkiOiJBYnUgRGhhYmkiLCJ0cmFja05hbWUiOiJZYXMgTWFyaW5hIiwicGF0aCI6Ii9lbi9yYWNpbmcvMjAyNi91bml0ZWQtYXJhYi1lbWlyYXRlcyIsInBhdGhUeXBlIjoiaW50ZXJuYWwiLCJhY3Rpb25UeXBlIjoiTm90IEFwcGxpY2FibGUifQ==\" href=\"/en/racing/2026/united-arab-emirates\"><div class=\"relative z-0 w-full min-h-[300px] @[738px]/cards:min-h-[230px] rounded-m overflow-hidden bg-brand-hot-red flex items-stretch\"><div class=\"z-10 absolute top-0 bottom-0 left-3/4 -translate-x-2/4 opacity-[0.16] group-hover:opacity-30 duration-300\"><span class=\"DRSPattern-module_drs__b20Ud DRSPattern-module_g__kmGkL\" style=\"opacity:1;background-color:black;mask-image:url(/assets/racing/_next/static/media/DRS-G-2x~444bb8a2f38894fc.444bb8a2.webp)\"></span></div><div class=\"z-20 w-full flex flex-col justify-between gap-px-4 p-px-12 @[738px]/cards:p-px-16 text-static-static-1\"><span class=\"min-h-px-24 flex justify-between items-center\"><span class=\"typography-module_body-2-xs-bold__M03Ei text-static-static-1\">ROUND 23</span><span class=\"flex align-center rounded-s py-px-4 px-px-10 gap-[6px] bg-static-static-1 text-[#9D0400]\"><span class=\"typography-module_body-2-xs-bold__M03Ei\">NEXT RACE</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" fill=\"none\" viewBox=\"0 0 24 24\" role=\"presentation\"><path fill=\"currentColor\" d=\"m13.2 12.123-4.6-4.6 1.4-1.4 6 6-6 6-1.4-1.4z\"></path></svg></span></span><span class=\"flex gap-px-12 items-center\"><svg width=\"1em\" height=\"1em\" viewBox=\"0 0 56 56\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" class=\"CountryFlag-module_flag__Y-X37 CountryFlag-module_md__QS2fX CountryFlag-module_white__LsYVp\"><title>Flag of United Arab Emirates</title><g clip-path=\"url(#clip0_936_12434:Sr:)\"><path d=\"M27.9595 55.8388C43.2587 55.8388 55.6612 43.4363 55.6612 28.1372C55.6612 12.838 43.2587 0.435547 27.9595 0.435547C12.6604 0.435547 0.257935 12.838 0.257935 28.1372C0.257935 43.4363 12.6604 55.8388 27.9595 55.8388Z\" fill=\"#F0F0F0\"></path><path d=\"M15.9153 37.7725L18.3241 54.116C21.325 55.2296 24.571 55.8388 27.9594 55.8388C39.87 55.8388 50.024 48.3213 53.9379 37.7725H15.9153Z\" fill=\"black\"></path><path d=\"M15.9153 18.5019L18.3241 2.15835C21.325 1.04477 24.571 0.435547 27.9594 0.435547C39.87 0.435547 50.024 7.95307 53.9379 18.5019H15.9153Z\" fill=\"#6DA544\"></path><path d=\"M0.257812 28.137C0.257812 40.0478 7.77545 50.2016 18.3241 54.1156V2.15845C7.77545 6.07249 0.257812 16.2263 0.257812 28.137Z\" fill=\"#A2001D\"></path></g><defs><clipPath id=\"clip0_936_12434:Sr:\"><rect width=\"55.4032\" height=\"55.4032\" fill=\"white\" transform=\"translate(0.257812 0.435547)\"></rect></clipPath></defs></svg><p class=\"typography-module_display-xl-bold__Gyl5W group-hover:underline\">Abu Dhabi</p></span><span class=\"typography-module_body-xs-semibold__Fyfwn text-static-static-1 grow mt-[6px]\">FORMULA 1 ETIHAD AIRWAYS ABU DHABI GRAND PRIX 2026</span><div class=\"flex justify-between items-end\"><span class=\"typography-module_technical-m-bold__JDsxP typography-module_lg_technical-l-bold__d8tzL\">04 - 06 Dec</span><span class=\"w-[68px] h-[38px] md:w-[86px] md:h-[48px] aspect-video @[738px]/cards:h-full @[738px]/cards:max-h-inherit @[738px]/cards:max-w-[148px]\"><img class=\"w-full h-full object-contain\" src=\"https://media.formula1.com/image/upload/c_lfill,w_172/q_auto/v1740000001/common/f1/logo/etihadairways/logoetihadairwayswhite.webp\" alt=\"\"/></span></div></div></div></a>"
+        }
+      },
+      "derived_observations": [
+        {
+          "source_id": "formula1-race-page",
+          "external_key": "f1-2026-united-arab-emirates",
+          "canonical_alias_target": "f1-2026-abu-dhabi",
+          "source_url": "https://www.formula1.com/en/racing/2026",
+          "observed_at": "2026-12-01T06:33:04.759484Z",
+          "body_sha256": "220dd0ca2582659c1df39321232603350308a7228820b40114c1fafa0667e09f",
+          "facts": {
+            "kind": "race_weekend",
+            "title": "FORMULA 1 ETIHAD AIRWAYS ABU DHABI GRAND PRIX 2026",
+            "location": "Abu Dhabi",
+            "start_date": "2026-12-04",
+            "end_date": "2026-12-06",
+            "lifecycle": "scheduled"
+          }
+        }
+      ],
+      "empirical_note": "Next.js SSR static HTML exposes all 23 active 2026 Championship rounds (reflecting post-announcement calendar amendments vs FIA's June 2025 24-round table) and marks Round 23 Abu Dhabi as NEXT RACE."
+    },
+    {
+      "capture_id": "jolpica-2026-calendar",
+      "source_id": "jolpica-f1-calendar-api",
+      "tier": 2,
+      "source_url": "https://api.jolpi.ca/ergast/f1/2026.json",
+      "retrieved_at": "2026-12-01T06:33:05.277010Z",
+      "elapsed_ms": 687.1,
+      "http_status": 200,
+      "content_type": "application/json",
+      "cache_headers": {
+        "etag": null,
+        "last_modified": "Tue, 01 Dec 2026 06:33:06 GMT",
+        "cache_control": "max-age=600"
+      },
+      "response_bytes": 14292,
+      "response_sha256": "4cb49ba79da78562a35a328ad5d0d69d34da32b1a4a5000d9b60a7f9d66ffa82",
+      "flowtracer_scrapling_observation": null,
+      "flowtracer_api_gate": {
+        "router_select_candidates_error": "acquisition_no_backend",
+        "default_operator_site_policy_allows_application_json": false
+      },
+      "fragments": {
+        "round_2_shanghai": {
+          "byte_offset": 792,
+          "byte_length": 619,
+          "sha256": "c3b2de2f2f79341dc133fa40f10ee906b3b78a06e2c0bb8533279cdee0ac41aa",
+          "utf8": "{\"season\":\"2026\",\"round\":\"2\",\"url\":\"https://en.wikipedia.org/wiki/2026_Chinese_Grand_Prix\",\"raceName\":\"Chinese Grand Prix\",\"Circuit\":{\"circuitId\":\"shanghai\",\"url\":\"https://en.wikipedia.org/wiki/Shanghai_International_Circuit\",\"circuitName\":\"Shanghai International Circuit\",\"Location\":{\"lat\":\"31.3389\",\"long\":\"121.22\",\"locality\":\"Shanghai\",\"country\":\"China\"}},\"date\":\"2026-03-15\",\"time\":\"07:00:00Z\",\"FirstPractice\":{\"date\":\"2026-03-13\",\"time\":\"03:30:00Z\"},\"Qualifying\":{\"date\":\"2026-03-14\",\"time\":\"07:00:00Z\"},\"Sprint\":{\"date\":\"2026-03-14\",\"time\":\"03:00:00Z\"},\"SprintQualifying\":{\"date\":\"2026-03-13\",\"time\":\"07:30:00Z\"}}"
+        },
+        "round_13_monza": {
+          "byte_offset": 7498,
+          "byte_length": 601,
+          "sha256": "23b82d5767daaa79071975f68ad3f1ed5f230f0722bf49b7e369232499f75c0b",
+          "utf8": "{\"season\":\"2026\",\"round\":\"13\",\"url\":\"https://en.wikipedia.org/wiki/2026_Italian_Grand_Prix\",\"raceName\":\"Italian Grand Prix\",\"Circuit\":{\"circuitId\":\"monza\",\"url\":\"https://en.wikipedia.org/wiki/Monza_Circuit\",\"circuitName\":\"Autodromo Nazionale di Monza\",\"Location\":{\"lat\":\"45.6156\",\"long\":\"9.28111\",\"locality\":\"Monza\",\"country\":\"Italy\"}},\"date\":\"2026-09-06\",\"time\":\"13:00:00Z\",\"FirstPractice\":{\"date\":\"2026-09-04\",\"time\":\"10:30:00Z\"},\"SecondPractice\":{\"date\":\"2026-09-04\",\"time\":\"14:00:00Z\"},\"ThirdPractice\":{\"date\":\"2026-09-05\",\"time\":\"10:30:00Z\"},\"Qualifying\":{\"date\":\"2026-09-05\",\"time\":\"14:00:00Z\"}}"
+        },
+        "round_23_yas_marina": {
+          "byte_offset": 13681,
+          "byte_length": 607,
+          "sha256": "902f7826d0890b741c203601a5feccbc0d3901f3a10c277ccbea2327515f5621",
+          "utf8": "{\"season\":\"2026\",\"round\":\"23\",\"url\":\"https://en.wikipedia.org/wiki/2026_Abu_Dhabi_Grand_Prix\",\"raceName\":\"Abu Dhabi Grand Prix\",\"Circuit\":{\"circuitId\":\"yas_marina\",\"url\":\"https://en.wikipedia.org/wiki/Yas_Marina_Circuit\",\"circuitName\":\"Yas Marina Circuit\",\"Location\":{\"lat\":\"24.4672\",\"long\":\"54.6031\",\"locality\":\"Abu Dhabi\",\"country\":\"UAE\"}},\"date\":\"2026-12-06\",\"time\":\"13:00:00Z\",\"FirstPractice\":{\"date\":\"2026-12-04\",\"time\":\"09:30:00Z\"},\"SecondPractice\":{\"date\":\"2026-12-04\",\"time\":\"13:00:00Z\"},\"ThirdPractice\":{\"date\":\"2026-12-05\",\"time\":\"10:30:00Z\"},\"Qualifying\":{\"date\":\"2026-12-05\",\"time\":\"14:00:00Z\"}}"
+        }
+      },
+      "derived_observations": [
+        {
+          "source_id": "jolpica-f1-calendar-api",
+          "external_key": "jolpica-f1-2026-r2-shanghai",
+          "canonical_alias_target": "f1-2026-china",
+          "source_url": "https://api.jolpi.ca/ergast/f1/2026.json",
+          "observed_at": "2026-12-01T06:33:05.277010Z",
+          "body_sha256": "4cb49ba79da78562a35a328ad5d0d69d34da32b1a4a5000d9b60a7f9d66ffa82",
+          "facts": {
+            "kind": "race_weekend",
+            "title": "2026 Chinese Grand Prix",
+            "location": "Shanghai International Circuit, Shanghai, China",
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-15",
+            "starts_at": "2026-03-13T03:30:00Z",
+            "time_zone": "Asia/Shanghai",
+            "coordinates": {
+              "latitude": 31.3389,
+              "longitude": 121.22
+            },
+            "lifecycle": "completed"
+          }
+        },
+        {
+          "source_id": "jolpica-f1-calendar-api",
+          "external_key": "jolpica-f1-2026-r13-monza",
+          "canonical_alias_target": "f1-2026-italy",
+          "source_url": "https://api.jolpi.ca/ergast/f1/2026.json",
+          "observed_at": "2026-12-01T06:33:05.277010Z",
+          "body_sha256": "4cb49ba79da78562a35a328ad5d0d69d34da32b1a4a5000d9b60a7f9d66ffa82",
+          "facts": {
+            "kind": "race_weekend",
+            "title": "2026 Italian Grand Prix",
+            "location": "Autodromo Nazionale di Monza, Monza, Italy",
+            "start_date": "2026-09-04",
+            "end_date": "2026-09-06",
+            "starts_at": "2026-09-04T10:30:00Z",
+            "time_zone": "Europe/Rome",
+            "coordinates": {
+              "latitude": 45.6156,
+              "longitude": 9.28111
+            },
+            "lifecycle": "completed"
+          }
+        },
+        {
+          "source_id": "jolpica-f1-calendar-api",
+          "external_key": "jolpica-f1-2026-r23-yas_marina",
+          "canonical_alias_target": "f1-2026-abu-dhabi",
+          "source_url": "https://api.jolpi.ca/ergast/f1/2026.json",
+          "observed_at": "2026-12-01T06:33:05.277010Z",
+          "body_sha256": "4cb49ba79da78562a35a328ad5d0d69d34da32b1a4a5000d9b60a7f9d66ffa82",
+          "facts": {
+            "kind": "race_weekend",
+            "title": "2026 Abu Dhabi Grand Prix",
+            "location": "Yas Marina Circuit, Abu Dhabi, UAE",
+            "start_date": "2026-12-04",
+            "end_date": "2026-12-06",
+            "starts_at": "2026-12-04T09:30:00Z",
+            "time_zone": "Asia/Dubai",
+            "coordinates": {
+              "latitude": 24.4672,
+              "longitude": 54.6031
+            },
+            "lifecycle": "scheduled"
+          }
+        }
+      ],
+      "empirical_note": "Supplies exact FP1/Race UTC instants and WGS84 circuit coordinates for all 23 rounds, complementing FIA/Formula1.com HTML."
+    },
+    {
+      "capture_id": "monza-home-en",
+      "source_id": "monza-circuit-events",
+      "tier": 3,
+      "source_url": "https://www.monzanet.it/en/",
+      "retrieved_at": "2026-12-01T06:33:05.965235Z",
+      "elapsed_ms": 2131.8,
+      "http_status": 200,
+      "content_type": "text/html; charset=UTF-8",
+      "cache_headers": {
+        "etag": null,
+        "last_modified": null,
+        "cache_control": null
+      },
+      "response_bytes": 230554,
+      "response_sha256": "8b2f6663db278aef5b835e19c18391433214cfc4e9da20ba55417fdc6d4e52a7",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.8073",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 1693,
+          "visible_chars": 3556,
+          "navigation_chars": 1265,
+          "executable_script_count": 115
+        },
+        "fields": {
+          "title": {
+            "present": true,
+            "evidence_path": "html.og_title",
+            "confidence": "1.0000"
+          },
+          "text": {
+            "present": true,
+            "evidence_path": "html.article",
+            "confidence": "0.7500"
+          },
+          "author": {
+            "present": false,
+            "evidence_path": "missing",
+            "confidence": "0.0000"
+          },
+          "published_at": {
+            "present": false,
+            "evidence_path": "missing",
+            "confidence": "0.0000"
+          },
+          "canonical_url": {
+            "present": true,
+            "evidence_path": "html.canonical",
+            "confidence": "1.0000"
+          }
+        },
+        "extracted": {
+          "title": "Autodromo Nazionale Monza | The Temple of Speed",
+          "author": null,
+          "published_at": null,
+          "canonical_url": "https://www.monzanet.it/en/",
+          "links_count": 83
+        }
+      },
+      "fragments": {
+        "hero_gp_2027_heading": {
+          "byte_offset": 78594,
+          "byte_length": 105,
+          "sha256": "280bc96aee9ee29e30802851703f8b4720fbb1daadf9d0cf21e25709918ff0bd",
+          "utf8": "<h2 class=\"h2 font-weight-500 text-blumonza-color\" ><span>Formula 1 Gran Premio d'Italia 2027</span></h2>"
+        },
+        "tribe_events_empty_loader": {
+          "byte_offset": 96990,
+          "byte_length": 101,
+          "sha256": "044e76f9790b1b844a0a2db87161166c313ded4144aaa71e8a5310ab597eb5ac",
+          "utf8": "<span class=\"tribe-events-view-loader__text tribe-common-a11y-visual-hide\">\n\t\t0 events found.\t</span>"
+        },
+        "tribe_events_ical_discovery": {
+          "byte_offset": 112157,
+          "byte_length": 302,
+          "sha256": "1bcc44819e8516f7e60ad2832ba390f9f11bce41ebe521dcbfed865f3ef17be4",
+          "utf8": "<a\n\t\thref=\"https://www.google.com/calendar/render?cid=webcal%3A%2F%2Fwww.monzanet.it%2Fen%2F%3Fpost_type%3Dtribe_events%26ical%3D1%26eventDisplay%3Dlist\"\n\t\tclass=\"tribe-events-c-subscribe-dropdown__list-item-link\"\n\t\ttarget=\"_blank\"\n\t\trel=\"noopener noreferrer nofollow noindex\"\n\t>\n\t\tGoogle Calendar\t</a>"
+        }
+      },
+      "derived_observations": [],
+      "widget_diagnostic": {
+        "hero_banner_title": "Formula 1 Gran Premio d'Italia 2027",
+        "tribe_events_loader_text": "0 events found.",
+        "discovered_ical_export_url": "https://www.monzanet.it/en/?post_type=tribe_events&ical=1&eventDisplay=list",
+        "false_positive_quality_bucket": true
+      },
+      "empirical_note": "Critical WP-3 boundary finding: observe_html scores 0.8073 (acceptable) due to 1,693 chars of static prose, while the tribe-events calendar widget renders '0 events found.' in static HTML (115 scripts). Also reveals an iCalendar feed URL that avoids browser rendering."
+    },
+    {
+      "capture_id": "mercedes-home",
+      "source_id": "mercedes-team-events",
+      "tier": 4,
+      "source_url": "https://www.mercedesamgf1.com/",
+      "retrieved_at": "2026-12-01T06:33:08.098169Z",
+      "elapsed_ms": 921.1,
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "cache_headers": {
+        "etag": "W/\"157f9hmdspxhjrn\"",
+        "last_modified": null,
+        "cache_control": "public, max-age=0, must-revalidate"
+      },
+      "response_bytes": 818785,
+      "response_sha256": "0c773b748100253a853e22f9ddac915a195b0d9bbe10f597d59890e47ea69d78",
+      "flowtracer_scrapling_observation": {
+        "schema_version": "extraction-evidence-v1",
+        "extractor_version": "static-extractor-v1",
+        "quality_version": "extraction-quality-v1",
+        "source_family": "event",
+        "quality_score": "0.8265",
+        "quality_bucket": "acceptable",
+        "diagnostic_codes": [],
+        "metrics": {
+          "meaningful_chars": 400,
+          "visible_chars": 1275,
+          "navigation_chars": 862,
+          "executable_script_count": 22
+        },
+        "fields": {
+          "title": {
+            "present": true,
+            "evidence_path": "html.og_title",
+            "confidence": "1.0000"
+          },
+          "text": {
+            "present": true,
+            "evidence_path": "html.main",
+            "confidence": "0.7500"
+          },
+          "author": {
+            "present": false,
+            "evidence_path": "missing",
+            "confidence": "0.0000"
+          },
+          "published_at": {
+            "present": true,
+            "evidence_path": "html.time",
+            "confidence": "0.7500"
+          },
+          "canonical_url": {
+            "present": true,
+            "evidence_path": "html.canonical",
+            "confidence": "1.0000"
+          }
+        },
+        "extracted": {
+          "title": "Official Mercedes-AMG PETRONAS F1 Team Website - Mercedes-AMG PETRONAS F1 Team",
+          "author": null,
+          "published_at": "2026-12-01T06:31:33.442000Z",
+          "canonical_url": "https://www.mercedesamgf1.com/",
+          "links_count": 92
+        }
+      },
+      "fragments": {
+        "merch_drop_slide_0": {
+          "byte_offset": 118155,
+          "byte_length": 2511,
+          "sha256": "e061e775ca3f712d0bad5c9ba4386efae8e0ddb86a51f59bb26e1c0db188f5e2",
+          "utf8": "<a class=\"_8Id5W_card tRLMQW_card image-zoom-animation\" draggable=\"false\" target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://shop.mercedesamgf1.com/products/2026-constructors-world-championship-t-shirt-black\"><div class=\"vdHUEW_image-container _8Id5W_card-image tRLMQW_card-image vdHUEW_image-container--cover vdHUEW_image-container--cover--position-center\"><img alt=\"\" loading=\"lazy\" width=\"360\" height=\"450\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" sizes=\"(width &lt; 992px) 280px, 360px\" srcSet=\"https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=32 32w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=48 48w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=64 64w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=96 96w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=128 128w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=256 256w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 384w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 640w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 750w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 828w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 1080w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 1200w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 1920w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 2048w, https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360 3840w\" src=\"https://cdn.shopify.com/s/files/1/0563/8314/3997/files/LZ9161_W_eCom_3_720x864.jpg?v=1794226566&amp;width=360\"/></div><div class=\"tRLMQW_card-content\"><div class=\"tRLMQW_title\">2026 Constructors&#x27; World Championship T-shirt Black</div></div></a>"
+        }
+      },
+      "derived_observations": [
+        {
+          "source_id": "mercedes-team-events",
+          "external_key": "mercedes-2026-merch-constructors-wcc-tshirt-black",
+          "source_url": "https://www.mercedesamgf1.com/",
+          "observed_at": "2026-12-01T06:33:08.098169Z",
+          "body_sha256": "0c773b748100253a853e22f9ddac915a195b0d9bbe10f597d59890e47ea69d78",
+          "facts": {
+            "kind": "merch_drop",
+            "team": "mercedes",
+            "title": "2026 Constructors' World Championship T-shirt Black",
+            "location": "Online · Official Mercedes-AMG PETRONAS F1 Team Store",
+            "booking_channel": "https://shop.mercedesamgf1.com/products/2026-constructors-world-championship-t-shirt-black",
+            "lifecycle": "scheduled"
+          }
+        }
+      ],
+      "empirical_note": "observe_html scores 0.8265 (acceptable) with exactly 400 meaningful_chars (67.6% nav noise). Captures active merch slide 0 via Selector, while slides 1..11 carry aria-hidden='true' in React Slick SSR HTML and are filtered by static_scrapling._is_hidden."
+    },
+    {
+      "capture_id": "f1arcade-robots-tls-block",
+      "source_id": "f1-arcade-uk",
+      "tier": 5,
+      "source_url": "https://f1arcade.com/robots.txt",
+      "retrieved_at": "2026-12-01T06:30:20.886292Z",
+      "elapsed_ms": null,
+      "http_status": null,
+      "content_type": null,
+      "cache_headers": null,
+      "response_bytes": 0,
+      "response_sha256": null,
+      "transport_error": "ConnectError: [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)",
+      "flowtracer_scrapling_observation": null,
+      "fragments": {},
+      "derived_observations": [],
+      "empirical_note": "Transport-level TLS EOF block on Python httpx 0.28.1 (OpenSSL 3) at robots.txt preflight. Stopped immediately per strict compliance rules (zero bypass attempts)."
+    }
+  ]
+}
