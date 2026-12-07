@@ -86,11 +86,23 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var endsAt: Date?
     var attributions: [EventSource]?
 
+    var activityCategory: String?
+    var organizer: String?
+    var region: String?
+    var venue: String?
+    var drivers: [String]?
+    var officialBooking: String?
+    var bookingStatus: String?
+    var verifiedAt: Date?
+
     var sources: [EventSource] { attributions ?? [] }
     var lastVerifiedAt: Date? { sources.map(\.observedAt).max() }
     var lifecycle: EventLifecycle { publishedLifecycle ?? .scheduled }
     var isSample: Bool { revision == nil }
-    var bookingURL: URL? { isSample ? nil : Self.webURL(bookingChannel) }
+    var bookingURL: URL? {
+        guard !isSample, !["closed", "sold_out", "cancelled"].contains(bookingStatus ?? "") else { return nil }
+        return Self.webURL(officialBooking ?? bookingChannel)
+    }
     var remotePosterURL: URL? { isSample ? nil : Self.webURL(posterURL) }
 
     // Accept a complete backend-provided link. Descriptive booking channels remain text.

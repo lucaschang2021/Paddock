@@ -50,7 +50,10 @@ struct DropDetailSheet: View {
                             .accessibilityLabel("活动状态")
                             .accessibilityValue(event.statusText)
                             .accessibilityIdentifier("event-lifecycle")
-                        LabeledContent("主办方", value: "待公布")
+                        LabeledContent("主办方", value: event.organizer ?? "待公布")
+                        LabeledContent("当地时区", value: event.timeZoneID.isEmpty ? "待公布" : event.timeZoneID)
+                        LabeledContent("信息核验", value: event.verifiedAt == nil ? "尚无核验记录" : "已有核验记录")
+                        if let drivers = event.drivers, !drivers.isEmpty { LabeledContent("出席车手", value: drivers.joined(separator: " · ")) }
                         Text(event.occurrenceText).timingType().accessibilityLabel("举办时间，\(event.occurrenceText)")
                         if inCalendar {
                             Text("系统日历保存的是写入时的活动信息。时间或状态有变时，请核对已保存的日程。")
@@ -79,7 +82,7 @@ struct DropDetailSheet: View {
                     if attended || event.canRecordAttendance(at: .now) {
                         Button {
                             if attended { garage.removeAttendance(event.id) }
-                            else { garage.markAttended(event.id, at: .now) }
+                            else { garage.markAttended(event.id, at: .now, event: event) }
                             saveChanges()
                         } label: {
                             Label(attended ? "撤销到场记录" : "记录我已到场", systemImage: attended ? "checkmark.circle.fill" : "checkmark.circle")
@@ -127,7 +130,8 @@ struct DropDetailSheet: View {
                             }
                         }
                         if let verified = event.lastVerifiedAt {
-                            Text("最近核验 · " + event.timestamp(verified)).font(.caption).timingType()
+                            Text("最近来源记录 · " + event.timestamp(verified)).font(.caption).timingType()
+                            if let verifiedAt = event.verifiedAt { Text("最近核验 · " + event.timestamp(verifiedAt)).font(.caption).timingType() }
                         }
                     }
                 }

@@ -197,7 +197,7 @@ struct DiscoverView: View {
     private func eventFacts(_ event: DropEvent) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(event.occurrenceText).timingType()
-            Text("\(event.statusText) · 主办方待公布")
+            Text("\(event.statusText) · \(event.organizer ?? "主办方待公布")")
             Text(event.scheduled && event.bookingURL != nil ? "提供预约入口" : "暂无预约入口")
         }.font(.caption).foregroundStyle(.secondary)
     }

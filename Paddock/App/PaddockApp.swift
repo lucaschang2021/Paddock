@@ -26,7 +26,8 @@ struct LibraryView: View {
         }
         if !savedBase.isEmpty { return savedBase }
         return ProcessInfo.processInfo.environment["PADDOCK_API_BASE_URL"]
-            ?? Bundle.main.object(forInfoDictionaryKey: "PaddockAPIBaseURL") as? String ?? ""
+            ?? (Bundle.main.object(forInfoDictionaryKey: "PaddockAPIBaseURL") as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? "https://paddock-api.vercel.app"
     }
 
     var body: some View {
@@ -110,7 +111,7 @@ private struct EditionReader: View {
                     .safeAreaInset(edge: .top, spacing: 0) {
                         if let message = store.errorMessage {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(store.refreshedAt == nil ? "未能核验在线活动" : "正在显示上次保存的活动")
+                                Text(store.offline ? (store.refreshedAt == nil ? "离线 · 暂无缓存" : "离线 · 上次保存的活动") : (store.refreshedAt == nil ? "无法读取在线活动" : "正在显示上次保存的活动"))
                                     .font(.subheadline.bold())
                                 Text(message).font(.caption)
                                 if let date = store.refreshedAt { Text(date.formatted()).font(.caption).timingType() }

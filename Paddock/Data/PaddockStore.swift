@@ -5,6 +5,8 @@ import SwiftData
 struct AttendanceRecord: Codable, Hashable {
     let eventID: UUID
     let attendedAt: Date
+    var cardEvent: DropEvent?
+    var issueID: UUID?
 }
 
 @Model
@@ -35,10 +37,10 @@ extension Garage {
         return try? JSONDecoder().decode([AttendanceRecord].self, from: attendanceData)
     }
 
-    func markAttended(_ id: UUID, at date: Date) {
+    func markAttended(_ id: UUID, at date: Date, event: DropEvent? = nil) {
         var records = attendance ?? []
         guard !records.contains(where: { $0.eventID == id }) else { return }
-        records.append(AttendanceRecord(eventID: id, attendedAt: date))
+        records.append(AttendanceRecord(eventID: id, attendedAt: date, cardEvent: event, issueID: UUID()))
         attendanceData = try? JSONEncoder().encode(records)
     }
 
@@ -64,6 +66,7 @@ final class PaddockStore {
     private(set) var savedEvents: [DropEvent] = []
     private(set) var errorMessage: String?
     private(set) var isRefreshing = false
+    private(set) var offline = false
     private(set) var refreshedAt: Date?
     @ObservationIgnored private var lastSnapshot: RadarSnapshot?
 
@@ -120,11 +123,15 @@ final class PaddockStore {
                     if (old.revision ?? 0) > (latest.revision ?? 0) { next.saved.append(old) }
                 } else if retained.contains(id) { next.saved.append(old) }
             }
+            offline = false
             next.refreshedAt = .now
             try commit(next, reader: reader, context: context)
             errorMessage = nil
         } catch {
-            if !Task.isCancelled { errorMessage = error.localizedDescription }
+            if !Task.isCancelled {
+                offline = (error as? URLError).map { [.notConnectedToInternet, .networkConnectionLost].contains($0.code) } ?? false
+                errorMessage = error.localizedDescription
+            }
         }
     }
 

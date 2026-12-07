@@ -6,6 +6,12 @@
 	};
 	objectVersion = 56;
 	objects = {
+		00000000000000000000004C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/StudioPrint.swift; sourceTree = "<group>"; };
+		00000000000000000000004D = {isa = PBXBuildFile; fileRef = 00000000000000000000004C; };
+		00000000000000000000004E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/StudioFace.swift; sourceTree = "<group>"; };
+		00000000000000000000004F = {isa = PBXBuildFile; fileRef = 00000000000000000000004E; };
+		000000000000000000000050 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/CardShareSheet.swift; sourceTree = "<group>"; };
+		000000000000000000000051 = {isa = PBXBuildFile; fileRef = 000000000000000000000050; };
 		000000000000000000000046 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/WorldCity.swift; sourceTree = "<group>"; };
 		000000000000000000000047 = {isa = PBXBuildFile; fileRef = 000000000000000000000046; };
 		000000000000000000000048 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/CityPicker.swift; sourceTree = "<group>"; };
@@ -147,6 +153,9 @@
 				00000000000000000000003E,
 				000000000000000000000040,
 				000000000000000000000046,
+				00000000000000000000004C,
+				00000000000000000000004E,
+				000000000000000000000050,
 				000000000000000000000048,
 				00000000000000000000004A,
 				000000000000000000000042,
@@ -381,6 +390,9 @@
 				00000000000000000000003F,
 				000000000000000000000041,
 				000000000000000000000047,
+				00000000000000000000004D,
+				00000000000000000000004F,
+				000000000000000000000051,
 				000000000000000000000049,
 				000000000000000000000043,
 				00000000000000000000003D,

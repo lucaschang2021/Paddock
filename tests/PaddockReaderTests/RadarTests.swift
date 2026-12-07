@@ -12,7 +12,8 @@ private final class StubTransport: URLProtocol {
     override func startLoading() {
         do {
             guard let reply = Self.reply else { throw URLError(.notConnectedToInternet) }
-            let (status, headers, data) = try reply(request)
+            let (status, headers, data) = try request.url?.path.hasSuffix("/v1/ios/drop-events") == true
+                ? (200, [:], Data("[]".utf8)) : reply(request)
             let http = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
             client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)

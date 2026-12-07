@@ -144,6 +144,8 @@ struct KeepsakeInspector: View {
     @Environment(\.verticalSizeClass) private var vertical
     @Environment(\.colorScheme) private var scheme
     @State private var consumer = UUID()
+    @State private var shareImage: UIImage?
+    @State private var sharing = false
     @State private var pose = CardOrientation()
     @State private var lastDrag = CGSize.zero
     @State private var lastTwist = 0.0
@@ -156,6 +158,17 @@ struct KeepsakeInspector: View {
                     .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("返回收藏墙").accessibilityIdentifier("close-detail")
                 Spacer()
+                if let record {
+                    Button {
+                        let face = StudioFace(print: StudioPrint(event: event, record: record))
+                            .frame(width: 640, height: 640 / KeepsakeCard.aspect)
+                        let renderer = ImageRenderer(content: face)
+                        renderer.scale = 2
+                        shareImage = renderer.uiImage
+                        sharing = shareImage != nil
+                    } label: { Image(systemName: "square.and.arrow.up").frame(width: 46, height: 46) }
+                    .accessibilityLabel("分享纪念卡").accessibilityIdentifier("share-keepsake")
+                }
                 Button("活动详情", action: readEvent)
                     .padding(.horizontal, 14).frame(minHeight: 44)
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -179,6 +192,7 @@ struct KeepsakeInspector: View {
                            center: .center, startRadius: 30, endRadius: 540).ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $sharing) { if let shareImage { CardShareSheet(image: shareImage) } }
         .onAppear { source.show(consumer, true) }
         .onDisappear { turning?.cancel(); source.show(consumer, false) }
     }

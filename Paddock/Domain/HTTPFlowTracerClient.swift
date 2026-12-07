@@ -44,6 +44,7 @@ struct RadarSnapshot: Codable {
     // Includes newer detail reads and the last known versions of items saved by the reader.
     var saved: [DropEvent]
     var refreshedAt: Date?
+    var projection: RadarPage?
 
     var events: [DropEvent] {
         let ids = pages.flatMap { $0.events.map(\.id) }
@@ -78,6 +79,21 @@ struct HTTPFlowTracerClient: FlowTracerClient {
     func events() async throws -> [DropEvent] { try await snapshot(previous: nil).events }
 
     func snapshot(previous: RadarSnapshot?) async throws -> RadarSnapshot {
+        // The native projection has a 100-row limit and no cursor. The canonical
+        // index supplies the full membership, lifecycle and nullable source facts.
+        var nativeURL = URLComponents(url: endpoint.base.appendingPathComponent("v1/ios/drop-events"), resolvingAgainstBaseURL: false)!
+        nativeURL.queryItems = [URLQueryItem(name: "limit", value: "100"), URLQueryItem(name: "preserve_null_team", value: "true")]
+        let (bytes, response) = try await get(nativeURL.url!, tag: previous?.projection?.tag)
+        let projection: RadarPage
+        if response.statusCode == 304 {
+            guard let cached = previous?.projection, cached.tag != nil else { throw RadarError.invalidResponse }
+            projection = cached
+        } else {
+            let records = try Self.decoder.decode([DropEvent].self, from: bytes)
+            guard records.count <= 100, records.allSatisfy({ ($0.revision ?? 0) > 0 }) else { throw RadarError.invalidEvent }
+            projection = RadarPage(tag: response.value(forHTTPHeaderField: "ETag"), events: records)
+        }
+        let projected = RadarSnapshot.latest(projection.events)
         var pages: [RadarPage] = []
         var cursor: String?
         var seen = Set<String>()
@@ -103,13 +119,13 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 guard wire.items.count <= 100 else { throw RadarError.invalidResponse }
                 page = try RadarPage(cursor: cursor, nextCursor: wire.nextCursor,
                                      tag: response.value(forHTTPHeaderField: "ETag"),
-                                     events: wire.items.map { try $0.event() })
+                                     events: wire.items.map { try $0.event(projected: projected[$0.id]) })
             }
             if let next = page.nextCursor, next.isEmpty || next.count > 512 { throw RadarError.pagination }
             pages.append(page)
             cursor = page.nextCursor
         } while cursor != nil
-        return RadarSnapshot(pages: pages, saved: [])
+        return RadarSnapshot(pages: pages, saved: [], projection: projection)
     }
 
     func event(id: UUID) async throws -> DropEvent {
@@ -190,7 +206,12 @@ private struct WireEvent: Decodable {
     let starts_at, ends_at, booking_at, announced_at: Date?
     let booking_channel, poster_url, accent_hex, summary, cover_title, edition: String?
 
-    func event() throws -> DropEvent {
+    let activity_category, organizer, region, venue, booking_url, booking_status: String?
+    let drivers: [String]?
+    let last_verified_at: Date?
+
+    func event(projected: DropEvent? = nil) throws -> DropEvent {
+        let native = projected?.revision == revision ? projected : nil
         guard revision > 0, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !sources.isEmpty,
               [start_date, end_date].compactMap({ $0 }).allSatisfy(Self.isCivilDate),
               end_date == nil || (start_date != nil && start_date! <= end_date!),
@@ -202,12 +223,14 @@ private struct WireEvent: Decodable {
         }
         let categories: [String: EventCategory] = ["race_weekend": .raceWeekend, "popup": .popup,
                                                   "merch_drop": .merchDrop, "watch_party": .watchParty]
-        return DropEvent(id: id, title: title, team: team.flatMap(TeamLivery.init(rawValue:)), category: categories[kind] ?? .other,
-                         location: location ?? "", bookingStartTime: booking_at, bookingChannel: booking_channel ?? "",
+        return DropEvent(id: id, title: native?.title ?? title, team: team.flatMap(TeamLivery.init(rawValue:)), category: categories[kind] ?? native?.category ?? .other,
+                         location: location ?? [venue, region].compactMap { $0 }.joined(separator: ", "), bookingStartTime: booking_at, bookingChannel: booking_channel ?? "",
                          posterURL: poster_url ?? "", accentHex: accent_hex ?? "77777D", summary: summary ?? "",
                          coverTitle: cover_title ?? title, edition: edition ?? "", timeZoneID: time_zone ?? "", announcedAt: announced_at,
                          revision: revision, publishedLifecycle: lifecycle, startDate: start_date, endDate: end_date,
-                         startsAt: starts_at, endsAt: ends_at, attributions: attributions)
+                         startsAt: starts_at, endsAt: ends_at, attributions: attributions, activityCategory: activity_category,
+                         organizer: organizer, region: region, venue: venue, drivers: drivers, officialBooking: booking_url,
+                         bookingStatus: booking_status, verifiedAt: last_verified_at)
     }
 
     private static func isCivilDate(_ text: String) -> Bool {

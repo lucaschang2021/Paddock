@@ -39,7 +39,9 @@ struct PaddockHome: View {
 
     private var library: [DropEvent] {
         let ids = Set(events.map(\.id))
-        return events + savedEvents.filter { !ids.contains($0.id) }
+        let existing = ids.union(savedEvents.map(\.id))
+        let issued = (garage.attendance ?? []).compactMap(\.cardEvent).filter { !existing.contains($0.id) }
+        return events + savedEvents.filter { !ids.contains($0.id) } + issued
     }
 
     private struct ReminderInputs: Equatable {
@@ -141,9 +143,9 @@ private struct EventDestination: View {
     var body: some View {
         if !readingEvent, entrance == .sampleKeepsake, event.isSample {
             KeepsakeInspector(event: event, record: nil, onClose: close) { readingEvent = true }
-        } else if !readingEvent, entrance == .keepsake, event.hasFinished(at: .now),
+        } else if !readingEvent, entrance == .keepsake,
                   let record = garage.attendance?.first(where: { $0.eventID == event.id }) {
-            KeepsakeInspector(event: event, record: record, onClose: close) { readingEvent = true }
+            KeepsakeInspector(event: record.cardEvent ?? event, record: record, onClose: close) { readingEvent = true }
         } else {
             DropDetailSheet(event: event, garage: garage, onClose: close)
         }
@@ -272,31 +274,52 @@ private struct PosterWall: View {
     let zoom: Namespace.ID
     @Environment(\.dynamicTypeSize) private var type
     @State private var showsExamples = false
+    @State private var studioOpen = false
+    @State private var chooseCity = false
+    @State private var city: WorldCity?
+    @State private var theme: StudioTheme?
 
     var body: some View {
         let lookup = RadarSnapshot.latest(events)
         let records = (garage.attendance ?? []).sorted { $0.attendedAt > $1.attendedAt }
         let saved = Set(garage.collectedPosters ?? [])
         let posters = events.filter { saved.contains($0.id) }
-        let deadlines = records.compactMap { lookup[$0.eventID]?.keepsakeUnlockDate }.filter { $0 > .now }
-        TimelineView(.explicit([Date.now] + deadlines.sorted())) { tick in
-            wallContent(records: records.filter { lookup[$0.eventID]?.hasFinished(at: tick.date) == true },
-                        lookup: lookup, posters: posters)
-        }
+        wallContent(records: records, lookup: lookup, posters: posters)
+            .sheet(isPresented: $chooseCity) { CityPicker(selection: $city) }
+            .sheet(isPresented: $studioOpen) { StudioGallery() }
     }
 
     private func wallContent(records: [AttendanceRecord], lookup: [UUID: DropEvent], posters: [DropEvent]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("收藏墙").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text("到场 \(records.count) · 海报 \(posters.count)").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Card Studio") { studioOpen = true }.buttonStyle(.glass).accessibilityIdentifier("open-studio")
+                }
                 Text("参与纪念卡").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                if !records.isEmpty {
+                    HStack {
+                        Button(city?.name ?? "全球") { chooseCity = true }
+                        Picker("活动类型", selection: $theme) {
+                            Text("全部类型").tag(nil as StudioTheme?)
+                            ForEach(StudioTheme.allCases) { Text($0.rawValue).tag(Optional($0)) }
+                        }
+                    }
+                }
+                let visible = records.filter { record in
+                    guard let event = record.cardEvent ?? lookup[record.eventID] else { return false }
+                    return (city?.matches(location: event.location) ?? true) && (theme == nil || theme == StudioTheme(event: event))
+                }
+                if visible.isEmpty && !records.isEmpty { Text("当前筛选下没有纪念卡").foregroundStyle(.secondary) }
                 if records.isEmpty {
-                    Text("在活动详情记录到场，活动结束后，纪念卡会出现在这里。")
+                    Text("在活动详情记录到场后，即可在这里查看专属纪念卡。")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(records, id: \.eventID) { record in
-                        if let event = lookup[record.eventID] {
+                    ForEach(visible, id: \.eventID) { record in
+                        if let event = record.cardEvent ?? lookup[record.eventID] {
                             let route = DropRoute(event, .keepsake)
                             NavigationLink(value: route) {
                                 KeepsakeCard(event: event, record: record)

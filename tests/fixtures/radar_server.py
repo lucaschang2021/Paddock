@@ -30,7 +30,8 @@ class RadarHandler(BaseHTTPRequestHandler):
         elif completed:
             path = path.removeprefix("/completed")
         detail = path == "/v1/events/" + EVENT_ID
-        if not detail and path != "/v1/events":
+        native = path == "/v1/ios/drop-events"
+        if not native and not detail and path != "/v1/events":
             self.send_error(404)
             return
 
@@ -52,7 +53,13 @@ class RadarHandler(BaseHTTPRequestHandler):
             "sources": [{"source_id": "simulator-fixture", "source_url": origin + "/source/watch-party",
                          "observed_at": "2026-12-02T12:00:00Z" if detail else "2026-12-01T12:00:00Z"}],
         }
-        self.send_json(event if detail else {"items": [event], "next_cursor": None})
+        if native:
+            self.send_json([{"id": EVENT_ID, "title": event["title"], "revision": event["revision"],
+                             "category": "watchParty", "location": event["location"], "bookingChannel": event["booking_channel"],
+                             "posterURL": "", "accentHex": event["accent_hex"], "summary": event["summary"],
+                             "coverTitle": event["title"], "edition": "TEST FIXTURE", "timeZoneID": event["time_zone"]}])
+        else:
+            self.send_json(event if detail else {"items": [event], "next_cursor": None})
 
     def send_json(self, document):
         self.respond(200, "application/json; charset=utf-8", json.dumps(document, ensure_ascii=False).encode())

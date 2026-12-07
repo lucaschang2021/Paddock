@@ -22,6 +22,25 @@ final class RadarFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testStudioProofsRemainSeparateFromOwnedCards() {
+        let app = launch("https://localhost:18443")
+        let wall = app.buttons["tab-wall"]
+        XCTAssertTrue(wall.waitForExistence(timeout: 15))
+        wall.tap()
+        app.buttons["open-studio"].tap()
+        for code in ["001", "002", "003"] {
+            let proof = app.descendants(matching: .any).matching(identifier: "studio-" + code).firstMatch
+            reveal(proof, in: app)
+            let image = XCTAttachment(screenshot: proof.screenshot())
+            image.name = "Studio-" + code
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        app.buttons["完成"].tap()
+        XCTAssertFalse(app.buttons["keepsake-" + id].exists)
+    }
+
+    @MainActor
     func testServiceDetailPlanWallAndBookingHandoff() {
         let app = launch("https://localhost:18443")
         let feature = app.buttons["feature-" + id]
@@ -75,6 +94,7 @@ final class RadarFlowTests: XCTestCase {
         let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
         XCTAssertTrue(face.waitForExistence(timeout: 4))
         let attachment = XCTAttachment(screenshot: face.screenshot())
+        XCTAssertTrue(app.buttons["share-keepsake"].exists)
         attachment.name = "Earned-keepsake"
         attachment.lifetime = .keepAlways
         add(attachment)

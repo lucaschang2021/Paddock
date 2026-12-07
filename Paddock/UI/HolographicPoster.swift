@@ -152,6 +152,9 @@ struct KeepsakeCard: View {
                 GeometryReader { geometry in
                     let w = geometry.size.width
                     ZStack(alignment: .bottomLeading) {
+                        if let record {
+                            StudioFace(print: StudioPrint(event: record.cardEvent ?? event, record: record), light: light)
+                        } else {
                         KeepsakeArtwork(event: event, plate: plate, light: light)
                         VStack(alignment: .leading, spacing: w * 0.012) {
                             HStack(alignment: .firstTextBaseline) {
@@ -177,6 +180,7 @@ struct KeepsakeCard: View {
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, w * 0.055).padding(.vertical, w * 0.042)
+                        }
                     }
                     .clipShape(.rect(cornerRadius: w * 0.042))
                 }
