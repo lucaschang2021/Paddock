@@ -29,32 +29,39 @@ struct DiscoverView: View {
             (selectedPlace.isEmpty || $0.location == selectedPlace) }
     }
     private var features: [DropEvent] { Array(filtered.prefix(2)) }
+    private var places: [String] { Set(events.map(\.location).filter { !$0.isEmpty }).sorted() }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 25) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 10) {
-                            Image("f1-mark")
-                                .resizable().renderingMode(.template).scaledToFit()
-                                .frame(width: 52).foregroundStyle(Color.paddockRed)
-                                .accessibilityHidden(true)
-                            Text("PADDOCK").font(.caption.weight(.heavy)).fontDesign(.monospaced)
-                                .tracking(2.1)
-                            Text(garage.key == "reader" ? "示例特辑" : "活动雷达").font(.caption).foregroundStyle(.secondary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) {
+                                brandMark
+                                editionLabel
+                            }.fixedSize(horizontal: true, vertical: false)
+                            VStack(alignment: .leading, spacing: 4) {
+                                brandMark
+                                editionLabel
+                            }
                         }
                         Text("发现").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     }
                     Spacer()
-                    AppearanceMenu(garage: garage)
+                    HStack(spacing: 8) {
+                        locationMenu
+                        AppearanceMenu(garage: garage)
+                    }.fixedSize()
                 }
                 .padding(.horizontal, 22)
 
-                if garage.key != "reader" {
-                    ViewThatFits(in: .horizontal) {
-                        HStack { filters }
-                        VStack(alignment: .leading) { filters }
+                if garage.key != "reader" || !selectedPlace.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if garage.key != "reader" { kindFilter }
+                        if !selectedPlace.isEmpty {
+                            Label(selectedPlace, systemImage: "mappin").font(.subheadline.weight(.medium))
+                        }
                     }.padding(.horizontal, 22)
                 }
                 if filtered.isEmpty {
@@ -140,19 +147,50 @@ struct DiscoverView: View {
             .padding(.top, 12)
             .padding(.bottom, 20)
         }
+        .onChange(of: places) {
+            if !selectedPlace.isEmpty && !places.contains(selectedPlace) { selectedPlace = "" }
+        }
     }
 
-    @ViewBuilder private var filters: some View {
+    private var brandMark: some View {
+        HStack(spacing: 10) {
+            Image("f1-mark").resizable().renderingMode(.template).scaledToFit()
+                .frame(width: 52).foregroundStyle(Color.paddockRed).accessibilityHidden(true)
+            Text("PADDOCK").font(.caption.weight(.heavy)).fontDesign(.monospaced).tracking(2.1)
+        }
+    }
+
+    private var editionLabel: some View {
+        Text(garage.key == "reader" ? "示例特辑" : "活动雷达").font(.caption).foregroundStyle(.secondary)
+    }
+
+    private var locationMenu: some View {
+        GlassEffectContainer {
+            Menu {
+                Picker("活动地点", selection: $selectedPlace) {
+                    Text("全部地点").tag("")
+                    ForEach(places, id: \.self) { Text($0).tag($0) }
+                }.pickerStyle(.inline)
+            } label: {
+                Image(systemName: selectedPlace.isEmpty ? "mappin.and.ellipse" : "mappin.circle.fill")
+                    .font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                    .frame(width: 48, height: 48)
+                    .glassEffect(.regular.interactive(), in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("活动地点")
+            .accessibilityValue(selectedPlace.isEmpty ? "全部地点" : selectedPlace)
+            .accessibilityIdentifier("filter-location")
+        }
+    }
+
+    private var kindFilter: some View {
         Picker("活动类型", selection: $selectedKind) {
             Text("全部类型").tag("")
             ForEach(Array(Set(events.map { $0.category.rawValue })).sorted(), id: \.self) { kind in
                 Text(events.first { $0.category.rawValue == kind }?.category.title ?? kind).tag(kind)
             }
         }.accessibilityIdentifier("filter-kind")
-        Picker("活动地点", selection: $selectedPlace) {
-            Text("全部地点").tag("")
-            ForEach(Array(Set(events.map(\.location).filter { !$0.isEmpty })).sorted(), id: \.self) { Text($0).tag($0) }
-        }.accessibilityIdentifier("filter-location")
     }
 
     private func eventFacts(_ event: DropEvent) -> some View {

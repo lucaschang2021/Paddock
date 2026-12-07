@@ -149,6 +149,34 @@ final class DiscoverFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testDiscoverLocationFiltersFeaturedAndDirectory() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+
+        let location = app.buttons["filter-location"]
+        XCTAssertTrue(location.waitForExistence(timeout: 8))
+        XCTAssertLessThan(location.frame.midX, app.buttons["appearance-menu"].frame.midX)
+        XCTAssertEqual(location.value as? String, "全部地点")
+        location.tap()
+        let place = "上海 · 外滩源"
+        let option = app.buttons[place]
+        XCTAssertTrue(option.waitForExistence(timeout: 3))
+        keepScreen("Discover-location-menu")
+        option.tap()
+        XCTAssertTrue(app.buttons["feature-pit-coffee"].waitForExistence(timeout: 4))
+        XCTAssertEqual(location.value as? String, place)
+        XCTAssertTrue(app.buttons["grid-pit-coffee"].exists)
+        XCTAssertFalse(app.buttons["grid-silver-arrows"].exists)
+
+        location.tap()
+        app.buttons["全部地点"].tap()
+        XCTAssertTrue(app.buttons["feature-silver-arrows"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["grid-silver-arrows"].exists)
+        XCTAssertEqual(location.value as? String, "全部地点")
+    }
+
+    @MainActor
     func testAppearanceMenuSwitchesBetweenSystemLightAndDark() {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
