@@ -51,14 +51,15 @@ enum CityDirectory {
         return value
     }
 
-    static let countries = Result {
+    static let countries: Result<[CityCountry], Error> = Result {
         let locale = Locale(identifier: "zh-Hans")
-        return try read("SELECT code, iso3, english FROM country") { row in
+        let entries: [CityCountry] = try read("SELECT code, iso3, english FROM country") { row in
             let id = string(row, 0)
             let english = string(row, 2)
             return CityCountry(id: id, iso3: string(row, 1), english: english,
                                name: locale.localizedString(forRegionCode: id) ?? english)
-        }.sorted { $0.name.compare($1.name, locale: locale) == .orderedAscending }
+        }
+        return entries.sorted { $0.name.compare($1.name, locale: locale) == .orderedAscending }
     }
 
     static let countryCodes: [String: String] = {
