@@ -19,6 +19,8 @@
 !.env.example
 !.env.staging.example
 !infra/.env.staging.example
+!.env.vps.example
+!infra/.env.vps.example
 
 # Python bytecode, caches, virtual environments, and build artifacts
 __pycache__/

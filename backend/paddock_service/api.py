@@ -1,4 +1,4 @@
-"""FastAPI v1.1-rc1 HTTP router implementing Paddock Event Radar OpenAPI contract."""
+"""FastAPI v1.2 HTTP router implementing Paddock Event Radar OpenAPI contract."""
 
 from __future__ import annotations
 
@@ -29,14 +29,19 @@ from paddock_service.intelligence import (
     require_aware_datetime,
 )
 from paddock_service.schemas import (
+    EventChangesFeedWire,
     EventPageWire,
     EventRevisionPageWire,
     EventWire,
     IOSDropEventWire,
     LivenessStatus,
+    NotificationFeedWire,
+    NotificationType,
     ObservationIn,
     ReadinessStatus,
     ReceiptWire,
+    SchedulerHealthWire,
+    SourceCandidateListWire,
     SourceListWire,
 )
 from paddock_service.service import (
@@ -150,6 +155,24 @@ async def list_events(
     return page
 
 
+@router.get("/v1/events/changes", response_model=EventChangesFeedWire, tags=["events"])
+async def list_event_changes(
+    response: Response,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    since_seq: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    if_none_match: Annotated[
+        str | None, Header(alias="If-None-Match", min_length=1, max_length=128)
+    ] = None,
+) -> Response | EventChangesFeedWire:
+    svc = PaddockService(session)
+    feed, etag = await svc.list_event_changes(since_seq=since_seq, limit=limit)
+    if if_none_match_hit(if_none_match, etag):
+        return Response(status_code=304, headers={"ETag": etag})
+    response.headers["ETag"] = etag
+    return feed
+
+
 @router.get("/v1/events/{event_id}", response_model=EventWire, tags=["events"])
 async def get_event(
     event_id: Annotated[uuid.UUID, Path()],
@@ -193,6 +216,71 @@ async def list_sources(
     return await svc.list_sources(tier=tier, enabled_only=enabled_only)
 
 
+@router.get("/v1/sources/candidates", response_model=SourceCandidateListWire, tags=["sources"])
+async def list_source_candidates(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    verification_status: Annotated[str | None, Query(min_length=1, max_length=32)] = None,
+    platform: Annotated[str | None, Query(min_length=1, max_length=32)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> SourceCandidateListWire:
+    svc = PaddockService(session)
+    return await svc.list_source_candidates(
+        verification_status=verification_status,
+        platform=platform,
+        limit=limit,
+    )
+
+
+@router.get("/v1/notifications", response_model=NotificationFeedWire, tags=["notifications"])
+async def list_notifications(
+    response: Response,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    since_seq: Annotated[int, Query(ge=0)] = 0,
+    types: Annotated[list[str] | None, Query()] = None,
+    event_id: Annotated[uuid.UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    if_none_match: Annotated[
+        str | None, Header(alias="If-None-Match", min_length=1, max_length=128)
+    ] = None,
+) -> Response | NotificationFeedWire:
+    parsed_types: list[NotificationType] | None = None
+    if types:
+        parsed_types = []
+        for raw_entry in types:
+            for part in raw_entry.split(","):
+                tok = part.strip()
+                if not tok:
+                    continue
+                try:
+                    parsed_types.append(NotificationType(tok))
+                except ValueError as exc:
+                    raise ServiceError(
+                        400,
+                        "invalid_notification_type",
+                        f"Unsupported notification type '{tok}'",
+                    ) from exc
+
+    svc = PaddockService(session)
+    feed, etag = await svc.list_notifications(
+        since_seq=since_seq,
+        types=parsed_types,
+        event_id=event_id,
+        limit=limit,
+    )
+    if if_none_match_hit(if_none_match, etag):
+        return Response(status_code=304, headers={"ETag": etag})
+    response.headers["ETag"] = etag
+    return feed
+
+
+@router.get("/v1/scheduler/health", response_model=SchedulerHealthWire, tags=["scheduler"])
+async def get_scheduler_health(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> SchedulerHealthWire:
+    svc = PaddockService(session)
+    return await svc.get_scheduler_health()
+
+
 @router.get(
     "/v1/ios/drop-events",
     response_model=list[IOSDropEventWire],
@@ -204,6 +292,7 @@ async def list_ios_drop_events(
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     activity_category: Annotated[ActivityCategory | None, Query()] = None,
     non_race_only: Annotated[bool, Query()] = False,
+    preserve_null_team: Annotated[bool, Query()] = False,
     if_none_match: Annotated[
         str | None, Header(alias="If-None-Match", min_length=1, max_length=128)
     ] = None,
@@ -213,6 +302,7 @@ async def list_ios_drop_events(
         limit=limit,
         activity_category=activity_category,
         non_race_only=non_race_only,
+        preserve_null_team=preserve_null_team,
     )
     if if_none_match_hit(if_none_match, etag):
         return Response(status_code=304, headers={"ETag": etag})

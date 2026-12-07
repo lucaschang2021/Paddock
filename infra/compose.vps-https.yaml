@@ -1,0 +1,136 @@
+name: paddock-vps-https
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg16-bookworm
+    container_name: paddock-vps-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-paddock_staging}
+      POSTGRES_USER: ${POSTGRES_USER:-paddock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in out-of-band .env.vps}
+    # ZERO host ports: PostgreSQL is strictly isolated on the internal Docker bridge.
+    volumes:
+      - paddock_vps_pgdata:/var/lib/postgresql/data
+    networks:
+      - paddock_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-paddock} -d $${POSTGRES_DB:-paddock_staging}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  paddock-api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.paddock-api
+    image: paddock-event-radar:1.2.0
+    container_name: paddock-vps-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PADDOCK_SERVICE_NAME: ${PADDOCK_SERVICE_NAME:-paddock-event-radar}
+      PADDOCK_ENVIRONMENT: ${PADDOCK_ENVIRONMENT:-staging}
+      PADDOCK_LOG_LEVEL: ${PADDOCK_LOG_LEVEL:-INFO}
+      PADDOCK_DATABASE_URL: ${PADDOCK_DATABASE_URL:?Set PADDOCK_DATABASE_URL in out-of-band .env.vps}
+      PADDOCK_DB_POOL_SIZE: ${PADDOCK_DB_POOL_SIZE:-15}
+      PADDOCK_DB_MAX_OVERFLOW: ${PADDOCK_DB_MAX_OVERFLOW:-15}
+      PADDOCK_EXPECTED_MIGRATION_HEAD: ${PADDOCK_EXPECTED_MIGRATION_HEAD:-0002_sprint003_continuous_intel}
+      PADDOCK_BROWSER_DYNAMIC_ENABLED: "false"
+      PADDOCK_ALERT_WEBHOOK_URL: ${PADDOCK_ALERT_WEBHOOK_URL:-}
+    expose:
+      - "8010"
+    networks:
+      - paddock_internal
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import sys, urllib.request; r = urllib.request.urlopen('http://127.0.0.1:8010/health/ready', timeout=3); sys.exit(0 if r.status == 200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  paddock-scheduler:
+    image: paddock-event-radar:1.2.0
+    container_name: paddock-vps-scheduler
+    restart: unless-stopped
+    depends_on:
+      paddock-api:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/run_scheduler.py"]
+    command:
+      [
+        "--tick-seconds",
+        "${PADDOCK_SCHEDULER_TICK_SECONDS:-30}",
+        "--batch-size",
+        "${PADDOCK_SCHEDULER_BATCH_SIZE:-32}",
+      ]
+    environment:
+      PADDOCK_SERVICE_NAME: ${PADDOCK_SERVICE_NAME:-paddock-event-radar}
+      PADDOCK_ENVIRONMENT: ${PADDOCK_ENVIRONMENT:-staging}
+      PADDOCK_LOG_LEVEL: ${PADDOCK_LOG_LEVEL:-INFO}
+      PADDOCK_DATABASE_URL: ${PADDOCK_DATABASE_URL:?Set PADDOCK_DATABASE_URL in out-of-band .env.vps}
+      PADDOCK_DB_POOL_SIZE: ${PADDOCK_DB_POOL_SIZE:-15}
+      PADDOCK_DB_MAX_OVERFLOW: ${PADDOCK_DB_MAX_OVERFLOW:-15}
+      PADDOCK_EXPECTED_MIGRATION_HEAD: ${PADDOCK_EXPECTED_MIGRATION_HEAD:-0002_sprint003_continuous_intel}
+      PADDOCK_BROWSER_DYNAMIC_ENABLED: "false"
+      PADDOCK_SCHEDULER_MAX_CONCURRENCY: ${PADDOCK_SCHEDULER_MAX_CONCURRENCY:-16}
+      PADDOCK_SCHEDULER_PER_HOST_CONCURRENCY: ${PADDOCK_SCHEDULER_PER_HOST_CONCURRENCY:-2}
+      PADDOCK_SCHEDULER_LEASE_SECONDS: ${PADDOCK_SCHEDULER_LEASE_SECONDS:-120}
+      PADDOCK_SCHEDULER_DEFAULT_DAILY_BUDGET: ${PADDOCK_SCHEDULER_DEFAULT_DAILY_BUDGET:-500}
+      PADDOCK_ALERT_WEBHOOK_URL: ${PADDOCK_ALERT_WEBHOOK_URL:-}
+    networks:
+      - paddock_internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: paddock-vps-caddy
+    restart: unless-stopped
+    depends_on:
+      paddock-api:
+        condition: service_healthy
+    environment:
+      PADDOCK_DOMAIN: ${PADDOCK_DOMAIN:?Set PADDOCK_DOMAIN in out-of-band .env.vps}
+      CADDY_ACME_EMAIL: ${CADDY_ACME_EMAIL:-ops@example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - paddock_caddy_data:/data
+      - paddock_caddy_config:/config
+    networks:
+      - paddock_internal
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  paddock_internal:
+    driver: bridge
+
+volumes:
+  paddock_vps_pgdata:
+  paddock_caddy_data:
+  paddock_caddy_config:

@@ -1,0 +1,22 @@
+[Unit]
+Description=Paddock Event Radar v1.2 HTTPS Staging Stack (Caddy + FastAPI + Scheduler + PG16)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/paddock
+Environment=ENV_FILE=/etc/paddock/.env.vps
+Environment=COMPOSE_FILE=/opt/paddock/infra/compose.vps-https.yaml
+ExecStartPre=/usr/bin/docker compose --env-file ${ENV_FILE} -f ${COMPOSE_FILE} config --quiet
+ExecStart=/usr/bin/docker compose --env-file ${ENV_FILE} -f ${COMPOSE_FILE} up -d --remove-orphans
+ExecStop=/usr/bin/docker compose --env-file ${ENV_FILE} -f ${COMPOSE_FILE} down
+ExecReload=/usr/bin/docker compose --env-file ${ENV_FILE} -f ${COMPOSE_FILE} up -d --build --remove-orphans
+TimeoutStartSec=180
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=multi-user.target

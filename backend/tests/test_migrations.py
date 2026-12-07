@@ -16,15 +16,37 @@ from tests.conftest import get_test_database_url, make_alembic_config
 
 @pytest.mark.asyncio
 async def test_alembic_upgrade_downgrade_upgrade_roundtrip() -> None:
-    """Prove `alembic upgrade head` -> `downgrade base` -> `upgrade head` on real PostgreSQL 16."""
+    """Prove upgrade (0002) -> downgrade (0001) -> downgrade base -> upgrade (0002) on PG 16."""
     url = get_test_database_url()
     cfg = make_alembic_config(url)
 
     command.upgrade(cfg, "head")
-    command.downgrade(cfg, "base")
+    command.downgrade(cfg, "0001_paddock_v1_1")
 
     mgr = DatabaseManager(url, pool_size=2, max_overflow=2)
     try:
+        async with mgr.session_factory() as session:
+            head_0001 = (
+                await session.execute(text("SELECT version_num FROM public.alembic_version"))
+            ).scalar_one()
+            assert head_0001 == "0001_paddock_v1_1"
+            tables_0001 = set(
+                (
+                    await session.execute(
+                        text(
+                            "SELECT table_name FROM information_schema.tables "
+                            "WHERE table_schema = 'paddock'"
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert "event_notification" not in tables_0001
+            assert "source_schedule_state" not in tables_0001
+
+        command.downgrade(cfg, "base")
+
         async with mgr.session_factory() as session:
             schema_exists = (
                 await session.execute(
@@ -60,12 +82,16 @@ async def test_alembic_upgrade_downgrade_upgrade_roundtrip() -> None:
                 "supporting_observation",
                 "resolution_review_task",
                 "source_fetch_failure",
+                "source_schedule_state",
+                "scheduler_run_log",
+                "source_candidate",
+                "event_notification",
             }.issubset(tables)
 
             head = (
                 await session.execute(text("SELECT version_num FROM public.alembic_version"))
             ).scalar_one()
-            assert head == "0001_paddock_v1_1"
+            assert head == "0002_sprint003_continuous_intel"
     finally:
         await mgr.dispose()
 

@@ -71,14 +71,17 @@ def _sample_exhibition_payload(
 
 @pytest.mark.asyncio
 async def test_openapi_spec_paths_and_health_probes(api_client: AsyncClient) -> None:
-    """Verify FastAPI routes cover all contracts/openapi-paddock-v1.1.yaml paths and health."""
-    spec_path = Path(__file__).resolve().parents[2] / "contracts" / "openapi-paddock-v1.1.yaml"
-    spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
-    assert spec["info"]["version"] == API_VERSION
+    """Verify FastAPI routes cover OpenAPI v1.2 + v1.1 backward-compat paths and health."""
+    contracts_dir = Path(__file__).resolve().parents[2] / "contracts"
+    spec_v12 = yaml.safe_load((contracts_dir / "openapi-paddock-v1.2.yaml").read_text("utf-8"))
+    spec_v11 = yaml.safe_load((contracts_dir / "openapi-paddock-v1.1.yaml").read_text("utf-8"))
+    assert spec_v12["info"]["version"] == API_VERSION
 
     generated = (await api_client.get("/openapi.json")).json()
-    for contract_path in spec["paths"]:
-        assert contract_path in generated["paths"], f"Missing route {contract_path}"
+    for contract_path in spec_v11["paths"]:
+        assert contract_path in generated["paths"], f"Missing v1.1 compat route {contract_path}"
+    for contract_path in spec_v12["paths"]:
+        assert contract_path in generated["paths"], f"Missing v1.2 route {contract_path}"
 
     live = await api_client.get("/health/live")
     assert live.status_code == 200
@@ -97,7 +100,7 @@ async def test_openapi_spec_paths_and_health_probes(api_client: AsyncClient) -> 
         "service": "paddock-event-radar",
         "version": API_VERSION,
         "database": "ok",
-        "migration_head": "0001_paddock_v1_1",
+        "migration_head": "0002_sprint003_continuous_intel",
     }
 
 

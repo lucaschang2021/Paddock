@@ -1,9 +1,9 @@
-"""Paddock Event Radar v1.1 Backend Service."""
+"""Paddock Event Radar v1.2 Backend Service."""
 
 from __future__ import annotations
 
-API_VERSION = "1.1.0-rc1"
+API_VERSION = "1.2.0"
 SERVICE_NAME = "paddock-event-radar"
-EXPECTED_MIGRATION_HEAD = "0001_paddock_v1_1"
+EXPECTED_MIGRATION_HEAD = "0002_sprint003_continuous_intel"
 
 __all__ = ["API_VERSION", "EXPECTED_MIGRATION_HEAD", "SERVICE_NAME"]

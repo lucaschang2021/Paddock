@@ -1,11 +1,12 @@
-"""Pydantic v2 wire schemas matching contracts/openapi-paddock-v1.1.yaml (1.1.0-rc1)."""
+"""Pydantic v2 wire schemas matching contracts/openapi-paddock-v1.2.yaml (superset of v1.1)."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from enum import StrEnum
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,6 +17,31 @@ from paddock_service.intelligence import (
     ResolutionState,
     TeamLivery,
 )
+
+
+class BookingStatus(StrEnum):
+    """Independent ticket/reservation availability state (strictly separated from lifecycle)."""
+
+    UNKNOWN = "unknown"
+    ANNOUNCED = "announced"
+    OPEN = "open"
+    WAITLIST = "waitlist"
+    SOLD_OUT = "sold_out"
+    REOPENED = "reopened"
+    CLOSED = "closed"
+
+
+class NotificationType(StrEnum):
+    """Monotonic event change & booking notification taxonomy."""
+
+    EVENT_CREATED = "event_created"
+    SCHEDULE_REVISED = "schedule_revised"
+    BOOKING_OPENED = "booking_opened"
+    BOOKING_SOLD_OUT = "booking_sold_out"
+    BOOKING_REOPENED = "booking_reopened"
+    EVENT_POSTPONED = "event_postponed"
+    EVENT_CANCELLED = "event_cancelled"
+    EVENT_COMPLETED = "event_completed"
 
 
 class ErrorResponse(BaseModel):
@@ -59,8 +85,21 @@ class PricingWire(BaseModel):
     display_label: str | None = None
 
 
+class ConflictEvidenceItem(BaseModel):
+    """Structured provenance record preserving multimodal/multi-source disagreements."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: str
+    field: str
+    value: Any = None
+    source_url: str
+    observed_at: datetime | str
+    evidence_sha256: str
+
+
 class FactsIn(BaseModel):
-    """Candidate facts submitted inside POST /v1/observations."""
+    """Candidate facts submitted inside POST /v1/observations (v1.1 + v1.2 additive fields)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -70,6 +109,8 @@ class FactsIn(BaseModel):
     organizer: str | None = None
     team: TeamLivery | None = None
     location: str | None = None
+    region: str | None = None
+    venue: str | None = None
     start_date: date | None = None
     end_date: date | None = None
     starts_at: datetime | None = None
@@ -78,6 +119,10 @@ class FactsIn(BaseModel):
     booking_at: datetime | None = None
     booking_channel: str | None = None
     booking_url: str | None = None
+    booking_status: BookingStatus = BookingStatus.UNKNOWN
+    drivers: list[str] = Field(default_factory=list)
+    official_announcement_url: str | None = None
+    conflict_evidence: list[ConflictEvidenceItem] = Field(default_factory=list)
     announced_at: datetime | None = None
     summary: str | None = None
     cover_title: str | None = None
@@ -136,10 +181,13 @@ class EventWire(BaseModel):
     kind: EventKind
     activity_category: ActivityCategory
     lifecycle: EventLifecycle
+    booking_status: BookingStatus = BookingStatus.UNKNOWN
     title: str
     organizer: str | None = None
     team: TeamLivery | None = None
     location: str | None = None
+    region: str | None = None
+    venue: str | None = None
     start_date: date | None = None
     end_date: date | None = None
     starts_at: str | None = None
@@ -148,6 +196,9 @@ class EventWire(BaseModel):
     booking_at: str | None = None
     booking_channel: str | None = None
     booking_url: str | None = None
+    drivers: list[str] = Field(default_factory=list)
+    official_announcement_url: str | None = None
+    conflict_evidence: list[ConflictEvidenceItem] = Field(default_factory=list)
     announced_at: str | None = None
     last_verified_at: str | None = None
     summary: str | None = None
@@ -220,7 +271,7 @@ class IOSDropEventWire(BaseModel):
 
     id: uuid.UUID
     title: str
-    team: Literal["mercedes", "ferrari", "mclaren", "redbull"]
+    team: TeamLivery | None
     category: Literal["popup", "merchDrop", "watchParty"]
     location: str
     bookingStartTime: str | None
@@ -239,3 +290,115 @@ class IOSDropEventWire(BaseModel):
     startsAt: str | None = None
     endsAt: str | None = None
     attributions: list[IOSEventSourceWire]
+
+
+class EventNotificationWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    seq: int = Field(ge=1)
+    notification_id: uuid.UUID
+    event_id: uuid.UUID
+    revision: int = Field(ge=1)
+    notification_type: NotificationType
+    previous_lifecycle: EventLifecycle | None = None
+    new_lifecycle: EventLifecycle
+    previous_booking_status: BookingStatus | None = None
+    new_booking_status: BookingStatus
+    summary: str
+    payload: dict[str, Any] = Field(default_factory=dict)
+    created_at: str
+
+
+class NotificationFeedWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[EventNotificationWire]
+    next_seq: int = Field(ge=0)
+    has_more: bool = False
+
+
+class EventChangeItemWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    seq: int = Field(ge=1)
+    notification_type: NotificationType
+    changed_at: str
+    event: EventWire
+
+
+class EventChangesFeedWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[EventChangeItemWire]
+    next_seq: int = Field(ge=0)
+    has_more: bool = False
+
+
+class SourceHealthItemWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: str
+    publisher: str
+    tier: int = Field(ge=1, le=5)
+    enabled: bool
+    health_status: str
+    priority: int = Field(ge=1, le=100)
+    poll_interval_seconds: int = Field(ge=10)
+    next_run_at: str
+    last_run_at: str | None = None
+    last_success_at: str | None = None
+    last_error_code: str | None = None
+    consecutive_failures: int = Field(ge=0)
+    consecutive_unchanged: int = Field(ge=0)
+    requests_used_today: int = Field(ge=0)
+    daily_budget_requests: int = Field(ge=1)
+    last_latency_ms: int | None = None
+    avg_latency_ms: float | None = None
+    items_discovered_total: int = Field(ge=0)
+    backoff_until: str | None = None
+    circuit_open_until: str | None = None
+
+
+class SchedulerHealthWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["healthy", "degraded", "idle"]
+    total_sources: int = Field(ge=0)
+    enabled_sources: int = Field(ge=0)
+    healthy_sources: int = Field(ge=0)
+    degraded_sources: int = Field(ge=0)
+    backoff_sources: int = Field(ge=0)
+    circuit_open_sources: int = Field(ge=0)
+    total_runs_24h: int = Field(ge=0)
+    http_304_hit_rate: float = Field(ge=0.0, le=1.0)
+    p50_latency_ms: int | None = None
+    p95_latency_ms: int | None = None
+    alerts: list[str] = Field(default_factory=list)
+    sources: list[SourceHealthItemWire] = Field(default_factory=list)
+
+
+class SourceCandidateWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidate_id: str
+    url: str
+    handle: str | None = None
+    platform: str
+    discovered_from_event_id: uuid.UUID | None = None
+    discovered_organizer: str | None = None
+    verification_status: str
+    http_status: int | None = None
+    robots_allowed: bool | None = None
+    quality_score: float | None = None
+    stability_checks_passed: int = Field(ge=0)
+    promoted_source_id: str | None = None
+    rejection_reason: str | None = None
+    verified_at: str | None = None
+    created_at: str
+
+
+class SourceCandidateListWire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[SourceCandidateWire]
+    total: int = Field(ge=0)

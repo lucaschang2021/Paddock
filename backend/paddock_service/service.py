@@ -9,7 +9,7 @@ import json
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, cast
 
@@ -47,24 +47,46 @@ from paddock_service.ios_projection import project_ios_drop_event
 from paddock_service.models import (
     EventAliasModel,
     EventModel,
+    EventNotificationModel,
     EventRevisionModel,
     ObservationModel,
     ResolutionReviewTaskModel,
+    SchedulerRunLogModel,
+    SourceCandidateModel,
     SourceFetchFailureModel,
     SourceModel,
+    SourceScheduleStateModel,
     SupportingObservationModel,
+)
+from paddock_service.notifications import (
+    ExtendedRevisionFields,
+    build_notifications_for_revision,
+    extended_fields_changed,
+    merge_extended_fields,
+    validate_extended_fields,
 )
 from paddock_service.schemas import (
     AttributionWire,
+    BookingStatus,
+    ConflictEvidenceItem,
     CoordinatesWire,
+    EventChangeItemWire,
+    EventChangesFeedWire,
+    EventNotificationWire,
     EventPageWire,
     EventRevisionPageWire,
     EventRevisionWire,
     EventWire,
     IOSDropEventWire,
+    NotificationFeedWire,
+    NotificationType,
     ObservationIn,
     PricingWire,
     ReceiptWire,
+    SchedulerHealthWire,
+    SourceCandidateListWire,
+    SourceCandidateWire,
+    SourceHealthItemWire,
     SourceListWire,
     SourceRegistryEntryWire,
 )
@@ -246,6 +268,12 @@ def _wire_to_facts(obs_in: ObservationIn) -> EventFacts:
         else None
     )
     category = infer_activity_category(f.kind, f.activity_category)
+    raw_location = f.location.strip() if f.location else None
+    if not raw_location:
+        composed = ", ".join(
+            part.strip() for part in (f.venue or "", f.region or "") if part and part.strip()
+        )
+        raw_location = composed or None
     return EventFacts(
         kind=f.kind,
         activity_category=category,
@@ -253,7 +281,7 @@ def _wire_to_facts(obs_in: ObservationIn) -> EventFacts:
         title=f.title.strip(),
         organizer=f.organizer.strip() if f.organizer and f.organizer.strip() else f.organizer,
         team=f.team,
-        location=f.location.strip() if f.location else None,
+        location=raw_location,
         start_date=f.start_date,
         end_date=f.end_date,
         starts_at=f.starts_at,
@@ -334,10 +362,13 @@ def _revision_to_event_wire(
         kind=EventKind(rev.kind),
         activity_category=ActivityCategory(rev.activity_category),
         lifecycle=EventLifecycle(rev.lifecycle),
+        booking_status=BookingStatus(rev.booking_status),
         title=rev.title,
         organizer=rev.organizer,
         team=TeamLivery(rev.team) if rev.team else None,
         location=rev.location,
+        region=rev.region,
+        venue=rev.venue,
         start_date=rev.start_date,
         end_date=rev.end_date,
         starts_at=format_rfc3339(rev.starts_at) if rev.starts_at else None,
@@ -346,6 +377,11 @@ def _revision_to_event_wire(
         booking_at=format_rfc3339(rev.booking_at) if rev.booking_at else None,
         booking_channel=rev.booking_channel,
         booking_url=rev.booking_url,
+        drivers=list(rev.drivers or []),
+        official_announcement_url=rev.official_announcement_url,
+        conflict_evidence=[
+            ConflictEvidenceItem.model_validate(item) for item in (rev.conflict_evidence or [])
+        ],
         announced_at=format_rfc3339(rev.announced_at) if rev.announced_at else None,
         last_verified_at=last_verified_at,
         summary=rev.summary,
@@ -648,6 +684,7 @@ class PaddockService:
         limit: int = 100,
         activity_category: ActivityCategory | None = None,
         non_race_only: bool = False,
+        preserve_null_team: bool = False,
     ) -> tuple[list[IOSDropEventWire], str]:
         stmt = (
             select(EventRevisionModel)
@@ -669,7 +706,12 @@ class PaddockService:
         revs = list((await self.session.execute(stmt)).scalars().all())
         obs_map = await self._load_supporting_map([(r.event_id, r.revision) for r in revs])
         projected = [
-            project_ios_drop_event(r, obs_map.get((r.event_id, r.revision), [])) for r in revs
+            project_ios_drop_event(
+                r,
+                obs_map.get((r.event_id, r.revision), []),
+                preserve_null_team=preserve_null_team,
+            )
+            for r in revs
         ]
         etag = compute_strong_etag(
             API_VERSION,
@@ -677,6 +719,7 @@ class PaddockService:
             limit,
             activity_category,
             non_race_only,
+            preserve_null_team,
             [
                 (
                     str(item.id),
@@ -687,6 +730,301 @@ class PaddockService:
             ],
         )
         return projected, etag
+
+    async def list_notifications(
+        self,
+        *,
+        since_seq: int = 0,
+        types: Sequence[NotificationType] | None = None,
+        event_id: uuid.UUID | None = None,
+        limit: int = 50,
+    ) -> tuple[NotificationFeedWire, str]:
+        """Return monotonic event notifications strictly ordered by seq ASC."""
+        stmt = (
+            select(EventNotificationModel)
+            .where(EventNotificationModel.seq > since_seq)
+            .order_by(EventNotificationModel.seq.asc())
+        )
+        if types:
+            stmt = stmt.where(
+                EventNotificationModel.notification_type.in_([t.value for t in types])
+            )
+        if event_id is not None:
+            stmt = stmt.where(EventNotificationModel.event_id == event_id)
+        stmt = stmt.limit(limit + 1)
+
+        rows = list((await self.session.execute(stmt)).scalars().all())
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        next_seq = page_rows[-1].seq if page_rows else since_seq
+        items = [
+            EventNotificationWire(
+                seq=r.seq,
+                notification_id=r.notification_id,
+                event_id=r.event_id,
+                revision=r.revision,
+                notification_type=NotificationType(r.notification_type),
+                previous_lifecycle=(
+                    EventLifecycle(r.previous_lifecycle) if r.previous_lifecycle else None
+                ),
+                new_lifecycle=EventLifecycle(r.new_lifecycle),
+                previous_booking_status=(
+                    BookingStatus(r.previous_booking_status)
+                    if r.previous_booking_status
+                    else None
+                ),
+                new_booking_status=BookingStatus(r.new_booking_status),
+                summary=r.summary,
+                payload=dict(r.payload or {}),
+                created_at=format_rfc3339(r.created_at),
+            )
+            for r in page_rows
+        ]
+        etag = compute_strong_etag(
+            API_VERSION,
+            "notifications",
+            since_seq,
+            [t.value for t in types] if types else [],
+            str(event_id) if event_id else None,
+            limit,
+            next_seq,
+            [(i.seq, str(i.notification_id)) for i in items],
+        )
+        return NotificationFeedWire(items=items, next_seq=next_seq, has_more=has_more), etag
+
+    async def list_event_changes(
+        self,
+        *,
+        since_seq: int = 0,
+        limit: int = 50,
+    ) -> tuple[EventChangesFeedWire, str]:
+        """Return monotonic incremental event snapshots for O(delta) iOS sync."""
+        stmt = (
+            select(EventNotificationModel)
+            .where(EventNotificationModel.seq > since_seq)
+            .order_by(EventNotificationModel.seq.asc())
+            .limit(limit + 1)
+        )
+        rows = list((await self.session.execute(stmt)).scalars().all())
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        next_seq = page_rows[-1].seq if page_rows else since_seq
+
+        if not page_rows:
+            etag = compute_strong_etag(API_VERSION, "event_changes", since_seq, limit, next_seq)
+            return EventChangesFeedWire(items=[], next_seq=next_seq, has_more=False), etag
+
+        # Deduplicate multiple notifications in the same window to the latest seq per event
+        latest_by_event: dict[uuid.UUID, EventNotificationModel] = {}
+        for row in page_rows:
+            latest_by_event[row.event_id] = row
+        ordered_notifs = sorted(latest_by_event.values(), key=lambda r: r.seq)
+        event_ids = [r.event_id for r in ordered_notifs]
+
+        revs = list(
+            (
+                await self.session.execute(
+                    select(EventRevisionModel)
+                    .join(
+                        EventModel,
+                        and_(
+                            EventModel.id == EventRevisionModel.event_id,
+                            EventModel.current_revision == EventRevisionModel.revision,
+                        ),
+                    )
+                    .where(EventModel.id.in_(event_ids))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        rev_by_event = {r.event_id: r for r in revs}
+        obs_map = await self._load_supporting_map([(r.event_id, r.revision) for r in revs])
+
+        items: list[EventChangeItemWire] = []
+        for notif in ordered_notifs:
+            rev = rev_by_event.get(notif.event_id)
+            if rev is None:
+                continue
+            wire = _revision_to_event_wire(rev, obs_map.get((rev.event_id, rev.revision), []))
+            items.append(
+                EventChangeItemWire(
+                    seq=notif.seq,
+                    notification_type=NotificationType(notif.notification_type),
+                    changed_at=format_rfc3339(notif.created_at),
+                    event=wire,
+                )
+            )
+
+        etag = compute_strong_etag(
+            API_VERSION,
+            "event_changes",
+            since_seq,
+            limit,
+            next_seq,
+            [(i.seq, str(i.event.id), i.event.revision) for i in items],
+        )
+        return EventChangesFeedWire(items=items, next_seq=next_seq, has_more=has_more), etag
+
+    async def get_scheduler_health(self) -> SchedulerHealthWire:
+        """Compute live per-source scheduler health, 304 hit rate, and P50/P95 latency."""
+        src_rows = (
+            await self.session.execute(
+                select(SourceModel, SourceScheduleStateModel)
+                .outerjoin(
+                    SourceScheduleStateModel,
+                    SourceScheduleStateModel.source_id == SourceModel.id,
+                )
+                .order_by(SourceModel.tier.asc(), SourceModel.id.asc())
+            )
+        ).all()
+
+        cutoff = datetime.now(UTC) - timedelta(hours=24)
+        runs = list(
+            (
+                await self.session.execute(
+                    select(SchedulerRunLogModel).where(SchedulerRunLogModel.started_at >= cutoff)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        total_runs = len(runs)
+        total_304 = sum(1 for r in runs if r.status == "not_modified" or r.http_304_hits > 0)
+        hit_rate = (total_304 / total_runs) if total_runs > 0 else 0.0
+        latencies = sorted(r.duration_ms for r in runs if r.duration_ms > 0)
+        p50 = latencies[len(latencies) // 2] if latencies else None
+        p95 = latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))] if latencies else None
+
+        source_items: list[SourceHealthItemWire] = []
+        alerts: list[str] = []
+        healthy_cnt = 0
+        degraded_cnt = 0
+        backoff_cnt = 0
+        circuit_cnt = 0
+        enabled_cnt = 0
+        now_utc = datetime.now(UTC)
+
+        for src, st in src_rows:
+            if src.enabled:
+                enabled_cnt += 1
+            health = st.health_status if st is not None else "healthy"
+            if health == "healthy":
+                healthy_cnt += 1
+            elif health == "degraded":
+                degraded_cnt += 1
+                alerts.append(f"{src.id}: degraded ({st.last_error_code if st else 'unknown'})")
+            elif health == "backoff":
+                backoff_cnt += 1
+                alerts.append(f"{src.id}: backoff ({st.last_error_code if st else 'unknown'})")
+            elif health == "circuit_open":
+                circuit_cnt += 1
+                alerts.append(
+                    f"{src.id}: circuit_open ({st.last_error_code if st else 'unknown'})"
+                )
+
+            source_items.append(
+                SourceHealthItemWire(
+                    source_id=src.id,
+                    publisher=src.publisher,
+                    tier=src.tier,
+                    enabled=src.enabled,
+                    health_status=health,
+                    priority=st.priority if st is not None else 50,
+                    poll_interval_seconds=(
+                        st.poll_interval_seconds
+                        if st is not None
+                        else (src.poll_interval_minutes or 60) * 60
+                    ),
+                    next_run_at=format_rfc3339(st.next_run_at if st is not None else now_utc),
+                    last_run_at=format_rfc3339(st.last_run_at) if st and st.last_run_at else None,
+                    last_success_at=(
+                        format_rfc3339(st.last_success_at) if st and st.last_success_at else None
+                    ),
+                    last_error_code=st.last_error_code if st else None,
+                    consecutive_failures=st.consecutive_failures if st else 0,
+                    consecutive_unchanged=st.consecutive_unchanged if st else 0,
+                    requests_used_today=st.requests_used_today if st else 0,
+                    daily_budget_requests=st.daily_budget_requests if st else 500,
+                    last_latency_ms=st.last_latency_ms if st else None,
+                    avg_latency_ms=st.avg_latency_ms if st else None,
+                    items_discovered_total=st.items_discovered_total if st else 0,
+                    backoff_until=(
+                        format_rfc3339(st.backoff_until) if st and st.backoff_until else None
+                    ),
+                    circuit_open_until=(
+                        format_rfc3339(st.circuit_open_until)
+                        if st and st.circuit_open_until
+                        else None
+                    ),
+                )
+            )
+
+        overall: Literal["healthy", "degraded", "idle"]
+        if not src_rows:
+            overall = "idle"
+        elif circuit_cnt > 0 or degraded_cnt > 0:
+            overall = "degraded"
+        else:
+            overall = "healthy"
+
+        return SchedulerHealthWire(
+            status=overall,
+            total_sources=len(src_rows),
+            enabled_sources=enabled_cnt,
+            healthy_sources=healthy_cnt,
+            degraded_sources=degraded_cnt,
+            backoff_sources=backoff_cnt,
+            circuit_open_sources=circuit_cnt,
+            total_runs_24h=total_runs,
+            http_304_hit_rate=round(hit_rate, 4),
+            p50_latency_ms=p50,
+            p95_latency_ms=p95,
+            alerts=alerts,
+            sources=source_items,
+        )
+
+    async def list_source_candidates(
+        self,
+        *,
+        verification_status: str | None = None,
+        platform: str | None = None,
+        limit: int = 100,
+    ) -> SourceCandidateListWire:
+        """Read-only view of WP-3 self-growing source candidates."""
+        stmt = select(SourceCandidateModel).order_by(
+            SourceCandidateModel.created_at.desc(),
+            SourceCandidateModel.candidate_id.asc(),
+        )
+        if verification_status:
+            stmt = stmt.where(SourceCandidateModel.verification_status == verification_status)
+        if platform:
+            stmt = stmt.where(SourceCandidateModel.platform == platform)
+        stmt = stmt.limit(limit)
+        rows = list((await self.session.execute(stmt)).scalars().all())
+        return SourceCandidateListWire(
+            items=[
+                SourceCandidateWire(
+                    candidate_id=r.candidate_id,
+                    url=r.url,
+                    handle=r.handle,
+                    platform=r.platform,
+                    discovered_from_event_id=r.discovered_from_event_id,
+                    discovered_organizer=r.discovered_organizer,
+                    verification_status=r.verification_status,
+                    http_status=r.http_status,
+                    robots_allowed=r.robots_allowed,
+                    quality_score=float(r.quality_score) if r.quality_score is not None else None,
+                    stability_checks_passed=r.stability_checks_passed,
+                    promoted_source_id=r.promoted_source_id,
+                    rejection_reason=r.rejection_reason,
+                    verified_at=format_rfc3339(r.verified_at) if r.verified_at else None,
+                    created_at=format_rfc3339(r.created_at),
+                )
+                for r in rows
+            ],
+            total=len(rows),
+        )
 
     async def get_observation_receipt(
         self,
@@ -809,6 +1147,14 @@ class PaddockService:
                     "quality_score must be within [0, 1]", code="invalid_quality_score"
                 )
             facts = _wire_to_facts(obs_in)
+            ext_fields = validate_extended_fields(
+                booking_status=obs_in.facts.booking_status,
+                drivers=obs_in.facts.drivers,
+                official_announcement_url=obs_in.facts.official_announcement_url,
+                region=obs_in.facts.region,
+                venue=obs_in.facts.venue,
+                conflict_evidence=obs_in.facts.conflict_evidence,
+            )
         except PaddockDomainError as exc:
             raise ServiceError(422, exc.code, exc.message) from exc
 
@@ -936,6 +1282,7 @@ class PaddockService:
                 event_id=new_event_id,
                 revision=1,
                 facts=merged,
+                ext=ext_fields,
                 primary_observation_id=obs_row.id,
                 published_at=now_utc,
                 decided_by="resolver-v1.1",
@@ -951,6 +1298,15 @@ class PaddockService:
                     observation_id=obs_row.id,
                 )
             )
+            for notif in build_notifications_for_revision(
+                event_id=new_event_id,
+                revision=1,
+                new_rev=rev_row,
+                prev_rev=None,
+                created_at=now_utc,
+                source_id=source.id,
+            ):
+                self.session.add(notif)
             await self.session.commit()
             logger.info(
                 "observation_created_event",
@@ -1003,10 +1359,56 @@ class PaddockService:
                     )
                 )
 
-        if decision.action in (
-            "noop_unchanged",
-            "attach_supporting_only",
-            "merge_alias_attach_only",
+        current_rev_row = (
+            await self.session.execute(
+                select(EventRevisionModel).where(
+                    and_(
+                        EventRevisionModel.event_id == locked_event.id,
+                        EventRevisionModel.revision == locked_event.current_revision,
+                    )
+                )
+            )
+        ).scalar_one()
+        primary_obs_row = (
+            await self.session.execute(
+                select(ObservationModel).where(
+                    ObservationModel.id == current_rev_row.primary_observation_id
+                )
+            )
+        ).scalar_one()
+        primary_src = (
+            await self.session.execute(
+                select(SourceModel).where(SourceModel.id == primary_obs_row.source_id)
+            )
+        ).scalar_one()
+
+        from paddock_service.intelligence import effective_authority_rank
+
+        in_rank = effective_authority_rank(
+            AuthorityTier(source.tier), merged.kind, merged.activity_category
+        )
+        ex_rank = effective_authority_rank(
+            AuthorityTier(primary_src.tier), merged.kind, merged.activity_category
+        )
+        same_alias_source = source.id == primary_src.id
+        merged_ext = merge_extended_fields(
+            existing=current_rev_row,
+            incoming=ext_fields,
+            incoming_wins=same_alias_source or (in_rank <= ex_rank),
+        )
+        ext_changed = (
+            decision.action != "attach_supporting_only"
+            and extended_fields_changed(current_rev_row, merged_ext)
+        )
+
+        if (
+            decision.action
+            in (
+                "noop_unchanged",
+                "attach_supporting_only",
+                "merge_alias_attach_only",
+            )
+            and not ext_changed
         ):
             self.session.add(
                 SupportingObservationModel(
@@ -1047,50 +1449,25 @@ class PaddockService:
             .all()
         )
 
-        # Determine authoritative primary_observation_id for the new revision
-        current_rev_row = (
-            await self.session.execute(
-                select(EventRevisionModel).where(
-                    and_(
-                        EventRevisionModel.event_id == locked_event.id,
-                        EventRevisionModel.revision == locked_event.current_revision,
-                    )
-                )
-            )
-        ).scalar_one()
-        primary_obs_row = (
-            await self.session.execute(
-                select(ObservationModel).where(
-                    ObservationModel.id == current_rev_row.primary_observation_id
-                )
-            )
-        ).scalar_one()
-        primary_src = (
-            await self.session.execute(
-                select(SourceModel).where(SourceModel.id == primary_obs_row.source_id)
-            )
-        ).scalar_one()
-
-        from paddock_service.intelligence import effective_authority_rank
-
-        in_rank = effective_authority_rank(
-            AuthorityTier(source.tier), merged.kind, merged.activity_category
-        )
-        ex_rank = effective_authority_rank(
-            AuthorityTier(primary_src.tier), merged.kind, merged.activity_category
-        )
         chosen_primary_obs_id = (
             obs_row.id if in_rank <= ex_rank else current_rev_row.primary_observation_id
+        )
+        rev_reason = (
+            decision.reason
+            if not ext_changed
+            or decision.action in ("publish_revision", "merge_alias_publish_revision")
+            else f"published revision {next_rev} (extended metadata / booking_status update)"
         )
 
         new_rev_row = self._build_revision_model(
             event_id=locked_event.id,
             revision=next_rev,
             facts=merged,
+            ext=merged_ext,
             primary_observation_id=chosen_primary_obs_id,
             published_at=now_utc,
             decided_by="resolver-v1.1",
-            reason=decision.reason,
+            reason=rev_reason,
         )
         self.session.add(new_rev_row)
         await self.session.flush()
@@ -1104,6 +1481,16 @@ class PaddockService:
                     observation_id=sup_obs_id,
                 )
             )
+
+        for notif in build_notifications_for_revision(
+            event_id=locked_event.id,
+            revision=next_rev,
+            new_rev=new_rev_row,
+            prev_rev=current_rev_row,
+            created_at=now_utc,
+            source_id=source.id,
+        ):
+            self.session.add(notif)
 
         locked_event.current_revision = next_rev
         locked_event.parent_event_id = merged.parent_event_id
@@ -1273,6 +1660,7 @@ class PaddockService:
         event_id: uuid.UUID,
         revision: int,
         facts: EventFacts,
+        ext: ExtendedRevisionFields,
         primary_observation_id: uuid.UUID,
         published_at: datetime,
         decided_by: str,
@@ -1284,10 +1672,13 @@ class PaddockService:
             kind=facts.kind.value,
             activity_category=facts.activity_category.value,
             lifecycle=facts.lifecycle.value,
+            booking_status=ext.booking_status.value,
             parent_event_id=facts.parent_event_id,
             title=facts.title,
             organizer=facts.organizer,
             location=facts.location,
+            region=ext.region,
+            venue=ext.venue,
             start_date=facts.start_date,
             end_date=facts.end_date,
             starts_at=facts.starts_at,
@@ -1297,6 +1688,9 @@ class PaddockService:
             booking_channel=facts.booking_channel,
             booking_url=facts.booking_url,
             team=facts.team.value if facts.team else None,
+            drivers=list(ext.drivers),
+            official_announcement_url=ext.official_announcement_url,
+            conflict_evidence=list(ext.conflict_evidence),
             summary=facts.summary,
             cover_title=facts.cover_title,
             edition=facts.edition,

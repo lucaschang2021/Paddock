@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Literal
 
-from paddock_service.intelligence import EventLifecycle
+from paddock_service.intelligence import EventLifecycle, TeamLivery
 from paddock_service.models import EventRevisionModel, ObservationModel
 from paddock_service.schemas import IOSDropEventWire, IOSEventSourceWire
 
@@ -76,19 +76,37 @@ def map_ios_category(rev: EventRevisionModel) -> IOSCategory:
 def project_ios_drop_event(
     rev: EventRevisionModel,
     supporting_observations: Sequence[ObservationModel],
+    *,
+    preserve_null_team: bool = False,
 ) -> IOSDropEventWire:
     """Project a published EventRevision and its observations into IOSDropEventWire."""
-    ios_team = map_ios_team(rev)
-    ios_category = map_ios_category(rev)
+    projected_team: TeamLivery | None
+    if preserve_null_team:
+        projected_team = TeamLivery(rev.team) if rev.team else None
+        fallback_hex = TEAM_DEFAULT_HEX.get(rev.team or "", "77777D")
+    else:
+        safe_team = map_ios_team(rev)
+        projected_team = TeamLivery(safe_team)
+        fallback_hex = TEAM_DEFAULT_HEX.get(rev.team or "", TEAM_DEFAULT_HEX[safe_team])
 
-    accent = (
-        rev.accent_hex.upper()
-        if rev.accent_hex
-        else TEAM_DEFAULT_HEX.get(rev.team or "", TEAM_DEFAULT_HEX[ios_team])
-    )
+    ios_category = map_ios_category(rev)
+    accent = rev.accent_hex.upper() if rev.accent_hex else fallback_hex
     booking_channel = rev.booking_url or rev.booking_channel or "预约渠道待公布"
-    location = rev.location or "地点待公布"
-    summary = rev.summary or f"{rev.title} · 主办方：{rev.organizer or 'Formula 1'}"
+    location = (
+        rev.location
+        or ", ".join(part for part in (rev.venue, rev.region) if part)
+        or "地点待公布"
+    )
+    if rev.summary:
+        summary = rev.summary
+    else:
+        parts = [f"{rev.title} · 主办方：{rev.organizer or 'Formula 1'}"]
+        if rev.drivers:
+            parts.append(f"车手：{', '.join(rev.drivers)}")
+        if rev.booking_status and rev.booking_status != "unknown":
+            parts.append(f"预约状态：{rev.booking_status}")
+        summary = " · ".join(parts)
+
     cover_title = rev.cover_title or rev.title[:120]
     edition = rev.edition or "PADDOCK"
     tz_id = rev.time_zone or "GMT"
@@ -115,7 +133,7 @@ def project_ios_drop_event(
     return IOSDropEventWire(
         id=rev.event_id,
         title=rev.title,
-        team=ios_team,
+        team=projected_team,
         category=ios_category,
         location=location,
         bookingStartTime=format_ios_iso8601(rev.booking_at) if rev.booking_at else None,

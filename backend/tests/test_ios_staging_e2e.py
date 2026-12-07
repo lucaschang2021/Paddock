@@ -1,12 +1,14 @@
 """End-to-end verification against the live Paddock Staging API (`http://127.0.0.1:8010`).
 
-Proves Sprint 002 WP-6 & Acceptance Criterion #8:
-1. Live `/health/live` and `/health/ready` report healthy PostgreSQL 16 + head `0001_paddock_v1_1`.
-2. Public `/v1/sources` exposes enabled non-race sources without leaking `token_sha256` or tokens.
+Proves Sprint 002/003 WP-6 & iOS 26 DropEvent readability:
+1. Live `/health/live` and `/health/ready` report healthy PG16 + `0002_sprint003_continuous_intel`.
+2. Public `/v1/sources` exposes enabled sources without leaking `token_sha256` or tokens.
 3. `/v1/events` serves real FlowTracer-ingested F1 non-race activities retaining all 9 WP-5 fields,
    cursor/ETag semantics, and 100% compatibility with `HTTPFlowTracerClient.swift`.
-4. `/v1/ios/drop-events` emits JSON arrays strictly conforming to `Paddock/Domain/DropEvent.swift`
-   `Codable` + Foundation `JSONDecoder.DateDecodingStrategy.iso8601` (whole-second UTC timestamps).
+4. `/v1/ios/drop-events` (including `preserve_null_team=true`) emits JSON arrays conforming to
+   `Paddock/Domain/DropEvent.swift` `Codable` + Foundation `JSONDecoder` `.iso8601`.
+5. Sprint 003 `/v1/events/changes`, `/v1/notifications`, `/v1/scheduler/health`, and
+   `/v1/sources/candidates` respond with valid v1.2 contracts and `ETag` / `304`.
 """
 
 from __future__ import annotations
@@ -23,6 +25,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+
+from paddock_service import API_VERSION, EXPECTED_MIGRATION_HEAD
 
 STAGING_BASE_URL = os.environ.get("PADDOCK_STAGING_BASE_URL", "http://127.0.0.1:8010").rstrip("/")
 WORKTREE_ROOT = Path(__file__).resolve().parents[2]
@@ -44,6 +48,20 @@ NON_RACE_ACTIVITY_CATEGORIES = {
 VALID_EVENT_KINDS = {"race_weekend", "popup", "merch_drop", "watch_party", "other"}
 VALID_LIFECYCLES = {"scheduled", "postponed", "cancelled", "completed"}
 IOS_SAFE_TEAMS = {"mercedes", "ferrari", "mclaren", "redbull"}
+IOS_ALL_TEAMS = {
+    "mercedes",
+    "ferrari",
+    "mclaren",
+    "redbull",
+    "aston_martin",
+    "alpine",
+    "williams",
+    "rb",
+    "haas",
+    "audi",
+    "cadillac",
+    "f1_official",
+}
 IOS_SAFE_CATEGORIES = {"popup", "merchDrop", "watchParty"}
 
 
@@ -107,21 +125,21 @@ def staging_http() -> Iterator[httpx.Client]:
 def test_staging_liveness_and_readiness(staging_http: httpx.Client) -> None:
     live_resp = staging_http.get("/health/live")
     assert live_resp.status_code == 200
-    assert live_resp.headers.get("X-API-Version") == "1.1.0-rc1"
+    assert live_resp.headers.get("X-API-Version") == API_VERSION
     live_json = live_resp.json()
     assert live_json == {
         "status": "ok",
         "service": "paddock-event-radar",
-        "version": "1.1.0-rc1",
+        "version": API_VERSION,
     }
 
     ready_resp = staging_http.get("/health/ready")
     assert ready_resp.status_code == 200
-    assert ready_resp.headers.get("X-API-Version") == "1.1.0-rc1"
+    assert ready_resp.headers.get("X-API-Version") == API_VERSION
     ready_json = ready_resp.json()
     assert ready_json["status"] == "ready"
     assert ready_json["database"] == "ok"
-    assert ready_json["migration_head"] == "0001_paddock_v1_1"
+    assert ready_json["migration_head"] == EXPECTED_MIGRATION_HEAD
 
 
 def test_staging_sources_provisioned_without_secret_leakage(
@@ -163,31 +181,19 @@ def test_staging_v1_events_real_non_race_wp5_fields_and_etag(
 
     booking_equipped = 0
     for ev in non_race_events:
-        # 1. Event UUID & revision
         ev_id = uuid.UUID(str(ev["id"]))
         assert int(ev["revision"]) >= 1
-
-        # 2. WP-5 #1: Activity title (活动名称)
         assert isinstance(ev["title"], str) and ev["title"].strip()
-
-        # 3. WP-5 #2: Activity category & kind (活动类别)
         assert ev["kind"] in VALID_EVENT_KINDS
         assert ev["activity_category"] in NON_RACE_ACTIVITY_CATEGORIES
-
-        # 4. WP-5 #3: Start & end dates (开始与结束日期)
         assert isinstance(ev["start_date"], str)
         parsed_start = date.fromisoformat(ev["start_date"])
         if ev.get("end_date") is not None:
             parsed_end = date.fromisoformat(str(ev["end_date"]))
             assert parsed_end >= parsed_start
-
-        # 5. WP-5 #4: Region & venue (地区及场馆)
         assert isinstance(ev["location"], str) and ev["location"].strip()
-
-        # 6. WP-5 #5: Organizer (主办方)
         assert isinstance(ev["organizer"], str) and ev["organizer"].strip()
 
-        # 7. WP-5 #6: Original source attribution (原始来源)
         sources = ev["sources"]
         assert isinstance(sources, list) and len(sources) >= 1
         for attribution in sources:
@@ -195,20 +201,16 @@ def test_staging_v1_events_real_non_race_wp5_fields_and_etag(
             assert _is_https_web_url(str(attribution["source_url"]))
             assert RFC3339_UTC_RE.fullmatch(str(attribution["observed_at"]))
 
-        # 8. WP-5 #7: Last verified timestamp (最后核验时间)
         assert isinstance(ev["last_verified_at"], str)
         assert RFC3339_UTC_RE.fullmatch(ev["last_verified_at"])
-
-        # 9. WP-5 #8: Lifecycle status (活动状态)
         assert ev["lifecycle"] in VALID_LIFECYCLES
+        assert "booking_status" in ev
 
-        # 10. WP-5 #9: Booking channel / URL (预约入口)
         has_channel = bool((ev.get("booking_channel") or "").strip())
         has_url = bool(ev.get("booking_url") and _is_https_web_url(str(ev["booking_url"])))
         if has_channel or has_url:
             booking_equipped += 1
 
-        # Verify detail & revisions endpoints for first verified non-race event
         if ev == non_race_events[0]:
             detail_resp = staging_http.get(f"/v1/events/{ev_id}")
             assert detail_resp.status_code == 200
@@ -224,7 +226,6 @@ def test_staging_v1_events_real_non_race_wp5_fields_and_etag(
         "At least one ingested non-race activity must expose booking_channel/booking_url"
     )
 
-    # Conditional GET with If-None-Match must yield 304 Not Modified (used by HTTPFlowTracerClient)
     cached_resp = staging_http.get(
         "/v1/events",
         params={"limit": 100},
@@ -262,15 +263,12 @@ def test_staging_ios_drop_events_matches_drop_event_swift_codable(
     assert etag and etag.startswith('"')
 
     payload = resp.json()
-    assert isinstance(payload, list) and len(payload) >= 1, (
-        "Expected /v1/ios/drop-events?non_race_only=true to return >= 1 iOS DropEvent item"
-    )
+    assert isinstance(payload, list) and len(payload) >= 1
 
     for item in payload:
         assert isinstance(item, dict)
         assert required_core_swift_fields.issubset(item.keys())
 
-        # Exact Swift Codable type & enum checks
         uuid.UUID(str(item["id"]))
         assert isinstance(item["title"], str) and item["title"].strip()
         assert item["team"] in IOS_SAFE_TEAMS
@@ -295,7 +293,6 @@ def test_staging_ios_drop_events_matches_drop_event_swift_codable(
 
         _assert_whole_second_iso8601(str(item["announcedAt"]), "announcedAt")
 
-        # Sprint 002 extended optional fields (`isSample == false` requires revision != nil)
         assert isinstance(item["revision"], int) and item["revision"] >= 1
         assert item["publishedLifecycle"] in VALID_LIFECYCLES
         if item.get("startDate") is not None:
@@ -320,3 +317,48 @@ def test_staging_ios_drop_events_matches_drop_event_swift_codable(
         headers={"If-None-Match": etag},
     )
     assert not_modified.status_code == 304
+
+    # Verify v1.2 opt-in preserve_null_team=true supports independent organizers cleanly
+    resp_null = staging_http.get(
+        "/v1/ios/drop-events",
+        params={"non_race_only": "true", "preserve_null_team": "true"},
+    )
+    assert resp_null.status_code == 200
+    for item in resp_null.json():
+        assert item["team"] is None or item["team"] in IOS_ALL_TEAMS
+
+
+def test_staging_v1_2_continuous_intel_endpoints(staging_http: httpx.Client) -> None:
+    changes_resp = staging_http.get("/v1/events/changes", params={"since_seq": 0, "limit": 50})
+    assert changes_resp.status_code == 200
+    changes_etag = changes_resp.headers.get("ETag")
+    assert changes_etag and changes_etag.startswith('"')
+    changes_body = changes_resp.json()
+    assert isinstance(changes_body["items"], list)
+    assert changes_body["next_seq"] >= 0
+    assert staging_http.get(
+        "/v1/events/changes",
+        params={"since_seq": 0, "limit": 50},
+        headers={"If-None-Match": changes_etag},
+    ).status_code == 304
+
+    notif_resp = staging_http.get("/v1/notifications", params={"since_seq": 0, "limit": 50})
+    assert notif_resp.status_code == 200
+    notif_etag = notif_resp.headers.get("ETag")
+    assert notif_etag and notif_etag.startswith('"')
+    assert notif_resp.json()["next_seq"] >= 0
+    assert staging_http.get(
+        "/v1/notifications",
+        params={"since_seq": 0, "limit": 50},
+        headers={"If-None-Match": notif_etag},
+    ).status_code == 304
+
+    sched_resp = staging_http.get("/v1/scheduler/health")
+    assert sched_resp.status_code == 200
+    sched_body = sched_resp.json()
+    assert sched_body["status"] in {"healthy", "degraded", "idle"}
+    assert sched_body["total_sources"] >= 1
+
+    cand_resp = staging_http.get("/v1/sources/candidates")
+    assert cand_resp.status_code == 200
+    assert "items" in cand_resp.json()

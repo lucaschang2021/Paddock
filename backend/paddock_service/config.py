@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     expected_migration_head: str = Field(default=EXPECTED_MIGRATION_HEAD)
     browser_dynamic_enabled: bool = Field(default=False)
 
+    # WP-1 Continuous Scheduler runtime knobs
+    scheduler_max_concurrency: int = Field(default=16, ge=1, le=128)
+    scheduler_per_host_concurrency: int = Field(default=2, ge=1, le=8)
+    scheduler_lease_seconds: int = Field(default=120, ge=15, le=3600)
+    scheduler_default_daily_budget: int = Field(default=500, ge=1, le=100000)
+    alert_webhook_url: str | None = Field(default=None)
+
     @field_validator("database_url", mode="before")
     @classmethod
     def _fallback_database_url(cls, value: object) -> str:
@@ -37,6 +44,15 @@ class Settings(BaseSettings):
         if raw:
             return raw
         return os.environ.get("DATABASE_URL", "").strip()
+
+    @field_validator("alert_webhook_url", mode="before")
+    @classmethod
+    def _fallback_alert_webhook_url(cls, value: object) -> str | None:
+        raw = str(value or "").strip()
+        if raw:
+            return raw
+        env_raw = os.environ.get("ALERT_WEBHOOK_URL", "").strip()
+        return env_raw or None
 
     @field_validator("browser_dynamic_enabled")
     @classmethod

@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 Async ORM models for Paddock Event Radar v1.1 (`paddock` schema)."""
+"""SQLAlchemy 2.0 Async ORM models for Paddock Event Radar v1.2 (`paddock` schema)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import (
     CHAR,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -385,6 +386,32 @@ class EventRevisionModel(Base):
             postgresql_where=text("team IS NOT NULL"),
         ),
         Index("ix_event_revision_category_lifecycle", "activity_category", "lifecycle"),
+        Index("ix_event_revision_booking_status", "booking_status"),
+        CheckConstraint(
+            "booking_status IN "
+            "('unknown', 'announced', 'open', 'waitlist', 'sold_out', 'reopened', 'closed')",
+            name="ck_event_revision_booking_status_enum",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(drivers) = 'array'",
+            name="ck_event_revision_drivers_array",
+        ),
+        CheckConstraint(
+            "official_announcement_url IS NULL OR official_announcement_url LIKE 'https://%'",
+            name="ck_event_revision_official_url_https",
+        ),
+        CheckConstraint(
+            "region IS NULL OR btrim(region) <> ''",
+            name="ck_event_revision_region_nonblank",
+        ),
+        CheckConstraint(
+            "venue IS NULL OR btrim(venue) <> ''",
+            name="ck_event_revision_venue_nonblank",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(conflict_evidence) = 'array'",
+            name="ck_event_revision_conflict_evidence_array",
+        ),
     )
 
     event_id: Mapped[uuid.UUID] = mapped_column(
@@ -427,6 +454,18 @@ class EventRevisionModel(Base):
     )
     decided_by: Mapped[str] = mapped_column(Text, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
+    booking_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    drivers: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    official_announcement_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    region: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    venue: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    conflict_evidence: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
 
 
 class SupportingObservationModel(Base):
@@ -546,5 +585,264 @@ class SourceFetchFailureModel(Base):
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class SourceScheduleStateModel(Base):
+    """Independent per-source continuous scheduler state, adaptive cadence, and lease."""
+
+    __tablename__ = "source_schedule_state"
+    __table_args__ = (
+        CheckConstraint("priority BETWEEN 1 AND 100", name="ck_schedule_priority_range"),
+        CheckConstraint(
+            "adaptive_min_seconds >= 10 AND adaptive_max_seconds >= adaptive_min_seconds",
+            name="ck_schedule_adaptive_bounds",
+        ),
+        CheckConstraint(
+            "poll_interval_seconds BETWEEN adaptive_min_seconds AND adaptive_max_seconds",
+            name="ck_schedule_poll_within_bounds",
+        ),
+        CheckConstraint("consecutive_failures >= 0", name="ck_schedule_failures_nonneg"),
+        CheckConstraint("consecutive_unchanged >= 0", name="ck_schedule_unchanged_nonneg"),
+        CheckConstraint(
+            "daily_budget_requests >= 1 AND requests_used_today >= 0",
+            name="ck_schedule_budget_bounds",
+        ),
+        CheckConstraint(
+            "health_status IN ('healthy', 'degraded', 'backoff', 'circuit_open', 'paused')",
+            name="ck_schedule_health_status_enum",
+        ),
+        CheckConstraint("jsonb_typeof(checkpoint) = 'object'", name="ck_schedule_checkpoint_obj"),
+        Index("ix_source_schedule_due", text("priority DESC"), "next_run_at"),
+    )
+
+    source_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(f"{PADDOCK_SCHEMA}.source.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    next_run_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    poll_interval_seconds: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=900, server_default=text("900")
+    )
+    adaptive_min_seconds: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=120, server_default=text("120")
+    )
+    adaptive_max_seconds: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=21600, server_default=text("21600")
+    )
+    priority: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=50, server_default=text("50")
+    )
+    checkpoint: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    consecutive_unchanged: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    backoff_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    circuit_open_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    daily_budget_requests: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=500, server_default=text("500")
+    )
+    requests_used_today: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    budget_reset_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    health_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="healthy", server_default=text("'healthy'")
+    )
+    lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    avg_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    items_discovered_total: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class SchedulerRunLogModel(Base):
+    """Idempotent scheduler run execution ledger per source and cycle."""
+
+    __tablename__ = "scheduler_run_log"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_id", "idempotency_key", name="uq_scheduler_run_source_idempotency"
+        ),
+        CheckConstraint(
+            "status IN ("
+            "'running', 'success', 'not_modified', 'budget_exhausted', "
+            "'circuit_open', 'failed', 'skipped')",
+            name="ck_scheduler_run_status_enum",
+        ),
+        CheckConstraint("btrim(idempotency_key) <> ''", name="ck_scheduler_run_idem_nonblank"),
+        CheckConstraint("duration_ms >= 0", name="ck_scheduler_run_duration_nonneg"),
+        Index("ix_scheduler_run_log_source_started", "source_id", text("started_at DESC")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    source_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(f"{PADDOCK_SCHEMA}.source.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    http_304_hits: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    fetched_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    new_events_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    updated_events_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    unchanged_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SourceCandidateModel(Base):
+    """Self-growing global source discovery candidate registry."""
+
+    __tablename__ = "source_candidate"
+    __table_args__ = (
+        CheckConstraint("btrim(url) <> ''", name="ck_source_candidate_url_nonblank"),
+        CheckConstraint("btrim(platform) <> ''", name="ck_source_candidate_platform_nonblank"),
+        CheckConstraint(
+            "verification_status IN "
+            "('pending', 'verified', 'promoted', 'rejected', 'waf_blocked', 'prohibited')",
+            name="ck_source_candidate_status_enum",
+        ),
+        CheckConstraint(
+            "quality_score IS NULL OR (quality_score >= 0 AND quality_score <= 1)",
+            name="ck_source_candidate_quality_range",
+        ),
+        CheckConstraint(
+            "stability_checks_passed >= 0", name="ck_source_candidate_stability_nonneg"
+        ),
+        Index(
+            "ix_source_candidate_status_quality",
+            "verification_status",
+            text("quality_score DESC"),
+        ),
+    )
+
+    candidate_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    handle: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    platform: Mapped[str] = mapped_column(String(32), nullable=False)
+    discovered_from_event_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey(f"{PADDOCK_SCHEMA}.event.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    discovered_organizer: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="pending", server_default=text("'pending'")
+    )
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    robots_allowed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    quality_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
+    stability_checks_passed: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    promoted_source_id: Mapped[str | None] = mapped_column(
+        String(64),
+        ForeignKey(f"{PADDOCK_SCHEMA}.source.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class EventNotificationModel(Base):
+    """Monotonic event lifecycle & booking-status change notification ledger."""
+
+    __tablename__ = "event_notification"
+    __table_args__ = (
+        CheckConstraint("revision > 0", name="ck_event_notification_rev_positive"),
+        CheckConstraint(
+            "notification_type IN ("
+            "'event_created', 'schedule_revised', 'booking_opened', 'booking_sold_out', "
+            "'booking_reopened', 'event_postponed', 'event_cancelled', 'event_completed')",
+            name="ck_event_notification_type_enum",
+        ),
+        CheckConstraint(
+            "new_lifecycle IN ('scheduled', 'postponed', 'cancelled', 'completed')",
+            name="ck_event_notification_new_lifecycle_enum",
+        ),
+        CheckConstraint(
+            "new_booking_status IN "
+            "('unknown', 'announced', 'open', 'waitlist', 'sold_out', 'reopened', 'closed')",
+            name="ck_event_notification_new_booking_enum",
+        ),
+        CheckConstraint("btrim(summary) <> ''", name="ck_event_notification_summary_nonblank"),
+        CheckConstraint("jsonb_typeof(payload) = 'object'", name="ck_event_notification_payload"),
+        Index("ix_event_notification_event_seq", "event_id", "seq"),
+        Index("ix_event_notification_type_seq", "notification_type", "seq"),
+    )
+
+    seq: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    notification_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        unique=True,
+        nullable=False,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey(f"{PADDOCK_SCHEMA}.event.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    notification_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    previous_lifecycle: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    new_lifecycle: Mapped[str] = mapped_column(String(20), nullable=False)
+    previous_booking_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    new_booking_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
