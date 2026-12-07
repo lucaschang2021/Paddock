@@ -41,6 +41,12 @@ Windows 上另行对照 Antigravity 提供的 OpenAPI 1.1.0，校验了正常及
 
 ## 开放的验收依赖
 
+发现页的地点入口使用随包离线目录，先选国家或地区，再选城市。2026-12-07 取得的 GeoNames 快照包含 250 个国家或地区与 172,348 个居民点，4 个地区没有收录居民点。中文地名缺失时显示当地名称。目录选项独立于当前活动数量。
+
+城市筛选使用活动契约的 `location` 原文。以逗号或间隔号分开的城市名可与目录中的当地名、英文名、中文名匹配。同名城市需要可以消除歧义的国家信息。仅发布场馆、线上地点或不明确的地点仍可在「全球」查看。
+
+目录由 `tools/build_city_directory.py` 从 GeoNames 的 cities1000、alternateNamesV2、admin1CodesASCII 和 countryInfo 提取、精简并按国家索引。[GeoNames 地名数据](https://www.geonames.org/export/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 - **Staging 与真实预约（验收 1–4）**。当前 Paddock 仓库中没有可核验的 Staging 部署地址。后端需提供只读根地址、一场真实 F1 非赛事活动的 UUID 和含官方预约 URL 的已发布修订。届时在 iPhone 上记录发现、详情、收藏、打开预约页的完整链路。
 - **真机运动（验收 10）**。提供了可在 Windows 上个人签名的设备包。物理倾斜、低电量表现、VoiceOver 和系统通知实际投递仍需在 iPhone 上观察。设备安装及验收结果等待体验者回传。
 - **数据完整性**。v1.1 的地点可直接展示，独立地区与主办方没有契约字段。接入真实服务后，只有后端契约支持这些字段才能可靠展示完整信息。

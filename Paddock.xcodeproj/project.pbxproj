@@ -6,6 +6,12 @@
 	};
 	objectVersion = 56;
 	objects = {
+		000000000000000000000046 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/WorldCity.swift; sourceTree = "<group>"; };
+		000000000000000000000047 = {isa = PBXBuildFile; fileRef = 000000000000000000000046; };
+		000000000000000000000048 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/CityPicker.swift; sourceTree = "<group>"; };
+		000000000000000000000049 = {isa = PBXBuildFile; fileRef = 000000000000000000000048; };
+		00000000000000000000004A = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/WorldCities.sqlite; sourceTree = "<group>"; };
+		00000000000000000000004B = {isa = PBXBuildFile; fileRef = 00000000000000000000004A; };
 		000000000000000000000040 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/CardOrientation.swift; sourceTree = "<group>"; };
 		000000000000000000000041 = {isa = PBXBuildFile; fileRef = 000000000000000000000040; };
 		000000000000000000000042 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/KeepsakeInspector.swift; sourceTree = "<group>"; };
@@ -140,6 +146,9 @@
 				00000000000000000000003A,
 				00000000000000000000003E,
 				000000000000000000000040,
+				000000000000000000000046,
+				000000000000000000000048,
+				00000000000000000000004A,
 				000000000000000000000042,
 				000000000000000000000044,
 				00000000000000000000003C,
@@ -371,6 +380,8 @@
 				00000000000000000000003B,
 				00000000000000000000003F,
 				000000000000000000000041,
+				000000000000000000000047,
+				000000000000000000000049,
 				000000000000000000000043,
 				00000000000000000000003D,
 			);
@@ -392,6 +403,7 @@
 			files = (
 				000000000000000000000027,
 				000000000000000000000045,
+				00000000000000000000004B,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -157,23 +157,37 @@ final class DiscoverFlowTests: XCTestCase {
         let location = app.buttons["filter-location"]
         XCTAssertTrue(location.waitForExistence(timeout: 8))
         XCTAssertLessThan(location.frame.midX, app.buttons["appearance-menu"].frame.midX)
-        XCTAssertEqual(location.value as? String, "全部地点")
-        location.tap()
-        let place = "上海 · 外滩源"
-        let option = app.buttons[place]
-        XCTAssertTrue(option.waitForExistence(timeout: 3))
-        keepScreen("Discover-location-menu")
-        option.tap()
-        XCTAssertTrue(app.buttons["feature-pit-coffee"].waitForExistence(timeout: 4))
-        XCTAssertEqual(location.value as? String, place)
+        XCTAssertEqual(location.value as? String, "全球")
+        func choose(_ country: String, _ cityID: String) {
+            location.tap()
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 8))
+            search.tap()
+            search.typeText(country)
+            let region = app.buttons["country-" + country]
+            XCTAssertTrue(region.waitForExistence(timeout: 8))
+            if country == "CN" { keepScreen("Discover-countries") }
+            region.tap()
+            let city = app.buttons["city-" + cityID]
+            XCTAssertTrue(city.waitForExistence(timeout: 8))
+            if country == "CN" { keepScreen("Discover-cities") }
+            city.tap()
+        }
+        choose("CN", "1796236")
+        XCTAssertTrue(app.buttons["feature-silver-arrows"].waitForExistence(timeout: 8))
+        XCTAssertTrue((location.value as? String)?.contains("上海") == true)
         XCTAssertTrue(app.buttons["grid-pit-coffee"].exists)
-        XCTAssertFalse(app.buttons["grid-silver-arrows"].exists)
-
-        location.tap()
-        app.buttons["全部地点"].tap()
-        XCTAssertTrue(app.buttons["feature-silver-arrows"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["grid-silver-arrows"].exists)
-        XCTAssertEqual(location.value as? String, "全部地点")
+        XCTAssertFalse(app.buttons["grid-team-kit"].exists)
+        keepScreen("Discover-Shanghai")
+
+        choose("JP", "1850147")
+        XCTAssertTrue(app.buttons["选择其他城市"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["feature-silver-arrows"].exists)
+        location.tap()
+        app.buttons["all-cities"].tap()
+        XCTAssertTrue(app.buttons["feature-silver-arrows"].waitForExistence(timeout: 8))
+        XCTAssertEqual(location.value as? String, "全球")
     }
 
     @MainActor

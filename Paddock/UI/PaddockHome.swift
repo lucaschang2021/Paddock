@@ -33,6 +33,7 @@ struct PaddockHome: View {
     @Environment(\.modelContext) private var context
     @Namespace private var zoom
     @State private var tab = PaddockTab.discover
+    @State private var selectedCity: WorldCity?
     @State private var path: [DropRoute] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -51,7 +52,8 @@ struct PaddockHome: View {
             Group {
                 switch tab {
                 case .discover:
-                    DiscoverView(events: events, garage: garage, zoom: zoom, configureSource: configureSource)
+                    DiscoverView(events: events, garage: garage, zoom: zoom, selectedCity: $selectedCity,
+                                 configureSource: configureSource)
                 case .wall:
                     PosterWall(events: library, garage: garage, zoom: zoom)
                 case .profile:

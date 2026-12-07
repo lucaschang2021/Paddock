@@ -7,7 +7,8 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "PaddockReader", path: "Paddock",
-                exclude: ["App", "UI", "Fonts", "Info.plist", "Assets.xcassets"], sources: ["Domain", "Data"]),
+                exclude: ["App", "UI", "Fonts", "Info.plist", "Assets.xcassets"], sources: ["Domain", "Data"],
+                resources: [.copy("Resources/WorldCities.sqlite")]),
         .testTarget(name: "PaddockReaderTests", dependencies: ["PaddockReader"], path: "tests/PaddockReaderTests")
     ]
 )

@@ -18,18 +18,18 @@ struct DiscoverView: View {
     let events: [DropEvent]
     let garage: Garage
     let zoom: Namespace.ID
+    @Binding var selectedCity: WorldCity?
     var configureSource: () -> Void = {}
     @State private var selectedKind = ""
-    @State private var selectedPlace = ""
+    @State private var choosingCity = false
     @State private var featuredID: UUID?
     @Environment(\.dynamicTypeSize) private var type
 
     private var filtered: [DropEvent] {
         events.filter { (selectedKind.isEmpty || $0.category.rawValue == selectedKind) &&
-            (selectedPlace.isEmpty || $0.location == selectedPlace) }
+            (selectedCity?.matches(location: $0.location) ?? true) }
     }
     private var features: [DropEvent] { Array(filtered.prefix(2)) }
-    private var places: [String] { Set(events.map(\.location).filter { !$0.isEmpty }).sorted() }
 
     var body: some View {
         ScrollView {
@@ -56,20 +56,26 @@ struct DiscoverView: View {
                 }
                 .padding(.horizontal, 22)
 
-                if garage.key != "reader" || !selectedPlace.isEmpty {
+                if garage.key != "reader" || selectedCity != nil {
                     VStack(alignment: .leading, spacing: 8) {
                         if garage.key != "reader" { kindFilter }
-                        if !selectedPlace.isEmpty {
-                            Label(selectedPlace, systemImage: "mappin").font(.subheadline.weight(.medium))
+                        if let selectedCity {
+                            Label(selectedCity.label, systemImage: "mappin").font(.subheadline.weight(.medium))
                         }
                     }.padding(.horizontal, 22)
                 }
                 if filtered.isEmpty {
                     ContentUnavailableView {
-                        Label(events.isEmpty ? "暂无活动" : "没有符合条件的活动", systemImage: "flag.checkered")
+                        if let selectedCity {
+                            Label("\(selectedCity.name)暂无符合条件的活动", systemImage: "mappin.and.ellipse")
+                        } else {
+                            Label(events.isEmpty ? "暂无活动" : "没有符合条件的活动", systemImage: "flag.checkered")
+                        }
                     } actions: {
-                        if events.isEmpty { Button("配置数据来源", action: configureSource) }
-                        else { Button("清除筛选") { selectedKind = ""; selectedPlace = "" } }
+                        if selectedCity != nil { Button("选择其他城市") { choosingCity = true } }
+                        if selectedCity != nil || !selectedKind.isEmpty {
+                            Button("清除筛选") { selectedKind = ""; selectedCity = nil }
+                        } else if events.isEmpty { Button("配置数据来源", action: configureSource) }
                     }
                 } else {
                 VStack(alignment: .leading, spacing: 12) {
@@ -147,9 +153,7 @@ struct DiscoverView: View {
             .padding(.top, 12)
             .padding(.bottom, 20)
         }
-        .onChange(of: places) {
-            if !selectedPlace.isEmpty && !places.contains(selectedPlace) { selectedPlace = "" }
-        }
+        .sheet(isPresented: $choosingCity) { CityPicker(selection: $selectedCity) }
     }
 
     private var brandMark: some View {
@@ -166,20 +170,17 @@ struct DiscoverView: View {
 
     private var locationMenu: some View {
         GlassEffectContainer {
-            Menu {
-                Picker("活动地点", selection: $selectedPlace) {
-                    Text("全部地点").tag("")
-                    ForEach(places, id: \.self) { Text($0).tag($0) }
-                }.pickerStyle(.inline)
+            Button {
+                choosingCity = true
             } label: {
-                Image(systemName: selectedPlace.isEmpty ? "mappin.and.ellipse" : "mappin.circle.fill")
+                Image(systemName: selectedCity == nil ? "mappin.and.ellipse" : "mappin.circle.fill")
                     .font(.title3.weight(.semibold)).foregroundStyle(.primary)
                     .frame(width: 48, height: 48)
                     .glassEffect(.regular.interactive(), in: .circle)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("活动地点")
-            .accessibilityValue(selectedPlace.isEmpty ? "全部地点" : selectedPlace)
+            .accessibilityLabel("选择国家与城市")
+            .accessibilityValue(selectedCity?.label ?? "全球")
             .accessibilityIdentifier("filter-location")
         }
     }
