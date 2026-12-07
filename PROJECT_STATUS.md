@@ -1,4 +1,14 @@
-# Paddock · Sprint 001, Sprint 002 & Sprint 003
+# Paddock · Sprint 001, Sprint 002, Sprint 003 & Sprint 003.1
+
+**2026-12-07 · Sprint 003.1（Muse Cloud `$0` 零新增成本接入与公网 HTTPS 闭环验证）连同 Sprint 001–003 全部验收门禁均已满足并经真实云端闭环核验。**
+- **Sprint 003.1 公网 HTTPS Staging 与 Muse 闭环（Agent B · 分支 `feat/sprint-003.1-muse-integration`）**：
+  - **零新增服务器成本架构**：在 Vercel Hobby 创建独立项目 `paddock-api`（`https://paddock-api.vercel.app`，区域 `iad1`，公网直达、零 VPS 费用），直接部署 `Paddock/backend`（薄 ASGI 入口 `backend/vercel_entry.py` 复用既有 `paddock_service.main:create_app()`，无任何重复后端），并复用 FlowTracer 已有 Neon 免费 PostgreSQL 实例（`us-east-1`，通过 `paddock` schema 与 `version_table_schema="paddock"` 严格隔离，实测 `https://flowtracer-beta.vercel.app/api/v1/health/ready` 持续 `200 OK` 零回归）。
+  - **可撤销源级 Producer Token 与三层语义分离**：新增迁移 `0003_producer_tokens`（`paddock.producer_token` 多令牌、作用域、过期与即时吊销），严格区分 **Muse 运行心跳（`POST/GET /v1/producer-runs` → `scheduler_run_log`）**、**原始 Observation（`POST /v1/observations`）** 与 **活动修订（`event_revision` + `event_notification`）**；0 新增活动心跳不产生任何假 Observation 或假修订。
+  - **Muse Cloud 零依赖客户端**：新增纯 Python 3.12.3 标准库客户端 `backend/acquirers/instagram/muse_cloud_client.py`（SQLite 游标持久化、确定性 `Idempotency-Key`、`429/5xx` 退避重试、小红书/微信硬阻断、零硬编码密钥）。
+  - **真实线上闭环验收（`MuseCloudClient → https://paddock-api.vercel.app → Neon PostgreSQL → Event/Notification/iOS API`）**：实测全部通过 —— `/health/live` & `/health/ready`（`migration_head: 0003_producer_tokens`）`200 OK`；新增非赛事活动 `202 applied`；客户端 SQLite 去重 + 服务端幂等重试 `202`（0 重复）+ 同键异体 `409`；活动预约状态修订（`open -> sold_out`，`revision=2`，`lifecycle=scheduled` 独立不变，`booking_sold_out` 通知发射，`/v1/ios/drop-events?preserve_null_team=true` 保留 `team: null`）；0 新增运行心跳 `202 not_modified` 并反映至 `/v1/scheduler/health`；跨源写入 `403` / 跨源回执查询 `404`；临时令牌在线吊销后即刻 `401` 而主令牌仍 `200 OK`；合成探测数据已清理（不可变触发器完整恢复），本地离线全量门禁 `ruff` / `mypy --strict`（57 文件） / `pytest` **`71 passed`**。详见 [Muse 接入指南](docs/backend/muse-cloud-integration-guide.md) 与 [OpenAPI v1.2（15 路径 / 119 `$ref`）](contracts/openapi-paddock-v1.2.yaml)。
+  - **免费额度边界披露**：Vercel Hobby（函数超时 `10s–60s` / Fluid `300s`、`250 MB` 包体、`1–3s` 冷启动、`100 GB`/月流量）与 Neon Free（`0.5 GiB` 存储、闲置 `5 min` 自动休眠 `1–3s` 唤醒）适用于 Muse 定时推送及 iOS Staging；长时自托管后台轮询仍按需使用 Sprint 003 的 VPS Compose 方案。
+
+---
 
 **2026-12-07 · Sprint 003（持续情报与后端基础设施）连同 Sprint 002 与 Sprint 001 全部验收门禁均已满足并经独立核验。**
 - **前端（Agent A · Astra 6.2）**：iOS 26 原生原型（`codex/sprint-001` @ `b4dd796`、`codex/sprint-002-ios` @ `ab1272d`）在 Xcode 26.5 的 iPhone 17 Pro 模拟器上编译、启动并通过 `5/5` XCTest UI 测试；原生客户端全程保持零修改，已通过 `codex/sprint-002-ios` 映射审计（[基线与映射审计](docs/backend/sprint-003-baseline-and-mapping-audit.md)）并在后端侧补齐独立主办方（`team: null`）、`booking_status` 与增量游标刷新支持。

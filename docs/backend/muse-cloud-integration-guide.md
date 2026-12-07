@@ -8,6 +8,10 @@ This guide documents the production-ready HTTPS integration contract between **M
 
 ## 1. Architecture & Zero-Cost Infrastructure Summary
 
+- **Live `$0` HTTPS Receiver (Deployed & Verified 2026-12-07)**:
+  - **Base URL**: `https://paddock-api.vercel.app` (Vercel Hobby project `paddock-api`, region `iad1`, branch `feat/sprint-003.1-muse-integration`, deployment SSO protection disabled for direct Muse Cloud & iOS HTTPS access).
+  - **Health Probes**: `GET https://paddock-api.vercel.app/health/live` (`200 OK`, `version: 1.2.0`), `GET https://paddock-api.vercel.app/health/ready` (`200 OK`, `database: ok`, `migration_head: 0003_producer_tokens`).
+  - **Zero-Cost Reuse**: Reuses FlowTracer's existing Neon Free PostgreSQL store (`us-east-1`, same region as `iad1`) strictly isolated to the `paddock` schema (`version_table_schema="paddock"`). Verified zero regression on `https://flowtracer-beta.vercel.app/api/v1/health/ready` (`200 OK`).
 - **Paddock HTTPS Receiver (`$0` Vercel Hobby + Neon PostgreSQL)**:
   - Stateless FastAPI ASGI service (`backend/vercel_entry.py` wrapping `paddock_service.main:create_app()`).
   - Isolated `paddock` PostgreSQL schema (`alembic` `version_table_schema="paddock"`), zero interference with FlowTracer.
@@ -15,6 +19,19 @@ This guide documents the production-ready HTTPS integration contract between **M
     - Vercel Hobby: `10s–60s` function timeout (Fluid Compute up to `300s`), `250 MB` unzipped bundle, `1–3s` cold start, `100 GB`/mo bandwidth.
     - Neon Serverless Free: `0.5 GiB` storage, compute auto-suspends after `5 min` idle (`1–3s` wake-up latency).
     - Because Muse Cloud executes its scheduled Instagram collection on Muse's persistent runtime + SQLite, Paddock requires **zero paid 24/7 VPS worker**.
+
+### Live Closed-Loop Verification Summary (`MuseCloudClient -> https://paddock-api.vercel.app -> Neon -> Event API`)
+
+| Verification Case | Live Result (`https://paddock-api.vercel.app`) |
+| --- | --- |
+| New F1 non-race activity (`POST /v1/observations`) | `HTTP 202`, `state: "applied"`, canonical `event_id` created (`revision = 1`, `team = null`) |
+| Client SQLite dedup + Server identical retry | Client skipped unchanged locally; raw retry with identical `Idempotency-Key` + body returned `HTTP 202` with same `observation_id` & `event_id` (`0` duplicates) |
+| Idempotency conflict (same key, mutated body) | `HTTP 409` rejected cleanly |
+| Activity revision (`booking_status: open -> sold_out`) | `HTTP 202`, `revision = 2`, `lifecycle = "scheduled"` separated from `booking_status = "sold_out"`, `booking_sold_out` emitted in `GET /v1/notifications`, `GET /v1/ios/drop-events?preserve_null_team=true` preserved `team: null` |
+| Zero-new-event run heartbeat (`POST /v1/producer-runs`) | `HTTP 202` (`status: "not_modified"`, `new_events_count: 0`), idempotent retry `HTTP 202`, `GET /v1/producer-runs/{run_id}` `200 OK`, visible in `GET /v1/scheduler/health` (`status: "healthy"`), `0` fake Observations / Event Revisions created |
+| Cross-source permission isolation | Wrong-source write `HTTP 403`; cross-source observation & run receipt lookup `HTTP 404` |
+| Live token revocation | Probe token returned `HTTP 200` before revoke and `HTTP 401` immediately after `revoke_producer_token`; primary `muse-cloud-s31-live` token remained `HTTP 200` |
+| Post-probe hygiene | Synthetic smoke event cleaned up with immutability triggers re-enabled; `GET /v1/events` clean (`[]`), `GET /v1/sources` shows `muse-instagram-cloud` active |
 
 ---
 
@@ -44,7 +61,7 @@ Copy or import [`backend/acquirers/instagram/muse_cloud_client.py`](../../backen
 ### Environment Variables
 | Variable | Required | Example / Default |
 | --- | :---: | --- |
-| `PADDOCK_API_BASE_URL` | Yes | `https://<your-paddock-vercel-app>.vercel.app` |
+| `PADDOCK_API_BASE_URL` | Yes | `https://paddock-api.vercel.app` |
 | `PADDOCK_MUSE_TOKEN` | Yes | `pdk_live_muse_instagram_c_...` (via Muse secret connector) |
 | `PADDOCK_MUSE_SOURCE_ID` | No | `muse-instagram-cloud` (default) |
 | `PADDOCK_MUSE_STATE_DB` | No | `$HOME/.paddock-muse/state.db` (default) |
