@@ -6,6 +6,7 @@ import XCTest
 private final class StubTransport: URLProtocol {
     typealias Reply = (Int, [String: String], Data)
     static var reply: ((URLRequest) throws -> Reply)?
+    static var projection: Reply?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -13,7 +14,7 @@ private final class StubTransport: URLProtocol {
         do {
             guard let reply = Self.reply else { throw URLError(.notConnectedToInternet) }
             let (status, headers, data) = try request.url?.path.hasSuffix("/v1/ios/drop-events") == true
-                ? (200, [:], Data("[]".utf8)) : reply(request)
+                ? (Self.projection ?? (200, [:], Data("[]".utf8))) : reply(request)
             let http = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
             client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
@@ -44,7 +45,42 @@ final class RadarTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: ["items": rows, "next_cursor": next as Any? ?? NSNull()])
     }
 
-    override func tearDown() { StubTransport.reply = nil; super.tearDown() }
+    override func tearDown() {
+        StubTransport.reply = nil
+        StubTransport.projection = nil
+        super.tearDown()
+    }
+
+    func testNativePrintRevisionAndNullableCanonicalFacts() async throws {
+        var native: [String: Any] = ["id": id.uuidString, "revision": 1, "category": "watchParty",
+            "title": "Contract fixture", "location": "地点待公布", "bookingChannel": "预约渠道待公布",
+            "posterURL": "", "accentHex": "153C62", "summary": "Projection fallback", "coverTitle": "Native cover",
+            "edition": "TEST", "timeZoneID": "GMT"]
+        func setProjection() throws {
+            StubTransport.projection = (200, ["ETag": "native"], try JSONSerialization.data(withJSONObject: [native]))
+        }
+        try setProjection()
+        var row = record()
+        row["booking_url"] = "https://example.invalid/official"
+        row["activity_category"] = "driver_appearance"
+        let index = try page([row])
+        StubTransport.reply = { _ in (200, [:], index) }
+        let api = try client()
+        let first = try await api.snapshot(previous: nil)
+        let event = try XCTUnwrap(first.events.first)
+        XCTAssertEqual(event.coverTitle, "Native cover")
+        XCTAssertEqual(event.activityCategory, "driver_appearance")
+        XCTAssertEqual(event.bookingURL?.host, "example.invalid")
+        XCTAssertTrue(event.timeZoneID.isEmpty)
+        XCTAssertTrue(event.summary.isEmpty)
+        StubTransport.projection = (304, [:], Data())
+        let refreshed = try await api.snapshot(previous: first)
+        XCTAssertEqual(refreshed.events, first.events)
+        native["revision"] = 99
+        try setProjection()
+        let unmatched = try await api.snapshot(previous: refreshed)
+        XCTAssertNotEqual(unmatched.events.first?.coverTitle, "Native cover")
+    }
 
     func testKeepsakeWaitsForVenueEndAndHonorsCorrections() async throws {
         var row = record()
@@ -73,6 +109,32 @@ final class RadarTests: XCTestCase {
         XCTAssertFalse(event.hasFinished(at: end))
         event.publishedLifecycle = .completed
         XCTAssertTrue(event.hasFinished(at: end))
+    }
+
+    @MainActor
+    func testIssuedCardRetainsSnapshotAndSerialAfterRevision() async throws {
+        let original = try page([record(revision: 1, lifecycle: "completed")])
+        StubTransport.reply = { _ in (200, [:], original) }
+        let api = try client()
+        let edition = try await api.events()
+        let event = try XCTUnwrap(edition.first)
+        let garage = Garage(editionData: Data(), key: "fixture")
+        garage.collectedPosters = [id]
+        XCTAssertNil(garage.attendance)
+        garage.markAttended(id, at: .now, event: event)
+        let first = try XCTUnwrap(garage.attendance?.first)
+        garage.markAttended(id, at: .now, event: event)
+        XCTAssertEqual(garage.attendance?.count, 1)
+        XCTAssertNotNil(first.issueID)
+        var updated = record(revision: 2)
+        updated["location"] = "Revised fixture venue"
+        let revised = try page([updated])
+        StubTransport.reply = { _ in (200, [:], revised) }
+        let refreshed = try await api.events()
+        XCTAssertNotEqual(first.cardEvent?.location, refreshed.first?.location)
+        XCTAssertEqual(first, garage.attendance?.first)
+        garage.collectedPosters = []
+        XCTAssertTrue(garage.retainedIDs.contains(id))
     }
 
     func testMappingPreservesPrecisionProvenanceAndSuppliedBookingURL() async throws {

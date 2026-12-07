@@ -11,17 +11,17 @@ struct StudioFace: View {
                 let w = g.size.width
                 let h = g.size.height
                 ZStack {
-                    Color(paddockHex: print.ink)
-                    if let art = print.image {
+                    Color(paddockHex: print.direction.ink)
+                    if let art = print.direction.asset {
                         Image(art).resizable().scaledToFill()
                             .frame(width: w, height: h)
                             .scaleEffect(print.proof ? 1.018 : 1.04 + print.phase * 0.08)
-                            .offset(x: CGFloat(light.x) * w * 0.006, y: CGFloat(light.y) * h * 0.009)
+                            .offset(x: CGFloat(light.x) * w * print.direction.parallax, y: CGFloat(light.y) * h * print.direction.parallax)
                     } else {
                         engravedField
                     }
                     if !print.proof { editionLines }
-                    LinearGradient(colors: [.clear, .white.opacity(0.03), Color(paddockHex: print.foil).opacity(0.32 + 0.38 * Double(light.z)),
+                    LinearGradient(colors: [.clear, .white.opacity(0.03), Color(paddockHex: print.direction.foil).opacity(0.32 + print.direction.reflection * Double(light.z)),
                                             .white.opacity(0.27), .clear],
                                    startPoint: UnitPoint(x: -0.38 + Double(light.x) * 0.85 + print.phase * 0.35, y: 0.72),
                                    endPoint: UnitPoint(x: 0.62 + Double(light.x) * 0.85 + print.phase * 0.35, y: Double(light.y) * 0.42))
@@ -36,8 +36,8 @@ struct StudioFace: View {
     }
 
     @ViewBuilder private func typography(w: CGFloat, h: CGFloat) -> some View {
-        let city = print.theme == .popup
-        let wide = print.theme == .watch
+        let city = print.direction.layout == .popup
+        let wide = print.direction.layout == .watch
         VStack(alignment: city ? .trailing : .leading, spacing: h * 0.023) {
             HStack {
                 Text("PADDOCK").tracking(w * 0.005)
@@ -51,7 +51,7 @@ struct StudioFace: View {
                 Text(verbatim: print.subject).font(.custom("SpaceMono-Bold", fixedSize: w * 0.029))
                     .tracking(w * 0.002).lineLimit(1)
                 Text(verbatim: print.title)
-                    .font(.custom(city ? "ArchivoBlack-Regular" : (wide ? "BarlowCondensed-BoldItalic" : "InstrumentSerif-Italic"),
+                    .font(.custom(print.direction.font,
                                   fixedSize: w * (wide ? 0.147 : 0.109)))
                     .lineSpacing(-h * 0.04).lineLimit(3).minimumScaleFactor(0.42)
                 Text(verbatim: print.caption).font(.system(size: w * 0.028, weight: .semibold))
@@ -83,16 +83,16 @@ struct StudioFace: View {
     private var engravedField: some View {
         Canvas { ctx, size in
             let w = size.width, h = size.height
-            let foil = Color(paddockHex: print.foil).mix(with: .white, by: 0.62)
+            let foil = Color(paddockHex: print.direction.foil).mix(with: .white, by: 0.62)
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
-                Gradient(colors: [.black, Color(paddockHex: print.ink).mix(with: .black, by: 0.32)]),
+                Gradient(colors: [.black, Color(paddockHex: print.direction.ink).mix(with: .black, by: 0.32)]),
                 startPoint: .zero, endPoint: CGPoint(x: w, y: h)))
             ctx.translateBy(x: w * (0.67 + 0.12 * print.phase), y: h * 0.47)
             ctx.rotate(by: .degrees(-18 + print.phase * 32))
             for i in 0..<32 {
                 let r = w * (0.06 + 0.009 * Double(i))
                 var p = Path()
-                switch print.theme {
+                switch print.direction.layout {
                 case .sponsor:
                     p.addEllipse(in: CGRect(x: -r, y: -r * 0.45, width: 2*r, height: r * 0.9))
                     ctx.rotate(by: .degrees(3))

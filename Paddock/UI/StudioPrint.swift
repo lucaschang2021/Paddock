@@ -37,6 +37,32 @@ struct StudioPrint: Identifiable {
     let phase: Double
     let proof: Bool
 
+    // Commissioned editions can supply an event-specific image, layout, lettering
+    // and foil treatment together. Concept identifiers occupy a local namespace.
+    struct ArtDirection {
+        var layout: StudioTheme
+        var asset: String?
+        var font: String
+        var ink: String
+        var foil: String
+        var parallax: Double
+        var reflection: Double
+    }
+
+    private static let fonts: [StudioTheme: String] = [.appearance: "InstrumentSerif-Italic", .watch: "BarlowCondensed-BoldItalic",
+            .popup: "ArchivoBlack-Regular", .sponsor: "SpaceMono-Bold", .fan: "ArchivoBlack-Regular",
+            .exhibition: "InstrumentSerif-Italic", .collaboration: "SpaceMono-Bold"]
+    var direction: ArtDirection {
+        customDirection ?? ArtDirection(layout: theme, asset: image, font: Self.fonts[theme] ?? "SpaceMono-Bold",
+            ink: ink, foil: foil, parallax: theme == .watch ? 0.004 : 0.006, reflection: theme == .popup ? 0.21 : 0.38)
+    }
+    var customDirection: ArtDirection?
+
+    // These masters are used by both the proof gallery and UUID-based issuance.
+    static let masters: [UUID: StudioPrint] = Dictionary(uniqueKeysWithValues: concepts.map { print in
+        (UUID(uuidString: "00000000-00CA-4000-8000-000000000" + print.serial)!, print)
+    })
+
     static let concepts = [
         Self(theme: .appearance, title: "Champions\nEdition", subject: "PETRONAS", caption: "George Russell\nKimi Antonelli\n时间待公布", serial: "001", image: "studio-champions", ink: "062C29", foil: "D9C496", phase: 0.25, proof: true),
         Self(theme: .popup, title: "City\nPop-up", subject: "SHANGHAI", caption: "上海 · 概念场地：街角展亭\n活动时间待公布", serial: "002", image: "studio-city", ink: "F0E3C9", foil: "C5522D", phase: 0.58, proof: true),
@@ -74,6 +100,7 @@ struct StudioPrint: Identifiable {
                   serial: String(code.prefix(6)) + " / " + String((record?.issueID ?? event.id).uuidString.suffix(6)),
                   image: image, ink: event.accentHex, foil: theme == .appearance ? "CDB585" : event.accentHex,
                   phase: Double(seed % 997) / 997, proof: false)
+        customDirection = Self.masters[event.id]?.direction
     }
 }
 

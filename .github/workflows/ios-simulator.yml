@@ -28,6 +28,8 @@ jobs:
           xcodebuild -version
           mkdir -p "$RUNNER_TEMP/preview"
       - name: Verify network, data mapping and SwiftData cache
+        env:
+          PADDOCK_READONLY_SMOKE_URL: https://paddock-api.vercel.app
         run: swift test
       - name: Prepare the Metal compiler for poster reflections
         run: |

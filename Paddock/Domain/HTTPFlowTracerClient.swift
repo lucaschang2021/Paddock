@@ -225,8 +225,8 @@ private struct WireEvent: Decodable {
                                                   "merch_drop": .merchDrop, "watch_party": .watchParty]
         return DropEvent(id: id, title: native?.title ?? title, team: team.flatMap(TeamLivery.init(rawValue:)), category: categories[kind] ?? native?.category ?? .other,
                          location: location ?? [venue, region].compactMap { $0 }.joined(separator: ", "), bookingStartTime: booking_at, bookingChannel: booking_channel ?? "",
-                         posterURL: poster_url ?? "", accentHex: accent_hex ?? "77777D", summary: summary ?? "",
-                         coverTitle: cover_title ?? title, edition: edition ?? "", timeZoneID: time_zone ?? "", announcedAt: announced_at,
+                         posterURL: native?.posterURL ?? poster_url ?? "", accentHex: native?.accentHex ?? accent_hex ?? "77777D", summary: summary ?? "",
+                         coverTitle: native?.coverTitle ?? cover_title ?? title, edition: native?.edition ?? edition ?? "", timeZoneID: time_zone ?? "", announcedAt: announced_at,
                          revision: revision, publishedLifecycle: lifecycle, startDate: start_date, endDate: end_date,
                          startsAt: starts_at, endsAt: ends_at, attributions: attributions, activityCategory: activity_category,
                          organizer: organizer, region: region, venue: venue, drivers: drivers, officialBooking: booking_url,
