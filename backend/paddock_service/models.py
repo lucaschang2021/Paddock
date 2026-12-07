@@ -730,10 +730,58 @@ class SchedulerRunLogModel(Base):
         Integer, nullable=False, default=0, server_default=text("0")
     )
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    request_sha256: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
+    checkpoint: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProducerTokenModel(Base):
+    """Revocable, source-scoped SHA-256 producer bearer credentials."""
+
+    __tablename__ = "producer_token"
+    __table_args__ = (
+        CheckConstraint(r"token_sha256 ~ '^[a-f0-9]{64}$'", name="ck_producer_token_sha256_hex"),
+        CheckConstraint("btrim(label) <> ''", name="ck_producer_token_label_nonblank"),
+        CheckConstraint("jsonb_typeof(scopes) = 'array'", name="ck_producer_token_scopes_array"),
+        Index("ix_producer_token_source", "source_id"),
+        Index(
+            "ix_producer_token_active_sha256",
+            "token_sha256",
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    source_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(f"{PADDOCK_SCHEMA}.source.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    token_sha256: Mapped[str] = mapped_column(CHAR(64), unique=True, nullable=False)
+    label: Mapped[str] = mapped_column(
+        String(120), nullable=False, default="default", server_default=text("'default'")
+    )
+    scopes: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=lambda: ["observations:write", "runs:write", "receipts:read"],
+        server_default=text("'[\"observations:write\",\"runs:write\",\"receipts:read\"]'::jsonb"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class SourceCandidateModel(Base):

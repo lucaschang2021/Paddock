@@ -318,6 +318,67 @@ paths:
               schema: {$ref: '#/components/schemas/Receipt'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/Missing'}
+  /v1/producer-runs:
+    post:
+      operationId: submitProducerRun
+      summary: Submit an idempotent producer run heartbeat/report (no fake observations or revisions)
+      security: [{sourceToken: []}]
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProducerRunIn'}
+            examples:
+              museZeroEventHeartbeat:
+                summary: Muse Cloud 0-new-event run heartbeat updating cursor & scheduler health without touching events.
+                value:
+                  source_id: muse-instagram-cloud
+                  status: not_modified
+                  fetched_count: 42
+                  new_events_count: 0
+                  updated_events_count: 0
+                  unchanged_count: 42
+                  duration_ms: 1850
+                  checkpoint:
+                    accounts_scanned: 9
+                    cursors:
+                      tagheuer: "2026-12-07T10:00:00Z|3501003"
+      responses:
+        '202':
+          description: Run report recorded in scheduler_run_log and source_schedule_state.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProducerRunReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Idempotency-Key already used with a different payload.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: Validation or timestamp error.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /v1/producer-runs/{run_id}:
+    get:
+      operationId: getProducerRunReceipt
+      summary: Read a producer run receipt within the caller's source scope
+      security: [{sourceToken: []}]
+      parameters:
+        - {in: path, name: run_id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Recorded run status and checkpoint.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProducerRunReceipt'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Missing'}
 components:
   securitySchemes:
     sourceToken:
@@ -758,6 +819,49 @@ components:
       if: {properties: {state: {const: applied}}}
       then: {properties: {event_id: {type: string}}}
       else: {properties: {event_id: {type: 'null'}}}
+    ProducerRunIn:
+      type: object
+      additionalProperties: false
+      required: [source_id, status]
+      properties:
+        source_id: {$ref: '#/components/schemas/SourceID'}
+        status: {type: string, enum: [success, not_modified, failed, skipped]}
+        started_at: {type: [string, 'null'], format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        fetched_count: {type: integer, minimum: 0, default: 0}
+        new_events_count: {type: integer, minimum: 0, default: 0}
+        updated_events_count: {type: integer, minimum: 0, default: 0}
+        unchanged_count: {type: integer, minimum: 0, default: 0}
+        http_304_hits: {type: integer, minimum: 0, default: 0}
+        duration_ms: {type: integer, minimum: 0, default: 0}
+        error_code: {type: [string, 'null'], maxLength: 64}
+        checkpoint: {type: [object, 'null']}
+    ProducerRunReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - run_id
+        - source_id
+        - status
+        - fetched_count
+        - new_events_count
+        - updated_events_count
+        - unchanged_count
+        - duration_ms
+        - checkpoint
+        - recorded_at
+      properties:
+        run_id: {type: string, format: uuid}
+        source_id: {$ref: '#/components/schemas/SourceID'}
+        status: {type: string, enum: [success, not_modified, failed, skipped]}
+        fetched_count: {type: integer, minimum: 0}
+        new_events_count: {type: integer, minimum: 0}
+        updated_events_count: {type: integer, minimum: 0}
+        unchanged_count: {type: integer, minimum: 0}
+        duration_ms: {type: integer, minimum: 0}
+        error_code: {type: [string, 'null']}
+        checkpoint: {type: object}
+        recorded_at: {type: string, format: date-time}
     Error:
       type: object
       required: [code, message]

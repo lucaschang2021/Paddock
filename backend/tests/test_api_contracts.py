@@ -100,7 +100,7 @@ async def test_openapi_spec_paths_and_health_probes(api_client: AsyncClient) -> 
         "service": "paddock-event-radar",
         "version": API_VERSION,
         "database": "ok",
-        "migration_head": "0002_sprint003_continuous_intel",
+        "migration_head": "0003_producer_tokens",
     }
 
 

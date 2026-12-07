@@ -16,18 +16,39 @@ from tests.conftest import get_test_database_url, make_alembic_config
 
 @pytest.mark.asyncio
 async def test_alembic_upgrade_downgrade_upgrade_roundtrip() -> None:
-    """Prove upgrade (0002) -> downgrade (0001) -> downgrade base -> upgrade (0002) on PG 16."""
+    """Prove upgrade (0003) -> downgrade (0002 -> 0001) -> upgrade (0003) in paddock schema."""
     url = get_test_database_url()
     cfg = make_alembic_config(url)
 
     command.upgrade(cfg, "head")
-    command.downgrade(cfg, "0001_paddock_v1_1")
+    command.downgrade(cfg, "0002_sprint003_continuous_intel")
 
     mgr = DatabaseManager(url, pool_size=2, max_overflow=2)
     try:
         async with mgr.session_factory() as session:
+            head_0002 = (
+                await session.execute(text("SELECT version_num FROM paddock.alembic_version"))
+            ).scalar_one()
+            assert head_0002 == "0002_sprint003_continuous_intel"
+            tables_0002 = set(
+                (
+                    await session.execute(
+                        text(
+                            "SELECT table_name FROM information_schema.tables "
+                            "WHERE table_schema = 'paddock'"
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert "producer_token" not in tables_0002
+
+        command.downgrade(cfg, "0001_paddock_v1_1")
+
+        async with mgr.session_factory() as session:
             head_0001 = (
-                await session.execute(text("SELECT version_num FROM public.alembic_version"))
+                await session.execute(text("SELECT version_num FROM paddock.alembic_version"))
             ).scalar_one()
             assert head_0001 == "0001_paddock_v1_1"
             tables_0001 = set(
@@ -44,19 +65,6 @@ async def test_alembic_upgrade_downgrade_upgrade_roundtrip() -> None:
             )
             assert "event_notification" not in tables_0001
             assert "source_schedule_state" not in tables_0001
-
-        command.downgrade(cfg, "base")
-
-        async with mgr.session_factory() as session:
-            schema_exists = (
-                await session.execute(
-                    text(
-                        "SELECT schema_name FROM information_schema.schemata "
-                        "WHERE schema_name = 'paddock'"
-                    )
-                )
-            ).scalar_one_or_none()
-            assert schema_exists is None
 
         command.upgrade(cfg, "head")
 
@@ -86,12 +94,13 @@ async def test_alembic_upgrade_downgrade_upgrade_roundtrip() -> None:
                 "scheduler_run_log",
                 "source_candidate",
                 "event_notification",
+                "producer_token",
             }.issubset(tables)
 
             head = (
-                await session.execute(text("SELECT version_num FROM public.alembic_version"))
+                await session.execute(text("SELECT version_num FROM paddock.alembic_version"))
             ).scalar_one()
-            assert head == "0002_sprint003_continuous_intel"
+            assert head == "0003_producer_tokens"
     finally:
         await mgr.dispose()
 

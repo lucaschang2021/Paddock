@@ -82,6 +82,8 @@ from paddock_service.schemas import (
     NotificationType,
     ObservationIn,
     PricingWire,
+    ProducerRunIn,
+    ProducerRunReceipt,
     ReceiptWire,
     SchedulerHealthWire,
     SourceCandidateListWire,
@@ -422,9 +424,15 @@ class PaddockService:
             reg = await self.session.execute(text("SELECT to_regclass('paddock.event')"))
             if reg.scalar_one_or_none() is None:
                 return False, "ok", None
-            ver_res = await self.session.execute(
-                text("SELECT version_num FROM public.alembic_version LIMIT 1")
+            paddock_ver_tbl = (
+                await self.session.execute(text("SELECT to_regclass('paddock.alembic_version')"))
+            ).scalar_one_or_none()
+            ver_query = (
+                "SELECT version_num FROM paddock.alembic_version LIMIT 1"
+                if paddock_ver_tbl is not None
+                else "SELECT version_num FROM public.alembic_version LIMIT 1"
             )
+            ver_res = await self.session.execute(text(ver_query))
             current_head = ver_res.scalar_one_or_none()
             head_str = str(current_head) if current_head is not None else None
             return head_str == expected_head, "ok", head_str
@@ -1054,11 +1062,194 @@ class PaddockService:
                 )
             ).scalar_one_or_none()
             review_task_id = rt
+        await self.session.commit()
         return ReceiptWire(
             observation_id=obs.id,
             state=ResolutionState(obs.state),
             event_id=obs.event_id,
             review_task_id=review_task_id,
+        )
+
+    async def submit_producer_run(
+        self,
+        *,
+        producer: AuthenticatedProducer,
+        idempotency_key: str,
+        raw_payload: Mapping[str, Any],
+        run_in: ProducerRunIn,
+    ) -> ProducerRunReceipt:
+        """Persist idempotent external producer run heartbeat without creating fake events."""
+        source = producer.authorize_write(run_in.source_id, required_scope="runs:write")
+        request_sha256 = compute_request_sha256(raw_payload)
+
+        run_lock = compute_advisory_lock_key(f"paddock:run-idem:{source.id}:{idempotency_key}")
+        await self.session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": run_lock})
+
+        existing_run = (
+            await self.session.execute(
+                select(SchedulerRunLogModel).where(
+                    and_(
+                        SchedulerRunLogModel.source_id == source.id,
+                        SchedulerRunLogModel.idempotency_key == idempotency_key,
+                    )
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_run is not None:
+            if existing_run.request_sha256 is not None and (
+                existing_run.request_sha256 != request_sha256
+            ):
+                raise ServiceError(
+                    409,
+                    "idempotency_conflict",
+                    f"Idempotency-Key '{idempotency_key}' already used with a different payload",
+                )
+            await self.session.commit()
+            return self._run_model_to_receipt(existing_run)
+
+        now_utc = datetime.now(UTC)
+        try:
+            require_aware_datetime(run_in.started_at, "started_at")
+            require_aware_datetime(run_in.finished_at, "finished_at")
+        except PaddockDomainError as exc:
+            raise ServiceError(422, exc.code, exc.message) from exc
+
+        started_at = run_in.started_at.astimezone(UTC) if run_in.started_at else now_utc
+        finished_at = run_in.finished_at.astimezone(UTC) if run_in.finished_at else now_utc
+        if finished_at < started_at:
+            raise ServiceError(
+                422,
+                "invalid_run_timestamps",
+                "finished_at must be on or after started_at",
+            )
+
+        http_304_hits = (
+            1
+            if run_in.status == "not_modified" and run_in.http_304_hits == 0
+            else run_in.http_304_hits
+        )
+        checkpoint_payload = dict(run_in.checkpoint) if run_in.checkpoint is not None else None
+        clean_err = run_in.error_code.strip() if run_in.error_code else None
+        run_row = SchedulerRunLogModel(
+            id=uuid.uuid4(),
+            source_id=source.id,
+            idempotency_key=idempotency_key,
+            request_sha256=request_sha256,
+            status=run_in.status,
+            http_304_hits=http_304_hits,
+            fetched_count=run_in.fetched_count,
+            new_events_count=run_in.new_events_count,
+            updated_events_count=run_in.updated_events_count,
+            unchanged_count=run_in.unchanged_count,
+            duration_ms=run_in.duration_ms,
+            error_code=clean_err,
+            checkpoint=checkpoint_payload,
+            started_at=started_at,
+            finished_at=finished_at,
+        )
+        self.session.add(run_row)
+
+        sched_state = (
+            await self.session.execute(
+                select(SourceScheduleStateModel)
+                .where(SourceScheduleStateModel.source_id == source.id)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if sched_state is None:
+            base_interval = max(120, min(21600, (source.poll_interval_minutes or 60) * 60))
+            sched_state = SourceScheduleStateModel(
+                source_id=source.id,
+                next_run_at=finished_at + timedelta(seconds=base_interval),
+                poll_interval_seconds=base_interval,
+                adaptive_min_seconds=120,
+                adaptive_max_seconds=21600,
+                priority=max(10, min(100, 100 - (source.tier - 1) * 15)),
+                checkpoint={},
+            )
+            self.session.add(sched_state)
+            await self.session.flush()
+
+        sched_state.last_run_at = finished_at
+        sched_state.updated_at = now_utc
+        if run_in.duration_ms > 0:
+            sched_state.last_latency_ms = run_in.duration_ms
+            sched_state.avg_latency_ms = (
+                float(run_in.duration_ms)
+                if sched_state.avg_latency_ms is None
+                else round(sched_state.avg_latency_ms * 0.7 + run_in.duration_ms * 0.3, 2)
+            )
+        if checkpoint_payload is not None:
+            merged_cp = dict(sched_state.checkpoint or {})
+            merged_cp.update(checkpoint_payload)
+            sched_state.checkpoint = merged_cp
+
+        if run_in.status == "failed":
+            sched_state.consecutive_failures += 1
+            sched_state.last_error_code = clean_err or "producer_run_failed"
+            sched_state.health_status = (
+                "circuit_open"
+                if sched_state.consecutive_failures >= 5
+                else ("backoff" if sched_state.consecutive_failures >= 2 else "degraded")
+            )
+        else:
+            sched_state.consecutive_failures = 0
+            sched_state.last_error_code = None
+            sched_state.health_status = "healthy"
+            sched_state.last_success_at = finished_at
+            sched_state.items_discovered_total += run_in.new_events_count
+
+        await self.session.commit()
+        logger.info(
+            "producer_run_recorded",
+            run_id=str(run_row.id),
+            source_id=source.id,
+            status=run_row.status,
+            new_events=run_row.new_events_count,
+        )
+        return self._run_model_to_receipt(run_row)
+
+    async def get_producer_run_receipt(
+        self,
+        *,
+        producer: AuthenticatedProducer,
+        run_id: uuid.UUID,
+    ) -> ProducerRunReceipt:
+        """Return a producer run receipt strictly scoped to the caller's enabled source(s)."""
+        run_row = (
+            await self.session.execute(
+                select(SchedulerRunLogModel).where(SchedulerRunLogModel.id == run_id)
+            )
+        ).scalar_one_or_none()
+        if run_row is None or not producer.can_read_source(
+            run_row.source_id, required_scope="receipts:read"
+        ):
+            raise ServiceError(
+                404,
+                "producer_run_not_found",
+                f"Producer run '{run_id}' not found in caller scope",
+            )
+        await self.session.commit()
+        return self._run_model_to_receipt(run_row)
+
+    @staticmethod
+    def _run_model_to_receipt(run_row: SchedulerRunLogModel) -> ProducerRunReceipt:
+        recorded_dt = run_row.finished_at or run_row.started_at
+        return ProducerRunReceipt(
+            run_id=run_row.id,
+            source_id=run_row.source_id,
+            status=cast(
+                Literal["success", "not_modified", "failed", "skipped"],
+                run_row.status,
+            ),
+            fetched_count=run_row.fetched_count,
+            new_events_count=run_row.new_events_count,
+            updated_events_count=run_row.updated_events_count,
+            unchanged_count=run_row.unchanged_count,
+            duration_ms=run_row.duration_ms,
+            error_code=run_row.error_code,
+            checkpoint=dict(run_row.checkpoint or {}),
+            recorded_at=format_rfc3339(recorded_dt),
         )
 
     async def submit_observation(

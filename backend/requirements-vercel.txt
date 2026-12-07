@@ -1,0 +1,11 @@
+# Minimal $0 Vercel Hobby runtime dependencies for Paddock Event Radar receiver & read API.
+# Deliberately excludes heavy scraper/worker packages (scrapling, lxml, celery, redis, pgvector).
+fastapi>=0.115.0
+uvicorn>=0.30.0
+sqlalchemy[asyncio]>=2.0.30
+asyncpg>=0.29.0
+alembic>=1.13.0
+pydantic>=2.8.0
+pydantic-settings>=2.4.0
+httpx>=0.27.0
+structlog>=24.1.0

@@ -38,6 +38,8 @@ from paddock_service.schemas import (
     NotificationFeedWire,
     NotificationType,
     ObservationIn,
+    ProducerRunIn,
+    ProducerRunReceipt,
     ReadinessStatus,
     ReceiptWire,
     SchedulerHealthWire,
@@ -379,6 +381,7 @@ async def submit_observation(
                     )
                 )
             ).scalar_one_or_none()
+        await session.commit()
         return ReceiptWire(
             observation_id=existing.id,
             state=ResolutionState(existing.state),
@@ -417,4 +420,73 @@ async def get_observation_receipt(
     return await svc.get_observation_receipt(
         producer=producer,
         observation_id=observation_id,
+    )
+
+
+@router.post(
+    "/v1/producer-runs",
+    response_model=ProducerRunReceipt,
+    status_code=202,
+    tags=["runs"],
+)
+async def submit_producer_run(
+    request: Request,
+    producer: Annotated[AuthenticatedProducer, Depends(get_authenticated_producer)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> ProducerRunReceipt:
+    if idempotency_key is None or not (1 <= len(idempotency_key.strip()) <= 128):
+        raise ServiceError(
+            400,
+            "invalid_idempotency_key",
+            "Idempotency-Key header is required and must be 1..128 non-blank characters",
+        )
+    clean_idem_key = idempotency_key.strip()
+
+    raw_bytes = await request.body()
+    try:
+        raw_json: Any = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ServiceError(400, "invalid_json", "Malformed UTF-8 JSON request body") from exc
+
+    if not isinstance(raw_json, dict):
+        raise ServiceError(400, "invalid_json", "Producer run body must be a JSON object")
+
+    raw_source_id = raw_json.get("source_id")
+    if not isinstance(raw_source_id, str) or not raw_source_id.strip():
+        raise ServiceError(422, "invalid_source_id", "source_id is required")
+
+    producer.authorize_write(raw_source_id, required_scope="runs:write")
+
+    try:
+        run_in = ProducerRunIn.model_validate(raw_json)
+    except ValidationError as exc:
+        first_err = exc.errors()[0] if exc.errors() else {"msg": "Invalid producer run schema"}
+        loc = ".".join(str(p) for p in first_err.get("loc", ()))
+        msg = f"{loc}: {first_err.get('msg')}" if loc else str(first_err.get("msg"))
+        raise ServiceError(422, "validation_error", msg) from exc
+
+    svc = PaddockService(session)
+    return await svc.submit_producer_run(
+        producer=producer,
+        idempotency_key=clean_idem_key,
+        raw_payload=raw_json,
+        run_in=run_in,
+    )
+
+
+@router.get(
+    "/v1/producer-runs/{run_id}",
+    response_model=ProducerRunReceipt,
+    tags=["runs"],
+)
+async def get_producer_run_receipt(
+    run_id: Annotated[uuid.UUID, Path()],
+    producer: Annotated[AuthenticatedProducer, Depends(get_authenticated_producer)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ProducerRunReceipt:
+    svc = PaddockService(session)
+    return await svc.get_producer_run_receipt(
+        producer=producer,
+        run_id=run_id,
     )

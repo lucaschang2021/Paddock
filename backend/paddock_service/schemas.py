@@ -402,3 +402,40 @@ class SourceCandidateListWire(BaseModel):
 
     items: list[SourceCandidateWire]
     total: int = Field(ge=0)
+
+
+class ProducerRunIn(BaseModel):
+    """POST /v1/producer-runs request body for external producer run reports & heartbeats."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: str
+    status: Literal["success", "not_modified", "failed", "skipped"]
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    fetched_count: int = Field(default=0, ge=0)
+    new_events_count: int = Field(default=0, ge=0)
+    updated_events_count: int = Field(default=0, ge=0)
+    unchanged_count: int = Field(default=0, ge=0)
+    http_304_hits: int = Field(default=0, ge=0)
+    duration_ms: int = Field(default=0, ge=0)
+    error_code: str | None = Field(default=None, max_length=64)
+    checkpoint: dict[str, Any] | None = None
+
+
+class ProducerRunReceipt(BaseModel):
+    """Response for POST /v1/producer-runs and GET /v1/producer-runs/{run_id}."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: uuid.UUID
+    source_id: str
+    status: Literal["success", "not_modified", "failed", "skipped"]
+    fetched_count: int = Field(ge=0)
+    new_events_count: int = Field(ge=0)
+    updated_events_count: int = Field(ge=0)
+    unchanged_count: int = Field(ge=0)
+    duration_ms: int = Field(ge=0)
+    error_code: str | None = None
+    checkpoint: dict[str, Any] = Field(default_factory=dict)
+    recorded_at: str
