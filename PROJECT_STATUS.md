@@ -1,4 +1,10 @@
-# Paddock · Sprint 001
+# Paddock · Sprint 003-C
+
+iOS 产品分支为 `codex/sprint-003-c-ios`，基线为 Sprint 002 的 `0b8474c`。发现页默认读取线上服务，收藏墙提供 Card Studio 与到场发卡。2026-12-07 线上投影及分页索引均为空，真实非赛事活动的用户闭环待发布记录。独立分支保留此前工作记录。
+
+[Card Studio 架构与原画](docs/frontend/CARD_STUDIO.md) · [Sprint 003-C 前端验收报告](docs/frontend/SPRINT_003_C.md)
+
+## Sprint 001
 
 **2026-12-01 · 七项 Sprint 验收条件已满足。** iOS 原型在 iPhone 17 Pro 模拟器上编译、启动并通过五项 UI 测试。真实 FIA 采集已留证。事件服务处于契约设计阶段，原生应用继续使用明确标注的四条本机样例。
 
