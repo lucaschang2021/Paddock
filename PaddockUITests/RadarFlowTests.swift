@@ -31,6 +31,11 @@ final class RadarFlowTests: XCTestCase {
         for code in ["001", "002", "003"] {
             let proof = app.descendants(matching: .any).matching(identifier: "studio-" + code).firstMatch
             reveal(proof, in: app)
+            // XCTest can hit a sliver of a card that is still below the fold.
+            for _ in 0..<3 where proof.frame.maxY > app.windows.firstMatch.frame.maxY - 16 {
+                app.swipeUp()
+            }
+            XCTAssertLessThanOrEqual(proof.frame.maxY, app.windows.firstMatch.frame.maxY)
             let image = XCTAttachment(screenshot: proof.screenshot())
             image.name = "Studio-" + code
             image.lifetime = .keepAlways
@@ -57,7 +62,9 @@ final class RadarFlowTests: XCTestCase {
         reveal(link, in: app)
         link.tap()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        let destination = safari.webViews.staticTexts["Synthetic watch party fixture"].firstMatch
+        XCTAssertTrue(destination.waitForExistence(timeout: 45), "Safari must display the published booking destination")
         app.activate()
         app.buttons["close-detail"].tap()
         app.buttons["tab-schedule"].tap()
