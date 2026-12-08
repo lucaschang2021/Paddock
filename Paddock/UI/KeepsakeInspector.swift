@@ -117,7 +117,7 @@ private struct KeepsakeReverse: View {
                     if !date.isEmpty { Text(date).timingType().lineLimit(2) }
                     Spacer(minLength: 0)
                     HStack(alignment: .lastTextBaseline) {
-                        Text(event.category.title)
+                        Text(LocalizedStringKey(event.category.title))
                         Spacer()
                         Text(verbatim: event.edition)
                             .font(.custom("SpaceMono-Bold", fixedSize: w * 0.031)).lineLimit(1)
@@ -192,7 +192,7 @@ struct CardInspector<Front: View, Reverse: View, Actions: View>: View {
             HStack {
                 Button(action: onClose) { Image(systemName: "chevron.backward").frame(width: 46, height: 46) }
                     .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel(Text(closeLabel)).accessibilityIdentifier("close-detail")
+                    .accessibilityLabel(Text(LocalizedStringKey(closeLabel))).accessibilityIdentifier("close-detail")
                 Spacer()
                 actions()
             }
@@ -258,7 +258,7 @@ struct CardInspector<Front: View, Reverse: View, Actions: View>: View {
             .frame(width: width, height: shape.height)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(label))
-            .accessibilityValue(pose.sideName)
+            .accessibilityValue(Text(LocalizedStringKey(pose.sideName)))
             .accessibilityHint("上下轻扫转动四分之一圈，或使用翻面按钮")
             .accessibilityAdjustableAction { direction in
                 let angle = direction == .increment ? Double.pi / 2 : -Double.pi / 2

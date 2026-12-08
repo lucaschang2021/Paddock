@@ -6,6 +6,18 @@
 	};
 	objectVersion = 56;
 	objects = {
+		000000000000000000000059 = {isa = PBXVariantGroup; name = InfoPlist.strings; children = (00000000000000000000005B, 00000000000000000000005C, 00000000000000000000005D,); sourceTree = "<group>"; };
+		00000000000000000000005A = {isa = PBXBuildFile; fileRef = 000000000000000000000059; };
+		00000000000000000000005B = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		00000000000000000000005C = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		00000000000000000000005D = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		000000000000000000000052 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/ReaderSettings.swift; sourceTree = "<group>"; };
+		000000000000000000000053 = {isa = PBXBuildFile; fileRef = 000000000000000000000052; };
+		000000000000000000000054 = {isa = PBXVariantGroup; name = Localizable.strings; children = (000000000000000000000056, 000000000000000000000057, 000000000000000000000058,); sourceTree = "<group>"; };
+		000000000000000000000055 = {isa = PBXBuildFile; fileRef = 000000000000000000000054; };
+		000000000000000000000056 = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		000000000000000000000057 = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		000000000000000000000058 = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		00000000000000000000004C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/StudioPrint.swift; sourceTree = "<group>"; };
 		00000000000000000000004D = {isa = PBXBuildFile; fileRef = 00000000000000000000004C; };
 		00000000000000000000004E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/StudioFace.swift; sourceTree = "<group>"; };
@@ -158,6 +170,9 @@
 				000000000000000000000050,
 				000000000000000000000048,
 				00000000000000000000004A,
+				000000000000000000000052,
+				000000000000000000000054,
+				000000000000000000000059,
 				000000000000000000000042,
 				000000000000000000000044,
 				00000000000000000000003C,
@@ -385,6 +400,7 @@
 				000000000000000000000024,
 				000000000000000000000033,
 				000000000000000000000035,
+				000000000000000000000053,
 				000000000000000000000037,
 				00000000000000000000003B,
 				00000000000000000000003F,
@@ -416,6 +432,8 @@
 				000000000000000000000027,
 				000000000000000000000045,
 				00000000000000000000004B,
+				000000000000000000000055,
+				00000000000000000000005A,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -510,6 +528,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				zh-Hans,
+				"zh-Hant",
 				en,
 				Base,
 			);

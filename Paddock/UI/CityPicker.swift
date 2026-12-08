@@ -1,5 +1,23 @@
 import SwiftUI
 
+extension CityCountry {
+    var displayName: String {
+        AppLanguage.selected.locale.localizedString(forRegionCode: id) ?? english
+    }
+}
+
+extension WorldCity {
+    var displayName: String {
+        switch AppLanguage.selected.localization {
+        case "en": return english.isEmpty ? local : english
+        case "zh-Hant": return name.applyingTransform(StringTransform("Hans-Hant"), reverse: false) ?? name
+        default: return name
+        }
+    }
+
+    var displayLabel: String { country.displayName + " · " + displayName }
+}
+
 struct CityPicker: View {
     @Binding var selection: WorldCity?
     @Environment(\.dismiss) private var dismiss
@@ -22,7 +40,7 @@ struct CityPicker: View {
                 switch CityDirectory.countries {
                 case .success(let countries):
                     let matches = countries.filter { country in
-                        search.isEmpty || [country.name, country.english, country.id, country.iso3]
+                        search.isEmpty || [country.displayName, country.name, country.english, country.id, country.iso3]
                             .contains { $0.localizedStandardContains(search) }
                     }
                     Section("国家或地区") {
@@ -34,7 +52,7 @@ struct CityPicker: View {
                                 }
                             } label: {
                                 HStack {
-                                    Text(country.name)
+                                    Text(country.displayName)
                                     Spacer()
                                     if selection?.country.id == country.id { Image(systemName: "checkmark") }
                                 }
@@ -72,8 +90,9 @@ private struct CountryCityList: View {
 
     private var matches: [WorldCity] {
         guard !search.isEmpty else { return cities }
+        let term = search.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? search
         return cities.filter { city in
-            [city.chinese, city.local, city.english].contains { $0.localizedStandardContains(search) }
+            [city.chinese, city.local, city.english].contains { $0.localizedStandardContains(search) || $0.localizedStandardContains(term) }
         }
     }
 
@@ -87,8 +106,8 @@ private struct CountryCityList: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(city.name).foregroundStyle(.primary)
-                                let detail = [city.english == city.name ? "" : city.english, city.subdivision]
+                                Text(city.displayName).foregroundStyle(.primary)
+                                let detail = [city.english == city.displayName ? "" : city.english, city.subdivision]
                                     .filter { !$0.isEmpty }.joined(separator: " · ")
                                 if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary) }
                             }
@@ -106,7 +125,7 @@ private struct CountryCityList: View {
             else if cities.isEmpty { ContentUnavailableView("该地区暂无收录城市", systemImage: "globe") }
             else if results.isEmpty { ContentUnavailableView.search(text: search) }
         }
-        .navigationTitle(country.name)
+        .navigationTitle(country.displayName)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索城市")
         .onChange(of: search) { limit = 100 }
         .task(id: country.id) {

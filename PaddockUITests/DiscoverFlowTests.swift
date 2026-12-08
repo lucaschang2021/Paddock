@@ -3,6 +3,43 @@ import XCTest
 
 final class DiscoverFlowTests: XCTestCase {
     @MainActor
+    func testLanguageChangesImmediatelyAndSurvivesRelaunch() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        func choose(_ code: String) {
+            let profile = app.buttons["tab-profile"]
+            XCTAssertTrue(profile.waitForExistence(timeout: 12))
+            profile.tap()
+            app.buttons["profile-settings"].tap()
+            app.buttons["settings-language"].tap()
+            app.buttons["language-" + code].tap()
+        }
+        func closeLanguage() {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.buttons["close-settings"].tap()
+        }
+        choose("en")
+        XCTAssertTrue(app.navigationBars["Language"].waitForExistence(timeout: 4))
+        closeLanguage()
+        XCTAssertEqual(app.buttons["tab-schedule"].label, "Schedule")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Featured"].waitForExistence(timeout: 12))
+        XCTAssertEqual(app.buttons["tab-wall"].label, "My Wall")
+        choose("zh-Hant")
+        XCTAssertTrue(app.navigationBars["語言"].waitForExistence(timeout: 4))
+        closeLanguage()
+        XCTAssertEqual(app.buttons["tab-wall"].label, "收藏牆")
+        choose("zh-Hans")
+        XCTAssertTrue(app.navigationBars["语言"].waitForExistence(timeout: 4))
+        closeLanguage()
+        choose("system")
+        closeLanguage()
+        XCTAssertEqual(app.buttons["tab-wall"].label, "收藏墙")
+    }
+
+    @MainActor
     func testWallCollectionWithoutManualLighting() {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]

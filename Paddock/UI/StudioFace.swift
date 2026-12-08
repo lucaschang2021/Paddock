@@ -37,7 +37,7 @@ struct StudioFace: View {
                 .clipped().clipShape(.rect(cornerRadius: w * 0.043))
             }
         }.accessibilityElement(children: .ignore)
-        .accessibilityLabel([print.title, print.subject, print.caption, print.serial].joined(separator: "，"))
+        .accessibilityLabel([print.title, print.subject, print.proof ? AppLanguage.text(print.caption) : print.caption, print.serial].joined(separator: "，"))
     }
 
     @ViewBuilder private func typography(w: CGFloat, h: CGFloat) -> some View {
@@ -59,7 +59,7 @@ struct StudioFace: View {
                     .font(.custom(print.direction.font,
                                   fixedSize: w * (wide ? 0.147 : 0.109)))
                     .lineSpacing(-h * 0.04).lineLimit(3).minimumScaleFactor(0.42)
-                Text(verbatim: print.caption).font(.system(size: w * 0.028, weight: .semibold))
+                Text(verbatim: print.proof ? AppLanguage.text(print.caption) : print.caption).font(.system(size: w * 0.028, weight: .semibold))
                     .lineLimit(3).minimumScaleFactor(0.72)
             }
             .multilineTextAlignment(city ? .trailing : .leading)
@@ -149,7 +149,7 @@ struct StudioGallery: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 if inspecting == nil { StudioProof(edition: edition) }
                                 else { StudioFace(print: edition) }
-                                Text(edition.theme.rawValue).font(.headline)
+                                Text(LocalizedStringKey(edition.theme.rawValue)).font(.headline)
                             }
                         }
                         .buttonStyle(.plain)
@@ -161,7 +161,7 @@ struct StudioGallery: View {
             }.navigationTitle("Card Studio")
             .fullScreenCover(item: $inspecting) { edition in
                 CardInspector(title: edition.title.replacingOccurrences(of: "\n", with: " "),
-                              label: edition.title + "，设计样张 " + edition.serial,
+                              label: AppLanguage.format("%@，设计样张 %@", edition.title, edition.serial),
                               closeLabel: "返回 Card Studio", onClose: { inspecting = nil }) { light in
                     StudioFace(print: edition, light: light, inspecting: true)
                 } reverse: { light in
@@ -200,9 +200,9 @@ private struct StudioReverse: View {
                     Text(edition.subject).font(.system(size: w * 0.033, weight: .semibold)).tracking(1)
                     Text(edition.title.replacingOccurrences(of: "\n", with: " "))
                         .font(.custom(edition.direction.font, fixedSize: w * 0.082)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(edition.caption).font(.system(size: w * 0.035))
+                    Text(AppLanguage.text(edition.caption)).font(.system(size: w * 0.035))
                     Spacer()
-                    Text(edition.theme.rawValue + " · 设计样张").font(.system(size: w * 0.03))
+                    Text(AppLanguage.text(edition.theme.rawValue) + " · " + AppLanguage.text("设计样张")).font(.system(size: w * 0.03))
                 }.foregroundStyle(.white).padding(w * 0.052)
             }.clipShape(.rect(cornerRadius: w * 0.042))
         }

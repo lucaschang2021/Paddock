@@ -60,14 +60,14 @@ struct DiscoverView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if garage.key != "reader" { kindFilter }
                         if let selectedCity {
-                            Label(selectedCity.label, systemImage: "mappin").font(.subheadline.weight(.medium))
+                            Label(selectedCity.displayLabel, systemImage: "mappin").font(.subheadline.weight(.medium))
                         }
                     }.padding(.horizontal, 22)
                 }
                 if filtered.isEmpty {
                     ContentUnavailableView {
                         if let selectedCity {
-                            Label("\(selectedCity.name)暂无符合条件的活动", systemImage: "mappin.and.ellipse")
+                            Label("\(selectedCity.displayName)暂无符合条件的活动", systemImage: "mappin.and.ellipse")
                         } else {
                             Label(events.isEmpty ? "暂无活动" : "没有符合条件的活动", systemImage: "flag.checkered")
                         }
@@ -98,7 +98,7 @@ struct DiscoverView: View {
                                         CoverArt(event: event, feature: true)
                                             .matchedTransitionSource(id: route, in: zoom)
                                         Text(event.title).font(.title3.bold())
-                                        Label(event.location.isEmpty ? "地点待公布" : event.location, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)
+                                        Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.location, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)
                                         if !event.isSample { eventFacts(event) }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,11 +132,11 @@ struct DiscoverView: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     CoverArt(event: event)
                                         .matchedTransitionSource(id: route, in: zoom)
-                                    Text(event.category.title).font(.caption).foregroundStyle(.secondary)
+                                    Text(LocalizedStringKey(event.category.title)).font(.caption).foregroundStyle(.secondary)
                                     Text(event.title).font(.subheadline.weight(.semibold))
                                         .fixedSize(horizontal: false, vertical: true)
                                     if !event.isSample {
-                                        Text(event.location.isEmpty ? "地点待公布" : event.location).font(.caption)
+                                        Text(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.location).font(.caption)
                                         eventFacts(event)
                                     }
                                 }
@@ -180,7 +180,7 @@ struct DiscoverView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("选择国家与城市")
-            .accessibilityValue(selectedCity?.label ?? "全球")
+            .accessibilityValue(selectedCity?.displayLabel ?? AppLanguage.text("全球"))
             .accessibilityIdentifier("filter-location")
         }
     }
@@ -189,7 +189,7 @@ struct DiscoverView: View {
         Picker("活动类型", selection: $selectedKind) {
             Text("全部类型").tag("")
             ForEach(Array(Set(events.map { $0.category.rawValue })).sorted(), id: \.self) { kind in
-                Text(events.first { $0.category.rawValue == kind }?.category.title ?? kind).tag(kind)
+                Text(LocalizedStringKey(events.first { $0.category.rawValue == kind }?.category.title ?? kind)).tag(kind)
             }
         }.accessibilityIdentifier("filter-kind")
     }
@@ -197,7 +197,7 @@ struct DiscoverView: View {
     private func eventFacts(_ event: DropEvent) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(event.occurrenceText).timingType()
-            Text("\(event.statusText) · \(event.organizer ?? "主办方待公布")")
+            Text("\(event.statusText) · \(event.organizer ?? AppLanguage.text("主办方待公布"))")
             Text(event.scheduled && event.bookingURL != nil ? "提供预约入口" : "暂无预约入口")
         }.font(.caption).foregroundStyle(.secondary)
     }

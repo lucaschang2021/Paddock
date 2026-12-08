@@ -15,6 +15,7 @@ struct PaddockApp: App {
 }
 
 struct LibraryView: View {
+    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.system
     var previewSample = false
     @AppStorage("paddock.reader.api-base") private var savedBase = ""
     @AppStorage("paddock.reader.sample") private var sampleSelected = false
@@ -43,6 +44,7 @@ struct LibraryView: View {
             }
         }
         .sheet(isPresented: $configuring) { sourcePicker }
+        .environment(\.locale, language.locale)
     }
 
     private var sourcePicker: some View {
@@ -80,7 +82,7 @@ private struct SourcePicker: View {
                         do { connect(try RadarEndpoint(address)) }
                         catch { message = error.localizedDescription }
                     }
-                    if let message { Text(message).foregroundStyle(.red) }
+                    if let message { Text(AppLanguage.text(message)).foregroundStyle(.red) }
                 } header: { Text("在线活动") }
                   footer: { Text("输入团队提供的服务根地址，不含 /v1/events。") }
                 Section {
@@ -113,8 +115,8 @@ private struct EditionReader: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(store.offline ? (store.refreshedAt == nil ? "离线 · 暂无缓存" : "离线 · 上次保存的活动") : (store.refreshedAt == nil ? "无法读取在线活动" : "正在显示上次保存的活动"))
                                     .font(.subheadline.bold())
-                                Text(message).font(.caption)
-                                if let date = store.refreshedAt { Text(date.formatted()).font(.caption).timingType() }
+                                Text(AppLanguage.text(message)).font(.caption)
+                                if let date = store.refreshedAt { Text(date, format: .dateTime.year().month().day().hour().minute()).font(.caption).timingType() }
                                 Button("重新连接") { Task { await load() } }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).background(.background)
@@ -127,7 +129,7 @@ private struct EditionReader: View {
                 ContentUnavailableView {
                     Label("无法打开围场", systemImage: "flag.checkered")
                 } description: {
-                    Text(message)
+                    Text(AppLanguage.text(message))
                 } actions: {
                     Button("重试") { Task { await load() } }
                     Button("活动来源", action: configure)

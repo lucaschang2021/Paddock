@@ -9,7 +9,7 @@ struct BookingDateLabel: View {
     var body: some View {
         if let start = event.bookingStartTime {
             let format = Date.FormatStyle(date: .abbreviated, time: .shortened,
-                                          locale: Locale(identifier: "zh_CN"), timeZone: event.timeZone)
+                                          locale: AppLanguage.selected.locale, timeZone: event.timeZone)
             Text(verbatim: start.formatted(format)).timingType()
         } else {
             Text("时间待公布")
@@ -37,10 +37,10 @@ struct DropDetailSheet: View {
             VStack(alignment: .leading, spacing: 24) {
                 CoverArt(event: event, feature: true)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text([event.team?.title, event.category.title].compactMap { $0 }.joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
+                    Text([event.team?.title, event.category.title].compactMap { $0 }.map(AppLanguage.text).joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text(event.title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    Label(event.location.isEmpty ? "地点待公布" : event.location, systemImage: "mappin.and.ellipse")
+                    Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.location, systemImage: "mappin.and.ellipse")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 if !event.isSample {
@@ -50,9 +50,9 @@ struct DropDetailSheet: View {
                             .accessibilityLabel("活动状态")
                             .accessibilityValue(event.statusText)
                             .accessibilityIdentifier("event-lifecycle")
-                        LabeledContent("主办方", value: event.organizer ?? "待公布")
-                        LabeledContent("当地时区", value: event.timeZoneID.isEmpty ? "待公布" : event.timeZoneID)
-                        LabeledContent("信息核验", value: event.verifiedAt == nil ? "尚无核验记录" : "已有核验记录")
+                        LabeledContent("主办方", value: event.organizer ?? AppLanguage.text("待公布"))
+                        LabeledContent("当地时区", value: event.timeZoneID.isEmpty ? AppLanguage.text("待公布") : event.timeZoneID)
+                        LabeledContent("信息核验", value: AppLanguage.text(event.verifiedAt == nil ? "尚无核验记录" : "已有核验记录"))
                         if let drivers = event.drivers, !drivers.isEmpty { LabeledContent("出席车手", value: drivers.joined(separator: " · ")) }
                         Text(event.occurrenceText).timingType().accessibilityLabel("举办时间，\(event.occurrenceText)")
                         if inCalendar {
@@ -70,7 +70,7 @@ struct DropDetailSheet: View {
                     do { try context.save() }
                     catch {
                         context.rollback()
-                        message = "海报保存失败：\(error.localizedDescription)"
+                        message = AppLanguage.format("海报保存失败：%@", error.localizedDescription)
                     }
                 } label: {
                     Label(garage.collectedPosters?.contains(event.id) == true ? "移出收藏墙" : "收藏海报",
@@ -99,13 +99,13 @@ struct DropDetailSheet: View {
                                 .frame(minHeight: 44)
                         }.disabled(settingReminder).accessibilityIdentifier("toggle-reminder")
                         if let time = event.reminderTime(now: .now) {
-                            Text("提醒时刻 · " + event.timestamp(time)).font(.caption).timingType()
+                            Text("提醒时刻 · \(event.timestamp(time))").font(.caption).timingType()
                         }
                     }
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("活动情报").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(event.summary.isEmpty ? "活动说明待公布" : event.summary).font(.body).lineSpacing(4)
+                    Text(event.summary.isEmpty ? AppLanguage.text("活动说明待公布") : event.summary).font(.body).lineSpacing(4)
                 }
                 Divider()
                 VStack(alignment: .leading, spacing: 7) {
@@ -130,8 +130,8 @@ struct DropDetailSheet: View {
                             }
                         }
                         if let verified = event.lastVerifiedAt {
-                            Text("最近来源记录 · " + event.timestamp(verified)).font(.caption).timingType()
-                            if let verifiedAt = event.verifiedAt { Text("最近核验 · " + event.timestamp(verifiedAt)).font(.caption).timingType() }
+                            Text("最近来源记录 · \(event.timestamp(verified))").font(.caption).timingType()
+                            if let verifiedAt = event.verifiedAt { Text("最近核验 · \(event.timestamp(verifiedAt))").font(.caption).timingType() }
                         }
                     }
                 }
@@ -170,7 +170,7 @@ struct DropDetailSheet: View {
         .alert("活动操作", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("好") { message = nil }
         } message: {
-            Text(message ?? "")
+            Text(AppLanguage.text(message ?? ""))
         }
     }
 
@@ -211,7 +211,7 @@ struct DropDetailSheet: View {
         do { try context.save() }
         catch {
             context.rollback()
-            message = "行程保存失败：\(error.localizedDescription)"
+            message = AppLanguage.format("行程保存失败：%@", error.localizedDescription)
         }
     }
 
@@ -220,7 +220,7 @@ struct DropDetailSheet: View {
 
     private func saveChanges() {
         do { try context.save() }
-        catch { context.rollback(); message = "保存失败：\(error.localizedDescription)" }
+        catch { context.rollback(); message = AppLanguage.format("保存失败：%@", error.localizedDescription) }
     }
 
     @MainActor
@@ -250,7 +250,7 @@ struct DropDetailSheet: View {
         defer { saving = false }
         guard let occurrence = event.occurrence, !inCalendar else { return }
         do {
-            try await occurrence.write(title: event.isSample ? "【围场示例】\(event.title) · 开放预约" : event.title,
+            try await occurrence.write(title: event.isSample ? AppLanguage.format("【围场示例】%@ · 开放预约", event.title) : event.title,
                                        location: event.location.isEmpty ? nil : event.location,
                                        notes: event.isSample ? event.bookingChannel : event.sources.first?.sourceURL.absoluteString)
         } catch { message = error.localizedDescription; return }

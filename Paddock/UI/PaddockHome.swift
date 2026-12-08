@@ -206,7 +206,7 @@ private struct FloatingTabs: View {
                         Image(systemName: item.symbol)
                             .symbolVariant(selection == item ? .fill : .none)
                         if !type.isAccessibilitySize {
-                            Text(item.title).font(.footnote.weight(selection == item ? .bold : .regular)).lineLimit(1)
+                            Text(LocalizedStringKey(item.title)).font(.footnote.weight(selection == item ? .bold : .regular)).lineLimit(1)
                         }
                     }
                     .foregroundStyle(selection == item ? Color.primary : Color.secondary)
@@ -214,7 +214,7 @@ private struct FloatingTabs: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(item.title)
+                .accessibilityLabel(Text(LocalizedStringKey(item.title)))
                 .accessibilityAddTraits(selection == item ? .isSelected : [])
                 .accessibilityIdentifier("tab-\(item.rawValue)")
             }
@@ -301,10 +301,10 @@ private struct PosterWall: View {
                 Text("参与纪念卡").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 if !records.isEmpty {
                     HStack {
-                        Button(city?.name ?? "全球") { chooseCity = true }
+                        Button(city?.displayName ?? AppLanguage.text("全球")) { chooseCity = true }
                         Picker("活动类型", selection: $theme) {
                             Text("全部类型").tag(nil as StudioTheme?)
-                            ForEach(StudioTheme.allCases) { Text($0.rawValue).tag(Optional($0)) }
+                            ForEach(StudioTheme.allCases) { Text(LocalizedStringKey($0.rawValue)).tag(Optional($0)) }
                         }
                     }
                 }
@@ -391,6 +391,7 @@ private struct PosterWall: View {
 }
 
 private struct ReaderProfile: View {
+    @State private var settingsOpen = false
     @Bindable var garage: Garage
     let configureSource: () -> Void
 
@@ -402,10 +403,20 @@ private struct ReaderProfile: View {
                     Spacer()
                     AppearanceMenu(garage: garage)
                 }
+                Button { settingsOpen = true } label: {
+                    HStack {
+                        Label("设置", systemImage: "gearshape")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                    }.frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("profile-settings")
+                .sheet(isPresented: $settingsOpen) { ReaderSettings() }
                 Text("车迷偏好").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Picker("支持的车队", selection: $garage.team) {
                     ForEach(TeamLivery.allCases.filter { $0 != .official }) { team in
-                        Text(team.title).tag(team.rawValue)
+                        Text(LocalizedStringKey(team.title)).tag(team.rawValue)
                     }
                 }
                 .pickerStyle(.menu)

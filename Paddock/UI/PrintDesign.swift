@@ -108,7 +108,7 @@ struct AppearanceMenu: View {
             Menu {
                 Picker("外观", selection: $garage.appearance) {
                     ForEach(Appearance.allCases) { item in
-                        Text(item.title).tag(item.rawValue)
+                        Text(LocalizedStringKey(item.title)).tag(item.rawValue)
                     }
                 }
                 .pickerStyle(.inline)
@@ -121,7 +121,7 @@ struct AppearanceMenu: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("外观设置")
-            .accessibilityValue((Appearance(rawValue: garage.appearance) ?? .system).title)
+            .accessibilityValue(Text(LocalizedStringKey((Appearance(rawValue: garage.appearance) ?? .system).title)))
             .accessibilityIdentifier("appearance-menu")
         }
     }

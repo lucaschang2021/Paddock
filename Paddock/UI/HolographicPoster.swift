@@ -105,9 +105,9 @@ extension DropEvent {
     func keepsakeDate(record: AttendanceRecord?) -> String {
         if let startDate { return startDate + (endDate.flatMap { $0 == startDate ? nil : " – " + $0 } ?? "") }
         let style = Date.FormatStyle(date: .abbreviated, time: .omitted,
-                                     locale: Locale(identifier: "zh_CN"), timeZone: timeZone)
+                                     locale: AppLanguage.selected.locale, timeZone: timeZone)
         if let startsAt { return startsAt.formatted(style) }
-        if let record { return "记录于 " + record.attendedAt.formatted(style) }
+        if let record { return AppLanguage.format("记录于 %@", record.attendedAt.formatted(style)) }
         return ""
     }
 }

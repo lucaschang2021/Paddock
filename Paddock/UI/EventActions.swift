@@ -7,10 +7,10 @@ enum EventActionError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .calendarPermission: "请在系统设置中允许「围场」添加日历事件。"
-        case .calendarUnavailable: "系统中没有可写入的默认日历。"
-        case .notificationPermission: "请在系统设置中允许「围场」发送通知。"
-        case .noFutureTime: "这场活动目前没有可提醒的未来时刻。"
+        case .calendarPermission: AppLanguage.text("请在系统设置中允许「围场」添加日历事件。")
+        case .calendarUnavailable: AppLanguage.text("系统中没有可写入的默认日历。")
+        case .notificationPermission: AppLanguage.text("请在系统设置中允许「围场」发送通知。")
+        case .noFutureTime: AppLanguage.text("这场活动目前没有可提醒的未来时刻。")
         }
     }
 }
@@ -49,22 +49,22 @@ extension DropEvent {
     var scheduled: Bool { lifecycle == .scheduled }
     var statusText: String {
         switch lifecycle {
-        case .scheduled: "按计划举行"
-        case .postponed: "已延期"
-        case .cancelled: "已取消"
-        case .completed: "已结束"
+        case .scheduled: AppLanguage.text("按计划举行")
+        case .postponed: AppLanguage.text("已延期")
+        case .cancelled: AppLanguage.text("已取消")
+        case .completed: AppLanguage.text("已结束")
         }
     }
     var displayID: String { isSample ? posterName : id.uuidString.lowercased() }
     var displayZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .gmt }
     func timestamp(_ date: Date) -> String {
-        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "zh_CN"), timeZone: displayZone)
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: AppLanguage.selected.locale, timeZone: displayZone)
         return date.formatted(style) + " · " + displayZone.identifier
     }
     var occurrenceText: String {
         if let startsAt { return [timestamp(startsAt), endsAt.map(timestamp)].compactMap { $0 }.joined(separator: " — ") }
         if let startDate { return [startDate, endDate == startDate ? nil : endDate].compactMap { $0 }.joined(separator: " — ") }
-        return "举办时间待公布"
+        return AppLanguage.text("举办时间待公布")
     }
     var occurrence: CalendarOccurrence? {
         guard scheduled else { return nil }
@@ -113,8 +113,8 @@ enum LocalEventReminder {
         var components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: time)
         components.timeZone = .gmt
         let content = UNMutableNotificationContent()
-        content.title = (event.isSample ? "【围场示例】" : "") + event.title
-        content.body = time == event.bookingStartTime ? "预约开放时间到了。" : "活动开始时间到了。"
+        content.title = (event.isSample ? AppLanguage.text("【围场示例】") : "") + event.title
+        content.body = AppLanguage.text(time == event.bookingStartTime ? "预约开放时间到了。" : "活动开始时间到了。")
         content.userInfo = ["timing": time == event.bookingStartTime ? "booking" : "occurrence", "revision": event.revision ?? 0]
         content.sound = .default
         try await center.add(UNNotificationRequest(identifier: identifier(event.id, garage: garage), content: content,
