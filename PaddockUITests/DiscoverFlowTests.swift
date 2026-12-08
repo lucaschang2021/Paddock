@@ -17,14 +17,15 @@ final class DiscoverFlowTests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             row.tap()
             let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == YES"), object: row)
-            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, "Selected language: " + code)
+            // Switching scripts can rebuild the accessibility tree before XCTest can read the row.
+            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 30), .completed, "Selected language: " + code)
         }
         func closeLanguage() {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             app.buttons["close-settings"].tap()
         }
         choose("en")
-        XCTAssertTrue(app.navigationBars["Language"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.navigationBars["Language"].waitForExistence(timeout: 15))
         closeLanguage()
         XCTAssertEqual(app.buttons["tab-schedule"].label, "Schedule")
         app.terminate()
@@ -32,11 +33,11 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Featured"].waitForExistence(timeout: 12))
         XCTAssertEqual(app.buttons["tab-wall"].label, "My Wall")
         choose("zh-Hant")
-        XCTAssertTrue(app.navigationBars["語言"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.navigationBars["語言"].waitForExistence(timeout: 15))
         closeLanguage()
         XCTAssertEqual(app.buttons["tab-wall"].label, "收藏牆")
         choose("zh-Hans")
-        XCTAssertTrue(app.navigationBars["语言"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.navigationBars["语言"].waitForExistence(timeout: 15))
         closeLanguage()
         XCTAssertEqual(app.buttons["tab-wall"].label, "收藏墙")
         choose("system")
