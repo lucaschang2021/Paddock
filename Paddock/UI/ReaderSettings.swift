@@ -32,7 +32,11 @@ enum AppLanguage: String, CaseIterable {
 
     // Dynamic messages and system notifications don't receive SwiftUI's locale environment.
     static func text(_ key: String) -> String {
-        guard let url = Bundle.main.url(forResource: selected.localization, withExtension: "lproj"),
+        selected.localized(key)
+    }
+
+    func localized(_ key: String) -> String {
+        guard let url = Bundle.main.url(forResource: localization, withExtension: "lproj"),
               let bundle = Bundle(url: url) else { return key }
         return bundle.localizedString(forKey: key, value: key, table: nil)
     }
@@ -49,38 +53,46 @@ struct ReaderSettings: View {
         NavigationStack {
             List {
                 NavigationLink {
-                    List(AppLanguage.allCases, id: \.self) { option in
-                        Button {
-                            language = option
-                        } label: {
-                            HStack {
-                                Text(verbatim: option.name)
-                                Spacer()
-                                if option == language {
-                                    Image(systemName: "checkmark").foregroundStyle(.tint)
-                                }
-                            }.contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(option == language ? .isSelected : [])
-                        .accessibilityIdentifier("language-" + option.rawValue)
-                    }
-                    .navigationTitle("语言")
-                    .navigationBarTitleDisplayMode(.inline)
+                    ReaderLanguageSettings()
                 } label: {
                     HStack {
-                        Label("语言", systemImage: "globe")
+                        Label { Text(verbatim: language.localized("语言")) } icon: { Image(systemName: "globe") }
                         Spacer()
                         Text(verbatim: language.name).foregroundStyle(.secondary)
                     }
                 }.accessibilityIdentifier("settings-language")
             }
-            .navigationTitle("设置")
+            .navigationTitle(Text(verbatim: language.localized("设置")))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }.accessibilityIdentifier("close-settings")
                 }
             }
         }
+    }
+}
+
+private struct ReaderLanguageSettings: View {
+    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.system
+
+    var body: some View {
+        List(AppLanguage.allCases, id: \.self) { option in
+            Button {
+                language = option
+            } label: {
+                HStack {
+                    Text(verbatim: option.name)
+                    Spacer()
+                    if option == language {
+                        Image(systemName: "checkmark").foregroundStyle(.tint)
+                    }
+                }.contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(option == language ? .isSelected : [])
+            .accessibilityIdentifier("language-" + option.rawValue)
+        }
+        .navigationTitle(Text(verbatim: language.localized("语言")))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

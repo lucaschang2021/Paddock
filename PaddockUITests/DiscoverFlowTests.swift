@@ -13,7 +13,11 @@ final class DiscoverFlowTests: XCTestCase {
             profile.tap()
             app.buttons["profile-settings"].tap()
             app.buttons["settings-language"].tap()
-            app.buttons["language-" + code].tap()
+            let row = app.buttons["language-" + code]
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            row.tap()
+            let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == YES"), object: row)
+            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, "Selected language: " + code)
         }
         func closeLanguage() {
             app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -34,6 +38,7 @@ final class DiscoverFlowTests: XCTestCase {
         choose("zh-Hans")
         XCTAssertTrue(app.navigationBars["语言"].waitForExistence(timeout: 4))
         closeLanguage()
+        XCTAssertEqual(app.buttons["tab-wall"].label, "收藏墙")
         choose("system")
         closeLanguage()
         XCTAssertEqual(app.buttons["tab-wall"].label, "收藏墙")
