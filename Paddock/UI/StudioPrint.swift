@@ -56,6 +56,14 @@ struct StudioPrint: Identifiable {
         customDirection ?? ArtDirection(layout: theme, asset: image, font: Self.fonts[theme] ?? "SpaceMono-Bold",
             ink: ink, foil: foil, parallax: theme == .watch ? 0.004 : 0.006, reflection: theme == .popup ? 0.21 : 0.38)
     }
+    var foilPlate: Float {
+        switch direction.layout {
+        case .appearance: 0
+        case .popup: 1
+        case .watch: 2
+        default: 3
+        }
+    }
     var customDirection: ArtDirection?
 
     // These masters are used by both the proof gallery and UUID-based issuance.

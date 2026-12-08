@@ -138,14 +138,50 @@ struct KeepsakeInspector: View {
     let record: AttendanceRecord?
     let onClose: () -> Void
     let readEvent: () -> Void
+    @State private var shareImage: UIImage?
+    @State private var sharing = false
+
+    var body: some View {
+        CardInspector(title: event.title, label: [event.title, event.location, event.keepsakeDate(record: record)]
+            .filter { !$0.isEmpty }.joined(separator: "，"), closeLabel: "返回收藏墙", onClose: onClose) { light in
+            KeepsakeCard(event: event, record: record, inspectionLight: light)
+        } reverse: { light in
+            KeepsakeReverse(event: event, record: record, light: light)
+        } actions: {
+            if let record {
+                Button {
+                    let face = StudioFace(print: StudioPrint(event: event, record: record))
+                        .frame(width: 640, height: 640 / KeepsakeCard.aspect)
+                    let renderer = ImageRenderer(content: face)
+                    renderer.scale = 2
+                    shareImage = renderer.uiImage
+                    sharing = shareImage != nil
+                } label: { Image(systemName: "square.and.arrow.up").frame(width: 46, height: 46) }
+                .accessibilityLabel("分享纪念卡").accessibilityIdentifier("share-keepsake")
+            }
+            Button("活动详情", action: readEvent)
+                .padding(.horizontal, 14).frame(minHeight: 44)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .accessibilityIdentifier("keepsake-event-details")
+        }
+        .sheet(isPresented: $sharing) { if let shareImage { CardShareSheet(image: shareImage) } }
+    }
+}
+
+struct CardInspector<Front: View, Reverse: View, Actions: View>: View {
+    let title: String
+    let label: String
+    let closeLabel: String
+    let onClose: () -> Void
+    @ViewBuilder let front: (SIMD3<Float>) -> Front
+    @ViewBuilder let reverse: (SIMD3<Float>) -> Reverse
+    @ViewBuilder let actions: () -> Actions
     @Environment(PosterMotionSource.self) private var source
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
     @Environment(\.colorScheme) private var scheme
     @State private var consumer = UUID()
-    @State private var shareImage: UIImage?
-    @State private var sharing = false
     @State private var pose = CardOrientation()
     @State private var lastDrag = CGSize.zero
     @State private var lastTwist = 0.0
@@ -156,23 +192,9 @@ struct KeepsakeInspector: View {
             HStack {
                 Button(action: onClose) { Image(systemName: "chevron.backward").frame(width: 46, height: 46) }
                     .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("返回收藏墙").accessibilityIdentifier("close-detail")
+                    .accessibilityLabel(Text(closeLabel)).accessibilityIdentifier("close-detail")
                 Spacer()
-                if let record {
-                    Button {
-                        let face = StudioFace(print: StudioPrint(event: event, record: record))
-                            .frame(width: 640, height: 640 / KeepsakeCard.aspect)
-                        let renderer = ImageRenderer(content: face)
-                        renderer.scale = 2
-                        shareImage = renderer.uiImage
-                        sharing = shareImage != nil
-                    } label: { Image(systemName: "square.and.arrow.up").frame(width: 46, height: 46) }
-                    .accessibilityLabel("分享纪念卡").accessibilityIdentifier("share-keepsake")
-                }
-                Button("活动详情", action: readEvent)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
-                    .glassEffect(.regular.interactive(), in: .capsule)
-                    .accessibilityIdentifier("keepsake-event-details")
+                actions()
             }
             .buttonStyle(.plain).padding(.horizontal, 20)
             if vertical == .compact {
@@ -192,14 +214,13 @@ struct KeepsakeInspector: View {
                            center: .center, startRadius: 30, endRadius: 540).ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $sharing) { if let shareImage { CardShareSheet(image: shareImage) } }
         .onAppear { source.show(consumer, true) }
         .onDisappear { turning?.cancel(); source.show(consumer, false) }
     }
 
     private var controls: some View {
         VStack(spacing: 11) {
-            Text(event.title).font(.headline).multilineTextAlignment(.center)
+            Text(title).font(.headline).multilineTextAlignment(.center)
             Text("拖动旋转 · 双指扭转").font(.subheadline).foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 Button { flip() } label: { Label("翻面", systemImage: "arrow.triangle.2.circlepath") }
@@ -225,18 +246,18 @@ struct KeepsakeInspector: View {
                 }
                 .frame(width: width * 1.21, height: width * 1.21)
                 if facing > shape.halfDepth / shape.camera {
-                    KeepsakeCard(event: event, record: record, inspectionLight: reduceMotion ? .zero : pose.illumination(from: sensor, back: false))
+                    front(reduceMotion ? .zero : pose.illumination(from: sensor, back: false))
                         .frame(width: width, height: shape.height)
                         .projectionEffect(shape.face(back: false))
                 } else if facing < -shape.halfDepth / shape.camera {
-                    KeepsakeReverse(event: event, record: record, light: reduceMotion ? .zero : pose.illumination(from: sensor, back: true))
+                    reverse(reduceMotion ? .zero : pose.illumination(from: sensor, back: true))
                         .frame(width: width, height: shape.height)
                         .projectionEffect(shape.face(back: true))
                 }
             }
             .frame(width: width, height: shape.height)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([event.title, event.location, event.keepsakeDate(record: record)].filter { !$0.isEmpty }.joined(separator: "，"))
+            .accessibilityLabel(Text(label))
             .accessibilityValue(pose.sideName)
             .accessibilityHint("上下轻扫转动四分之一圈，或使用翻面按钮")
             .accessibilityAdjustableAction { direction in

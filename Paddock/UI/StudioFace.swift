@@ -4,6 +4,7 @@ import SwiftUI
 struct StudioFace: View {
     let print: StudioPrint
     var light: SIMD3<Float> = .zero
+    var inspecting = false
 
     var body: some View {
         Color.clear.aspectRatio(KeepsakeCard.aspect, contentMode: .fit).overlay {
@@ -15,6 +16,10 @@ struct StudioFace: View {
                     if let art = print.direction.asset {
                         Image(art).resizable().scaledToFill()
                             .frame(width: w, height: h)
+                            .clipped()
+                            .layerEffect(ShaderLibrary.studioVarnish(.float2(g.size),
+                                .float3(light.x, light.y, light.z), .float(print.foilPlate)),
+                                maxSampleOffset: CGSize(width: 1.4, height: 1.4), isEnabled: inspecting)
                             .scaleEffect(print.proof ? 1.018 : 1.04 + print.phase * 0.08)
                             .offset(x: CGFloat(light.x) * w * print.direction.parallax, y: CGFloat(light.y) * h * print.direction.parallax)
                     } else {
@@ -133,21 +138,73 @@ private struct StudioProof: View {
 
 struct StudioGallery: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var inspecting: StudioPrint?
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 22) {
                     Text("设计样张 · 不计入到场收藏").font(.subheadline).foregroundStyle(.secondary)
                     ForEach(StudioPrint.concepts) { edition in
-                        VStack(alignment: .leading, spacing: 8) {
-                            StudioProof(edition: edition)
-                            Text(edition.theme.rawValue).font(.headline)
-                        }.accessibilityElement(children: .combine).accessibilityIdentifier("studio-" + edition.serial)
+                        Button { inspecting = edition } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                if inspecting == nil { StudioProof(edition: edition) }
+                                else { StudioFace(print: edition) }
+                                Text(edition.theme.rawValue).font(.headline)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(edition.title))
+                        .accessibilityHint("打开独立卡片查看器")
+                        .accessibilityIdentifier("studio-" + edition.serial)
                     }
                 }.padding(20)
             }.navigationTitle("Card Studio")
+            .fullScreenCover(item: $inspecting) { edition in
+                CardInspector(title: edition.title.replacingOccurrences(of: "\n", with: " "),
+                              label: edition.title + "，设计样张 " + edition.serial,
+                              closeLabel: "返回 Card Studio", onClose: { inspecting = nil }) { light in
+                    StudioFace(print: edition, light: light, inspecting: true)
+                } reverse: { light in
+                    StudioReverse(edition: edition, light: light)
+                } actions: {
+                    Text("ED. " + edition.serial).font(.caption.monospaced())
+                }
+                .modifier(PosterMotionScope())
+            }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
     }
 }
 
+
+private struct StudioReverse: View {
+    let edition: StudioPrint
+    let light: SIMD3<Float>
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.white).colorEffect(ShaderLibrary.reverseStock(.float2(g.size),
+                    .float3(light.x, light.y, light.z), .color(Color(paddockHex: edition.direction.foil)), .float(Float(edition.phase))))
+                Text(verbatim: edition.serial)
+                    .font(.custom(edition.direction.font, fixedSize: w * 0.36))
+                    .foregroundStyle(Color(paddockHex: edition.foil).opacity(0.24))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                VStack(alignment: .leading, spacing: w * 0.019) {
+                    HStack {
+                        Text("PADDOCK").tracking(w * 0.005)
+                        Spacer()
+                        Text("ED. " + edition.serial)
+                    }.font(.custom("SpaceMono-Bold", fixedSize: w * 0.031))
+                    Spacer()
+                    Text(edition.subject).font(.system(size: w * 0.033, weight: .semibold)).tracking(1)
+                    Text(edition.title.replacingOccurrences(of: "\n", with: " "))
+                        .font(.custom(edition.direction.font, fixedSize: w * 0.082)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(edition.caption).font(.system(size: w * 0.035))
+                    Spacer()
+                    Text(edition.theme.rawValue + " · 设计样张").font(.system(size: w * 0.03))
+                }.foregroundStyle(.white).padding(w * 0.052)
+            }.clipShape(.rect(cornerRadius: w * 0.042))
+        }
+    }
+}

@@ -199,3 +199,43 @@ static float3 cardStock(float2 position, float2 size, float3 motion, float3 acce
     reflected = mix(reflected, float3(0.96, 0.97, 1.0), polish * 0.30);
     return half4(half3(mix(surface, reflected, varnish)) * ink.a, ink.a);
 }
+
+// Registered spot varnishes for the illustrated Studio masters. Work in artwork space,
+// before parallax and lettering, so metallic ink stays attached to printed features.
+[[ stitchable ]] half4 studioVarnish(float2 pos, SwiftUI::Layer artwork, float2 size,
+                                     float3 light, float plate) {
+    half4 pixel = artwork.sample(pos);
+    if (pixel.a < 0.001h || any(size < 1.0)) return pixel;
+    float2 p = pos / size;
+    float3 ink = float3(pixel.rgb) / float(pixel.a);
+    float lum = luma(ink);
+    float3 dx = float3(artwork.sample(pos + float2(1.4, 0)).rgb) - ink;
+    float3 dy = float3(artwork.sample(pos + float2(0, 1.4)).rgb) - ink;
+    float relief = saturate(3.8 * (length(dx) + length(dy)));
+    float peak, coverage;
+    float3 metal;
+    if (plate < 0.5) {
+        // Visors, crown and plinth: two curved sweeps pick up the bright engraved ridges.
+        float arc = length((p - float2(0.66, 0.54)) * float2(1, 0.66));
+        float distance = arc + 0.16 * p.x - 0.32 - dot(light.xy, float2(0.28, -0.17));
+        peak = exp(-38.0 * abs(distance)) + 0.36 * exp(-14.0 * abs(distance - 0.11));
+        coverage = smoothstep(0.26, 0.50, p.x) * saturate(1.4 * lum + 0.8 * relief);
+        metal = mix(float3(1.0, 0.69, 0.28), float3(0.52, 0.99, 0.91), saturate(0.4 + light.x));
+    } else if (plate < 1.5) {
+        // Paper facets: sharp offset ink edges flash in opposing directions.
+        float axis = p.y < 0.83 - 0.64 * p.x ? p.x + 0.57*p.y : p.y - 0.44*p.x;
+        float offset = fract(axis * 1.9 - light.x * 0.6 + light.y * 0.33);
+        peak = exp(-12.0 * abs(offset - 0.5));
+        coverage = saturate(relief * 1.7 + 0.38 * smoothstep(0.08, 0.48, ink.r - ink.b));
+        metal = mix(float3(0.38, 0.96, 0.89), float3(1, 0.66, 0.42), saturate(p.y + light.y));
+    } else {
+        // Expose long headlamp trails on the screen, keeping audience silhouettes matte.
+        float lane = p.y + 0.12 * sin(6.0 * p.x) - light.y * 0.18;
+        float beam = p.x - 0.54 - 0.52*light.x + 0.29*(lane - 0.46);
+        peak = exp(-11.0 * abs(beam)) * (0.65 + 0.35*cos(31.0*lane));
+        coverage = window(p.y, 0.10, 0.72, 0.1) * saturate(2.3 * lum + relief);
+        metal = mix(float3(0.32, 0.69, 1.0), float3(1.0, 0.69, 0.37), smoothstep(-0.08, 0.16, ink.r - ink.b));
+    }
+    float energy = coverage * saturate(peak) * (0.32 + 0.68*saturate(light.z));
+    return half4(half3(mix(ink, metal, saturate(energy*0.88))) * pixel.a, pixel.a);
+}

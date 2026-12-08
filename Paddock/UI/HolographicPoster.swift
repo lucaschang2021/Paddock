@@ -153,7 +153,7 @@ struct KeepsakeCard: View {
                     let w = geometry.size.width
                     ZStack(alignment: .bottomLeading) {
                         if let record {
-                            StudioFace(print: StudioPrint(event: record.cardEvent ?? event, record: record), light: light)
+                            StudioFace(print: StudioPrint(event: record.cardEvent ?? event, record: record), light: light, inspecting: inspectionLight != nil)
                         } else {
                         KeepsakeArtwork(event: event, plate: plate, light: light)
                         VStack(alignment: .leading, spacing: w * 0.012) {

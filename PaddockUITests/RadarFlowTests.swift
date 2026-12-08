@@ -40,6 +40,29 @@ final class RadarFlowTests: XCTestCase {
             image.name = "Studio-" + code
             image.lifetime = .keepAlways
             add(image)
+            proof.tap()
+            let card = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 8))
+            XCTAssertEqual(card.value as? String, "正面")
+            let center = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let shift = center.withOffset(CGVector(dx: app.windows.firstMatch.frame.width * 0.17, dy: -12))
+            center.press(forDuration: 0.1, thenDragTo: shift)
+            let oblique = XCTAttachment(screenshot: card.screenshot())
+            oblique.name = "Inclined-" + code
+            oblique.lifetime = .keepAlways
+            add(oblique)
+            app.buttons["keepsake-flip"].tap()
+            let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "背面"), object: card)
+            XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 5), .completed)
+            let reverse = XCTAttachment(screenshot: card.screenshot())
+            reverse.name = "Reverse-" + code
+            reverse.lifetime = .keepAlways
+            add(reverse)
+            app.buttons["keepsake-reset"].tap()
+            let front = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "正面"), object: card)
+            XCTAssertEqual(XCTWaiter.wait(for: [front], timeout: 5), .completed)
+            app.buttons["close-detail"].tap()
+            XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 5))
         }
         app.buttons["完成"].tap()
         XCTAssertFalse(app.buttons["keepsake-" + id].exists)

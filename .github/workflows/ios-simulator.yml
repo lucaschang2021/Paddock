@@ -122,9 +122,10 @@ jobs:
                   match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
                   shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
           for code in ["001", "002", "003"]:
-              name = "Studio-" + code
-              match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
-              shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
+              for prefix in ["Studio-", "Inclined-", "Reverse-"]:
+                  name = prefix + code
+                  match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
+                  shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
           for angle in ["front", "oblique", "edge", "back"]:
               name = "Orbit-" + angle
               match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
