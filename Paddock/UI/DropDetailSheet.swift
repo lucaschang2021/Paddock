@@ -39,8 +39,8 @@ struct DropDetailSheet: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text([event.team?.title, event.category.title].compactMap { $0 }.map(AppLanguage.text).joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    Text(event.title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.location, systemImage: "mappin.and.ellipse")
+                    Text(event.displayTitle).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.displayLocation, systemImage: "mappin.and.ellipse")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 if !event.isSample {
@@ -105,20 +105,20 @@ struct DropDetailSheet: View {
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("活动情报").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(event.summary.isEmpty ? AppLanguage.text("活动说明待公布") : event.summary).font(.body).lineSpacing(4)
+                    Text(event.summary.isEmpty ? AppLanguage.text("活动说明待公布") : event.displaySummary).font(.body).lineSpacing(4)
                 }
                 Divider()
                 VStack(alignment: .leading, spacing: 7) {
                     Text("预约渠道").font(.headline)
                     if event.isSample {
-                        Text(event.bookingChannel)
+                        Text(event.displayBookingChannel)
                         Text("内置示例活动 · 时间与预约信息仅供体验").font(.caption).foregroundStyle(.secondary)
                     } else {
                         if event.scheduled, let url = event.bookingURL {
                             Link("前往预约", destination: url).frame(minHeight: 44)
                                 .accessibilityIdentifier("booking-link")
                         } else {
-                            if !event.bookingChannel.isEmpty && event.bookingURL == nil { Text(event.bookingChannel) }
+                            if !event.bookingChannel.isEmpty && event.bookingURL == nil { Text(event.displayBookingChannel) }
                             Text("暂无可用预约入口").foregroundStyle(.secondary)
                         }
                         Divider()
@@ -179,7 +179,7 @@ struct DropDetailSheet: View {
             let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
                 if event.isSample { Button {
-                    UIPasteboard.general.string = event.bookingChannel
+                    UIPasteboard.general.string = event.displayBookingChannel
                     copied = true
                 } label: {
                     Label(copied ? "已复制" : "复制预约信息", systemImage: copied ? "checkmark" : "doc.on.doc")
@@ -250,9 +250,9 @@ struct DropDetailSheet: View {
         defer { saving = false }
         guard let occurrence = event.occurrence, !inCalendar else { return }
         do {
-            try await occurrence.write(title: event.isSample ? AppLanguage.format("【围场示例】%@ · 开放预约", event.title) : event.title,
-                                       location: event.location.isEmpty ? nil : event.location,
-                                       notes: event.isSample ? event.bookingChannel : event.sources.first?.sourceURL.absoluteString)
+            try await occurrence.write(title: event.isSample ? AppLanguage.format("【围场示例】%@ · 开放预约", event.displayTitle) : event.displayTitle,
+                                       location: event.location.isEmpty ? nil : event.displayLocation,
+                                       notes: event.isSample ? event.displayBookingChannel : event.sources.first?.sourceURL.absoluteString)
         } catch { message = error.localizedDescription; return }
         garage.calendarEntries.append(event.id)
         do { try context.save() }

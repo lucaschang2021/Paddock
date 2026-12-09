@@ -110,10 +110,10 @@ private struct KeepsakeReverse: View {
                     }
                     .font(.custom("SpaceMono-Bold", fixedSize: w * 0.031))
                     Spacer(minLength: 0)
-                    Text(event.title)
+                    Text(event.displayTitle)
                         .font(.system(size: w * 0.067, weight: .semibold, design: .serif))
                         .lineLimit(3).minimumScaleFactor(0.55)
-                    if !event.location.isEmpty { Text(event.location).lineLimit(2) }
+                    if !event.location.isEmpty { Text(event.displayLocation).lineLimit(2) }
                     if !date.isEmpty { Text(date).timingType().lineLimit(2) }
                     Spacer(minLength: 0)
                     HStack(alignment: .lastTextBaseline) {
@@ -142,7 +142,7 @@ struct KeepsakeInspector: View {
     @State private var sharing = false
 
     var body: some View {
-        CardInspector(title: event.title, label: [event.title, event.location, event.keepsakeDate(record: record)]
+        CardInspector(title: event.displayTitle, label: [event.displayTitle, event.displayLocation, event.keepsakeDate(record: record)]
             .filter { !$0.isEmpty }.joined(separator: "，"), closeLabel: "返回收藏墙", onClose: onClose) { light in
             KeepsakeCard(event: event, record: record, inspectionLight: light)
         } reverse: { light in

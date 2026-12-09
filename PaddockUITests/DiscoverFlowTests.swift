@@ -3,6 +3,40 @@ import XCTest
 
 final class DiscoverFlowTests: XCTestCase {
     @MainActor
+    func testEnglishDiscoverLayoutAtStandardAndLargeTextSizes() {
+        let app = XCUIApplication()
+        for (size, name) in [("UICTContentSizeCategoryL", "English-Discover"),
+                             ("UICTContentSizeCategoryXXXL", "English-Discover-Large")] {
+            app.launchArguments = ["-ephemeral-edition", "-paddock.reader.language", "en",
+                                   "-UIPreferredContentSizeCategoryName", size]
+            app.launch()
+            let first = app.buttons["feature-silver-arrows"]
+            XCTAssertTrue(first.waitForExistence(timeout: 15))
+            XCTAssertTrue(first.label.contains("Mercedes-AMG Shanghai Pop-up"))
+            let left = app.buttons["grid-pit-coffee"]
+            let right = app.buttons["grid-monza"]
+            let mini = app.buttons["global-mini-drop"]
+            let bottom = mini.exists ? mini.frame.minY : app.buttons["tab-discover"].frame.minY
+            for _ in 0..<5 {
+                if right.isHittable && right.frame.maxY <= bottom { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(left.isHittable && right.isHittable)
+            XCTAssertEqual(left.frame.minY, right.frame.minY, accuracy: 1)
+            XCTAssertTrue(right.label.contains("Monza Tifosi Watch Party"))
+            for (id, title) in [("discover", "Discover"), ("schedule", "Schedule"),
+                                ("wall", "My Wall"), ("profile", "Me")] {
+                let tab = app.buttons["tab-" + id]
+                XCTAssertTrue(tab.isHittable)
+                XCTAssertEqual(tab.label, title)
+                XCTAssertGreaterThanOrEqual(tab.frame.height, 44)
+            }
+            keepScreen(name)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testLanguageChangesImmediatelyAndSurvivesRelaunch() {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]

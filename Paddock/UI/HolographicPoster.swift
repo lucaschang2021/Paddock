@@ -165,7 +165,7 @@ struct KeepsakeCard: View {
                                     .font(.system(size: w * 0.033, weight: .medium))
                             }
                             Spacer(minLength: 0)
-                            let title = event.coverTitle.isEmpty ? event.title : event.coverTitle
+                            let title = event.coverTitle.isEmpty ? event.displayTitle : event.coverTitle
                             Text(verbatim: plate.subject == .espresso ? title : title.uppercased())
                                 .font(.custom(plate.subject.typeface, fixedSize: w * plate.subject.titleScale))
                                 .tracking(plate.subject == .textile ? w * 0.002 : -w * 0.003)
@@ -186,7 +186,7 @@ struct KeepsakeCard: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([event.title, event.location, event.keepsakeDate(record: record)].filter { !$0.isEmpty }.joined(separator: "，"))
+            .accessibilityLabel([event.displayTitle, event.displayLocation, event.keepsakeDate(record: record)].filter { !$0.isEmpty }.joined(separator: "，"))
             .onScrollVisibilityChange(threshold: 0.02) { isVisible in
                 guard inspectionLight == nil else { return }
                 visible = isVisible

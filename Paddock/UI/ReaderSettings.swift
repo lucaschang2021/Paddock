@@ -46,6 +46,14 @@ enum AppLanguage: String, CaseIterable {
     }
 }
 
+extension DropEvent {
+    // Only the bundled edition has Paddock-authored translations.
+    var displayTitle: String { isSample ? AppLanguage.text(title) : title }
+    var displayLocation: String { isSample ? AppLanguage.text(location) : location }
+    var displaySummary: String { isSample ? AppLanguage.text(summary) : summary }
+    var displayBookingChannel: String { isSample ? AppLanguage.text(bookingChannel) : bookingChannel }
+}
+
 struct ReaderSettings: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.system

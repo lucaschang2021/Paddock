@@ -113,7 +113,7 @@ enum LocalEventReminder {
         var components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: time)
         components.timeZone = .gmt
         let content = UNMutableNotificationContent()
-        content.title = (event.isSample ? AppLanguage.text("【围场示例】") : "") + event.title
+        content.title = (event.isSample ? AppLanguage.text("【围场示例】") : "") + event.displayTitle
         content.body = AppLanguage.text(time == event.bookingStartTime ? "预约开放时间到了。" : "活动开始时间到了。")
         content.userInfo = ["timing": time == event.bookingStartTime ? "booking" : "occurrence", "revision": event.revision ?? 0]
         content.sound = .default

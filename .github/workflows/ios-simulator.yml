@@ -6,7 +6,7 @@ permissions:
 jobs:
   simulator:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode and an available iOS 26 iPhone
@@ -116,6 +116,9 @@ jobs:
           output.mkdir()
           attachments = [a for test in json.loads((screens / "manifest.json").read_text())
                          for a in test["attachments"]]
+          for name in ["English-Discover", "English-Discover-Large"]:
+              match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
+              shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
           for edition in ["silver-arrows", "team-kit", "pit-coffee", "monza"]:
               for pose in ["left", "right"]:
                   name = f"Keepsake-{edition}-{pose}"

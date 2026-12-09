@@ -97,8 +97,8 @@ struct DiscoverView: View {
                                     VStack(alignment: .leading, spacing: 8) {
                                         CoverArt(event: event, feature: true)
                                             .matchedTransitionSource(id: route, in: zoom)
-                                        Text(event.title).font(.title3.bold())
-                                        Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.location, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)
+                                        Text(event.displayTitle).font(.title3.bold())
+                                        Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.displayLocation, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)
                                         if !event.isSample { eventFacts(event) }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,7 +124,7 @@ struct DiscoverView: View {
                         Spacer()
                         Text("\(filtered.count) 项").font(.caption).timingType().foregroundStyle(.secondary)
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: type.isAccessibilitySize ? 1 : 2),
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .topLeading), count: type.isAccessibilitySize ? 1 : 2),
                               alignment: .leading, spacing: 20) {
                         ForEach(filtered) { event in
                             let route = DropRoute(event, .grid)
@@ -133,10 +133,10 @@ struct DiscoverView: View {
                                     CoverArt(event: event)
                                         .matchedTransitionSource(id: route, in: zoom)
                                     Text(LocalizedStringKey(event.category.title)).font(.caption).foregroundStyle(.secondary)
-                                    Text(event.title).font(.subheadline.weight(.semibold))
+                                    Text(event.displayTitle).font(.subheadline.weight(.semibold))
                                         .fixedSize(horizontal: false, vertical: true)
                                     if !event.isSample {
-                                        Text(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.location).font(.caption)
+                                        Text(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.displayLocation).font(.caption)
                                         eventFacts(event)
                                     }
                                 }
@@ -153,6 +153,7 @@ struct DiscoverView: View {
             .padding(.top, 12)
             .padding(.bottom, 20)
         }
+        .clipped()
         .sheet(isPresented: $choosingCity) { CityPicker(selection: $selectedCity) }
     }
 

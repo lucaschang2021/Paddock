@@ -171,7 +171,7 @@ private struct MiniDropBar: View {
                 layout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("即将放号").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                        Text(event.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(event.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: DropClock(until: start, from: now).digits)
@@ -185,7 +185,7 @@ private struct MiniDropBar: View {
             .matchedTransitionSource(id: route, in: zoom)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(event.title)，即将放号")
+        .accessibilityLabel("\(event.displayTitle)，即将放号")
         .accessibilityValue(DropClock(until: start, from: now).digits)
         .accessibilityHint("打开活动详情")
         .accessibilityIdentifier("global-mini-drop")
@@ -196,21 +196,29 @@ private struct FloatingTabs: View {
     @Binding var selection: PaddockTab
     @Environment(\.dynamicTypeSize) private var type
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
+        let stacked = locale.language.languageCode?.identifier == "en" && !type.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 6))
         HStack(spacing: 0) {
             ForEach(PaddockTab.allCases) { item in
                 Button {
                     selection = item
                 } label: {
-                    HStack(spacing: 6) {
+                    layout {
                         Image(systemName: item.symbol)
                             .symbolVariant(selection == item ? .fill : .none)
                         if !type.isAccessibilitySize {
-                            Text(LocalizedStringKey(item.title)).font(.footnote.weight(selection == item ? .bold : .regular)).lineLimit(1)
+                            Text(LocalizedStringKey(item.title))
+                                .font((stacked ? Font.caption : .footnote).weight(selection == item ? .semibold : .regular))
+                                .multilineTextAlignment(.center)
+                                .lineLimit(stacked ? 2 : 1)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .foregroundStyle(selection == item ? Color.primary : Color.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: stacked ? 48 : 44)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -246,7 +254,7 @@ private struct ScheduleIndex: View {
                                     .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
                                     .matchedTransitionSource(id: route, in: zoom)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(event.title).font(.headline)
+                                    Text(event.displayTitle).font(.headline)
                                     if event.isSample { BookingDateLabel(event: event).font(.caption).foregroundStyle(.secondary) }
                                     else {
                                         Text(event.occurrenceText).font(.caption).timingType()
@@ -326,7 +334,7 @@ private struct PosterWall: View {
                                     .matchedTransitionSource(id: route, in: zoom)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("参与纪念卡，\(event.title)，\(event.location)，\(event.keepsakeDate(record: record))")
+                            .accessibilityLabel("参与纪念卡，\(event.displayTitle)，\(event.displayLocation)，\(event.keepsakeDate(record: record))")
                             .accessibilityIdentifier("keepsake-\(event.displayID)")
                         }
                     }
@@ -351,7 +359,7 @@ private struct PosterWall: View {
                                     EventArtwork(event: example)
                                         .frame(width: 48, height: 42).clipShape(.rect(cornerRadius: 6))
                                         .accessibilityHidden(true)
-                                    Text(example.title)
+                                    Text(example.displayTitle)
                                     Spacer()
                                     Image(systemName: "chevron.right").font(.caption)
                                 }.frame(minHeight: 44)
@@ -375,7 +383,7 @@ private struct PosterWall: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     CoverArt(event: event)
                                         .matchedTransitionSource(id: route, in: zoom)
-                                    Text(event.title).font(.headline)
+                                    Text(event.displayTitle).font(.headline)
                                 }
                             }
                             .buttonStyle(.plain)
