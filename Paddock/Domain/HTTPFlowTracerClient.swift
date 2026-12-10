@@ -44,6 +44,7 @@ struct RadarSnapshot: Codable {
     // Includes newer detail reads and the last known versions of items saved by the reader.
     var saved: [DropEvent]
     var refreshedAt: Date?
+    var mappingVersion: Int?
 
     var events: [DropEvent] {
         let ids = pages.flatMap { $0.events.map(\.id) }
@@ -82,10 +83,12 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         var cursor: String?
         var seen = Set<String>()
         var cachedPages: [String: RadarPage] = [:]
-        for page in previous?.pages ?? [] { cachedPages[page.cursor ?? ""] = page }
+        if previous?.mappingVersion == 2 {
+            for page in previous?.pages ?? [] { cachedPages[page.cursor ?? ""] = page }
+        }
         repeat {
             try Task.checkCancellation()
-            guard pages.count < 1000, seen.insert(cursor ?? "").inserted else { throw RadarError.pagination }
+            guard seen.insert(cursor ?? "").inserted else { throw RadarError.pagination }
             var parts = URLComponents(url: endpoint.base.appendingPathComponent("v1/events"), resolvingAgainstBaseURL: false)!
             parts.queryItems = [URLQueryItem(name: "limit", value: "100")]
             if let cursor { parts.queryItems?.append(URLQueryItem(name: "cursor", value: cursor)) }
@@ -109,7 +112,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             pages.append(page)
             cursor = page.nextCursor
         } while cursor != nil
-        return RadarSnapshot(pages: pages, saved: [])
+        return RadarSnapshot(pages: pages, saved: [], mappingVersion: 2)
     }
 
     func event(id: UUID) async throws -> DropEvent {

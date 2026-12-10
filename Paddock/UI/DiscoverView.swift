@@ -20,6 +20,7 @@ struct DiscoverView: View {
     let zoom: Namespace.ID
     @Binding var selectedCity: WorldCity?
     var configureSource: () -> Void = {}
+    var loadedIndex = true
     @State private var selectedKind = ""
     @State private var choosingCity = false
     @State private var featuredID: UUID?
@@ -64,7 +65,7 @@ struct DiscoverView: View {
                         }
                     }.padding(.horizontal, 22)
                 }
-                if filtered.isEmpty {
+                if filtered.isEmpty && loadedIndex {
                     ContentUnavailableView {
                         if let selectedCity {
                             Label("\(selectedCity.displayName)暂无符合条件的活动", systemImage: "mappin.and.ellipse")
@@ -76,8 +77,8 @@ struct DiscoverView: View {
                         if selectedCity != nil || !selectedKind.isEmpty {
                             Button("清除筛选") { selectedKind = ""; selectedCity = nil }
                         } else if events.isEmpty { Button("配置数据来源", action: configureSource) }
-                    }
-                } else {
+                    }.accessibilityIdentifier("discover-empty")
+                } else if !filtered.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("本期精选").font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -160,7 +161,7 @@ struct DiscoverView: View {
     private var brandMark: some View {
         HStack(spacing: 10) {
             Image("paddock-mark").resizable().renderingMode(.template).scaledToFit()
-                .frame(width: 52).foregroundStyle(Color.paddockRed).accessibilityHidden(true)
+                .frame(width: 24).foregroundStyle(.primary).accessibilityHidden(true)
             Text("PADDOCK").font(.caption.weight(.heavy)).fontDesign(.monospaced).tracking(2.1)
         }
     }

@@ -29,6 +29,7 @@ struct PaddockHome: View {
     let garage: Garage
     var configureSource: () -> Void = {}
     var savedEvents: [DropEvent] = []
+    var loadedIndex = true
     var refreshDetail: (UUID) async -> Void = { _ in }
     @Environment(\.modelContext) private var context
     @Namespace private var zoom
@@ -36,6 +37,10 @@ struct PaddockHome: View {
     @State private var selectedCity: WorldCity?
     @State private var path: [DropRoute] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var discoverable: [DropEvent] {
+        events.filter { $0.isSample || ($0.category != .raceWeekend && $0.activityCategory != "race_weekend") }
+    }
 
     private var library: [DropEvent] {
         let ids = Set(events.map(\.id))
@@ -54,8 +59,8 @@ struct PaddockHome: View {
             Group {
                 switch tab {
                 case .discover:
-                    DiscoverView(events: events, garage: garage, zoom: zoom, selectedCity: $selectedCity,
-                                 configureSource: configureSource)
+                    DiscoverView(events: discoverable, garage: garage, zoom: zoom, selectedCity: $selectedCity,
+                                 configureSource: configureSource, loadedIndex: loadedIndex)
                 case .wall:
                     PosterWall(events: library, garage: garage, zoom: zoom)
                 case .profile:
@@ -75,7 +80,7 @@ struct PaddockHome: View {
                             let pinned = path.first.flatMap { route in
                                 route.entrance == .mini ? events.first { $0.id == route.id } : nil
                             }
-                            if let event = pinned ?? DropEvent.next(in: events, after: tick.date),
+                            if let event = pinned ?? DropEvent.next(in: discoverable, after: tick.date),
                                let start = event.bookingStartTime {
                                 MiniDropBar(event: event, start: start, now: tick.date, zoom: zoom)
                             }
@@ -274,6 +279,12 @@ private struct ScheduleIndex: View {
                                                 Text(event.statusText + " · " + AppLanguage.text(event.bookingText)).font(.caption)
                                                 if let original = baselines[event.id], original != PlanBaseline(event) {
                                                     Label("行程信息有变，请核对参与方式", systemImage: "exclamationmark.circle").font(.footnote.bold())
+                                                    if original.booking != event.bookingStatus {
+                                                        Text(AppLanguage.text(DropEvent.bookingText(for: original.booking)) + " → " + AppLanguage.text(event.bookingText)).font(.caption)
+                                                    }
+                                                    if original.startDate != event.startDate || original.startsAt != event.startsAt || original.endDate != event.endDate || original.endsAt != event.endsAt {
+                                                        Text("举办日期已更新").font(.caption)
+                                                    }
                                                 }
                                             }
                                         }
@@ -281,7 +292,7 @@ private struct ScheduleIndex: View {
                                         Image(systemName: "chevron.right").font(.caption)
                                     }
                                 }.buttonStyle(.plain).accessibilityIdentifier("schedule-\(event.displayID)")
-                                if event.scheduled, let url = event.bookingURL {
+                                if event.scheduled, !event.hasFinished(at: .now), let url = event.bookingURL {
                                     Link("前往预约", destination: url).font(.subheadline)
                                 }
                             }
@@ -423,6 +434,8 @@ private struct ReaderProfile: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("profile-settings")
                 .sheet(isPresented: $settingsOpen) { ReaderSettings() }
+                TextField("车迷昵称", text: Binding(get: { garage.displayName ?? "" }, set: { garage.displayName = $0 }))
+                    .textFieldStyle(.roundedBorder)
                 Text("车迷偏好").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Picker("支持的车队", selection: $garage.team) {
                     ForEach(TeamLivery.allCases.filter { $0 != .official }) { team in

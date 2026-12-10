@@ -47,7 +47,7 @@ struct StudioFace: View {
             HStack {
                 Text("PADDOCK").tracking(w * 0.005)
                 Spacer()
-                Text(verbatim: "ED. " + print.serial)
+                Text(verbatim: (print.proof ? "SAMPLE · ED. " : "ED. ") + print.serial)
             }.font(.custom("SpaceMono-Bold", fixedSize: w * 0.026))
                 .padding(.horizontal, w * 0.015).padding(.vertical, h * 0.009)
                 .background(city ? Color(paddockHex: "EFE6D6") : Color.black.opacity(0.54))

@@ -106,7 +106,7 @@ private struct KeepsakeReverse: View {
                     HStack {
                         Text("PADDOCK").tracking(w * 0.006)
                         Spacer()
-                        Text(record == nil ? "示例纪念卡" : "参与纪念卡")
+                        Text(event.isSample ? "SAMPLE" : "参与纪念卡")
                     }
                     .font(.custom("SpaceMono-Bold", fixedSize: w * 0.031))
                     Spacer(minLength: 0)
@@ -114,10 +114,12 @@ private struct KeepsakeReverse: View {
                         .font(.system(size: w * 0.067, weight: .semibold, design: .serif))
                         .lineLimit(3).minimumScaleFactor(0.55)
                     if !event.location.isEmpty { Text(event.displayLocation).lineLimit(2) }
-                    if !date.isEmpty { Text(date).timingType().lineLimit(2) }
+                    if let day = record?.localDate { Text(day).timingType() }
+                    else if !date.isEmpty { Text(date).timingType().lineLimit(2) }
+                    if let note = record?.note, !note.isEmpty { Text(note).italic().lineLimit(2) }
                     Spacer(minLength: 0)
                     HStack(alignment: .lastTextBaseline) {
-                        Text(LocalizedStringKey(event.category.title))
+                        Text(LocalizedStringKey(event.typeTitle))
                         Spacer()
                         Text(verbatim: event.edition)
                             .font(.custom("SpaceMono-Bold", fixedSize: w * 0.031)).lineLimit(1)

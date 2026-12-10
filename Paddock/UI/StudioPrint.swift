@@ -1,6 +1,6 @@
 import Foundation
 
-enum StudioTheme: String, CaseIterable, Identifiable {
+enum StudioTheme: String, CaseIterable, Identifiable, Codable {
     case appearance = "车手见面会", popup = "城市快闪", sponsor = "赞助商活动", fan = "粉丝活动"
     case exhibition = "主题展览", watch = "观赛派对", collaboration = "主题联名"
     var id: Self { self }
@@ -24,7 +24,7 @@ enum StudioTheme: String, CaseIterable, Identifiable {
     }
 }
 
-struct StudioPrint: Identifiable {
+struct StudioPrint: Identifiable, Codable {
     var id: String { serial }
     let theme: StudioTheme
     let title: String
@@ -39,7 +39,7 @@ struct StudioPrint: Identifiable {
 
     // Commissioned editions can supply an event-specific image, layout, lettering
     // and foil treatment together. Concept identifiers occupy a local namespace.
-    struct ArtDirection {
+    struct ArtDirection: Codable {
         var layout: StudioTheme
         var asset: String?
         var font: String
@@ -92,6 +92,10 @@ struct StudioPrint: Identifiable {
     }
 
     init(event: DropEvent, record: AttendanceRecord?) {
+        if let data = record?.printData, let frozen = try? JSONDecoder().decode(Self.self, from: data) {
+            self = frozen
+            return
+        }
         let theme = StudioTheme(event: event)
         let code = event.id.uuidString.replacingOccurrences(of: "-", with: "")
         let seed = UInt32(code.prefix(8), radix: 16) ?? 0
@@ -109,6 +113,7 @@ struct StudioPrint: Identifiable {
                   image: image, ink: event.accentHex, foil: theme == .appearance ? "CDB585" : event.accentHex,
                   phase: Double(seed % 997) / 997, proof: false)
         customDirection = Self.masters[event.id]?.direction
+        customDirection = direction
     }
 }
 

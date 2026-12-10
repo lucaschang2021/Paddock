@@ -14,6 +14,7 @@ struct AttendanceRecord: Codable, Hashable {
     var photoID: UUID?
     var artworkVersion: Int?
     var renderVersion: Int?
+    var printData: Data?
     var recoveredSnapshot: Bool?
 
     mutating func setDate(_ date: Date, zone: TimeZone) {
@@ -82,6 +83,7 @@ final class Garage {
     @Attribute(.unique) var key: String
     var editionData: Data
     var team: String
+    var displayName: String?
     var appearance: String
     var planned: [UUID]
     var collectedPosters: [UUID]?
@@ -146,8 +148,10 @@ extension Garage {
         attendanceData = try? JSONEncoder().encode(records)
     }
 
-    func removeAttendance(_ id: UUID) {
-        attendanceData = try? JSONEncoder().encode((attendance ?? []).filter { $0.eventID != id })
+    func removeAttendance(_ id: UUID) throws {
+        guard let data = attendanceData else { return }
+        let records = try JSONDecoder().decode([AttendanceRecord].self, from: data)
+        attendanceData = try JSONEncoder().encode(records.filter { $0.eventID != id })
     }
 
     func attendanceRecords(in interval: DateInterval) -> [AttendanceRecord] {

@@ -107,7 +107,7 @@ private struct EditionReader: View {
         Group {
             if let garage = store.garage {
                 PaddockHome(events: store.events, garage: garage, configureSource: configure,
-                            savedEvents: store.savedEvents, refreshDetail: { id in
+                            savedEvents: store.savedEvents, loadedIndex: endpoint == nil || store.refreshedAt != nil, refreshDetail: { id in
                     if let endpoint { await store.refreshDetail(id, in: context, from: HTTPFlowTracerClient(endpoint: endpoint)) }
                 })
                     .preferredColorScheme(Appearance(rawValue: garage.appearance)?.scheme)

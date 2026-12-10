@@ -106,6 +106,8 @@ struct MemoryArchive: View {
                     let inspector = ArchiveCard(event: event, record: record, garage: garage) { path.removeLast() }
                     if reduceMotion { inspector }
                     else { inspector.navigationTransition(.zoom(sourceID: id, in: zoom)) }
+                } else {
+                    Color.clear.task { if path.last == id { path.removeLast() } }
                 }
             }
         }
@@ -114,14 +116,14 @@ struct MemoryArchive: View {
     private func tile(_ record: AttendanceRecord) -> some View {
         NavigationLink(value: record.eventID) {
             MemoryTile(record: record).matchedTransitionSource(id: record.eventID, in: zoom)
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).accessibilityIdentifier("archive-card-" + record.eventID.uuidString.lowercased())
     }
 
     private func summary(_ records: [AttendanceRecord]) -> some View {
         let cities = Set(records.compactMap(\.city)).sorted()
         let groups = Dictionary(grouping: records) { $0.cardEvent?.typeTitle ?? "其他活动" }
         return VStack(alignment: .leading, spacing: 6) {
-            Text("参加 \(records.count) 场 · 到访 \(cities.count) 城").font(.title3.weight(.semibold))
+            Text("参加 \(records.count) 场 · 到访 \(cities.count) 城").font(.title3.weight(.semibold)).accessibilityIdentifier("archive-totals")
             if !cities.isEmpty { Text(cities.joined(separator: " / ")).font(.subheadline) }
             Text(groups.keys.sorted().map { AppLanguage.text($0) + " × " + String(groups[$0]!.count) }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(.secondary)

@@ -22,6 +22,27 @@ final class RadarFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testPublishedDiscoverCompletesWithoutSampleFallback() {
+        let app = launch("https://paddock-api.vercel.app")
+        let feature = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-")).firstMatch
+        let empty = app.descendants(matching: .any).matching(identifier: "discover-empty").firstMatch
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            feature.exists || empty.exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 45), .completed)
+        XCTAssertFalse(app.buttons["feature-silver-arrows"].exists)
+        XCTAssertFalse(app.buttons["重新连接"].exists)
+        if feature.exists {
+            feature.tap()
+            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "event-lifecycle").firstMatch.waitForExistence(timeout: 10))
+        }
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Published-reader"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
     func testStudioProofsRemainSeparateFromOwnedCards() {
         let app = launch("https://localhost:18443")
         let wall = app.buttons["tab-wall"]
@@ -119,6 +140,10 @@ final class RadarFlowTests: XCTestCase {
         let attendance = app.buttons["toggle-attendance"]
         reveal(attendance, in: app)
         attendance.tap()
+        let note = app.descendants(matching: .any).matching(identifier: "memory-note").firstMatch
+        reveal(note, in: app)
+        note.tap()
+        note.typeText("Pit lane diary")
         app.buttons["save-memory"].tap()
         app.buttons["memory-done"].tap()
         app.buttons["close-detail"].tap()
@@ -127,11 +152,13 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertTrue(keepsake.label.contains("模拟器测试会场"))
         XCTAssertTrue(keepsake.label.contains("2025-10-03"))
         app.buttons["monthly-recap"].tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "参加 1 场")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["archive-totals"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["archive-totals"].label.contains("1"))
+        XCTAssertTrue(app.staticTexts["Pit lane diary"].exists)
         app.buttons["完成"].tap()
         app.buttons["season-yearbook"].tap()
         app.buttons["卡墙"].tap()
-        let yearlyCard = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "测试围场观赛夜")).firstMatch
+        let yearlyCard = app.buttons["archive-card-" + id]
         yearlyCard.tap()
         XCTAssertTrue(app.buttons["share-keepsake"].waitForExistence(timeout: 5))
         app.buttons["close-detail"].tap()

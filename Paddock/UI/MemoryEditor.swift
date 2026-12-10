@@ -133,6 +133,9 @@ struct MemoryEditor: View {
                 if let replacement { context.insert(replacement) }
                 record.photoID = replacement?.id
             }
+            if record.printData == nil, let original = record.cardEvent {
+                record.printData = try JSONEncoder().encode(StudioPrint(event: original, record: record))
+            }
             try garage.updateMemory(record)
             try context.save()
             if isNew {
@@ -144,7 +147,7 @@ struct MemoryEditor: View {
     private func remove() {
         do {
             if let old = try MemoryPhoto.find(existing?.photoID, in: context) { context.delete(old) }
-            garage.removeAttendance(event.id)
+            try garage.removeAttendance(event.id)
             try context.save()
             dismiss()
         } catch { context.rollback(); self.error = error.localizedDescription }

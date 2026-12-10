@@ -59,8 +59,11 @@ extension DropEvent {
         }
     }
     var timingHint: String? {
-        guard scheduled, let startsAt, let endsAt, startsAt <= .now, .now < endsAt else { return nil }
-        return AppLanguage.text("进行中")
+        guard scheduled, let startsAt else { return nil }
+        let untilStart = startsAt.timeIntervalSinceNow
+        if untilStart > 0 && untilStart <= 86400 { return AppLanguage.text("即将开始") }
+        if untilStart <= 0, let endsAt, Date.now < endsAt { return AppLanguage.text("进行中") }
+        return nil
     }
     var displayID: String { isSample ? posterName : id.uuidString.lowercased() }
     var displayZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .gmt }
@@ -81,7 +84,7 @@ extension DropEvent {
         if let startsAt {
             return CalendarOccurrence(start: startsAt, end: endsAt ?? startsAt, zone: displayZone, allDay: false)
         }
-        if let startDate { return .civil(first: startDate, last: endDate, zone: TimeZone(identifier: timeZoneID) ?? .current) }
+        if let startDate, let zone = TimeZone(identifier: timeZoneID) { return .civil(first: startDate, last: endDate, zone: zone) }
         if isSample, let bookingStartTime {
             return CalendarOccurrence(start: bookingStartTime, end: bookingStartTime.addingTimeInterval(900), zone: displayZone, allDay: false)
         }
@@ -89,7 +92,7 @@ extension DropEvent {
     }
     func reminderTime(now: Date) -> Date? {
         guard scheduled else { return nil }
-        return [bookingStartTime, startsAt].compactMap { $0 }.filter { $0 > now }.min()
+        return [upcomingBookingTime, startsAt].compactMap { $0 }.filter { $0 > now }.min()
     }
 }
 
@@ -110,7 +113,7 @@ enum LocalEventReminder {
         }
         let target: Date?
         switch existingKind {
-        case "booking": target = event.bookingStartTime
+        case "booking": target = event.upcomingBookingTime
         case "occurrence": target = event.startsAt
         default: target = event.reminderTime(now: .now)
         }

@@ -78,7 +78,7 @@ struct LiveryMist: View {
                 Image("paddock-mark")
                 .resizable().renderingMode(.template).scaledToFit()
                 .foregroundStyle(Color.paddockRed)
-                .frame(width: immersive ? 90 : 58)
+                .frame(width: immersive ? 40 : 26)
                 .padding(.top, immersive ? 17 : 12)
                 .padding(.leading, 22)
             }

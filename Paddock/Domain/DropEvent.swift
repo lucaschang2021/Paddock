@@ -121,8 +121,10 @@ struct DropEvent: Identifiable, Codable, Hashable {
         }
     }
 
-    var bookingText: String {
-        switch bookingStatus {
+    var bookingText: String { Self.bookingText(for: bookingStatus) }
+
+    static func bookingText(for status: String?) -> String {
+        switch status {
         case "announced": "预约已公布"
         case "open": "可预约"
         case "reopened": "重新开放预约"
@@ -133,8 +135,12 @@ struct DropEvent: Identifiable, Codable, Hashable {
         }
     }
 
+    var upcomingBookingTime: Date? {
+        ["sold_out", "closed", "open", "reopened", "waitlist"].contains(bookingStatus ?? "") ? nil : bookingStartTime
+    }
+
     var sources: [EventSource] { attributions ?? [] }
-    var lastVerifiedAt: Date? { sources.map(\.observedAt).max() }
+    var lastObservedAt: Date? { sources.map(\.observedAt).max() }
     var lifecycle: EventLifecycle { publishedLifecycle ?? .scheduled }
     var isSample: Bool { revision == nil }
     var bookingURL: URL? {
@@ -205,7 +211,7 @@ struct DropEvent: Identifiable, Codable, Hashable {
 
     static func next(in events: [Self], after now: Date) -> Self? {
         events.lazy.compactMap { event -> (Date, Self)? in
-            guard event.lifecycle == .scheduled, let start = event.bookingStartTime, start > now else { return nil }
+            guard event.lifecycle == .scheduled, let start = event.upcomingBookingTime, start > now else { return nil }
             return (start, event)
         }.min { $0.0 < $1.0 }?.1
     }

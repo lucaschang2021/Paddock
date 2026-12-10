@@ -73,7 +73,7 @@ struct DropDetailSheet: View {
                         }
                     }
                 }
-                if event.scheduled { CountdownPanel(event: event, accent: accent) }
+                if event.scheduled && !event.hasFinished(at: .now) && (event.upcomingBookingTime != nil || event.isSample) { CountdownPanel(event: event, accent: accent) }
                 Button {
                     var ids = garage.collectedPosters ?? []
                     if ids.contains(event.id) { ids.removeAll { $0 == event.id } }
@@ -124,11 +124,11 @@ struct DropDetailSheet: View {
                         Text(event.displayBookingChannel)
                         Text("内置示例活动 · 时间与预约信息仅供体验").font(.caption).foregroundStyle(.secondary)
                     } else {
-                        if event.scheduled, let url = event.bookingURL {
+                        if !event.bookingChannel.isEmpty && DropEvent.webURL(event.bookingChannel) == nil { Text(event.displayBookingChannel) }
+                        if event.scheduled, !event.hasFinished(at: .now), let url = event.bookingURL {
                             Link("前往预约", destination: url).frame(minHeight: 44)
                                 .accessibilityIdentifier("booking-link")
                         } else {
-                            if !event.bookingChannel.isEmpty && event.bookingURL == nil { Text(event.displayBookingChannel) }
                             Text("暂无可用预约入口").foregroundStyle(.secondary)
                         }
                         Divider()
@@ -139,9 +139,9 @@ struct DropDetailSheet: View {
                                     .frame(minHeight: 44)
                             }
                         }
-                        if let verified = event.lastVerifiedAt {
+                        if let verified = event.lastObservedAt {
                             Text("最近来源记录 · \(event.timestamp(verified))").font(.caption).timingType()
-                            }
+                        }
                         if let verifiedAt = event.verifiedAt { Text("最近核验 · \(event.timestamp(verifiedAt))").font(.caption).timingType() }
                         if let url = event.announcementURL { Link("官方公告", destination: url) }
                     }
@@ -154,26 +154,26 @@ struct DropDetailSheet: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .trailing, spacing: 2) {
                 GlassEffectContainer(spacing: 8) {
-                HStack {
-                    Button(action: onClose) {
-                        Image(systemName: "chevron.backward").font(.headline)
-                            .frame(width: 46, height: 46)
-                            .contentShape(.circle)
+                    HStack {
+                        Button(action: onClose) {
+                            Image(systemName: "chevron.backward").font(.headline)
+                                .frame(width: 46, height: 46)
+                                .contentShape(.circle)
+                        }
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .accessibilityLabel("返回").accessibilityIdentifier("close-detail")
+                        Spacer()
+                        Button { togglePlan() } label: {
+                            Label(planned ? "移出行程" : "加入行程", systemImage: planned ? "calendar.badge.minus" : "calendar.badge.plus").font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 12).frame(minHeight: 46)
+                                .contentShape(.capsule)
+                        }
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .accessibilityLabel(planned ? "移出行程" : "加入行程")
+                        .accessibilityIdentifier("toggle-plan")
                     }
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("返回").accessibilityIdentifier("close-detail")
-                    Spacer()
-                    Button { togglePlan() } label: {
-                        Label(planned ? "移出行程" : "加入行程", systemImage: planned ? "calendar.badge.minus" : "calendar.badge.plus").font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 12).frame(minHeight: 46)
-                            .contentShape(.circle)
-                    }
-                    .glassEffect(.regular.interactive(), in: .capsule)
-                    .accessibilityLabel(planned ? "移出行程" : "加入行程")
-                    .accessibilityIdentifier("toggle-plan")
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 20).padding(.vertical, 4)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 20).padding(.vertical, 4)
                 }
                 Text("加入行程仅用于个人安排，不代表已获得活动名额。").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
             }

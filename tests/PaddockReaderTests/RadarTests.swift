@@ -98,6 +98,39 @@ final class RadarTests: XCTestCase {
         XCTAssertTrue(MemoryChapter.months([], sample: false).isEmpty)
     }
 
+    @MainActor func testMemoryPhotoAndPersonalEditsSurviveReopeningWithoutPublicCache() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("memory.store")
+        let event = try await MockFlowTracerClient(anchor: .now).events()[0]
+        let serial = UUID()
+        let bytes = Data([0x01, 0x02, 0x03])
+        do {
+            let container = try ModelContainer(for: Garage.self, MemoryPhoto.self, configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+            let context = container.mainContext
+            let garage = Garage(editionData: Data())
+            context.insert(garage)
+            let image = MemoryPhoto(jpeg: bytes)
+            context.insert(image)
+            var record = AttendanceRecord(eventID: event.id, attendedAt: .now, cardEvent: event, issueID: serial,
+                                          city: "Shanghai", note: "Rain on the roof", photoID: image.id, artworkVersion: 1, renderVersion: 1)
+            record.setDate(record.attendedAt, zone: event.timeZone)
+            try garage.updateMemory(record)
+            try context.save()
+        }
+        let reopened = try ModelContainer(for: Garage.self, MemoryPhoto.self, configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+        let context = reopened.mainContext
+        let garage = try XCTUnwrap(context.fetch(FetchDescriptor<Garage>()).first)
+        let record = try XCTUnwrap(garage.attendance?.first)
+        XCTAssertEqual(record.cardEvent, event)
+        XCTAssertEqual(record.issueID, serial)
+        XCTAssertEqual(record.note, "Rain on the roof")
+        XCTAssertEqual(try MemoryPhoto.find(record.photoID, in: context)?.jpeg, bytes)
+        XCTAssertTrue(garage.planned.isEmpty && garage.editionData.isEmpty)
+        XCTAssertTrue(MemoryChapter.months([record], sample: false).isEmpty)
+    }
+
     func testKeepsakeWaitsForVenueEndAndHonorsCorrections() async throws {
         var row = record()
         row["time_zone"] = "Asia/Shanghai"
@@ -166,7 +199,7 @@ final class RadarTests: XCTestCase {
         XCTAssertNil(event.startsAt)
         XCTAssertNil(event.bookingStartTime)
         XCTAssertNil(event.team)
-        XCTAssertNotNil(event.lastVerifiedAt)
+        XCTAssertNotNil(event.lastObservedAt)
         XCTAssertEqual(event.bookingURL?.absoluteString, row["booking_channel"] as? String)
         for text in ["请前往官网", "前往 https://example.invalid/tickets", "http://example.invalid", "javascript:alert(1)", "https://name@site.invalid/"] {
             XCTAssertNil(DropEvent.webURL(text))
@@ -250,7 +283,7 @@ final class RadarTests: XCTestCase {
         reader.markAttended(id, at: Date(timeIntervalSince1970: 10))
         reader.markAttended(id, at: Date(timeIntervalSince1970: 11))
         XCTAssertEqual(reader.attendanceRecords(in: .init(start: .distantPast, end: Date(timeIntervalSince1970: 11))).count, 1)
-        reader.removeAttendance(id)
+        try reader.removeAttendance(id)
         XCTAssertEqual(reader.collectedPosters, [id])
         try context.save()
         let partial = try page([record(revision: 4)], next: "later")
