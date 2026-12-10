@@ -52,6 +52,15 @@ struct MemoryArchive: View {
     private var periods: [String] {
         annual ? Array(Set(months.map { String($0.id.prefix(4)) })).sorted(by: >) : months.map(\.id)
     }
+    private func title(for period: String) -> String {
+        guard period.count == 7 else { return period }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let parts = period.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2, let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: 1)) else { return period }
+        return date.formatted(Date.FormatStyle(locale: AppLanguage.selected.locale, calendar: calendar, timeZone: .gmt).year().month(.wide))
+    }
+
     private var chapters: [MemoryChapter] {
         guard let period = selection ?? periods.first else { return [] }
         return months.filter { annual ? $0.id.hasPrefix(period + "-") : $0.id == period }
@@ -64,9 +73,12 @@ struct MemoryArchive: View {
                     if garage.key == "reader" { Text(verbatim: "SAMPLE").font(.caption.bold()) }
                     if let period = selection ?? periods.first {
                         Menu {
-                            ForEach(periods, id: \.self) { item in Button(item) { selection = item } }
+                            ForEach(periods, id: \.self) { item in Button(title(for: item)) { selection = item } }
                         } label: {
-                            HStack { Text(verbatim: period).font(.largeTitle.bold()).timingType(); Image(systemName: "chevron.down") }
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Text(title(for: period)).font(.largeTitle.weight(.semibold)).timingType()
+                                Image(systemName: "chevron.down").font(.subheadline)
+                            }
                         }
                         summary(chapters.flatMap(\.records))
                         if annual {
@@ -86,7 +98,7 @@ struct MemoryArchive: View {
                             })
                         } else {
                             ForEach(chapters) { month in
-                                if annual { Text(verbatim: month.id).font(.title.bold()).timingType() }
+                                if annual { Text(title(for: month.id)).font(.title.bold()).timingType() }
                                 ForEach(month.records, id: \.eventID) { record in
                                     tile(record)
                                     JournalEntry(record: record)
@@ -103,7 +115,9 @@ struct MemoryArchive: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .navigationDestination(for: UUID.self) { id in
                 if let record = garage.attendance?.first(where: { $0.eventID == id }), let event = record.cardEvent {
-                    let inspector = ArchiveCard(event: event, record: record, garage: garage) { path.removeLast() }
+                    let inspector = ArchiveCard(event: event, record: record, garage: garage) {
+                        if path.last == id { path.removeLast() }
+                    }
                     if reduceMotion { inspector }
                     else { inspector.navigationTransition(.zoom(sourceID: id, in: zoom)) }
                 } else {

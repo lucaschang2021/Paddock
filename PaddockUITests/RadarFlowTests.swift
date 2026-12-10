@@ -184,7 +184,7 @@ final class RadarFlowTests: XCTestCase {
         reveal(attendance, in: app)
         attendance.tap()
         app.buttons["删除到场记录"].tap()
-        app.sheets.buttons["删除到场记录"].firstMatch.tap()
+        app.buttons["确认删除"].tap()
         app.buttons["close-detail"].tap()
         sections.buttons["收藏活动"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 4))

@@ -110,7 +110,7 @@ struct MemoryEditor: View {
             } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
         }
         .confirmationDialog("删除到场记录及其照片？", isPresented: $removing) {
-            Button("删除到场记录", role: .destructive) { remove() }
+            Button("确认删除", role: .destructive) { remove() }
         }
         .alert("保存失败", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("好") { error = nil }

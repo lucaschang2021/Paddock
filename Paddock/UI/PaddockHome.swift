@@ -392,7 +392,7 @@ private struct PosterWall: View {
             }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }
         .sheet(isPresented: $studioOpen) { StudioGallery() }
-        .sheet(item: $archive) { MemoryArchive(garage: garage, annual: $0 == .year) }
+        .fullScreenCover(item: $archive) { MemoryArchive(garage: garage, annual: $0 == .year) }
     }
 
     private var filters: some View {

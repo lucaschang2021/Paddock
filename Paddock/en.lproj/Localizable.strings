@@ -256,3 +256,4 @@
 "尚无到场记录" = "No memories yet";
 "参加 %lld 场 · 到访 %lld 城" = "%1$lld events attended · %2$lld cities visited";
 "即将开始" = "Starting soon";
+"确认删除" = "Confirm deletion";
