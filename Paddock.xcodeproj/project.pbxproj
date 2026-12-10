@@ -11,6 +11,10 @@
 		00000000000000000000005B = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		00000000000000000000005C = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		00000000000000000000005D = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		000000000000000000000060 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/MemoryArchive.swift; sourceTree = "<group>"; };
+		000000000000000000000061 = {isa = PBXBuildFile; fileRef = 000000000000000000000060; };
+		000000000000000000000062 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/MemoryEditor.swift; sourceTree = "<group>"; };
+		000000000000000000000063 = {isa = PBXBuildFile; fileRef = 000000000000000000000062; };
 		000000000000000000000052 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UI/ReaderSettings.swift; sourceTree = "<group>"; };
 		000000000000000000000053 = {isa = PBXBuildFile; fileRef = 000000000000000000000052; };
 		000000000000000000000054 = {isa = PBXVariantGroup; name = Localizable.strings; children = (000000000000000000000056, 000000000000000000000057, 000000000000000000000058,); sourceTree = "<group>"; };
@@ -170,6 +174,8 @@
 				000000000000000000000050,
 				000000000000000000000048,
 				00000000000000000000004A,
+				000000000000000000000060,
+				000000000000000000000062,
 				000000000000000000000052,
 				000000000000000000000054,
 				000000000000000000000059,
@@ -400,6 +406,8 @@
 				000000000000000000000024,
 				000000000000000000000033,
 				000000000000000000000035,
+				000000000000000000000061,
+				000000000000000000000063,
 				000000000000000000000053,
 				000000000000000000000037,
 				00000000000000000000003B,

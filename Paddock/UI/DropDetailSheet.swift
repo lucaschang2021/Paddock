@@ -26,6 +26,7 @@ struct DropDetailSheet: View {
     @State private var saving = false
     @State private var message: String?
     @State private var copied = false
+    @State private var editingMemory = false
     @State private var settingReminder = false
 
     private var accent: Color { Color(paddockHex: event.accentHex) }
@@ -37,7 +38,7 @@ struct DropDetailSheet: View {
             VStack(alignment: .leading, spacing: 24) {
                 CoverArt(event: event, feature: true)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text([event.team?.title, event.category.title].compactMap { $0 }.map(AppLanguage.text).joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
+                    Text([event.team?.title, event.typeTitle].compactMap { $0 }.map(AppLanguage.text).joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text(event.displayTitle).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.displayLocation, systemImage: "mappin.and.ellipse")
@@ -50,6 +51,17 @@ struct DropDetailSheet: View {
                             .accessibilityLabel("活动状态")
                             .accessibilityValue(event.statusText)
                             .accessibilityIdentifier("event-lifecycle")
+                        LabeledContent("预约状态", value: AppLanguage.text(event.bookingText))
+                        if let venue = event.venue { LabeledContent("场地", value: venue) }
+                        if let region = event.region { LabeledContent("地区", value: region) }
+                        if let point = event.coordinates {
+                            LabeledContent("坐标", value: String(format: "%.5f, %.5f", point.latitude, point.longitude)).timingType()
+                        }
+                        if let pricing = event.pricing {
+                            let amounts = [pricing.amount_min, pricing.amount_max].compactMap { $0?.formatted() }
+                            let price = pricing.display_label ?? ([amounts.joined(separator: " – "), pricing.currency ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+                            if !price.isEmpty { LabeledContent("价格", value: price).timingType() }
+                        }
                         LabeledContent("主办方", value: event.organizer ?? AppLanguage.text("待公布"))
                         LabeledContent("当地时区", value: event.timeZoneID.isEmpty ? AppLanguage.text("待公布") : event.timeZoneID)
                         LabeledContent("信息核验", value: AppLanguage.text(event.verifiedAt == nil ? "尚无核验记录" : "已有核验记录"))
@@ -73,23 +85,21 @@ struct DropDetailSheet: View {
                         message = AppLanguage.format("海报保存失败：%@", error.localizedDescription)
                     }
                 } label: {
-                    Label(garage.collectedPosters?.contains(event.id) == true ? "移出收藏墙" : "收藏海报",
+                    Label(garage.collectedPosters?.contains(event.id) == true ? "取消收藏" : "收藏活动",
                           systemImage: "square.stack.3d.up").frame(minHeight: 44)
                 }
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("toggle-poster")
-                if !event.isSample {
-                    if attended || event.canRecordAttendance(at: .now) {
-                        Button {
-                            if attended { garage.removeAttendance(event.id) }
-                            else { garage.markAttended(event.id, at: .now, event: event) }
-                            saveChanges()
-                        } label: {
-                            Label(attended ? "撤销到场记录" : "记录我已到场", systemImage: attended ? "checkmark.circle.fill" : "checkmark.circle")
-                                .frame(minHeight: 44)
-                        }
-                        .accessibilityIdentifier("toggle-attendance")
+                if event.isSample || attended || event.canRecordAttendance(at: .now) {
+                    Button {
+                        editingMemory = true
+                    } label: {
+                        Label(attended ? "编辑到场记录" : "记录我已到场", systemImage: attended ? "checkmark.circle.fill" : "checkmark.circle")
+                            .frame(minHeight: 44)
                     }
+                    .accessibilityIdentifier("toggle-attendance")
+                }
+                if !event.isSample {
                     if reminding || event.reminderTime(now: .now) != nil {
                         Button {
                             settingReminder = true
@@ -131,8 +141,9 @@ struct DropDetailSheet: View {
                         }
                         if let verified = event.lastVerifiedAt {
                             Text("最近来源记录 · \(event.timestamp(verified))").font(.caption).timingType()
-                            if let verifiedAt = event.verifiedAt { Text("最近核验 · \(event.timestamp(verifiedAt))").font(.caption).timingType() }
-                        }
+                            }
+                        if let verifiedAt = event.verifiedAt { Text("最近核验 · \(event.timestamp(verifiedAt))").font(.caption).timingType() }
+                        if let url = event.announcementURL { Link("官方公告", destination: url) }
                     }
                 }
             }
@@ -141,9 +152,9 @@ struct DropDetailSheet: View {
             .padding(.horizontal, 22).padding(.vertical, 14)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            GlassEffectContainer(spacing: 8) {
+            VStack(alignment: .trailing, spacing: 2) {
+                GlassEffectContainer(spacing: 8) {
                 HStack {
-                    Spacer()
                     Button(action: onClose) {
                         Image(systemName: "chevron.backward").font(.headline)
                             .frame(width: 46, height: 46)
@@ -151,22 +162,26 @@ struct DropDetailSheet: View {
                     }
                     .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("返回").accessibilityIdentifier("close-detail")
+                    Spacer()
                     Button { togglePlan() } label: {
-                        Image(systemName: planned ? "bookmark.fill" : "bookmark").font(.headline)
-                            .frame(width: 46, height: 46)
+                        Label(planned ? "移出行程" : "加入行程", systemImage: planned ? "calendar.badge.minus" : "calendar.badge.plus").font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12).frame(minHeight: 46)
                             .contentShape(.circle)
                     }
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .glassEffect(.regular.interactive(), in: .capsule)
                     .accessibilityLabel(planned ? "移出行程" : "加入行程")
                     .accessibilityIdentifier("toggle-plan")
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 20).padding(.vertical, 4)
+                }
+                Text("加入行程仅用于个人安排，不代表已获得活动名额。").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
         .background { LiveryMist(accent: accent, companion: event.posterInk, immersive: true) }
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $editingMemory) { MemoryEditor(event: event, garage: garage) }
         .alert("活动操作", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("好") { message = nil }
         } message: {
@@ -206,8 +221,13 @@ struct DropDetailSheet: View {
     }
 
     private func togglePlan() {
-        if planned { garage.planned.removeAll { $0 == event.id } }
-        else { garage.planned.append(event.id) }
+        if planned {
+            garage.planned.removeAll { $0 == event.id }
+            garage.planBaselines[event.id] = nil
+        } else {
+            garage.planned.append(event.id)
+            garage.planBaselines[event.id] = PlanBaseline(event)
+        }
         do { try context.save() }
         catch {
             context.rollback()
@@ -217,11 +237,6 @@ struct DropDetailSheet: View {
 
     private var attended: Bool { garage.attendance?.contains { $0.eventID == event.id } == true }
     private var reminding: Bool { garage.reminderIDs?.contains(event.id) == true }
-
-    private func saveChanges() {
-        do { try context.save() }
-        catch { context.rollback(); message = AppLanguage.format("保存失败：%@", error.localizedDescription) }
-    }
 
     @MainActor
     private func changeReminder() async {
@@ -275,7 +290,7 @@ private struct CountdownPanel: View {
                                 .font(.largeTitle.bold()).timingType()
                                 .minimumScaleFactor(0.7).lineLimit(1)
                         } else {
-                            Text("已开放").font(.title.bold())
+                            Text(event.isSample ? AppLanguage.text("已开放") : AppLanguage.text(event.bookingText)).font(.title.bold())
                         }
                         if let progress = event.progress(at: tick.date) {
                             ProgressView(value: progress).tint(accent)

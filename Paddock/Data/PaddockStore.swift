@@ -4,9 +4,77 @@ import SwiftData
 
 struct AttendanceRecord: Codable, Hashable {
     let eventID: UUID
-    let attendedAt: Date
+    var attendedAt: Date
     var cardEvent: DropEvent?
     var issueID: UUID?
+    var localDate: String?
+    var zoneID: String?
+    var city: String?
+    var note: String?
+    var photoID: UUID?
+    var artworkVersion: Int?
+    var renderVersion: Int?
+    var recoveredSnapshot: Bool?
+
+    mutating func setDate(_ date: Date, zone: TimeZone) {
+        attendedAt = date
+        zoneID = zone.identifier
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        localDate = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+    }
+}
+
+struct MemoryChapter: Identifiable {
+    let id: String
+    let records: [AttendanceRecord]
+
+    static func months(_ records: [AttendanceRecord], sample: Bool) -> [Self] {
+        let issued = records.filter { $0.localDate != nil && $0.cardEvent?.isSample == sample }
+        let groups = Dictionary(grouping: issued) { String($0.localDate!.prefix(7)) }
+        return groups.keys.sorted(by: >).map { key in
+            Self(id: key, records: groups[key]!.sorted { $0.attendedAt > $1.attendedAt })
+        }
+    }
+}
+
+@Model
+final class MemoryPhoto {
+    @Attribute(.unique) var id: UUID
+    @Attribute(.externalStorage) var jpeg: Data
+
+    init(jpeg: Data) {
+        self.id = UUID()
+        self.jpeg = jpeg
+    }
+
+    static func find(_ id: UUID?, in context: ModelContext) throws -> MemoryPhoto? {
+        guard let id else { return nil }
+        var request = FetchDescriptor<MemoryPhoto>(predicate: #Predicate { $0.id == id })
+        request.fetchLimit = 1
+        return try context.fetch(request).first
+    }
+}
+
+struct PlanBaseline: Codable, Equatable {
+    let lifecycle: EventLifecycle
+    let booking: String?
+    let startDate, endDate: String?
+    let startsAt, endsAt: Date?
+    let zone: String
+    let bookingAt: Date?
+
+    init(_ event: DropEvent) {
+        lifecycle = event.lifecycle
+        booking = event.bookingStatus
+        startDate = event.startDate
+        endDate = event.endDate
+        startsAt = event.startsAt
+        endsAt = event.endsAt
+        zone = event.timeZoneID
+        bookingAt = event.bookingStartTime
+    }
 }
 
 @Model
@@ -20,6 +88,7 @@ final class Garage {
     var calendarEntries: [UUID]
     var reminderIDs: [UUID]?
     var attendanceData: Data?
+    var planBaselineData: Data?
 
     init(editionData: Data, key: String = "reader") {
         self.key = key
@@ -37,10 +106,43 @@ extension Garage {
         return try? JSONDecoder().decode([AttendanceRecord].self, from: attendanceData)
     }
 
+    var planBaselines: [UUID: PlanBaseline] {
+        get { planBaselineData.flatMap { try? JSONDecoder().decode([UUID: PlanBaseline].self, from: $0) } ?? [:] }
+        set { planBaselineData = try? JSONEncoder().encode(newValue) }
+    }
+
+    func updateMemory(_ record: AttendanceRecord) throws {
+        var records = try attendanceData.map { try JSONDecoder().decode([AttendanceRecord].self, from: $0) } ?? []
+        records.removeAll { $0.eventID == record.eventID }
+        records.append(record)
+        attendanceData = try JSONEncoder().encode(records)
+    }
+
+    func restoreLegacyMemories(events: [DropEvent]) throws {
+        guard let original = attendance else { return }
+        let lookup = RadarSnapshot.latest(events)
+        for var record in original where record.localDate == nil {
+            if record.cardEvent == nil {
+                guard let event = lookup[record.eventID] else { continue }
+                record.cardEvent = event
+                record.recoveredSnapshot = true
+            }
+            record.issueID = record.issueID ?? UUID()
+            record.setDate(record.attendedAt, zone: record.cardEvent.flatMap { TimeZone(identifier: $0.timeZoneID) } ?? .gmt)
+            record.artworkVersion = 1
+            record.renderVersion = 1
+            try updateMemory(record)
+        }
+    }
+
     func markAttended(_ id: UUID, at date: Date, event: DropEvent? = nil) {
         var records = attendance ?? []
         guard !records.contains(where: { $0.eventID == id }) else { return }
-        records.append(AttendanceRecord(eventID: id, attendedAt: date, cardEvent: event, issueID: UUID()))
+        var record = AttendanceRecord(eventID: id, attendedAt: date, cardEvent: event, issueID: UUID())
+        record.setDate(date, zone: event.flatMap { TimeZone(identifier: $0.timeZoneID) } ?? .current)
+        record.artworkVersion = 1
+        record.renderVersion = 1
+        records.append(record)
         attendanceData = try? JSONEncoder().encode(records)
     }
 
@@ -95,6 +197,8 @@ final class PaddockStore {
                 try context.save()
                 events = edition
             }
+            try reader.restoreLegacyMemories(events: events)
+            try context.save()
             garage = reader
             errorMessage = nil
         } catch { errorMessage = error.localizedDescription }
@@ -111,6 +215,8 @@ final class PaddockStore {
                 if !reader.editionData.isEmpty,
                    let cached = try? JSONDecoder().decode(RadarSnapshot.self, from: reader.editionData) {
                     show(cached)
+                    try reader.restoreLegacyMemories(events: events + savedEvents)
+                    try context.save()
                 }
             }
             var next = try await client.snapshot(previous: lastSnapshot)
@@ -152,10 +258,19 @@ final class PaddockStore {
     }
 
     private func commit(_ snapshot: RadarSnapshot, reader: Garage, context: ModelContext) throws {
+        try reader.restoreLegacyMemories(events: events + savedEvents + snapshot.events + snapshot.saved)
+        var baselines = reader.planBaselines
+        let priorEvents = RadarSnapshot.latest(events + savedEvents)
+        let newEvents = RadarSnapshot.latest(snapshot.events + snapshot.saved)
+        for id in reader.planned where baselines[id] == nil {
+            if let event = priorEvents[id] ?? newEvents[id] { baselines[id] = PlanBaseline(event) }
+        }
+        if baselines != reader.planBaselines { reader.planBaselines = baselines }
         let previousData = reader.editionData
         reader.editionData = try JSONEncoder().encode(snapshot)
         do { try context.save() }
         catch {
+            context.rollback()
             reader.editionData = previousData
             throw error
         }

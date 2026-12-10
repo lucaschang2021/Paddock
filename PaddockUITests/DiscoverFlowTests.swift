@@ -96,6 +96,7 @@ final class DiscoverFlowTests: XCTestCase {
         collect.tap()
         app.buttons["close-detail"].tap()
         app.buttons["tab-wall"].tap()
+        app.segmentedControls["wall-section"].buttons["收藏活动"].tap()
         let poster = app.buttons["wall-silver-arrows"]
         XCTAssertTrue(poster.waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["keepsake-silver-arrows"].exists)

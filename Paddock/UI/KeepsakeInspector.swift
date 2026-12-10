@@ -137,6 +137,7 @@ struct KeepsakeInspector: View {
     let event: DropEvent
     let record: AttendanceRecord?
     let onClose: () -> Void
+    var actionTitle: LocalizedStringKey = "活动详情"
     let readEvent: () -> Void
     @State private var shareImage: UIImage?
     @State private var sharing = false
@@ -159,7 +160,7 @@ struct KeepsakeInspector: View {
                 } label: { Image(systemName: "square.and.arrow.up").frame(width: 46, height: 46) }
                 .accessibilityLabel("分享纪念卡").accessibilityIdentifier("share-keepsake")
             }
-            Button("活动详情", action: readEvent)
+            Button(actionTitle, action: readEvent)
                 .padding(.horizontal, 14).frame(minHeight: 44)
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .accessibilityIdentifier("keepsake-event-details")

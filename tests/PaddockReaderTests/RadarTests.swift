@@ -6,15 +6,13 @@ import XCTest
 private final class StubTransport: URLProtocol {
     typealias Reply = (Int, [String: String], Data)
     static var reply: ((URLRequest) throws -> Reply)?
-    static var projection: Reply?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         do {
             guard let reply = Self.reply else { throw URLError(.notConnectedToInternet) }
-            let (status, headers, data) = try request.url?.path.hasSuffix("/v1/ios/drop-events") == true
-                ? (Self.projection ?? (200, [:], Data("[]".utf8))) : reply(request)
+            let (status, headers, data) = try reply(request)
             let http = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
             client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
@@ -47,39 +45,57 @@ final class RadarTests: XCTestCase {
 
     override func tearDown() {
         StubTransport.reply = nil
-        StubTransport.projection = nil
         super.tearDown()
     }
 
-    func testNativePrintRevisionAndNullableCanonicalFacts() async throws {
-        var native: [String: Any] = ["id": id.uuidString, "revision": 1, "category": "watchParty",
-            "title": "Contract fixture", "location": "地点待公布", "bookingChannel": "预约渠道待公布",
-            "posterURL": "", "accentHex": "153C62", "summary": "Projection fallback", "coverTitle": "Native cover",
-            "edition": "TEST", "timeZoneID": "GMT"]
-        func setProjection() throws {
-            StubTransport.projection = (200, ["ETag": "native"], try JSONSerialization.data(withJSONObject: [native]))
-        }
-        try setProjection()
+    func testCanonicalFactsAndNullableFields() async throws {
         var row = record()
         row["booking_url"] = "https://example.invalid/official"
         row["activity_category"] = "driver_appearance"
+        row["booking_status"] = "sold_out"
+        row["coordinates"] = ["latitude": 3.14, "longitude": 101.7]
+        let index = try page([row])
+        StubTransport.reply = { request in
+            XCTAssertEqual(request.url?.path, "/api/v1/events")
+            return (200, [:], index)
+        }
+        let snapshot = try await client().snapshot(previous: nil)
+        let event = try XCTUnwrap(snapshot.events.first)
+        XCTAssertEqual(event.typeTitle, "车手见面会")
+        XCTAssertEqual(event.bookingText, "已售罄")
+        XCTAssertEqual(event.lifecycle, .scheduled)
+        XCTAssertEqual(event.coordinates?.latitude, 3.14)
+        XCTAssertNil(event.bookingURL)
+        XCTAssertNil(event.verifiedAt)
+        XCTAssertTrue(event.timeZoneID.isEmpty)
+    }
+
+    @MainActor func testLocalMonthCrossesYearBoundaryAndSeparatesDemo() async throws {
+        var row = record()
+        row["time_zone"] = "Asia/Kuala_Lumpur"
         let index = try page([row])
         StubTransport.reply = { _ in (200, [:], index) }
-        let api = try client()
-        let first = try await api.snapshot(previous: nil)
-        let event = try XCTUnwrap(first.events.first)
-        XCTAssertEqual(event.coverTitle, "Native cover")
-        XCTAssertEqual(event.activityCategory, "driver_appearance")
-        XCTAssertEqual(event.bookingURL?.host, "example.invalid")
-        XCTAssertTrue(event.timeZoneID.isEmpty)
-        XCTAssertTrue(event.summary.isEmpty)
-        StubTransport.projection = (304, [:], Data())
-        let refreshed = try await api.snapshot(previous: first)
-        XCTAssertEqual(refreshed.events, first.events)
-        native["revision"] = 99
-        try setProjection()
-        let unmatched = try await api.snapshot(previous: refreshed)
-        XCTAssertNotEqual(unmatched.events.first?.coverTitle, "Native cover")
+        let live = try await client().events()
+        let sample = try await MockFlowTracerClient(anchor: .now).events()
+        let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-31T16:05:00Z"))
+        let garage = Garage(editionData: Data())
+        let event = try XCTUnwrap(live.first)
+        garage.planned = [UUID()]
+        garage.collectedPosters = [UUID()]
+        garage.markAttended(event.id, at: instant, event: event)
+        garage.markAttended(sample[0].id, at: instant, event: sample[0])
+        var memory = try XCTUnwrap(garage.attendance?.first)
+        XCTAssertEqual(memory.zoneID, "Asia/Kuala_Lumpur")
+        XCTAssertEqual(memory.localDate, "2027-01-01")
+        let serial = memory.issueID
+        memory.note = "Midnight in the paddock"
+        try garage.updateMemory(memory)
+        let months = MemoryChapter.months(garage.attendance ?? [], sample: false)
+        XCTAssertEqual(months.map(\.id), ["2027-01"])
+        XCTAssertEqual(months.first?.records.map(\.issueID), [serial])
+        XCTAssertEqual(months.first?.records.first?.note, memory.note)
+        XCTAssertEqual(MemoryChapter.months(garage.attendance ?? [], sample: true).first?.records.count, 1)
+        XCTAssertTrue(MemoryChapter.months([], sample: false).isEmpty)
     }
 
     func testKeepsakeWaitsForVenueEndAndHonorsCorrections() async throws {

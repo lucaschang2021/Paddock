@@ -75,7 +75,7 @@ struct LiveryMist: View {
             .ignoresSafeArea()
 
             if showsMark {
-                Image("f1-mark")
+                Image("paddock-mark")
                 .resizable().renderingMode(.template).scaledToFit()
                 .foregroundStyle(Color.paddockRed)
                 .frame(width: immersive ? 90 : 58)
@@ -147,7 +147,7 @@ struct CoverArt: View {
                             HStack(spacing: 6) {
                                 Rectangle().fill(Color(paddockHex: event.accentHex))
                                     .frame(width: feature ? 22 : 12, height: 3)
-                                Text(verbatim: event.edition)
+                                Text(verbatim: (event.isSample ? "SAMPLE · " : "") + event.edition)
                                     .font(.system(size: feature ? 11 : 9, weight: .bold, design: .monospaced))
                                     .tracking(1.3)
                             }

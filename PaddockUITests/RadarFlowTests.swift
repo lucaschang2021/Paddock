@@ -93,6 +93,7 @@ final class RadarFlowTests: XCTestCase {
         app.buttons["tab-schedule"].tap()
         XCTAssertTrue(app.buttons["schedule-" + id].exists)
         app.buttons["tab-wall"].tap()
+        app.segmentedControls["wall-section"].buttons["收藏活动"].tap()
         XCTAssertTrue(app.buttons["wall-" + id].exists)
         XCTAssertFalse(app.buttons["keepsake-" + id].exists)
     }
@@ -108,6 +109,8 @@ final class RadarFlowTests: XCTestCase {
         poster.tap()
         app.buttons["close-detail"].tap()
         app.buttons["tab-wall"].tap()
+        let sections = app.segmentedControls["wall-section"]
+        sections.buttons["收藏活动"].tap()
         let saved = app.buttons["wall-" + id]
         let keepsake = app.buttons["keepsake-" + id]
         XCTAssertTrue(saved.waitForExistence(timeout: 4))
@@ -116,10 +119,23 @@ final class RadarFlowTests: XCTestCase {
         let attendance = app.buttons["toggle-attendance"]
         reveal(attendance, in: app)
         attendance.tap()
+        app.buttons["save-memory"].tap()
+        app.buttons["memory-done"].tap()
         app.buttons["close-detail"].tap()
+        sections.buttons["参与纪念卡"].tap()
         XCTAssertTrue(keepsake.waitForExistence(timeout: 4))
         XCTAssertTrue(keepsake.label.contains("模拟器测试会场"))
         XCTAssertTrue(keepsake.label.contains("2025-10-03"))
+        app.buttons["monthly-recap"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "参加 1 场")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["完成"].tap()
+        app.buttons["season-yearbook"].tap()
+        app.buttons["卡墙"].tap()
+        let yearlyCard = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "测试围场观赛夜")).firstMatch
+        yearlyCard.tap()
+        XCTAssertTrue(app.buttons["share-keepsake"].waitForExistence(timeout: 5))
+        app.buttons["close-detail"].tap()
+        app.buttons["完成"].tap()
         keepsake.tap()
         let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
         XCTAssertTrue(face.waitForExistence(timeout: 4))
@@ -140,7 +156,10 @@ final class RadarFlowTests: XCTestCase {
         poster.tap()
         reveal(attendance, in: app)
         attendance.tap()
+        app.buttons["删除到场记录"].tap()
+        app.sheets.buttons["删除到场记录"].firstMatch.tap()
         app.buttons["close-detail"].tap()
+        sections.buttons["收藏活动"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 4))
         XCTAssertFalse(keepsake.exists)
     }

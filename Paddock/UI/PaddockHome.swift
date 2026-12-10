@@ -62,7 +62,7 @@ struct PaddockHome: View {
                     ReaderProfile(garage: garage, configureSource: configureSource)
                 case .schedule:
                     let planned = Set(garage.planned)
-                    ScheduleIndex(events: library.filter { planned.contains($0.id) }, zoom: zoom)
+                    ScheduleIndex(events: library.filter { planned.contains($0.id) }, garage: garage, zoom: zoom)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -235,43 +235,60 @@ private struct FloatingTabs: View {
 
 private struct ScheduleIndex: View {
     let events: [DropEvent]
+    let garage: Garage
     let zoom: Namespace.ID
+
+    private func section(_ event: DropEvent) -> Int {
+        if event.lifecycle == .cancelled || event.hasFinished(at: .now) { return 2 }
+        if event.lifecycle == .postponed || event.publishedOccurrence == nil { return 1 }
+        if let occurrence = event.publishedOccurrence, occurrence.end < .now { return 2 }
+        return 0
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("行程").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    .padding(.top, 22)
                 if events.isEmpty {
-                    ContentUnavailableView("还没有收藏的活动", systemImage: "bookmark",
-                                           description: Text("在活动详情中轻点书签，即可加入行程。"))
+                    ContentUnavailableView("还没有行程", systemImage: "calendar",
+                                           description: Text("在活动详情中轻点「加入行程」。"))
                 } else {
-                    ForEach(events.sorted { ($0.publishedOccurrence?.start ?? .distantFuture) < ($1.publishedOccurrence?.start ?? .distantFuture) }) { event in
-                        let route = DropRoute(event, .schedule)
-                        NavigationLink(value: route) {
-                            HStack(spacing: 12) {
-                                EventArtwork(event: event)
-                                    .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
-                                    .matchedTransitionSource(id: route, in: zoom)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(event.displayTitle).font(.headline)
-                                    if event.isSample { BookingDateLabel(event: event).font(.caption).foregroundStyle(.secondary) }
-                                    else {
-                                        Text(event.occurrenceText).font(.caption).timingType()
-                                        Text(event.statusText).font(.caption).foregroundStyle(.secondary)
+                    let baselines = garage.planBaselines
+                    ForEach(0..<3, id: \.self) { index in
+                        let rows = events.filter { section($0) == index }.sorted {
+                            ($0.publishedOccurrence?.start ?? .distantFuture) < ($1.publishedOccurrence?.start ?? .distantFuture)
+                        }
+                        if !rows.isEmpty {
+                            Text(LocalizedStringKey(["即将参加", "日期待定", "历史行程"][index])).font(.title2.bold())
+                            ForEach(rows) { event in
+                                let route = DropRoute(event, .schedule)
+                                NavigationLink(value: route) {
+                                    HStack(spacing: 12) {
+                                        EventArtwork(event: event).frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
+                                            .matchedTransitionSource(id: route, in: zoom)
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(event.displayTitle).font(.headline)
+                                            if event.isSample { Text(verbatim: "SAMPLE").font(.caption2.bold()); BookingDateLabel(event: event) }
+                                            else {
+                                                Text(event.occurrenceText).font(.caption).timingType()
+                                                Text(event.statusText + " · " + AppLanguage.text(event.bookingText)).font(.caption)
+                                                if let original = baselines[event.id], original != PlanBaseline(event) {
+                                                    Label("行程信息有变，请核对参与方式", systemImage: "exclamationmark.circle").font(.footnote.bold())
+                                                }
+                                            }
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.caption)
                                     }
+                                }.buttonStyle(.plain).accessibilityIdentifier("schedule-\(event.displayID)")
+                                if event.scheduled, let url = event.bookingURL {
+                                    Link("前往预约", destination: url).font(.subheadline)
                                 }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
                             }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("schedule-\(event.displayID)")
                     }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(22)
+            }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -283,117 +300,102 @@ private struct PosterWall: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var showsExamples = false
     @State private var studioOpen = false
-    @State private var chooseCity = false
-    @State private var city: WorldCity?
-    @State private var theme: StudioTheme?
+    @State private var bookmarks = false
+    @State private var city = ""
+    @State private var kind = ""
+    @State private var archive: Archive?
 
-    var body: some View {
-        let lookup = RadarSnapshot.latest(events)
-        let records = (garage.attendance ?? []).sorted { $0.attendedAt > $1.attendedAt }
-        let saved = Set(garage.collectedPosters ?? [])
-        let posters = events.filter { saved.contains($0.id) }
-        wallContent(records: records, lookup: lookup, posters: posters)
-            .sheet(isPresented: $chooseCity) { CityPicker(selection: $city) }
-            .sheet(isPresented: $studioOpen) { StudioGallery() }
+    private enum Archive: String, Identifiable {
+        case month, year
+        var id: Self { self }
     }
 
-    private func wallContent(records: [AttendanceRecord], lookup: [UUID: DropEvent], posters: [DropEvent]) -> some View {
+    private var records: [AttendanceRecord] {
+        (garage.attendance ?? []).filter { $0.cardEvent?.isSample == (garage.key == "reader") }
+            .sorted { $0.attendedAt > $1.attendedAt }
+    }
+    private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .topLeading), count: type.isAccessibilitySize ? 1 : 2) }
+
+    var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 20) {
                 Text("收藏墙").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                HStack {
-                    Text("到场 \(records.count) · 海报 \(posters.count)").font(.subheadline).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Card Studio") { studioOpen = true }.buttonStyle(.glass).accessibilityIdentifier("open-studio")
-                }
-                Text("参与纪念卡").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                if !records.isEmpty {
-                    HStack {
-                        Button(city?.displayName ?? AppLanguage.text("全球")) { chooseCity = true }
-                        Picker("活动类型", selection: $theme) {
-                            Text("全部类型").tag(nil as StudioTheme?)
-                            ForEach(StudioTheme.allCases) { Text(LocalizedStringKey($0.rawValue)).tag(Optional($0)) }
-                        }
-                    }
-                }
-                let visible = records.filter { record in
-                    guard let event = record.cardEvent ?? lookup[record.eventID] else { return false }
-                    return (city?.matches(location: event.location) ?? true) && (theme == nil || theme == StudioTheme(event: event))
-                }
-                if visible.isEmpty && !records.isEmpty { Text("当前筛选下没有纪念卡").foregroundStyle(.secondary) }
-                if records.isEmpty {
-                    Text("在活动详情记录到场后，即可在这里查看专属纪念卡。")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(visible, id: \.eventID) { record in
-                        if let event = record.cardEvent ?? lookup[record.eventID] {
-                            let route = DropRoute(event, .keepsake)
-                            NavigationLink(value: route) {
-                                KeepsakeCard(event: event, record: record)
-                                    .matchedTransitionSource(id: route, in: zoom)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("参与纪念卡，\(event.displayTitle)，\(event.displayLocation)，\(event.keepsakeDate(record: record))")
-                            .accessibilityIdentifier("keepsake-\(event.displayID)")
-                        }
-                    }
-                }
-                if garage.key == "reader", events.contains(where: \.isSample) {
-                    Button {
-                        showsExamples.toggle()
-                    } label: {
-                        HStack {
-                            Label("预览示例纪念卡", systemImage: "ticket")
-                            Spacer()
-                            Image(systemName: showsExamples ? "chevron.up" : "chevron.down")
-                        }.frame(minHeight: 44)
-                    }
-                    .accessibilityValue(showsExamples ? "已展开" : "已收起")
-                    .accessibilityIdentifier("sample-keepsake")
-                    if showsExamples {
-                        ForEach(events.filter(\.isSample)) { example in
-                            let route = DropRoute(example, .sampleKeepsake)
-                            NavigationLink(value: route) {
-                                HStack(spacing: 12) {
-                                    EventArtwork(event: example)
-                                        .frame(width: 48, height: 42).clipShape(.rect(cornerRadius: 6))
-                                        .accessibilityHidden(true)
-                                    Text(example.displayTitle)
-                                    Spacer()
-                                    Image(systemName: "chevron.right").font(.caption)
-                                }.frame(minHeight: 44)
-                                .matchedTransitionSource(id: route, in: zoom)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("sample-\(example.displayID)")
-                        }
-                    }
-                }
-                Divider()
-                Text("收藏海报").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                if posters.isEmpty {
-                    Text("在活动详情轻点「收藏海报」即可保存封面。").font(.subheadline).foregroundStyle(.secondary)
-                } else {
-                    let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: type.isAccessibilitySize ? 1 : 2)
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                        ForEach(posters) { event in
+                if garage.key == "reader" { Text(verbatim: "SAMPLE").font(.caption.bold()) }
+                Picker("收藏", selection: $bookmarks) {
+                    Text("参与纪念卡").tag(false)
+                    Text("收藏活动").tag(true)
+                }.pickerStyle(.segmented).accessibilityIdentifier("wall-section")
+                if bookmarks {
+                    let saved = Set(garage.collectedPosters ?? [])
+                    if saved.isEmpty { Text("还没有收藏的活动").foregroundStyle(.secondary) }
+                    LazyVGrid(columns: columns, spacing: 18) {
+                        ForEach(events.filter { saved.contains($0.id) }) { event in
                             let route = DropRoute(event, .wall)
                             NavigationLink(value: route) {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    CoverArt(event: event)
-                                        .matchedTransitionSource(id: route, in: zoom)
+                                VStack(alignment: .leading) {
+                                    CoverArt(event: event).matchedTransitionSource(id: route, in: zoom)
                                     Text(event.displayTitle).font(.headline)
                                 }
+                            }.buttonStyle(.plain).accessibilityIdentifier("wall-\(event.displayID)")
+                        }
+                    }
+                } else {
+                    HStack {
+                        Button("月度回顾") { archive = .month }.accessibilityIdentifier("monthly-recap")
+                        Button("年度年鉴") { archive = .year }.accessibilityIdentifier("season-yearbook")
+                    }.buttonStyle(.glass)
+                    if records.isEmpty {
+                        Text("在活动详情记录到场后，即可在这里查看专属纪念卡。").foregroundStyle(.secondary)
+                    } else {
+                        filters
+                        let visible = records.filter { (city.isEmpty || $0.city == city) && (kind.isEmpty || $0.cardEvent?.typeTitle == kind) }
+                        if visible.isEmpty { Text("当前筛选下没有纪念卡").foregroundStyle(.secondary) }
+                        LazyVGrid(columns: columns, spacing: 18) {
+                            ForEach(visible, id: \.eventID) { record in
+                                if let event = record.cardEvent {
+                                    let route = DropRoute(event, .keepsake)
+                                    NavigationLink(value: route) {
+                                        MemoryTile(record: record).matchedTransitionSource(id: route, in: zoom)
+                                    }.buttonStyle(.plain)
+                                        .accessibilityLabel("参与纪念卡，\(event.displayTitle)，\(event.displayLocation)，\(event.keepsakeDate(record: record))")
+                                        .accessibilityIdentifier("keepsake-\(event.displayID)")
+                                }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("wall-\(event.displayID)")
+                        }
+                    }
+                    Divider()
+                    Button("Card Studio") { studioOpen = true }.buttonStyle(.glass).accessibilityIdentifier("open-studio")
+                    if garage.key == "reader" {
+                        Button("预览示例纪念卡") { showsExamples.toggle() }.accessibilityIdentifier("sample-keepsake")
+                        if showsExamples {
+                            ForEach(events.filter(\.isSample)) { event in
+                                let route = DropRoute(event, .sampleKeepsake)
+                                NavigationLink(value: route) {
+                                    Text(event.displayTitle).frame(minHeight: 44)
+                                        .matchedTransitionSource(id: route, in: zoom)
+                                }.accessibilityIdentifier("sample-\(event.displayID)")
+                            }
                         }
                     }
                 }
+            }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .sheet(isPresented: $studioOpen) { StudioGallery() }
+        .sheet(item: $archive) { MemoryArchive(garage: garage, annual: $0 == .year) }
+    }
+
+    private var filters: some View {
+        HStack {
+            Picker("城市", selection: $city) {
+                Text("全球").tag("")
+                ForEach(Set(records.compactMap(\.city)).sorted(), id: \.self) { Text($0).tag($0) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(22)
+            Picker("活动类型", selection: $kind) {
+                Text("全部类型").tag("")
+                ForEach(Set(records.compactMap { $0.cardEvent?.typeTitle }).sorted(), id: \.self) {
+                    Text(LocalizedStringKey($0)).tag($0)
+                }
+            }
         }
     }
 }
@@ -431,7 +433,8 @@ private struct ReaderProfile: View {
                 .accessibilityIdentifier("profile-team")
                 Divider()
                 LabeledContent("行程活动", value: String(garage.planned.count))
-                LabeledContent("收藏海报", value: String(garage.collectedPosters?.count ?? 0))
+                LabeledContent("参与纪念卡", value: String(garage.attendance?.count ?? 0))
+                LabeledContent("收藏活动", value: String(garage.collectedPosters?.count ?? 0))
                 Button("配置数据来源", action: configureSource).accessibilityIdentifier("configure-source")
                 Text(garage.key == "reader" ? "本机示例特辑 · 偏好与收藏保存在此设备上。" : "活动雷达 · 行程、收藏与到场记录保存在此设备上。")
                     .font(.footnote).foregroundStyle(.secondary)

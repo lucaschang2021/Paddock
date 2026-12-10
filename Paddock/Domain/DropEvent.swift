@@ -59,6 +59,15 @@ struct EventSource: Codable, Hashable {
     let observedAt: Date
 }
 
+struct EventCoordinates: Codable, Hashable {
+    let latitude, longitude: Double
+}
+
+struct EventPricing: Codable, Hashable {
+    let amount_min, amount_max: Double?
+    let currency, display_label: String?
+}
+
 struct DropEvent: Identifiable, Codable, Hashable {
     let id: UUID
     let title: String
@@ -94,6 +103,35 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var officialBooking: String?
     var bookingStatus: String?
     var verifiedAt: Date?
+    var coordinates: EventCoordinates?
+    var pricing: EventPricing?
+    var announcementURL: URL?
+
+    var typeTitle: String {
+        switch activityCategory {
+        case "driver_appearance": "车手见面会"
+        case "team_fan_event": "车迷活动"
+        case "sponsor_activation": "赞助商活动"
+        case "popup_store": "品牌快闪"
+        case "f1_exhibition": "赛车展览"
+        case "f1_arcade_event": "模拟赛车活动"
+        case "themed_exhibition_collab": "主题联展"
+        case "race_weekend": "比赛周末"
+        default: category.title
+        }
+    }
+
+    var bookingText: String {
+        switch bookingStatus {
+        case "announced": "预约已公布"
+        case "open": "可预约"
+        case "reopened": "重新开放预约"
+        case "waitlist": "候补登记"
+        case "sold_out": "已售罄"
+        case "closed": "预约已关闭"
+        default: "预约状态待公布"
+        }
+    }
 
     var sources: [EventSource] { attributions ?? [] }
     var lastVerifiedAt: Date? { sources.map(\.observedAt).max() }

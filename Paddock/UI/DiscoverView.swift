@@ -26,7 +26,7 @@ struct DiscoverView: View {
     @Environment(\.dynamicTypeSize) private var type
 
     private var filtered: [DropEvent] {
-        events.filter { (selectedKind.isEmpty || $0.category.rawValue == selectedKind) &&
+        events.filter { (selectedKind.isEmpty || $0.typeTitle == selectedKind) &&
             (selectedCity?.matches(location: $0.location) ?? true) }
     }
     private var features: [DropEvent] { Array(filtered.prefix(2)) }
@@ -132,7 +132,7 @@ struct DiscoverView: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     CoverArt(event: event)
                                         .matchedTransitionSource(id: route, in: zoom)
-                                    Text(LocalizedStringKey(event.category.title)).font(.caption).foregroundStyle(.secondary)
+                                    Text(LocalizedStringKey(event.typeTitle)).font(.caption).foregroundStyle(.secondary)
                                     Text(event.displayTitle).font(.subheadline.weight(.semibold))
                                         .fixedSize(horizontal: false, vertical: true)
                                     if !event.isSample {
@@ -159,7 +159,7 @@ struct DiscoverView: View {
 
     private var brandMark: some View {
         HStack(spacing: 10) {
-            Image("f1-mark").resizable().renderingMode(.template).scaledToFit()
+            Image("paddock-mark").resizable().renderingMode(.template).scaledToFit()
                 .frame(width: 52).foregroundStyle(Color.paddockRed).accessibilityHidden(true)
             Text("PADDOCK").font(.caption.weight(.heavy)).fontDesign(.monospaced).tracking(2.1)
         }
@@ -189,8 +189,8 @@ struct DiscoverView: View {
     private var kindFilter: some View {
         Picker("活动类型", selection: $selectedKind) {
             Text("全部类型").tag("")
-            ForEach(Array(Set(events.map { $0.category.rawValue })).sorted(), id: \.self) { kind in
-                Text(LocalizedStringKey(events.first { $0.category.rawValue == kind }?.category.title ?? kind)).tag(kind)
+            ForEach(Array(Set(events.map(\.typeTitle))).sorted(), id: \.self) { kind in
+                Text(LocalizedStringKey(kind)).tag(kind)
             }
         }.accessibilityIdentifier("filter-kind")
     }
@@ -199,7 +199,9 @@ struct DiscoverView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(event.occurrenceText).timingType()
             Text("\(event.statusText) · \(event.organizer ?? AppLanguage.text("主办方待公布"))")
-            Text(event.scheduled && event.bookingURL != nil ? "提供预约入口" : "暂无预约入口")
+            Text(LocalizedStringKey(event.bookingText))
+            if let hint = event.timingHint { Text(hint) }
+            Text(event.bookingURL != nil ? AppLanguage.text("提供预约入口") : (event.bookingChannel.isEmpty ? AppLanguage.text("参与方式待公布") : event.displayBookingChannel))
         }.font(.caption).foregroundStyle(.secondary)
     }
 

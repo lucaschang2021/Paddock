@@ -1,17 +1,18 @@
 import SwiftUI
 import SwiftData
+import Network
 
 @main
 struct PaddockApp: App {
     var body: some Scene {
         WindowGroup { LibraryView() }
-            .modelContainer(for: Garage.self, inMemory: ProcessInfo.processInfo.arguments.contains("-ephemeral-edition")
+            .modelContainer(for: [Garage.self, MemoryPhoto.self], inMemory: ProcessInfo.processInfo.arguments.contains("-ephemeral-edition")
                              || ProcessInfo.processInfo.arguments.contains("-ephemeral-radar"))
     }
 }
 
 #Preview {
-    LibraryView(previewSample: true).modelContainer(for: Garage.self, inMemory: true)
+    LibraryView(previewSample: true).modelContainer(for: [Garage.self, MemoryPhoto.self], inMemory: true)
 }
 
 struct LibraryView: View {
@@ -139,6 +140,23 @@ private struct EditionReader: View {
             }
         }
         .task { await load() }
+        .task {
+            guard endpoint != nil else { return }
+            let monitor = NWPathMonitor()
+            let updates = AsyncStream<Bool> { continuation in
+                monitor.pathUpdateHandler = { continuation.yield($0.status == .satisfied) }
+                monitor.start(queue: DispatchQueue(label: "paddock.connectivity"))
+                continuation.onTermination = { _ in monitor.cancel() }
+            }
+            var disconnected = false
+            for await connected in updates {
+                if connected && disconnected {
+                    while store.isRefreshing && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+                    if !Task.isCancelled { await load() }
+                }
+                disconnected = !connected
+            }
+        }
         .onChange(of: phase) { _, next in
             if next == .background { returningFromBackground = true }
             if next == .active && returningFromBackground {

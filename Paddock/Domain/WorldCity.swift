@@ -87,6 +87,30 @@ enum CityDirectory {
         }
     }
 
+    // Use the directory's ambiguity masks and country checks before naming a city.
+    static func matchedCity(in location: String) -> String? {
+        let parts = location.components(separatedBy: CharacterSet(charactersIn: ",，·•/;；\n"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let countriesByID = Dictionary(uniqueKeysWithValues: ((try? countries.get()) ?? []).map { ($0.id, $0) })
+        var matches = Set<String>()
+        for part in Set(parts) where countryCodes[key(part)] == nil {
+            let rows: [WorldCity?]? = try? read("""
+                SELECT id, country, local, english, chinese, subdivision, country_mask, global_mask FROM city
+                WHERE local = ?1 COLLATE NOCASE OR english = ?1 COLLATE NOCASE OR chinese = ?1
+                """, country: part) { row in
+                    guard let country = countriesByID[string(row, 1)] else { return nil }
+                    return WorldCity(id: Int(sqlite3_column_int64(row, 0)), country: country,
+                                     local: string(row, 2), english: string(row, 3), chinese: string(row, 4),
+                                     subdivision: string(row, 5), countryMask: Int(sqlite3_column_int(row, 6)),
+                                     globalMask: Int(sqlite3_column_int(row, 7)))
+                }
+            for city in (rows ?? []).compactMap({ $0 }) where city.matches(location: location) {
+                matches.insert(city.country.id + " · " + city.name)
+            }
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
     private static func string(_ row: OpaquePointer, _ column: Int32) -> String {
         sqlite3_column_text(row, column).map { String(cString: $0) } ?? ""
     }

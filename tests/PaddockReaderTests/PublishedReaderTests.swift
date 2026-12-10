@@ -9,9 +9,14 @@ final class PublishedReaderTests: XCTestCase {
         }
         let client = HTTPFlowTracerClient(endpoint: try RadarEndpoint(base))
         let first = try await client.snapshot(previous: nil)
-        XCTAssertNotNil(first.projection)
+        XCTAssertFalse(first.pages.isEmpty)
         let refreshed = try await client.snapshot(previous: first)
         XCTAssertTrue(refreshed.events.allSatisfy { !$0.isSample && !$0.sources.isEmpty })
-        print("Live projected records: \(first.projection?.events.count ?? 0), canonical pages: \(refreshed.pages.count), published events: \(refreshed.events.count)")
+        if let row = refreshed.events.first {
+            let detail = try await client.event(id: row.id)
+            XCTAssertEqual(detail.id, row.id)
+            print("Published UUID \(detail.id), revision \(detail.revision ?? 0)")
+        }
+        print("Canonical pages: \(refreshed.pages.count), published events: \(refreshed.events.count)")
     }
 }

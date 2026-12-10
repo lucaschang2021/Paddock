@@ -103,7 +103,7 @@ struct StudioPrint: Identifiable {
         default: image = nil
         }
         self.init(theme: theme, title: event.title,
-                  subject: event.organizer ?? theme.rawValue,
+                  subject: (event.isSample ? "SAMPLE · " : "") + (event.organizer ?? theme.rawValue),
                   caption: [event.location, event.keepsakeDate(record: record)].filter { !$0.isEmpty }.joined(separator: "\n"),
                   serial: String(code.prefix(6)) + " / " + String((record?.issueID ?? event.id).uuidString.suffix(6)),
                   image: image, ink: event.accentHex, foil: theme == .appearance ? "CDB585" : event.accentHex,

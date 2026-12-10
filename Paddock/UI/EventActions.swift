@@ -49,11 +49,18 @@ extension DropEvent {
     var scheduled: Bool { lifecycle == .scheduled }
     var statusText: String {
         switch lifecycle {
-        case .scheduled: AppLanguage.text("按计划举行")
+        case .scheduled:
+            if hasFinished(at: .now) { AppLanguage.text("已结束") }
+            else if startsAt == nil && startDate == nil { AppLanguage.text("待公布") }
+            else { AppLanguage.text("已公布") }
         case .postponed: AppLanguage.text("已延期")
         case .cancelled: AppLanguage.text("已取消")
         case .completed: AppLanguage.text("已结束")
         }
+    }
+    var timingHint: String? {
+        guard scheduled, let startsAt, let endsAt, startsAt <= .now, .now < endsAt else { return nil }
+        return AppLanguage.text("进行中")
     }
     var displayID: String { isSample ? posterName : id.uuidString.lowercased() }
     var displayZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .gmt }
