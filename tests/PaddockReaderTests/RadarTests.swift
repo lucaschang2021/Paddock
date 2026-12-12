@@ -48,6 +48,41 @@ final class RadarTests: XCTestCase {
         super.tearDown()
     }
 
+    func testCapturedMusePageReachesReaderAndCommissionedEdition() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("fixtures/muse-readback.json")
+        let response = try Data(contentsOf: file)
+        StubTransport.reply = { request in
+            XCTAssertEqual(request.url?.path, "/api/v1/events")
+            return (200, [:], response)
+        }
+        let events = try await client().events()
+        XCTAssertEqual(events.count, 1)
+        var row = try XCTUnwrap(events.first)
+        XCTAssertEqual(row.sources.first?.sourceID, "muse-local-replay")
+        XCTAssertEqual(row.bookingStatus, "sold_out")
+        XCTAssertNil(row.bookingURL)
+        XCTAssertNil(row.startsAt)
+        XCTAssertEqual(row.lifecycle, .completed)
+        XCTAssertEqual(SlabEdition.commissioned(for: row), .woking)
+        row.startDate = "2027-11-15"
+        XCTAssertNil(SlabEdition.commissioned(for: row))
+        row.startDate = "2026-11-15"
+        row.attributions = []
+        XCTAssertNil(SlabEdition.commissioned(for: row))
+    }
+
+    func testRegisteredSamplesNeverSupplyRemoteArtwork() async throws {
+        let events = try await MockFlowTracerClient(anchor: .now).events()
+        let plates = events.compactMap { SlabEdition.commissioned(for: $0) }
+        XCTAssertEqual(plates, [.silver, .kit, .coffee, .monza])
+        XCTAssertEqual(Set(plates.map(\.varnish)).count, 4)
+        for var event in events {
+            event.revision = 1
+            XCTAssertNil(SlabEdition.commissioned(for: event))
+        }
+    }
+
     func testCanonicalFactsAndNullableFields() async throws {
         var row = record()
         row["booking_url"] = "https://example.invalid/official"

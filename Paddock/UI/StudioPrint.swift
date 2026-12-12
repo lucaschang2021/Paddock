@@ -56,8 +56,12 @@ struct StudioPrint: Identifiable, Codable {
         customDirection ?? ArtDirection(layout: theme, asset: image, font: Self.fonts[theme] ?? "SpaceMono-Bold",
             ink: ink, foil: foil, parallax: theme == .watch ? 0.004 : 0.006, reflection: theme == .popup ? 0.21 : 0.38)
     }
+    var plate: SlabEdition?
+    var printedDay: String?
+    var fingerprint: String?
     var foilPlate: Float {
-        switch direction.layout {
+        if let plate { return plate.varnish }
+        return switch direction.layout {
         case .appearance: 0
         case .popup: 1
         case .watch: 2
@@ -96,6 +100,7 @@ struct StudioPrint: Identifiable, Codable {
             self = frozen
             return
         }
+        let event = record?.cardEvent ?? event
         let theme = StudioTheme(event: event)
         let code = event.id.uuidString.replacingOccurrences(of: "-", with: "")
         let seed = UInt32(code.prefix(8), radix: 16) ?? 0
@@ -112,8 +117,38 @@ struct StudioPrint: Identifiable, Codable {
                   serial: String(code.prefix(6)) + " / " + String((record?.issueID ?? event.id).uuidString.suffix(6)),
                   image: image, ink: event.accentHex, foil: theme == .appearance ? "CDB585" : event.accentHex,
                   phase: Double(seed % 997) / 997, proof: false)
-        customDirection = Self.masters[event.id]?.direction
-        customDirection = direction
+        // Already-issued v1 prints and reconstructed legacy records keep the old composition.
+        guard (record?.renderVersion ?? (record == nil ? 2 : 1)) >= 2 else {
+            customDirection = Self.masters[event.id]?.direction ?? direction
+            return
+        }
+        printedDay = event.startDate ?? record?.localDate
+        plate = SlabEdition.commissioned(for: event)
+        if let plate {
+            customDirection = plate.direction(for: theme)
+        } else {
+            // Never use the three concept proofs as unrelated event artwork.
+            fingerprint = code
+            var unique = direction
+            unique.asset = nil
+            unique.ink = event.team?.hex ?? event.accentHex
+            customDirection = unique
+        }
     }
 }
 
+
+private extension SlabEdition {
+    func direction(for theme: StudioTheme) -> StudioPrint.ArtDirection {
+        let palette: (String, String, String, Double)
+        switch self {
+        case .silver: palette = ("BarlowCondensed-BoldItalic", "03201C", "89FFE4", 0.010)
+        case .kit: palette = ("ArchivoBlack-Regular", "B1C7BE", "3E6A5A", 0.007)
+        case .coffee: palette = ("InstrumentSerif-Italic", "FFE0A7", "CD500F", 0.004)
+        case .monza: palette = ("BarlowCondensed-BoldItalic", "65030D", "FFCA81", 0.009)
+        case .woking: palette = ("InstrumentSerif-Italic", "231F1E", "FF8726", 0.005)
+        }
+        return .init(layout: theme, asset: rawValue, font: palette.0, ink: palette.1,
+                     foil: palette.2, parallax: palette.3, reflection: 0.28)
+    }
+}

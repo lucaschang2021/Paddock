@@ -12,7 +12,20 @@ final class PublishedReaderTests: XCTestCase {
         XCTAssertFalse(first.pages.isEmpty)
         let refreshed = try await client.snapshot(previous: first)
         XCTAssertTrue(refreshed.events.allSatisfy { !$0.isSample && !$0.sources.isEmpty })
-        if let row = refreshed.events.first {
+        // A connectivity probe may legitimately have no inventory. A release check
+        // must name the UUID in the authenticated producer's applied receipt.
+        if let expected = ProcessInfo.processInfo.environment["PADDOCK_EXPECTED_MUSE_UUID"] {
+            let id = try XCTUnwrap(UUID(uuidString: expected))
+            let row = try XCTUnwrap(refreshed.events.first { $0.id == id && $0.category != .raceWeekend })
+            let detail = try await client.event(id: id)
+            for item in [row, detail] {
+                XCTAssertTrue(item.sources.contains { $0.sourceID == "muse-instagram-cloud" })
+                XCTAssertFalse(item.isSample)
+                XCTAssertEqual(item.id, id)
+                XCTAssertNotNil(SlabEdition.commissioned(for: item), "This event needs its own commissioned artwork")
+            }
+            XCTAssertGreaterThanOrEqual(detail.revision ?? 0, row.revision ?? 1)
+        } else if let row = refreshed.events.first {
             let detail = try await client.event(id: row.id)
             XCTAssertEqual(detail.id, row.id)
             print("Published UUID \(detail.id), revision \(detail.revision ?? 0)")

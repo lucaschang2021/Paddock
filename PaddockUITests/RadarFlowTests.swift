@@ -120,6 +120,37 @@ final class RadarFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testLocalMuseReplayIssuesWokingEdition() {
+        let app = launch("https://localhost:18443/replay")
+        let feature = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-")).firstMatch
+        XCTAssertTrue(feature.waitForExistence(timeout: 15))
+        feature.tap()
+        let attendance = app.buttons["toggle-attendance"]
+        reveal(attendance, in: app)
+        attendance.tap()
+        app.buttons["save-memory"].tap()
+        let done = app.buttons["memory-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 6))
+        let printProof = XCTAttachment(screenshot: app.screenshot())
+        printProof.name = "Woking-issued"
+        printProof.lifetime = .keepAlways
+        add(printProof)
+        done.tap()
+        app.buttons["close-detail"].tap()
+        app.buttons["tab-wall"].tap()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "keepsake-")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 6))
+        XCTAssertTrue(card.label.contains("McLaren Racing Club Member Day"))
+        card.tap()
+        let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+        XCTAssertTrue(face.waitForExistence(timeout: 6))
+        let evidence = XCTAttachment(screenshot: face.screenshot())
+        evidence.name = "Woking-inspected"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+    }
+
+    @MainActor
     func testFinishedEventRequiresAttendanceAndKeepsPosterWhenItIsRevoked() {
         let app = launch("https://localhost:18443/completed")
         let feature = app.buttons["feature-" + id]

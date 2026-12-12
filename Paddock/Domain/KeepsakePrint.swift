@@ -70,3 +70,47 @@ struct KeepsakePrint: Equatable {
         return String(text.filter { $0.isLetter || $0.isNumber }.prefix(3)).uppercased()
     }
 }
+
+
+/// New names are immutable print masters. An issued face stores this key and its
+/// art direction together. Keep existing cases and asset names across releases.
+enum SlabEdition: String, Codable, CaseIterable {
+    case silver = "slab-silver-v2"
+    case kit = "slab-kit-v2"
+    case coffee = "slab-coffee-v2"
+    case monza = "slab-monza-v2"
+    case woking = "slab-woking-v2"
+
+    static func commissioned(for event: DropEvent) -> Self? {
+        let registration = KeepsakePrint(event: event)
+        if event.isSample && registration.registeredCover {
+            switch registration.subject {
+            case .airflow: return .silver
+            case .textile: return .kit
+            case .espresso: return .coffee
+            case .tifosi: return .monza
+            default: return nil
+            }
+        }
+        // A restored database can assign a different UUID. This particular print
+        // is bound to the exact first-party announcement, edition, and civil day.
+        let hq = "https://www.mclaren.com/racing/mclaren-racing-club/2026/mclaren-hq-events/"
+        if !event.isSample, event.team == .mclaren,
+           event.title == "McLaren Racing Club Member Day",
+           event.startDate == "2026-11-15", event.activityCategory == "driver_appearance",
+           event.sources.contains(where: { $0.sourceURL.absoluteString == hq }) {
+            return .woking
+        }
+        return nil
+    }
+
+    var varnish: Float {
+        switch self {
+        case .silver: 4
+        case .kit: 5
+        case .coffee: 6
+        case .monza: 7
+        case .woking: 8
+        }
+    }
+}

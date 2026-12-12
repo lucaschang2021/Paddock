@@ -228,6 +228,32 @@ static float3 cardStock(float2 position, float2 size, float3 motion, float3 acce
         peak = exp(-12.0 * abs(offset - 0.5));
         coverage = saturate(relief * 1.7 + 0.38 * smoothstep(0.08, 0.48, ink.r - ink.b));
         metal = mix(float3(0.38, 0.96, 0.89), float3(1, 0.66, 0.42), saturate(p.y + light.y));
+    } else if (plate >= 3.5) {
+        // V2: restrict reflections to each print's subject and keep lettering matte.
+        float tilt = light.x * 0.41 - light.y * 0.18;
+        float axis;
+        if (plate < 4.5) {
+            axis = p.x - 0.25*p.y - 0.56 + 0.08*sin(p.y*4.0);
+            coverage = smoothstep(0.37, 0.61, p.x) * saturate(lum*1.6 + relief);
+            metal = float3(0.55, 1.0, 0.97);
+        } else if (plate < 5.5) {
+            axis = p.x + 0.31*p.y - 0.47;
+            coverage = (1.0 - smoothstep(0.41, 0.56, p.x)) * saturate(relief + lum*1.9 + 0.19);
+            metal = float3(0.79, 1.0, 0.88);
+        } else if (plate < 6.5) {
+            axis = length((p - float2(0.74, 0.58)) * float2(1.0, 0.72)) - 0.24;
+            coverage = smoothstep(0.37, 0.45, p.x) * saturate(relief + ink.r - ink.b);
+            metal = float3(1.0, 0.79, 0.36);
+        } else if (plate < 7.5) {
+            axis = p.x - 0.37 + 0.12*sin(8.0*p.y);
+            coverage = (1.0 - smoothstep(0.36, 0.62, p.x)) * saturate(relief + ink.r);
+            metal = float3(1.0, 0.55, 0.22);
+        } else {
+            axis = p.x + 0.18*p.y - 0.79;
+            coverage = smoothstep(0.43, 0.52, p.x) * saturate(ink.r - ink.b + relief);
+            metal = float3(1.0, 0.78, 0.45);
+        }
+        peak = exp(-10.0 * abs(axis - tilt)) + 0.23 * exp(-22.0 * abs(axis - tilt - 0.14));
     } else {
         // Expose long headlamp trails on the screen, keeping audience silhouettes matte.
         float lane = p.y + 0.12 * sin(6.0 * p.x) - light.y * 0.18;

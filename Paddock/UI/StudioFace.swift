@@ -20,18 +20,22 @@ struct StudioFace: View {
                             .layerEffect(ShaderLibrary.studioVarnish(.float2(g.size),
                                 .float3(light.x, light.y, light.z), .float(print.foilPlate)),
                                 maxSampleOffset: CGSize(width: 1.4, height: 1.4), isEnabled: inspecting)
-                            .scaleEffect(print.proof ? 1.018 : 1.04 + print.phase * 0.08)
+                            .scaleEffect(print.plate != nil ? 1.04 : print.proof ? 1.018 : 1.04 + print.phase * 0.08)
                             .offset(x: CGFloat(light.x) * w * print.direction.parallax, y: CGFloat(light.y) * h * print.direction.parallax)
                     } else {
                         engravedField
                     }
-                    if !print.proof { editionLines }
+                    if !print.proof && print.plate == nil && print.fingerprint == nil { editionLines }
                     LinearGradient(colors: [.clear, .white.opacity(0.03), Color(paddockHex: print.direction.foil).opacity(0.32 + print.direction.reflection * Double(light.z)),
                                             .white.opacity(0.27), .clear],
                                    startPoint: UnitPoint(x: -0.38 + Double(light.x) * 0.85 + print.phase * 0.35, y: 0.72),
                                    endPoint: UnitPoint(x: 0.62 + Double(light.x) * 0.85 + print.phase * 0.35, y: Double(light.y) * 0.42))
                         .blendMode(.softLight)
-                    typography(w: w, h: h)
+                    if let plate = print.plate {
+                        SlabLettering(edition: plate, master: print, width: w)
+                    } else {
+                        typography(w: w, h: h)
+                    }
                 }
                 .frame(width: w, height: h)
                 .clipped().clipShape(.rect(cornerRadius: w * 0.043))
@@ -59,7 +63,7 @@ struct StudioFace: View {
                     .font(.custom(print.direction.font,
                                   fixedSize: w * (wide ? 0.147 : 0.109)))
                     .lineSpacing(-h * 0.04).lineLimit(3).minimumScaleFactor(0.42)
-                Text(verbatim: print.proof ? AppLanguage.text(print.caption) : print.caption).font(.system(size: w * 0.028, weight: .semibold))
+                Text(verbatim: print.proof ? AppLanguage.text(print.caption) : print.caption).font(.system(size: w * 0.028, weight: .semibold)).timingType()
                     .lineLimit(3).minimumScaleFactor(0.72)
             }
             .multilineTextAlignment(city ? .trailing : .leading)
@@ -92,6 +96,36 @@ struct StudioFace: View {
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
                 Gradient(colors: [.black, Color(paddockHex: print.direction.ink).mix(with: .black, by: 0.32)]),
                 startPoint: .zero, endPoint: CGPoint(x: w, y: h)))
+            if let key = print.fingerprint {
+                // Each hex digit controls a separate contour. Keep the left half
+                // quiet for long event names, including languages without spaces.
+                let values = key.compactMap { $0.hexDigitValue }.map { CGFloat($0) / 15 }
+                ctx.translateBy(x: w * 0.78, y: h * 0.49)
+                for (i, v) in values.enumerated() {
+                    let r = w * (0.042 + 0.009 * CGFloat(i))
+                    var line = Path()
+                    let count: Int
+                    switch print.theme {
+                    case .appearance: count = 3
+                    case .popup: count = 4
+                    case .sponsor: count = 5
+                    case .fan: count = 12
+                    case .exhibition: count = 6
+                    case .watch: count = 2
+                    case .collaboration: count = 8
+                    }
+                    for j in 0...96 {
+                        let a = CGFloat(j) * .pi / 48
+                        let wave = cos(a * CGFloat(count) + CGFloat(i) * 0.14)
+                        let radius = r * (1 + (0.08 + 0.14 * v) * wave)
+                        let point = CGPoint(x: radius * cos(a), y: radius * sin(a))
+                        if j == 0 { line.move(to: point) } else { line.addLine(to: point) }
+                    }
+                    ctx.stroke(line, with: .color(foil.opacity(0.38 + 0.5 * Double(v))),
+                               lineWidth: w * (0.001 + 0.002 * v))
+                }
+                return
+            }
             ctx.translateBy(x: w * (0.67 + 0.12 * print.phase), y: h * 0.47)
             ctx.rotate(by: .degrees(-18 + print.phase * 32))
             for i in 0..<32 {
@@ -205,6 +239,103 @@ private struct StudioReverse: View {
                     Text(AppLanguage.text(edition.theme.rawValue) + " · " + AppLanguage.text("设计样张")).font(.system(size: w * 0.03))
                 }.foregroundStyle(.white).padding(w * 0.052)
             }.clipShape(.rect(cornerRadius: w * 0.042))
+        }
+    }
+}
+
+
+/// The type is set against the quiet area of each full-bleed artwork. Fixed print
+/// geometry also applies to exported images. The surrounding reader uses Dynamic Type.
+private struct SlabLettering: View {
+    let edition: SlabEdition
+    let master: StudioPrint
+    let width: CGFloat
+    private var w: CGFloat { width }
+
+    private func label(_ text: String, size: CGFloat = 0.022, tracking: CGFloat = 0.002) -> some View {
+        Text(verbatim: text).font(.custom("SpaceMono-Bold", fixedSize: w * size))
+            .tracking(w * tracking).timingType().lineLimit(1).minimumScaleFactor(0.57)
+    }
+
+    private func line(_ text: String, _ scale: CGFloat) -> some View {
+        Text(verbatim: text).font(.custom(master.direction.font, fixedSize: w * scale))
+            .lineLimit(1).minimumScaleFactor(0.55).allowsTightening(true)
+    }
+
+    private var imprint: String {
+        (master.subject.hasPrefix("SAMPLE") ? "SAMPLE  /  " : "") + master.serial
+    }
+
+    @ViewBuilder var body: some View {
+        switch edition {
+        case .silver:
+            VStack(alignment: .leading, spacing: 0) {
+                label("PADDOCK   /   01", tracking: 0.004).foregroundStyle(Color(paddockHex: "86F9DA"))
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: -w * 0.034) {
+                    line("SILVER", 0.145)
+                    line("ARROWS", 0.145)
+                }
+                label("SHANGHAI", size: 0.025, tracking: 0.009).padding(.top, w * 0.012)
+                Spacer(minLength: 0)
+                label(imprint, size: 0.019)
+            }.foregroundStyle(Color(paddockHex: "E6FFF9"))
+             .frame(width: w * 0.405, alignment: .leading).padding(w * 0.048)
+             .frame(maxWidth: .infinity, alignment: .leading)
+        case .kit:
+            VStack(alignment: .trailing, spacing: 0) {
+                label("02  /  PADDOCK", tracking: 0.004)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: -w * 0.019) {
+                    line("TEAM", 0.108)
+                    line("ISSUE", 0.108)
+                }
+                Rectangle().frame(height: w * 0.003).padding(.vertical, w * 0.018)
+                label("TRAVEL  COLLECTION", size: 0.023)
+                Spacer(minLength: 0)
+                label(imprint, size: 0.018)
+            }.foregroundStyle(Color(paddockHex: "0C231D"))
+             .frame(width: w * 0.36, alignment: .trailing).padding(w * 0.048)
+             .frame(maxWidth: .infinity, alignment: .trailing)
+        case .coffee:
+            VStack(spacing: 0) {
+                label("PADDOCK", tracking: 0.006)
+                Spacer(minLength: 0)
+                label("THE BUND", tracking: 0.003)
+                VStack(spacing: -w * 0.028) {
+                    line("Pit Stop", 0.108)
+                    line("Café", 0.146)
+                }.foregroundStyle(Color(paddockHex: "882C11"))
+                Spacer(minLength: 0)
+                label(imprint, size: 0.017, tracking: 0)
+            }.foregroundStyle(Color(paddockHex: "3C2116"))
+             .frame(width: w * 0.30).padding(.vertical, w * 0.054).padding(.leading, w * 0.034)
+             .frame(maxWidth: .infinity, alignment: .leading)
+        case .monza:
+            VStack(alignment: .trailing, spacing: 0) {
+                label("PADDOCK     /     MONZA", tracking: 0.004)
+                line("TIFOSI", 0.172)
+                label("NOTTE DI GARA", size: 0.026, tracking: 0.006)
+                label(imprint, size: 0.018).padding(.top, w * 0.018)
+                Spacer(minLength: 0)
+            }.foregroundStyle(Color(paddockHex: "FFE5B8"))
+             .frame(width: w * 0.46, alignment: .trailing).padding(w * 0.046)
+             .frame(maxWidth: .infinity, alignment: .trailing)
+        case .woking:
+            VStack(alignment: .leading, spacing: 0) {
+                label("PADDOCK   /   WOKING", tracking: 0.003)
+                Spacer(minLength: 0)
+                label("McLAREN RACING CLUB", size: 0.022).foregroundStyle(Color(paddockHex: "FFAB63"))
+                VStack(alignment: .leading, spacing: -w * 0.027) {
+                    line("Member", 0.113)
+                    line("Day", 0.113)
+                }
+                label(master.printedDay ?? "", size: 0.025).padding(.top, w * 0.01)
+                Spacer(minLength: 0)
+                label(imprint, size: 0.019)
+            }.foregroundStyle(Color(paddockHex: "FFF2DE"))
+             .frame(width: w * 0.35, alignment: .leading).padding(w * 0.05)
+             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

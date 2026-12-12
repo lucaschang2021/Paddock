@@ -37,6 +37,7 @@ struct MemoryEditor: View {
     var body: some View {
         NavigationStack {
             if let issued, let original = issued.cardEvent {
+                ScrollView {
                 VStack(spacing: 24) {
                     if original.isSample { Text(verbatim: "SAMPLE").font(.caption.bold()) }
                     Text("已加入收藏墙").font(.largeTitle.bold())
@@ -48,6 +49,7 @@ struct MemoryEditor: View {
                         .accessibilityIdentifier("memory-done")
                 }
                 .padding(24)
+                }
                 .transition(reduceMotion ? .identity : .scale(scale: 0.94).combined(with: .opacity))
             } else {
                 Form {
@@ -122,7 +124,7 @@ struct MemoryEditor: View {
         guard !isNew || event.isSample || event.canRecordAttendance(at: .now) else { return }
         do {
             var record = existing ?? AttendanceRecord(eventID: event.id, attendedAt: date,
-                cardEvent: event, issueID: UUID(), artworkVersion: 1, renderVersion: 1)
+                cardEvent: event, issueID: UUID(), artworkVersion: 2, renderVersion: 2)
             record.setDate(date, zone: zone)
             let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
             record.city = place.isEmpty ? nil : place

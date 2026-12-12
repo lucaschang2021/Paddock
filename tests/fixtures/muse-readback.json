@@ -1,0 +1,51 @@
+{
+  "items": [
+    {
+      "id": "e07b30cd-0dd7-48f1-b09f-594e29eef39b",
+      "revision": 1,
+      "kind": "popup",
+      "activity_category": "driver_appearance",
+      "lifecycle": "completed",
+      "booking_status": "sold_out",
+      "title": "McLaren Racing Club Member Day",
+      "organizer": "McLaren Racing",
+      "team": "mclaren",
+      "location": "McLaren Technology Centre, Woking, Surrey, UK",
+      "region": null,
+      "venue": null,
+      "start_date": "2026-11-15",
+      "end_date": "2026-11-15",
+      "starts_at": null,
+      "ends_at": null,
+      "time_zone": "Europe/London",
+      "booking_at": null,
+      "booking_channel": null,
+      "booking_url": null,
+      "drivers": [],
+      "official_announcement_url": "https://www.mclaren.com/racing/mclaren-racing-club/2026/mclaren-hq-events/",
+      "conflict_evidence": [],
+      "announced_at": null,
+      "last_verified_at": "2026-12-01T12:52:29.445165Z",
+      "summary": null,
+      "cover_title": null,
+      "edition": null,
+      "accent_hex": null,
+      "poster_url": null,
+      "coordinates": null,
+      "pricing": null,
+      "parent_event_id": null,
+      "sources": [
+        {
+          "source_id": "muse-local-replay",
+          "source_url": "https://www.mclaren.com/racing/mclaren-racing-club/2026/mclaren-hq-events/",
+          "observed_at": "2026-12-01T12:52:29.445165Z",
+          "flowtracer_snapshot_id": null,
+          "flowtracer_raw_item_id": null,
+          "extractor_version": "muse-cloud-v1",
+          "quality_score": null
+        }
+      ]
+    }
+  ],
+  "next_cursor": null
+}

@@ -23,6 +23,18 @@ class RadarHandler(BaseHTTPRequestHandler):
             if path == "/booking/watch-party" and self.server.booking_receipt:
                 self.server.booking_receipt.write_text(path, encoding="utf-8")
             return
+        if path.startswith("/replay/"):
+            # Exact list response exported by backend/tests/test_muse_readback.py.
+            # The server-side test also asserts equality with the detail response.
+            page = json.loads(Path(__file__).with_name("muse-readback.json").read_text(encoding="utf-8"))
+            event, = page["items"]
+            if path == "/replay/v1/events":
+                self.send_json(page)
+            elif path == "/replay/v1/events/" + event["id"]:
+                self.send_json(event)
+            else:
+                self.send_error(404)
+            return
         cancelled = path.startswith("/revised/")
         completed = path.startswith("/completed/")
         if cancelled:
