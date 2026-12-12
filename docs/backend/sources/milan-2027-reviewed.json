@@ -1,0 +1,68 @@
+{
+  "captured_at": "2026-12-12T12:55:00Z",
+  "method": "manual_public_source_review",
+  "source_id": "formula1-milan-local",
+  "pages": {
+    "programme": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+    "watch": "https://www.formula1.com/en/latest/article/f1-the-show-official-watch-party-tickets-coming-soon.5bE36sVCqwWdGXbhnEchRk",
+    "press": "https://corp.formula1.com/22-drivers-11-teams-f1s-biggest-ever-season-opener-in-milan-tickets-for-f1-the-show-go-live-on-thursday-10-december/"
+  },
+  "activities": [
+    {
+      "key": "f1-live-milan-2027-show",
+      "title": "F1 The Show",
+      "venue": "Unipol Dome",
+      "city": "Milan",
+      "country": "Italy",
+      "time_zone": "Europe/Rome",
+      "start_date": "2027-02-18",
+      "end_date": "2027-02-18",
+      "kind": "other",
+      "category": "team_fan_event",
+      "page": "programme",
+      "booking_status": "unknown"
+    },
+    {
+      "key": "f1-live-milan-2027-festival",
+      "title": "F1 FanFest",
+      "venue": "Allianz MiCo",
+      "city": "Milan",
+      "country": "Italy",
+      "time_zone": "Europe/Rome",
+      "start_date": "2027-02-18",
+      "end_date": "2027-02-20",
+      "kind": "other",
+      "category": "team_fan_event",
+      "page": "programme",
+      "booking_status": "unknown"
+    },
+    {
+      "key": "f1-live-milan-2027-casa",
+      "title": "Casa F1",
+      "venue": "Automobile Club Milano",
+      "city": "Milan",
+      "country": "Italy",
+      "time_zone": "Europe/Rome",
+      "start_date": "2027-02-17",
+      "end_date": "2027-02-20",
+      "kind": "other",
+      "category": "f1_exhibition",
+      "page": "programme",
+      "booking_status": "unknown"
+    },
+    {
+      "key": "f1-live-milan-2027-watch",
+      "title": "F1 The Show Official Watch Party",
+      "venue": "Allianz MiCo",
+      "city": "Milan",
+      "country": "Italy",
+      "time_zone": "Europe/Rome",
+      "start_date": "2027-02-18",
+      "end_date": "2027-02-18",
+      "kind": "watch_party",
+      "category": "other",
+      "page": "watch",
+      "booking_status": "announced"
+    }
+  ]
+}

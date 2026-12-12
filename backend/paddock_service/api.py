@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -106,6 +107,10 @@ async def get_readiness(
     )
     return JSONResponse(
         status_code=200 if is_ready else 503,
+        headers={"X-Paddock-Review-Policy": "muse-hmac-v1"} if (
+            settings.muse_review_key
+            and len(settings.muse_review_key.get_secret_value().encode()) >= 32
+        ) else {},
         content=payload.model_dump(mode="json"),
     )
 
@@ -403,7 +408,21 @@ async def submit_observation(
         idempotency_key=clean_idem_key,
         raw_payload=raw_json,
         obs_in=obs_in,
+        editorial_approval=verify_review(
+            get_app_settings(request), incoming_req_hash, request.headers.get("X-Paddock-Review")
+        ),
     )
+
+
+def verify_review(settings: Settings, digest: str, proof: str | None) -> bool:
+    key = settings.muse_review_key
+    if not proof or key is None or not proof.isascii() or len(proof) != 64:
+        return False
+    secret = key.get_secret_value().encode()
+    if len(secret) < 32:
+        return False
+    expected = hmac.digest(secret, b"paddock:review:v1:" + digest.encode(), "sha256")
+    return hmac.compare_digest(expected.hex(), proof)
 
 
 @router.get(

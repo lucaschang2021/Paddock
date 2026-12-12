@@ -21,19 +21,21 @@ import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 import httpx
 import structlog
 from sqlalchemy import and_, or_, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from paddock_service.auth import AuthenticatedProducer
 from paddock_service.config import Settings
 from paddock_service.db import DatabaseManager
-from paddock_service.intelligence import PaddockDomainError, format_rfc3339
+from paddock_service.intelligence import PaddockDomainError, compute_request_sha256, format_rfc3339
 from paddock_service.models import (
+    EventRevisionModel,
+    ObservationModel,
     SchedulerRunLogModel,
     SourceModel,
     SourceScheduleStateModel,
@@ -131,6 +133,21 @@ class SourceFetchOutcome:
     error_code: str | None = None
     error_detail: str | None = None
     target_url: str | None = None
+    retry_after: int = 0
+
+
+def retry_after_seconds(value: str) -> int:
+    if not value:
+        return 0
+    try:
+        seconds = (
+            int(value)
+            if value.isdigit()
+            else int(parsedate_to_datetime(value).timestamp() - time.time()) + 1
+        )
+    except (ValueError, TypeError, OverflowError):
+        return 0
+    return max(0, min(seconds, 30 * 86400))
 
 
 class SourceFetchHandler(Protocol):
@@ -191,8 +208,11 @@ class DefaultHttpSourceHandler:
         # The worker reads only registered origins. Redirects need explicit review.
         try:
             target = httpx.URL(target_url)
-            if (not is_safe_public_https_url(str(target)) or target.port not in (None, 443)
-                    or target.host.lower() not in {h.lower() for h in source.allowed_hosts}):
+            if (
+                not is_safe_public_https_url(str(target))
+                or target.port not in (None, 443)
+                or target.host.lower() not in {h.lower() for h in source.allowed_hosts}
+            ):
                 raise ValueError
         except (httpx.InvalidURL, TypeError, ValueError):
             return SourceFetchOutcome(status="failed", error_code="unregistered_target")
@@ -220,7 +240,13 @@ class DefaultHttpSourceHandler:
                 target_url=target_url,
             )
 
+        if resp.status_code < 300 and self._parser is None:
+            return SourceFetchOutcome(status="failed", error_code="parser_not_configured")
         if resp.status_code == 304:
+            if self._parser is None or not (
+                "If-None-Match" in headers or "If-Modified-Since" in headers
+            ):
+                return SourceFetchOutcome(status="failed", error_code="unverified_304")
             return SourceFetchOutcome(
                 status="not_modified",
                 http_status=304,
@@ -239,6 +265,7 @@ class DefaultHttpSourceHandler:
                 status="failed",
                 http_status=resp.status_code,
                 error_code=code,
+                retry_after=retry_after_seconds(resp.headers.get("Retry-After", "")),
                 error_detail=f"HTTP {resp.status_code} from {target_url}",
                 target_url=target_url,
             )
@@ -336,18 +363,12 @@ class ContinuousScheduler:
         created = 0
         async with self.db_manager.session_factory() as session:
             sources = list(
-                (
-                    await session.execute(
-                        select(SourceModel).where(SourceModel.enabled.is_(True))
-                    )
-                )
+                (await session.execute(select(SourceModel).where(SourceModel.enabled.is_(True))))
                 .scalars()
                 .all()
             )
             existing_ids = set(
-                (await session.execute(select(SourceScheduleStateModel.source_id)))
-                .scalars()
-                .all()
+                (await session.execute(select(SourceScheduleStateModel.source_id))).scalars().all()
             )
             for src in sources:
                 if src.id in existing_ids:
@@ -444,7 +465,7 @@ class ContinuousScheduler:
                 if st.budget_reset_at <= now_utc:
                     st.requests_used_today = 0
                     st.budget_reset_at = next_utc_midnight(now_utc)
-                st.lease_owner = self.worker_id
+                st.lease_owner = f"{self.worker_id[:90]}:{uuid.uuid4().hex}"
                 st.lease_expires_at = lease_until
                 st.updated_at = now_utc
                 leased.append((src, st))
@@ -541,7 +562,14 @@ class ContinuousScheduler:
                     )
                 ).scalar_one_or_none()
                 if existing_run is not None:
-                    await self._release_lease(session, source.id, now_utc)
+                    await session.execute(
+                        update(SourceScheduleStateModel)
+                        .where(
+                            SourceScheduleStateModel.source_id == source.id,
+                            SourceScheduleStateModel.lease_owner == schedule_state.lease_owner,
+                        )
+                        .values(lease_owner=None, lease_expires_at=None, updated_at=now_utc)
+                    )
                     await session.commit()
                     return SourceCycleResult(
                         source_id=source.id,
@@ -562,6 +590,14 @@ class ContinuousScheduler:
                         .with_for_update()
                     )
                 ).scalar_one()
+                elapsed = time.monotonic() - cycle_started
+                if (
+                    not st.lease_owner
+                    or st.lease_owner != schedule_state.lease_owner
+                    or st.lease_expires_at is None
+                    or st.lease_expires_at <= now_utc + timedelta(seconds=elapsed)
+                ):
+                    return self._expired(source.id)
                 if st.budget_reset_at <= now_utc:
                     st.requests_used_today = 0
                     st.budget_reset_at = next_utc_midnight(now_utc)
@@ -597,11 +633,22 @@ class ContinuousScheduler:
                     )
 
             # Perform external fetch outside DB transaction
-            outcome = await self.handler.fetch_source(
-                source=source,
-                schedule_state=schedule_state,
-                http_client=http_client,
-            )
+            try:
+                outcome = await self.handler.fetch_source(
+                    source=source,
+                    schedule_state=schedule_state,
+                    http_client=http_client,
+                )
+                if outcome.status not in ("success", "failed", "not_modified") or (
+                    outcome.raw_observations
+                    and len(outcome.raw_observations) != len(outcome.observations)
+                ):
+                    raise ValueError
+            except Exception as exc:
+                # Isolate one broken adapter without logging bodies, headers or query strings.
+                outcome = SourceFetchOutcome(
+                    status="failed", error_code="adapter_failed", error_detail=type(exc).__name__
+                )
             duration_ms = max(1, int((time.monotonic() - started_mono) * 1000))
             finished_utc = now_utc + timedelta(seconds=time.monotonic() - cycle_started)
 
@@ -612,6 +659,7 @@ class ContinuousScheduler:
                 duration_ms=duration_ms,
                 started_utc=now_utc,
                 finished_utc=finished_utc,
+                lease=schedule_state.lease_owner,
             )
 
     async def _persist_outcome(
@@ -623,12 +671,24 @@ class ContinuousScheduler:
         duration_ms: int,
         started_utc: datetime,
         finished_utc: datetime,
+        lease: str | None,
     ) -> SourceCycleResult:
         new_events = 0
         updated_events = 0
         unchanged = 0
-        http_304_hits = 1 if outcome.status == "not_modified" else 0
+        http_304_hits = int(outcome.status == "not_modified" and outcome.http_status == 304)
         fetched_count = len(outcome.observations)
+
+        persist_start = time.monotonic()
+
+        def owns(st: SourceScheduleStateModel) -> bool:
+            now = finished_utc + timedelta(seconds=time.monotonic() - persist_start)
+            return (
+                lease is not None
+                and st.lease_owner == lease
+                and st.lease_expires_at is not None
+                and st.lease_expires_at > now
+            )
 
         # Persist parsed observations cleanly through PaddockService
         if outcome.status == "success" and outcome.observations:
@@ -640,44 +700,52 @@ class ContinuousScheduler:
                 obs.model_dump(mode="json") for obs in outcome.observations
             ]
             for obs_in, raw_payload in zip(outcome.observations, raw_list, strict=True):
-                obs_idem = (
-                    f"sched-{obs_in.source_id}-{obs_in.external_key}-{obs_in.body_sha256[:16]}"
-                )[:128]
+                # A long alias must not truncate the content digest. Preserve distinct
+                # observation times for legitimate A -> B -> A changes.
+                obs_idem = "sched-" + compute_request_sha256(raw_payload)
                 async with self.db_manager.session_factory() as obs_session:
+                    owner = await obs_session.get(
+                        SourceScheduleStateModel, source.id, with_for_update=True
+                    )
+                    if owner is None or not owns(owner):
+                        return self._expired(source.id)
                     svc = PaddockService(obs_session)
                     try:
-                        # Check current revision before submitting to measure new vs updated
+                        replay = await obs_session.scalar(
+                            select(ObservationModel.id).where(
+                                ObservationModel.source_id == source.id,
+                                ObservationModel.idempotency_key == obs_idem,
+                            )
+                        )
                         receipt = await svc.submit_observation(
                             producer=producer,
                             idempotency_key=obs_idem,
                             raw_payload=raw_payload,
                             obs_in=obs_in,
                         )
-                        if receipt.event_id is not None:
-                            decision_note = await self._latest_decision_note(
-                                obs_session, receipt.observation_id
+                        revision = await obs_session.scalar(
+                            select(EventRevisionModel.revision)
+                            .where(
+                                EventRevisionModel.primary_observation_id == receipt.observation_id
                             )
-                            if "created" in decision_note or "initial" in decision_note or (
-                                "authoritative first-party" in decision_note
-                            ):
-                                new_events += 1
-                            elif (
-                                "unchanged" in decision_note
-                                or "without revision" in decision_note
-                            ):
-                                unchanged += 1
-                            else:
-                                updated_events += 1
-                        else:
+                            .order_by(EventRevisionModel.revision)
+                            .limit(1)
+                        )
+                        if replay is not None or revision is None:
                             unchanged += 1
+                        elif revision == 1:
+                            new_events += 1
+                        else:
+                            updated_events += 1
                     except (ServiceError, PaddockDomainError) as exc:
                         await obs_session.rollback()
                         logger.warning(
-                            "scheduler_observation_rejected",
-                            source_id=source.id,
-                            external_key=obs_in.external_key,
-                            error=str(exc),
+                            "scheduler_observation_rejected", source_id=source.id, error=exc.code
                         )
+                        outcome = SourceFetchOutcome(
+                            status="failed", error_code="invalid_observation"
+                        )
+                        break
 
         should_alert: dict[str, Any] | None = None
         async with self.db_manager.session_factory() as session:
@@ -689,6 +757,8 @@ class ContinuousScheduler:
                 )
             ).scalar_one()
 
+            if not owns(st):
+                return self._expired(source.id)
             st.requests_used_today += 1
             st.last_run_at = finished_utc
             st.last_latency_ms = duration_ms
@@ -704,13 +774,17 @@ class ContinuousScheduler:
             if outcome.status == "failed":
                 st.consecutive_failures += 1
                 st.last_error_code = outcome.error_code or "upstream_fetch_failure"
-                backoff_sec = compute_backoff_seconds(st.consecutive_failures)
+                backoff_sec = max(
+                    outcome.retry_after, compute_backoff_seconds(st.consecutive_failures)
+                )
                 st.backoff_until = finished_utc + timedelta(seconds=backoff_sec)
                 st.next_run_at = st.backoff_until
 
                 if st.consecutive_failures >= CIRCUIT_OPEN_THRESHOLD:
                     st.health_status = "circuit_open"
-                    st.circuit_open_until = finished_utc + CIRCUIT_OPEN_DURATION
+                    st.circuit_open_until = max(
+                        st.backoff_until, finished_utc + CIRCUIT_OPEN_DURATION
+                    )
                     st.next_run_at = st.circuit_open_until
                     should_alert = {
                         "event": "scheduler_circuit_open",
@@ -724,6 +798,24 @@ class ContinuousScheduler:
                 else:
                     st.health_status = "degraded"
 
+                # Persist failure and its run in the same transaction.
+                session.add(
+                    SchedulerRunLogModel(
+                        id=uuid.uuid4(),
+                        source_id=source.id,
+                        idempotency_key=idem_key,
+                        status="failed",
+                        http_304_hits=0,
+                        fetched_count=0,
+                        new_events_count=0,
+                        updated_events_count=0,
+                        unchanged_count=0,
+                        duration_ms=duration_ms,
+                        error_code=st.last_error_code,
+                        started_at=started_utc,
+                        finished_at=finished_utc,
+                    )
+                )
                 # Record isolated fetch failure (published events remain untouched)
                 svc = PaddockService(session)
                 await svc.record_source_fetch_failure(
@@ -733,26 +825,6 @@ class ContinuousScheduler:
                     http_status=outcome.http_status,
                     detail=outcome.error_detail,
                 )
-                # Note: record_source_fetch_failure commits; re-attach run log in new tx below
-                async with self.db_manager.session_factory() as log_session:
-                    log_session.add(
-                        SchedulerRunLogModel(
-                            id=uuid.uuid4(),
-                            source_id=source.id,
-                            idempotency_key=idem_key,
-                            status="failed",
-                            http_304_hits=0,
-                            fetched_count=0,
-                            new_events_count=0,
-                            updated_events_count=0,
-                            unchanged_count=0,
-                            duration_ms=duration_ms,
-                            error_code=st.last_error_code,
-                            started_at=started_utc,
-                            finished_at=finished_utc,
-                        )
-                    )
-                    await log_session.commit()
             else:
                 st.consecutive_failures = 0
                 st.backoff_until = None
@@ -843,20 +915,5 @@ class ContinuousScheduler:
             logger.warning("scheduler_alert_webhook_post_failed", error=str(exc))
 
     @staticmethod
-    async def _release_lease(session: AsyncSession, source_id: str, now_utc: datetime) -> None:
-        await session.execute(
-            update(SourceScheduleStateModel)
-            .where(SourceScheduleStateModel.source_id == source_id)
-            .values(lease_owner=None, lease_expires_at=None, updated_at=now_utc)
-        )
-
-    @staticmethod
-    async def _latest_decision_note(session: AsyncSession, observation_id: uuid.UUID) -> str:
-        from paddock_service.models import ObservationModel
-
-        note = (
-            await session.execute(
-                select(ObservationModel.decision_note).where(ObservationModel.id == observation_id)
-            )
-        ).scalar_one_or_none()
-        return str(note or "")
+    def _expired(source_id: str) -> SourceCycleResult:
+        return SourceCycleResult(source_id, "skipped", False, 0, 0, 0, 0, 0, "lost_lease")

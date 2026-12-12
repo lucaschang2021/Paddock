@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
+import json
+import secrets
 import ssl
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient, Request
+from pydantic import SecretStr
 from sqlalchemy import func, select
 
 from paddock_service.db import DatabaseManager, prepare_asyncpg_engine_args
-from paddock_service.intelligence import hash_producer_token
+from paddock_service.intelligence import compute_request_sha256, hash_producer_token
 from paddock_service.models import (
     EventModel,
     EventRevisionModel,
@@ -32,6 +36,24 @@ from scripts.mint_producer_token import (
     provision_sources_and_tokens,
     revoke_producer_token,
 )
+
+
+@pytest.fixture
+def reviewed_client(api_client: AsyncClient) -> AsyncClient:
+    """These legacy tests exercise the approved path, with an ephemeral reviewer."""
+    key = secrets.token_hex(32)
+    app = cast(Any, cast(ASGITransport, api_client._transport).app)
+    app.state.settings.muse_review_key = SecretStr(key)
+
+    async def sign(request: Request) -> None:
+        if request.url.path == "/v1/observations" and request.method == "POST":
+            digest = compute_request_sha256(json.loads(request.content))
+            request.headers["X-Paddock-Review"] = hmac.digest(
+                key.encode(), b"paddock:review:v1:" + digest.encode(), "sha256"
+            ).hex()
+
+    api_client.event_hooks["request"].append(sign)
+    return api_client
 
 
 def test_prepare_asyncpg_engine_args_neon_tls() -> None:
@@ -233,7 +255,7 @@ async def test_muse_token_mint_revoke_scopes_expiry_and_source_visibility(
 @pytest.mark.asyncio
 async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     db_manager: DatabaseManager,
-    api_client: AsyncClient,
+    reviewed_client: AsyncClient,
     migrated_database_url: str,
 ) -> None:
     """Verify retries, 0-dup dedup, 409 conflict, rev bump + notif, and 0-event heartbeats."""
@@ -271,7 +293,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
         }
 
     # 1. Create event + exact retry returns identical observation_id & event_id (0 duplicates)
-    r1 = await api_client.post(
+    r1 = await reviewed_client.post(
         "/v1/observations",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-heineken-1"},
         json=_obs("open", "post-v1"),
@@ -279,7 +301,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert r1.status_code == 202
     event_id = r1.json()["event_id"]
 
-    r1_retry = await api_client.post(
+    r1_retry = await reviewed_client.post(
         "/v1/observations",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-heineken-1"},
         json=_obs("open", "post-v1"),
@@ -288,7 +310,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert r1_retry.json() == r1.json()
 
     # 2. Same Idempotency-Key with different payload -> 409 Conflict
-    r1_conflict = await api_client.post(
+    r1_conflict = await reviewed_client.post(
         "/v1/observations",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-heineken-1"},
         json=_obs("sold_out", "post-v2"),
@@ -296,7 +318,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert r1_conflict.status_code == 409
 
     # 3. New key with identical facts -> 0 duplicate events & revision stays 1
-    r1_dup_key = await api_client.post(
+    r1_dup_key = await reviewed_client.post(
         "/v1/observations",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-heineken-1b"},
         json=_obs("open", "post-v1"),
@@ -305,17 +327,17 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert r1_dup_key.json()["event_id"] == event_id
 
     # 4. Status change (open -> sold_out) bumps revision to 2 & emits booking_sold_out notification
-    r2 = await api_client.post(
+    r2 = await reviewed_client.post(
         "/v1/observations",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-heineken-2"},
         json=_obs("sold_out", "post-v2"),
     )
     assert r2.status_code == 202
-    ev_v2 = (await api_client.get(f"/v1/events/{event_id}")).json()
+    ev_v2 = (await reviewed_client.get(f"/v1/events/{event_id}")).json()
     assert ev_v2["revision"] == 2
     assert ev_v2["booking_status"] == "sold_out"
 
-    notif_resp = await api_client.get("/v1/notifications", params={"event_id": event_id})
+    notif_resp = await reviewed_client.get("/v1/notifications", params={"event_id": event_id})
     assert [i["notification_type"] for i in notif_resp.json()["items"]] == [
         "event_created",
         "booking_sold_out",
@@ -343,7 +365,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
             "cursors": {"tagheuer": "2026-12-07T11:30:00Z|3501003"},
         },
     }
-    hb1 = await api_client.post(
+    hb1 = await reviewed_client.post(
         "/v1/producer-runs",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-run-001"},
         json=heartbeat_body,
@@ -354,7 +376,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert hb_json["checkpoint"]["accounts_scanned"] == 9
 
     # Exact replay returns identical run_id; conflicting payload returns 409
-    hb1_retry = await api_client.post(
+    hb1_retry = await reviewed_client.post(
         "/v1/producer-runs",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-run-001"},
         json=heartbeat_body,
@@ -362,7 +384,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert hb1_retry.status_code == 202
     assert hb1_retry.json()["run_id"] == hb_json["run_id"]
 
-    hb1_conflict = await api_client.post(
+    hb1_conflict = await reviewed_client.post(
         "/v1/producer-runs",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-run-001"},
         json={**heartbeat_body, "fetched_count": 99},
@@ -370,7 +392,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert hb1_conflict.status_code == 409
 
     # GET /v1/producer-runs/{run_id} returns exact receipt
-    hb_get = await api_client.get(
+    hb_get = await reviewed_client.get(
         f"/v1/producer-runs/{hb_json['run_id']}",
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -403,7 +425,7 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
         assert sched_st.health_status == "healthy"
 
     # 6. Failed run degrades health, subsequent success run recovers to healthy!
-    fail_run = await api_client.post(
+    fail_run = await reviewed_client.post(
         "/v1/producer-runs",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-run-002"},
         json={
@@ -414,30 +436,30 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
         },
     )
     assert fail_run.status_code == 202
-    health_degraded = (await api_client.get("/v1/scheduler/health")).json()
+    health_degraded = (await reviewed_client.get("/v1/scheduler/health")).json()
     assert health_degraded["status"] == "degraded"
     assert health_degraded["degraded_sources"] == 1
 
-    recover_run = await api_client.post(
+    recover_run = await reviewed_client.post(
         "/v1/producer-runs",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-run-003"},
         json={"source_id": "muse-instagram-cloud", "status": "success", "duration_ms": 900},
     )
     assert recover_run.status_code == 202
-    health_ok = (await api_client.get("/v1/scheduler/health")).json()
+    health_ok = (await reviewed_client.get("/v1/scheduler/health")).json()
     assert health_ok["status"] == "healthy"
     assert health_ok["healthy_sources"] == 1
     assert isinstance(SourceModel.id, object)
 
 
 async def test_future_observation_does_not_block_current_evidence(
-    api_client: AsyncClient, seed_source: Any,
+    reviewed_client: AsyncClient, seed_source: Any,
 ) -> None:
     sid = "muse-instagram-cloud"
     _, token = await seed_source(source_id=sid, tier=5, allowed_hosts=["www.instagram.com"])
     now = datetime.now(UTC)
     for delta, expected in [(timedelta(days=2), 422), (timedelta(), 202)]:
-        result = await api_client.post(
+        result = await reviewed_client.post(
             "/v1/observations",
             headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "clock-skew"},
             json={
@@ -449,18 +471,18 @@ async def test_future_observation_does_not_block_current_evidence(
             },
         )
         assert result.status_code == expected
-    (row,) = (await api_client.get("/v1/events")).json()["items"]
+    (row,) = (await reviewed_client.get("/v1/events")).json()["items"]
     assert row["revision"] == 1 and row["id"] == result.json()["event_id"]
 
 
 async def test_late_booking_change_cannot_reopen_sold_out_event(
-    api_client: AsyncClient, seed_source: Any,
+    reviewed_client: AsyncClient, seed_source: Any,
 ) -> None:
     sid = "muse-instagram-cloud"
     _, token = await seed_source(source_id=sid, tier=5, allowed_hosts=["www.instagram.com"])
     event_id = None
     for n, (hour, status) in enumerate([(10, "open"), (12, "sold_out"), (11, "open")]):
-        response = await api_client.post(
+        response = await reviewed_client.post(
             "/v1/observations",
             headers={"Authorization": f"Bearer {token}", "Idempotency-Key": f"late-{n}"},
             json={
@@ -469,15 +491,18 @@ async def test_late_booking_change_cannot_reopen_sold_out_event(
                 "observed_at": f"2026-12-01T{hour}:00:00Z",
                 "body_sha256": str(n) * 64,
                 "facts": {"kind": "popup", "title": "Local test", "lifecycle": "scheduled",
-                          "activity_category": "popup_store", "booking_status": status},
+                          "activity_category": "popup_store", "booking_status": status,
+                          "booking_url": "https://x.invalid/r" if status == "open" else None,
+                          "booking_channel": "Online" if status == "open" else None},
             },
         )
         assert response.status_code == 202
         event_id = event_id or response.json()["event_id"]
         assert response.json()["event_id"] == event_id
-    item = (await api_client.get(f"/v1/events/{event_id}")).json()
+    item = (await reviewed_client.get(f"/v1/events/{event_id}")).json()
     assert (item["booking_status"], item["revision"]) == ("sold_out", 2)
-    notices = (await api_client.get("/v1/notifications", params={"event_id": event_id})).json()
+    assert item["booking_url"] is None and item["booking_channel"] is None
+    notices = (await reviewed_client.get("/v1/notifications", params={"event_id": event_id})).json()
     assert [n["notification_type"] for n in notices["items"]] == [
         "event_created", "booking_sold_out",
     ]

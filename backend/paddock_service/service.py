@@ -1275,6 +1275,7 @@ class PaddockService:
         idempotency_key: str,
         raw_payload: Mapping[str, Any],
         obs_in: ObservationIn,
+        editorial_approval: bool = False,
     ) -> ReceiptWire:
         """Validate, idempotency-fence, and atomically resolve one source observation."""
         # 1. Source-scoped authorization check (403 if bound to different source or disabled)
@@ -1437,6 +1438,9 @@ class PaddockService:
             observed_at=obs_row.observed_at,
             facts=facts,
             existing_events=candidates,
+            authoritative_first_party=(
+                source.id != "muse-instagram-cloud" or editorial_approval
+            ),
         )
         now_utc = datetime.now(UTC)
 

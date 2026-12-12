@@ -50,9 +50,13 @@ async def test_muse_health_needs_recent_success_and_ignores_late_reports(
         return await api_client.post(
             "/v1/producer-runs",
             headers={"Authorization": f"Bearer {token}", "Idempotency-Key": key},
-            json={"source_id": sid, "status": status,
-                  "started_at": when.isoformat(), "finished_at": when.isoformat(),
-                  "checkpoint": {"target_url": "https://example.invalid/", "scan": key}},
+            json={
+                "source_id": sid,
+                "status": status,
+                "started_at": when.isoformat(),
+                "finished_at": when.isoformat(),
+                "checkpoint": {"target_url": "https://example.invalid/", "scan": key},
+            },
         )
 
     endpoint = "/v1/scheduler/health"
@@ -90,7 +94,9 @@ async def test_registered_source_does_not_follow_redirects_or_unregistered_targe
         for origin in ["unregistered.invalid", "registered.invalid"]:
             result = await DefaultHttpSourceHandler().fetch_source(
                 source=SourceModel(allowed_hosts=["registered.invalid"]),
-                schedule_state=SourceScheduleStateModel(checkpoint={"target_url": f"https://{origin}/"}),
+                schedule_state=SourceScheduleStateModel(
+                    checkpoint={"target_url": f"https://{origin}/"}
+                ),
                 http_client=client,
             )
             assert result.status == "failed"
@@ -501,3 +507,76 @@ async def test_scheduler_high_concurrency_30_sources_and_health_endpoints(
         runs = (await session.execute(select(SchedulerRunLogModel))).scalars().all()
         assert len(runs) == 30
         assert json.loads(health_resp.text)["status"] == "healthy"
+
+
+async def test_stale_worker_cannot_publish_or_clear_replacement_lease(
+    db_manager: DatabaseManager, seed_source: SeedSourceFn
+) -> None:
+    await seed_source(source_id="race-source")
+    start = datetime.now(UTC)
+    settings = Settings(scheduler_lease_seconds=15)
+    waiting = asyncio.Event()
+    resume = asyncio.Event()
+
+    class Delayed:
+        async def fetch_source(
+            self,
+            *,
+            source: SourceModel,
+            schedule_state: SourceScheduleStateModel,
+            http_client: httpx.AsyncClient,
+        ) -> SourceFetchOutcome:
+            waiting.set()
+            await resume.wait()
+            return SourceFetchOutcome(
+                status="success",
+                checkpoint_updates={"wrong": True},
+                observations=(
+                    ObservationIn(
+                        source_id=source.id,
+                        external_key="late",
+                        body_sha256="a" * 64,
+                        source_url="https://f1exhibition.com/",
+                        observed_at=start,
+                        facts=FactsIn(kind=EventKind.OTHER, title="Late arrival"),
+                    ),
+                ),
+            )
+
+    runner = ContinuousScheduler(
+        db_manager=db_manager, settings=settings, handler=Delayed(), worker_id="reused"
+    )
+    first = asyncio.create_task(runner.run_once(now=start))
+    try:
+        await asyncio.wait_for(waiting.wait(), 5)
+        ((_, new),) = await runner.lease_due_sources(now=start + timedelta(seconds=16))
+    finally:
+        resume.set()
+    result = await first
+    assert result.results[0].error_code == "lost_lease"
+    from paddock_service.models import ObservationModel
+
+    async with db_manager.session_factory() as session:
+        st = await session.get(SourceScheduleStateModel, "race-source")
+        assert st and st.lease_owner == new.lease_owner and "wrong" not in st.checkpoint
+        assert await session.scalar(select(ObservationModel.id)) is None
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [(200, "parser_not_configured"), (304, "unverified_304"), (429, "http_429")],
+)
+async def test_parserless_fetch_never_counts_as_intelligence(status: int, error: str) -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(status, headers={"Retry-After": "7200"})
+        )
+    ) as client:
+        outcome = await DefaultHttpSourceHandler().fetch_source(
+            source=SourceModel(allowed_hosts=["registered.example"]),
+            schedule_state=SourceScheduleStateModel(checkpoint={}),
+            http_client=client,
+        )
+        assert (outcome.status, outcome.error_code) == ("failed", error)
+        if status == 429:
+            assert outcome.retry_after == 7200

@@ -74,12 +74,22 @@ def prepare(snapshot: Snapshot, review: Review | None) -> dict[str, Any] | None:
         not snapshot.start_datetime or snapshot.end_datetime < snapshot.start_datetime
     ):
         raise ValueError("Invalid interval")
-    if snapshot.event_type == "fan event":
-        kind, category = "other", "team_fan_event"
-    elif snapshot.event_type == "pop-up":
-        kind, category = "popup", "popup_store"
-    else:
+    mapping = {
+        "fan event": ("other", "team_fan_event"),
+        "team fan event": ("other", "team_fan_event"),
+        "fan festival": ("other", "team_fan_event"),
+        "pop-up": ("popup", "popup_store"),
+        "brand pop-up": ("popup", "popup_store"),
+        "driver meet & greet": ("other", "driver_appearance"),
+        "driver appearance": ("other", "driver_appearance"),
+        "sponsor activation": ("other", "sponsor_activation"),
+        "watch party": ("watch_party", "other"),
+        "motorsport exhibition": ("other", "f1_exhibition"),
+    }
+    key = snapshot.event_type.strip().casefold()
+    if key not in mapping:
         return None
+    kind, category = mapping[key]
     facts: dict[str, Any] = {
         "title": snapshot.event_name,
         "kind": kind,

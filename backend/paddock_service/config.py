@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from paddock_service import API_VERSION, EXPECTED_MIGRATION_HEAD, SERVICE_NAME
@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     expected_migration_head: str = Field(default=EXPECTED_MIGRATION_HEAD)
     browser_dynamic_enabled: bool = Field(default=False)
+    # Only the independent reviewer and receiver know this key, never Muse.
+    muse_review_key: SecretStr | None = None
 
     # WP-1 Continuous Scheduler runtime knobs
     scheduler_max_concurrency: int = Field(default=16, ge=1, le=128)

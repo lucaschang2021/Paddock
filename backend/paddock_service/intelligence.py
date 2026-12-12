@@ -861,8 +861,18 @@ def resolve_observation(
 
     # Stage 1: Exact (source_id, external_key) alias lookup
     hit = next((r for r in existing_events if (source_id, external_key) in r.aliases), None)
+    # Trust must precede exact aliases too. An alias is not authority to cancel.
+    if not authoritative_first_party:
+        matches = [hit] if hit else select_candidate_shortlist(facts, existing_events)
+        return _review(
+            tuple(r.event_id for r in matches), "unverified_secondary_source",
+            "secondary source requires independent review",
+        )
     if hit is not None:
-        return _resolve_known_alias(source_tier, observed_at, facts, hit)
+        return _resolve_known_alias(
+            source_tier, observed_at, facts, hit,
+            complete_admission=source_id == hit.primary_source_id == "muse-instagram-cloud",
+        )
 
     # Stage 2 & Stage 3: Candidate blocking (separating distinct cities/venues)
     shortlist = select_candidate_shortlist(facts, existing_events)
@@ -901,9 +911,6 @@ def resolve_observation(
 
         return _resolve_cross_platform_candidate(source_tier, facts, candidate)
 
-    if not authoritative_first_party:
-        return _review((), "unverified_secondary_source", "secondary source requires review")
-
     return ResolutionDecision(
         state=ResolutionState.APPLIED,
         action="create_event",
@@ -922,6 +929,8 @@ def _resolve_known_alias(
     observed_at: datetime,
     incoming: EventFacts,
     existing: CandidateEventRecord,
+    *,
+    complete_admission: bool,
 ) -> ResolutionDecision:
     # Detect whether replacement schedule dates are actually supplied (changed or newly set)
     has_replacement = incoming.start_date is not None or incoming.starts_at is not None
@@ -975,6 +984,12 @@ def _resolve_known_alias(
         same_alias=True,
         clear_occurrence_times=lc.clear_occurrence_times,
     )
+    if complete_admission:
+        # A reviewed Muse snapshot replaces the entire admission record. Carrying
+        # old links forward after withdrawal can send readers to an expired sale.
+        merged = replace(
+            merged, booking_url=incoming.booking_url, booking_channel=incoming.booking_channel
+        )
     if merged == existing.facts:
         return ResolutionDecision(
             state=ResolutionState.APPLIED,

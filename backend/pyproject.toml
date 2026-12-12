@@ -25,6 +25,7 @@ dev = [
     "scrapling==0.4.15",
     "tzdata; platform_system == 'Windows'",
     "pytest>=8.0.0",
+    "cryptography>=43",
     "pytest-asyncio>=0.23.0",
     "ruff>=0.6.0",
     "mypy>=1.11.0",

@@ -1,0 +1,106 @@
+[
+  {
+    "payload": {
+      "source_id": "formula1-milan-local",
+      "external_key": "f1-live-milan-2027-show",
+      "source_url": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+      "observed_at": "2026-12-12T12:55:00Z",
+      "body_sha256": "73af48687f479cc47f94691886bb54f3f2947aa7c7c2186a2296950d5bd3ca96",
+      "facts": {
+        "kind": "other",
+        "title": "F1 The Show",
+        "lifecycle": "scheduled",
+        "activity_category": "team_fan_event",
+        "location": "Unipol Dome, Milan, Italy",
+        "time_zone": "Europe/Rome",
+        "edition": "F1 The Show",
+        "start_date": "2027-02-18",
+        "end_date": "2027-02-18",
+        "venue": "Unipol Dome",
+        "region": "Italy",
+        "official_announcement_url": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+        "booking_status": "unknown"
+      },
+      "extractor_version": "reviewed-public-v1"
+    },
+    "key": "ft-v2-275d6d77ab0d66004239fbdb913888cc7f623f908fa44911f4826e67b7fc10b6"
+  },
+  {
+    "payload": {
+      "source_id": "formula1-milan-local",
+      "external_key": "f1-live-milan-2027-festival",
+      "source_url": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+      "observed_at": "2026-12-12T12:55:00Z",
+      "body_sha256": "4e9ba593a2c96297c4ee7227f010128b57b0b679d750b37365c71cdbf4d57ff0",
+      "facts": {
+        "kind": "other",
+        "title": "F1 FanFest",
+        "lifecycle": "scheduled",
+        "activity_category": "team_fan_event",
+        "location": "Allianz MiCo, Milan, Italy",
+        "time_zone": "Europe/Rome",
+        "edition": "F1 FanFest",
+        "start_date": "2027-02-18",
+        "end_date": "2027-02-20",
+        "venue": "Allianz MiCo",
+        "region": "Italy",
+        "official_announcement_url": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+        "booking_status": "unknown"
+      },
+      "extractor_version": "reviewed-public-v1"
+    },
+    "key": "ft-v2-d27ca6bc93dccd0f31f31afa016395f353b515f0982a61b6f8b5a38ea162d9f2"
+  },
+  {
+    "payload": {
+      "source_id": "formula1-milan-local",
+      "external_key": "f1-live-milan-2027-casa",
+      "source_url": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+      "observed_at": "2026-12-12T12:55:00Z",
+      "body_sha256": "df6a59cbe1a551e21e163bdaad2c8b2883d24469ffa23f6caa799682dd954e98",
+      "facts": {
+        "kind": "other",
+        "title": "Casa F1",
+        "lifecycle": "scheduled",
+        "activity_category": "f1_exhibition",
+        "location": "Automobile Club Milano, Milan, Italy",
+        "time_zone": "Europe/Rome",
+        "edition": "Casa F1",
+        "start_date": "2027-02-17",
+        "end_date": "2027-02-20",
+        "venue": "Automobile Club Milano",
+        "region": "Italy",
+        "official_announcement_url": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+        "booking_status": "unknown"
+      },
+      "extractor_version": "reviewed-public-v1"
+    },
+    "key": "ft-v2-5060196123190784b1d3d1db58d05d657f939c7bae3e9dceb0e2462ea4a7800d"
+  },
+  {
+    "payload": {
+      "source_id": "formula1-milan-local",
+      "external_key": "f1-live-milan-2027-watch",
+      "source_url": "https://www.formula1.com/en/latest/article/f1-the-show-official-watch-party-tickets-coming-soon.5bE36sVCqwWdGXbhnEchRk",
+      "observed_at": "2026-12-12T12:55:00Z",
+      "body_sha256": "b3e315464c4ada19c5c729146a5b4c038aef4e4ade6ee0061fda58db99ac253e",
+      "facts": {
+        "kind": "watch_party",
+        "title": "F1 The Show Official Watch Party",
+        "lifecycle": "scheduled",
+        "activity_category": "other",
+        "location": "Allianz MiCo, Milan, Italy",
+        "time_zone": "Europe/Rome",
+        "edition": "F1 The Show Official Watch Party",
+        "start_date": "2027-02-18",
+        "end_date": "2027-02-18",
+        "venue": "Allianz MiCo",
+        "region": "Italy",
+        "official_announcement_url": "https://www.formula1.com/en/latest/article/f1-the-show-official-watch-party-tickets-coming-soon.5bE36sVCqwWdGXbhnEchRk",
+        "booking_status": "announced"
+      },
+      "extractor_version": "reviewed-public-v1"
+    },
+    "key": "ft-v2-9420e29b6aac31aac9d7de422db4d298338b15b33129153cab9d6d5bf2ca1ecb"
+  }
+]
