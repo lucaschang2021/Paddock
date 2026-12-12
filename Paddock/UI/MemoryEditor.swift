@@ -24,7 +24,7 @@ struct MemoryEditor: View {
         self.event = event
         self.garage = garage
         let record = garage.attendance?.first { $0.eventID == event.id }
-        _date = State(initialValue: record?.attendedAt ?? .now)
+        _date = State(initialValue: record?.attendedAt ?? event.suggestedAttendance(at: .now))
         _note = State(initialValue: record?.note ?? "")
         _city = State(initialValue: record?.city ?? "")
     }
@@ -45,6 +45,7 @@ struct MemoryEditor: View {
                         .aspectRatio(KeepsakeCard.aspect, contentMode: .fit)
                     Text(original.displayTitle).font(.title3.weight(.semibold))
                     Text(issued.localDate ?? "").timingType()
+                        .accessibilityIdentifier("memory-local-date")
                     Button("完成") { dismiss() }.buttonStyle(.glassProminent)
                         .accessibilityIdentifier("memory-done")
                 }

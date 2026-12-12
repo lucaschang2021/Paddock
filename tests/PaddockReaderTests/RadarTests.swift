@@ -72,6 +72,30 @@ final class RadarTests: XCTestCase {
         XCTAssertNil(SlabEdition.commissioned(for: row))
     }
 
+    func testBackfilledAttendanceUsesTheVenueMonthInsteadOfTheSaveMonth() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("fixtures/muse-readback.json")
+        let response = try Data(contentsOf: file)
+        StubTransport.reply = { _ in (200, [:], response) }
+        let events = try await client().events()
+        var event = try XCTUnwrap(events.first)
+        let clock = ISO8601DateFormatter()
+        let now = try XCTUnwrap(clock.date(from: "2026-12-12T09:00:00Z"))
+        let date = event.suggestedAttendance(at: now)
+        var memory = AttendanceRecord(eventID: event.id, attendedAt: date, cardEvent: event)
+        memory.setDate(date, zone: event.timeZone)
+        XCTAssertEqual(memory.localDate, "2026-11-15")
+        XCTAssertEqual(MemoryChapter.months([memory], sample: false).first?.id, "2026-11")
+        XCTAssertNil(event.startsAt)
+        let live = try XCTUnwrap(clock.date(from: "2026-11-15T09:30:00Z"))
+        XCTAssertEqual(event.suggestedAttendance(at: live), live)
+        event.startsAt = live
+        XCTAssertEqual(event.suggestedAttendance(at: now), live)
+        event.startsAt = nil
+        event.startDate = nil
+        XCTAssertEqual(event.suggestedAttendance(at: now), now)
+    }
+
     func testRegisteredSamplesNeverSupplyRemoteArtwork() async throws {
         let events = try await MockFlowTracerClient(anchor: .now).events()
         let plates = events.compactMap { SlabEdition.commissioned(for: $0) }

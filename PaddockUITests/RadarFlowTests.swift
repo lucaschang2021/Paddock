@@ -131,6 +131,7 @@ final class RadarFlowTests: XCTestCase {
         app.buttons["save-memory"].tap()
         let done = app.buttons["memory-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 6))
+        XCTAssertEqual(app.staticTexts["memory-local-date"].label, "2026-11-15")
         let printProof = XCTAttachment(screenshot: app.screenshot())
         printProof.name = "Woking-issued"
         printProof.lifetime = .keepAlways

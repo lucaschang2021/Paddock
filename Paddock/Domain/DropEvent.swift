@@ -191,6 +191,22 @@ struct DropEvent: Identifiable, Codable, Hashable {
         !isSample && (lifecycle == .completed || keepsakeUnlockDate.map { $0 <= time } == true)
     }
 
+    /// An editable suggestion only for a new entry. Civil dates belong to
+    /// the venue. Never turn a missing start time into a published fact.
+    func suggestedAttendance(at now: Date, fallbackZone: TimeZone = .current) -> Date {
+        let zone = TimeZone(identifier: timeZoneID) ?? fallbackZone
+        let days = startDate.flatMap { Self.localDays(first: $0, last: endDate, zone: zone) }
+        if let days, days.start <= now, now < days.end, endsAt.map({ now <= $0 }) ?? true {
+            return now
+        }
+        if let startsAt, startsAt <= now { return startsAt }
+        guard let days, days.start <= now else { return now }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: days.start)
+        return min(now, noon ?? days.start)
+    }
+
     func canRecordAttendance(at time: Date) -> Bool {
         guard !isSample else { return false }
         if lifecycle == .completed { return true }
