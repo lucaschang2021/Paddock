@@ -117,7 +117,12 @@ class _LoopbackEventServer:
                 self.end_headers()
                 self.wfile.write(body)
 
-        self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        # Allow the full 32-request burst to queue even on runtimes whose
+        # default listen backlog is only five. The simulated latency is unchanged.
+        class _Server(ThreadingHTTPServer):
+            request_queue_size = 64
+
+        self._httpd = _Server(("127.0.0.1", 0), _Handler)
         self.port: int = int(self._httpd.server_address[1])
         self._thread = Thread(target=self._httpd.serve_forever, daemon=True)
 

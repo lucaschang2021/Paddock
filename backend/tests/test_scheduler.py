@@ -39,6 +39,64 @@ from paddock_service.schemas import (
 from tests.conftest import SeedSourceFn
 
 
+async def test_muse_health_needs_recent_success_and_ignores_late_reports(
+    db_manager: DatabaseManager, seed_source: SeedSourceFn, api_client: AsyncClient
+) -> None:
+    sid = "muse-instagram-cloud"
+    _, token = await seed_source(source_id=sid, source_type="api", tier=5)
+    now = datetime.now(UTC)
+
+    async def report(key: str, when: datetime, status: str = "success") -> httpx.Response:
+        return await api_client.post(
+            "/v1/producer-runs",
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": key},
+            json={"source_id": sid, "status": status,
+                  "started_at": when.isoformat(), "finished_at": when.isoformat(),
+                  "checkpoint": {"target_url": "https://example.invalid/", "scan": key}},
+        )
+
+    endpoint = "/v1/scheduler/health"
+    assert (await api_client.get(endpoint)).json()["status"] == "degraded"
+    assert (await report("old", now - timedelta(days=5))).status_code == 202
+    health = (await api_client.get(endpoint)).json()
+    assert health["status"] == "degraded" and health["total_runs_24h"] == 0
+    assert "heartbeat_overdue" in health["alerts"][0]
+    worker = ContinuousScheduler(
+        db_manager=db_manager, settings=Settings(), handler=DefaultHttpSourceHandler()
+    )
+    assert not await worker.lease_due_sources(now=now)
+    assert (await report("skip", now - timedelta(minutes=8), "skipped")).status_code == 202
+    assert (await api_client.get(endpoint)).json()["status"] == "degraded"
+    assert (await report("future", now + timedelta(days=1))).status_code == 422
+    assert (await report("current", now, "not_modified")).status_code == 202
+    assert (await report("late", now - timedelta(minutes=2), "failed")).status_code == 202
+    healthy = (await api_client.get(endpoint)).json()
+    assert healthy["status"] == "healthy"
+    assert healthy["http_304_hit_rate"] == 0
+    async with db_manager.session_factory() as session:
+        state = await session.get(SourceScheduleStateModel, sid)
+        assert state is not None and state.checkpoint == {"scan": "current"}
+        assert state.next_run_at == now + timedelta(hours=1)
+
+
+async def test_registered_source_does_not_follow_redirects_or_unregistered_targets() -> None:
+    seen: list[str] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(302, headers={"Location": "https://another.invalid/"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        for origin in ["unregistered.invalid", "registered.invalid"]:
+            result = await DefaultHttpSourceHandler().fetch_source(
+                source=SourceModel(allowed_hosts=["registered.invalid"]),
+                schedule_state=SourceScheduleStateModel(checkpoint={"target_url": f"https://{origin}/"}),
+                http_client=client,
+            )
+            assert result.status == "failed"
+    assert seen == ["https://registered.invalid/"]
+
+
 @pytest.mark.asyncio
 async def test_scheduler_leasing_skip_locked_priority_and_stale_lease_recovery(
     db_manager: DatabaseManager,

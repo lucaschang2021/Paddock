@@ -898,7 +898,7 @@ class PaddockService:
             .all()
         )
         total_runs = len(runs)
-        total_304 = sum(1 for r in runs if r.status == "not_modified" or r.http_304_hits > 0)
+        total_304 = sum(1 for r in runs if r.http_304_hits > 0)
         hit_rate = (total_304 / total_runs) if total_runs > 0 else 0.0
         latencies = sorted(r.duration_ms for r in runs if r.duration_ms > 0)
         p50 = latencies[len(latencies) // 2] if latencies else None
@@ -917,7 +917,18 @@ class PaddockService:
             if src.enabled:
                 enabled_cnt += 1
             health = st.health_status if st is not None else "healthy"
-            if health == "healthy":
+            interval = st.poll_interval_seconds if st else (src.poll_interval_minutes or 60) * 60
+            last_success = st.last_success_at if st else None
+            if not src.enabled:
+                health = "paused"
+            if health == "healthy" and (
+                last_success is None or now_utc - last_success > timedelta(seconds=2 * interval)
+            ):
+                health = "degraded"
+                reason = "never_succeeded" if last_success is None else "heartbeat_overdue"
+                alerts.append(f"{src.id}: degraded ({reason})")
+                degraded_cnt += 1
+            elif health == "healthy":
                 healthy_cnt += 1
             elif health == "degraded":
                 degraded_cnt += 1
@@ -939,11 +950,7 @@ class PaddockService:
                     enabled=src.enabled,
                     health_status=health,
                     priority=st.priority if st is not None else 50,
-                    poll_interval_seconds=(
-                        st.poll_interval_seconds
-                        if st is not None
-                        else (src.poll_interval_minutes or 60) * 60
-                    ),
+                    poll_interval_seconds=interval,
                     next_run_at=format_rfc3339(st.next_run_at if st is not None else now_utc),
                     last_run_at=format_rfc3339(st.last_run_at) if st and st.last_run_at else None,
                     last_success_at=(
@@ -969,9 +976,9 @@ class PaddockService:
             )
 
         overall: Literal["healthy", "degraded", "idle"]
-        if not src_rows:
+        if enabled_cnt == 0:
             overall = "idle"
-        elif circuit_cnt > 0 or degraded_cnt > 0:
+        elif healthy_cnt < enabled_cnt:
             overall = "degraded"
         else:
             overall = "healthy"
@@ -1123,11 +1130,10 @@ class PaddockService:
                 "finished_at must be on or after started_at",
             )
 
-        http_304_hits = (
-            1
-            if run_in.status == "not_modified" and run_in.http_304_hits == 0
-            else run_in.http_304_hits
-        )
+        if finished_at > now_utc + timedelta(minutes=5):
+            raise ServiceError(422, "invalid_run_timestamps", "Run completion is in the future")
+        # An empty scan is not evidence that the upstream returned HTTP 304.
+        http_304_hits = run_in.http_304_hits
         checkpoint_payload = dict(run_in.checkpoint) if run_in.checkpoint is not None else None
         clean_err = run_in.error_code.strip() if run_in.error_code else None
         run_row = SchedulerRunLogModel(
@@ -1149,6 +1155,9 @@ class PaddockService:
         )
         self.session.add(run_row)
 
+        # Different run keys can arrive concurrently on a source's first tick.
+        source_lock = compute_advisory_lock_key(f"paddock:run-source:{source.id}")
+        await self.session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": source_lock})
         sched_state = (
             await self.session.execute(
                 select(SourceScheduleStateModel)
@@ -1170,6 +1179,11 @@ class PaddockService:
             self.session.add(sched_state)
             await self.session.flush()
 
+        # Keep late reports for audit without rewinding the latest checkpoint.
+        if sched_state.last_run_at is not None and finished_at < sched_state.last_run_at:
+            await self.session.commit()
+            return self._run_model_to_receipt(run_row)
+        sched_state.next_run_at = finished_at + timedelta(seconds=sched_state.poll_interval_seconds)
         sched_state.last_run_at = finished_at
         sched_state.updated_at = now_utc
         if run_in.duration_ms > 0:
@@ -1181,7 +1195,9 @@ class PaddockService:
             )
         if checkpoint_payload is not None:
             merged_cp = dict(sched_state.checkpoint or {})
-            merged_cp.update(checkpoint_payload)
+            # External producers never configure HTTP fetch targets or validators.
+            reserved = {"target_url", "etag", "last_modified", "content_sha256"}
+            merged_cp.update({k: v for k, v in checkpoint_payload.items() if k not in reserved})
             sched_state.checkpoint = merged_cp
 
         if run_in.status == "failed":
@@ -1192,7 +1208,7 @@ class PaddockService:
                 if sched_state.consecutive_failures >= 5
                 else ("backoff" if sched_state.consecutive_failures >= 2 else "degraded")
             )
-        else:
+        elif run_in.status != "skipped":
             sched_state.consecutive_failures = 0
             sched_state.last_error_code = None
             sched_state.health_status = "healthy"
@@ -1319,6 +1335,12 @@ class PaddockService:
                 field_name="source_url",
             )
             require_aware_datetime(obs_in.observed_at, "observed_at")
+            # This timestamp orders evidence within an alias. A bad producer
+            # clock must not freeze all subsequent updates until a future date.
+            if obs_in.observed_at > datetime.now(UTC) + timedelta(minutes=5):
+                raise PaddockDomainError(
+                    "Observation timestamp is in the future", code="invalid_observed_at"
+                )
             if not SHA256_RE.fullmatch(obs_in.body_sha256):
                 raise PaddockDomainError(
                     "body_sha256 must be a lowercase 64-hex SHA-256 digest",
@@ -1370,6 +1392,12 @@ class PaddockService:
                     "invalid_parent_event",
                     "parent_event_id must reference an existing race_weekend event",
                 )
+
+        # A reschedule can change the city/year bucket while retaining its alias.
+        alias_lock = compute_advisory_lock_key(
+            f"paddock:alias:{source.id}:{obs_in.external_key.strip()}"
+        )
+        await self.session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": alias_lock})
 
         # 5. Acquire candidate blocking lock so concurrent observations never duplicate events
         block_ns = compute_blocking_lock_namespace(facts)
@@ -1522,11 +1550,22 @@ class PaddockService:
             )
         ).scalar_one()
 
+        # Booking fields are not in EventFacts. A delayed snapshot can look like
+        # a core no-op while reopening a sold-out event. Check the alias's full
+        # applied history, including newer evidence that did not bump a revision.
+        newer = select(ObservationModel.id).where(
+            ObservationModel.source_id == source.id,
+            ObservationModel.external_key == obs_row.external_key,
+            ObservationModel.state == ResolutionState.APPLIED.value,
+            ObservationModel.observed_at > obs_row.observed_at,
+            ObservationModel.event_id == locked_event.id,
+        )
+        late = bool(await self.session.scalar(select(newer.exists())))
         obs_row.state = ResolutionState.APPLIED.value
         obs_row.event_id = locked_event.id
         obs_row.decided_by = "resolver-v1.1"
         obs_row.decided_at = now_utc
-        obs_row.decision_note = decision.reason
+        obs_row.decision_note = "older evidence without revision" if late else decision.reason
         await self.session.flush()
 
         if decision.link_new_alias:
@@ -1592,7 +1631,7 @@ class PaddockService:
             and extended_fields_changed(current_rev_row, merged_ext)
         )
 
-        if (
+        if late or (
             decision.action
             in (
                 "noop_unchanged",
@@ -1811,6 +1850,23 @@ class PaddockService:
             stmt = stmt.where(EventRevisionModel.kind == EventKind.RACE_WEEKEND.value)
         else:
             stmt = stmt.where(EventRevisionModel.kind != EventKind.RACE_WEEKEND.value)
+
+        if alias_hit_event_id is None:
+            # Mirror the resolver's three-day shortlist. Keep undated candidates
+            # for edition matching. An exact alias may move arbitrarily far.
+            first = incoming_facts.start_date
+            if first is not None:
+                last = incoming_facts.end_date or first
+                earliest = date.fromordinal(max(1, first.toordinal() - 3))
+                latest = date.fromordinal(min(date.max.toordinal(), last.toordinal() + 3))
+                stmt = stmt.where(or_(
+                    EventRevisionModel.start_date.is_(None),
+                    and_(
+                        EventRevisionModel.start_date <= latest,
+                        func.coalesce(EventRevisionModel.end_date, EventRevisionModel.start_date)
+                        >= earliest,
+                    ),
+                ))
 
         rows = (await self.session.execute(stmt)).all()
         if not rows:

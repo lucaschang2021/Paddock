@@ -22,7 +22,13 @@ from paddock_service.intelligence import (
     EventLifecycle,
     TeamLivery,
 )
-from paddock_service.schemas import CoordinatesWire, FactsIn, ObservationIn, PricingWire
+from paddock_service.schemas import (
+    BookingStatus,
+    CoordinatesWire,
+    FactsIn,
+    ObservationIn,
+    PricingWire,
+)
 
 BROWSER_DYNAMIC_ENABLED = False
 EXTRACTOR_VERSION = "static-extractor-v1"
@@ -201,26 +207,23 @@ def _extract_mclaren_hq_events(
         facts=FactsIn(
             kind=EventKind.POPUP,
             activity_category=ActivityCategory.DRIVER_APPEARANCE,
-            title="McLaren Racing Club Member Day & Driver Q&A",
+            title=heading,
             organizer="McLaren Racing",
             team=TeamLivery.MCLAREN,
             location="McLaren Technology Centre, Woking, Surrey, UK",
             start_date=date(2026, 11, 15),
             end_date=date(2026, 11, 15),
-            starts_at=datetime(2026, 11, 15, 10, 0, tzinfo=UTC),
-            ends_at=datetime(2026, 11, 15, 17, 0, tzinfo=UTC),
+            # The retained notice confirms a day and sell-out, not opening hours.
             time_zone="Europe/London",
-            booking_channel="McLaren Racing Club · Papaya Membership",
-            booking_url=str(capture["source_url"]),
-            announced_at=datetime(2026, 10, 15, 9, 0, tzinfo=UTC),
-            summary=(
-                "Exclusive McLaren Technology Centre Boulevard showcase, live team talks, and "
-                "driver/guest Q&As featuring Martin Brundle, McLaren WEC drivers, and F1 Academy."
+            booking_status=(
+                BookingStatus.SOLD_OUT if "sold out" in date_txt.lower() else BookingStatus.UNKNOWN
             ),
+            booking_channel="McLaren Racing Club",
+            booking_url=str(capture["source_url"]),
+            summary=guests_txt,
             cover_title="Papaya\nMTC Day",
             edition="WOKING",
             accent_hex="FF8000",
-            coordinates=CoordinatesWire(latitude=51.3458, longitude=-0.5476),
             lifecycle=EventLifecycle.COMPLETED,
         ),
     )

@@ -428,3 +428,56 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert health_ok["status"] == "healthy"
     assert health_ok["healthy_sources"] == 1
     assert isinstance(SourceModel.id, object)
+
+
+async def test_future_observation_does_not_block_current_evidence(
+    api_client: AsyncClient, seed_source: Any,
+) -> None:
+    sid = "muse-instagram-cloud"
+    _, token = await seed_source(source_id=sid, tier=5, allowed_hosts=["www.instagram.com"])
+    now = datetime.now(UTC)
+    for delta, expected in [(timedelta(days=2), 422), (timedelta(), 202)]:
+        result = await api_client.post(
+            "/v1/observations",
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "clock-skew"},
+            json={
+                "source_id": sid, "external_key": "local-clock",
+                "source_url": "https://www.instagram.com/p/local_clock/",
+                "observed_at": (now + delta).isoformat(), "body_sha256": "b" * 64,
+                "facts": {"kind": "popup", "title": "Clock fixture", "lifecycle": "scheduled",
+                          "activity_category": "popup_store", "booking_status": "open"},
+            },
+        )
+        assert result.status_code == expected
+    (row,) = (await api_client.get("/v1/events")).json()["items"]
+    assert row["revision"] == 1 and row["id"] == result.json()["event_id"]
+
+
+async def test_late_booking_change_cannot_reopen_sold_out_event(
+    api_client: AsyncClient, seed_source: Any,
+) -> None:
+    sid = "muse-instagram-cloud"
+    _, token = await seed_source(source_id=sid, tier=5, allowed_hosts=["www.instagram.com"])
+    event_id = None
+    for n, (hour, status) in enumerate([(10, "open"), (12, "sold_out"), (11, "open")]):
+        response = await api_client.post(
+            "/v1/observations",
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": f"late-{n}"},
+            json={
+                "source_id": sid, "external_key": "stable-post",
+                "source_url": "https://www.instagram.com/p/local_fixture/",
+                "observed_at": f"2026-12-01T{hour}:00:00Z",
+                "body_sha256": str(n) * 64,
+                "facts": {"kind": "popup", "title": "Local test", "lifecycle": "scheduled",
+                          "activity_category": "popup_store", "booking_status": status},
+            },
+        )
+        assert response.status_code == 202
+        event_id = event_id or response.json()["event_id"]
+        assert response.json()["event_id"] == event_id
+    item = (await api_client.get(f"/v1/events/{event_id}")).json()
+    assert (item["booking_status"], item["revision"]) == ("sold_out", 2)
+    notices = (await api_client.get("/v1/notifications", params={"event_id": event_id})).json()
+    assert [n["notification_type"] for n in notices["items"]] == [
+        "event_created", "booking_sold_out",
+    ]

@@ -24,7 +24,8 @@ import urllib.error
 import urllib.request
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from contextlib import closing
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -103,6 +104,11 @@ class HttpTransport(Protocol):
     ) -> HttpResponseData: ...
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
 class UrllibHttpTransport:
     """Zero-dependency Python 3.12 stdlib HTTPS transport."""
 
@@ -121,7 +127,8 @@ class UrllibHttpTransport:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
+            opener = urllib.request.build_opener(_NoRedirect())
+            with opener.open(req, timeout=timeout_seconds) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
                 resp_headers = {k.lower(): v for k, v in resp.headers.items()}
                 return HttpResponseData(
@@ -147,8 +154,9 @@ def validate_api_base_url(url: str) -> str:
     parsed = urlsplit(cleaned)
     scheme = parsed.scheme.lower()
     host = (parsed.hostname or "").lower()
-    if not host:
-        raise MuseCloudClientError(f"Invalid Paddock API base URL: {url!r}", code="bad_api_url")
+    if (not host or parsed.username is not None or parsed.password is not None
+            or parsed.query or parsed.fragment or any(c.isspace() for c in cleaned)):
+        raise MuseCloudClientError("Invalid Paddock API base URL", code="bad_api_url")
     if scheme == "https":
         return cleaned
     if scheme == "http" and host in LOOPBACK_HOSTS:
@@ -200,13 +208,17 @@ def build_observation_idempotency_key(
     """Deterministic <=128-char Idempotency-Key changing whenever post/facts body changes."""
     clean_post = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in post_id.strip())
     key = f"muse-{source_id}-{clean_post}-{body_sha256[:16]}"
-    return key[:128]
+    if len(key) > 128 or not key.isascii():
+        return "muse-" + compute_sha256_hex(key.encode("utf-8"))
+    return key
 
 
 def build_run_idempotency_key(*, run_id: str) -> str:
     """Deterministic <=128-char Idempotency-Key for a Muse run heartbeat."""
     clean_run = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in run_id.strip())
-    return f"muse-run-{clean_run}"[:128]
+    if len(clean_run) > 119 or not clean_run.isascii() or clean_run != run_id:
+        return "muse-run-" + compute_sha256_hex(run_id.encode("utf-8"))
+    return f"muse-run-{clean_run}"
 
 
 def default_state_db_path() -> Path:
@@ -457,7 +469,7 @@ class MuseCloudStateStore:
         return conn
 
     def _init_schema(self) -> None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS account_cursor (
@@ -477,6 +489,14 @@ class MuseCloudStateStore:
                     idempotency_key TEXT NOT NULL,
                     submitted_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS observation_attempts (
+                    base_key TEXT PRIMARY KEY,
+                    predecessor TEXT NOT NULL,
+                    delivery_key TEXT NOT NULL,
+                    observed_at TEXT NOT NULL,
+                    extractor_version TEXT NOT NULL,
+                    quality_score REAL
+                );
                 CREATE TABLE IF NOT EXISTS run_history (
                     run_id TEXT PRIMARY KEY,
                     idempotency_key TEXT NOT NULL,
@@ -492,8 +512,39 @@ class MuseCloudStateStore:
                 """
             )
 
+    def prepare_observation(
+        self, base_key: str, predecessor: str, payload: dict[str, Any]
+    ) -> str:
+        """Freeze volatile request fields across restart. Returning to the same
+        facts after another observation (A -> B -> A) needs a fresh key.
+        """
+        with closing(self._connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM observation_attempts WHERE base_key = ?", (base_key,)
+            ).fetchone()
+            if row is not None and row["predecessor"] == predecessor:
+                payload["observed_at"] = row["observed_at"]
+                payload["extractor_version"] = row["extractor_version"]
+                if row["quality_score"] is None:
+                    payload.pop("quality_score", None)
+                else:
+                    payload["quality_score"] = row["quality_score"]
+                return str(row["delivery_key"])
+            key = base_key if row is None else "muse-" + compute_sha256_hex(
+                {"base": base_key, "after": predecessor}
+            )
+            conn.execute(
+                """INSERT OR REPLACE INTO observation_attempts
+                   (base_key, predecessor, delivery_key, observed_at,
+                    extractor_version, quality_score) VALUES (?, ?, ?, ?, ?, ?)""",
+                (base_key, predecessor, key, payload["observed_at"],
+                 payload["extractor_version"], payload.get("quality_score")),
+            )
+            return key
+
     def get_submitted_post(self, post_id: str) -> dict[str, Any] | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute(
                 "SELECT * FROM submitted_posts WHERE post_id = ?",
                 (post_id,),
@@ -502,7 +553,7 @@ class MuseCloudStateStore:
 
     def get_account_cursor(self, handle: str) -> dict[str, Any] | None:
         norm = handle.strip().lstrip("@").lower()
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute(
                 "SELECT * FROM account_cursor WHERE account_handle = ?",
                 (norm,),
@@ -510,7 +561,7 @@ class MuseCloudStateStore:
             return dict(row) if row is not None else None
 
     def list_all_cursors(self) -> dict[str, dict[str, Any]]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute("SELECT * FROM account_cursor ORDER BY account_handle").fetchall()
             return {
                 str(r["account_handle"]): {
@@ -537,7 +588,7 @@ class MuseCloudStateStore:
             if post.observed_at.tzinfo is None
             else post.observed_at.astimezone(UTC)
         ).isoformat()
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 """
                 INSERT INTO submitted_posts (
@@ -573,13 +624,15 @@ class MuseCloudStateStore:
                     last_post_id = excluded.last_post_id,
                     last_published_at = excluded.last_published_at,
                     updated_at = excluded.updated_at
+                WHERE account_cursor.last_published_at IS NULL
+                   OR excluded.last_published_at >= account_cursor.last_published_at
                 """,
                 (norm_handle, post.post_id, pub_iso, now_iso),
             )
 
     def record_run(self, report: MuseRunReport, *, idempotency_key: str) -> None:
         now_iso = datetime.now(UTC).isoformat()
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 """
                 INSERT INTO run_history (
@@ -730,7 +783,7 @@ class MuseCloudClient:
     def submit_observation(
         self, post: MuseEventPayload
     ) -> tuple[str, dict[str, Any] | None]:
-        """Submit a new or changed Muse post; returns ('new'|'updated'|'unchanged', receipt)."""
+        """Return a new, updated, unchanged or needs_review disposition and its receipt."""
         payload, idem_key = post.to_observation_payload(
             source_id=self._config.source_id,
             extractor_version=self._config.extractor_version,
@@ -738,22 +791,36 @@ class MuseCloudClient:
         body_sha = str(payload["body_sha256"])
         existing = self._store.get_submitted_post(post.post_id)
 
-        if existing is not None and existing["body_sha256"] == body_sha:
+        if (existing is not None and existing["body_sha256"] == body_sha
+                and ((existing["state"] == "applied" and existing["event_id"])
+                     or (existing["state"] == "needs_review" and existing["observation_id"]))):
             return "unchanged", None
 
         disposition = "updated" if existing is not None else "new"
+        idem_key = self._store.prepare_observation(
+            idem_key, str(existing["observation_id"]) if existing else "", payload
+        )
         receipt = self._post_with_retry(
             "/v1/observations",
             payload=payload,
             idempotency_key=idem_key,
         )
+        state = receipt.get("state")
+        if state not in ("applied", "needs_review"):
+            raise MuseCloudClientError("Missing or invalid observation state", code="bad_receipt")
+        required = "event_id" if state == "applied" else "review_task_id"
+        try:
+            uuid.UUID(str(receipt.get("observation_id")))
+            uuid.UUID(str(receipt.get(required)))
+        except ValueError as exc:
+            raise MuseCloudClientError("Invalid observation receipt", code="bad_receipt") from exc
         self._store.record_submitted_post(
-            post=post,
+            post=replace(post, observed_at=datetime.fromisoformat(payload["observed_at"])),
             body_sha256=body_sha,
             idempotency_key=idem_key,
             receipt=receipt,
         )
-        return disposition, receipt
+        return ("needs_review" if state == "needs_review" else disposition), receipt
 
     def submit_run_report(self, report: MuseRunReport) -> dict[str, Any]:
         """Submit a Muse run report / 0-new-event heartbeat to POST /v1/producer-runs."""
@@ -765,6 +832,13 @@ class MuseCloudClient:
             payload=payload,
             idempotency_key=idem_key,
         )
+        if (receipt.get("source_id") != self._config.source_id
+                or receipt.get("status") != report.status):
+            raise MuseCloudClientError("Mismatched run receipt", code="bad_receipt")
+        try:
+            uuid.UUID(str(receipt.get("run_id")))
+        except ValueError as exc:
+            raise MuseCloudClientError("Invalid run receipt", code="bad_receipt") from exc
         self._store.record_run(report, idempotency_key=idem_key)
         return receipt
 
@@ -788,22 +862,20 @@ class MuseCloudClient:
 
         for item in candidate_events:
             disposition, receipt = self.submit_observation(item)
+            if receipt is not None:
+                receipts.append(receipt)
             if disposition == "new":
                 new_count += 1
-                if receipt is not None:
-                    receipts.append(receipt)
             elif disposition == "updated":
                 updated_count += 1
-                if receipt is not None:
-                    receipts.append(receipt)
-            else:
+            elif disposition == "unchanged":
                 unchanged_count += 1
 
         finished_at = datetime.now(UTC)
         duration_ms = int(round((time.monotonic() - t0) * 1000))
         run_status = (
             "not_modified"
-            if (new_count == 0 and updated_count == 0)
+            if not receipts
             else "success"
         )
         report = MuseRunReport(

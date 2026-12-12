@@ -12,6 +12,7 @@ import pytest_asyncio
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from alembic import command
@@ -26,19 +27,16 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 def get_test_database_url() -> str:
     """Resolve real PostgreSQL 16 test DSN from environment variables."""
-    url = (
-        os.environ.get("PADDOCK_TEST_DATABASE_URL")
-        or os.environ.get("PADDOCK_DATABASE_URL")
-        or os.environ.get("DATABASE_URL")
-        or ""
-    ).strip()
-    if not url:
-        raise RuntimeError(
-            "Set PADDOCK_DATABASE_URL (or PADDOCK_TEST_DATABASE_URL) pointing to real PostgreSQL 16"
-        )
-    if url.startswith("postgresql://"):
-        return "postgresql+asyncpg://" + url[len("postgresql://") :]
-    return url
+    # DB tests TRUNCATE with CASCADE and run migration downgrades. Never inherit
+    # the API's DSN, including when invoked from a deployment shell.
+    value = os.environ.get("PADDOCK_TEST_DATABASE_URL", "").strip()
+    if not value:
+        raise RuntimeError("Set PADDOCK_TEST_DATABASE_URL for a disposable *_test database")
+    url = make_url(value)
+    if (url.drivername not in {"postgresql", "postgresql+asyncpg"}
+            or not (url.database or "").endswith("_test") or url.query):
+        raise RuntimeError("Require a dedicated PostgreSQL *_test database without DSN overrides")
+    return url.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
 
 
 def make_alembic_config(database_url: str) -> Config:

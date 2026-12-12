@@ -188,6 +188,15 @@ class DefaultHttpSourceHandler:
                 )
             target_url = f"https://{host}/"
 
+        # The worker reads only registered origins. Redirects need explicit review.
+        try:
+            target = httpx.URL(target_url)
+            if (not is_safe_public_https_url(str(target)) or target.port not in (None, 443)
+                    or target.host.lower() not in {h.lower() for h in source.allowed_hosts}):
+                raise ValueError
+        except (httpx.InvalidURL, TypeError, ValueError):
+            return SourceFetchOutcome(status="failed", error_code="unregistered_target")
+
         headers: dict[str, str] = {"User-Agent": DEFAULT_USER_AGENT}
         if isinstance(checkpoint.get("etag"), str) and checkpoint["etag"]:
             headers["If-None-Match"] = checkpoint["etag"]
@@ -195,7 +204,7 @@ class DefaultHttpSourceHandler:
             headers["If-Modified-Since"] = checkpoint["last_modified"]
 
         try:
-            resp = await http_client.get(target_url, headers=headers, follow_redirects=True)
+            resp = await http_client.get(target, headers=headers, follow_redirects=False)
         except httpx.TimeoutException as exc:
             return SourceFetchOutcome(
                 status="failed",
@@ -220,7 +229,7 @@ class DefaultHttpSourceHandler:
                 target_url=target_url,
             )
 
-        if resp.status_code >= 400:
+        if resp.status_code >= 300:
             code = (
                 f"http_{resp.status_code}"
                 if resp.status_code in (403, 404, 429)
@@ -402,6 +411,7 @@ class ContinuousScheduler:
                 .where(
                     and_(
                         SourceModel.enabled.is_(True),
+                        SourceModel.id != "muse-instagram-cloud",
                         SourceScheduleStateModel.health_status != "paused",
                         SourceScheduleStateModel.next_run_at <= now_utc,
                         or_(
@@ -450,6 +460,7 @@ class ContinuousScheduler:
     ) -> SchedulerCycleSummary:
         """Recover stale leases, lease due sources, and execute them concurrently."""
         now_utc = (now or datetime.now(UTC)).astimezone(UTC)
+        cycle_started = time.monotonic()
         await self.ensure_schedule_states(now=now_utc)
         recovered = await self.recover_stale_leases(now=now_utc)
         leased = await self.lease_due_sources(batch_size=batch_size, now=now_utc)
@@ -480,6 +491,7 @@ class ContinuousScheduler:
                     http_client=client,
                     cycle_id=effective_cycle,
                     now_utc=now_utc,
+                    cycle_started=cycle_started,
                 )
                 for src, st in leased
             ]
@@ -508,6 +520,7 @@ class ContinuousScheduler:
         http_client: httpx.AsyncClient,
         cycle_id: str,
         now_utc: datetime,
+        cycle_started: float,
     ) -> SourceCycleResult:
         idem_key = f"sched-{source.id}-{cycle_id}"[:128]
         primary_host = source.allowed_hosts[0] if source.allowed_hosts else source.id
@@ -590,7 +603,7 @@ class ContinuousScheduler:
                 http_client=http_client,
             )
             duration_ms = max(1, int((time.monotonic() - started_mono) * 1000))
-            finished_utc = datetime.now(UTC)
+            finished_utc = now_utc + timedelta(seconds=time.monotonic() - cycle_started)
 
             return await self._persist_outcome(
                 source=source,

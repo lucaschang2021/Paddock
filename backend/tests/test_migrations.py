@@ -14,6 +14,17 @@ from paddock_service.db import DatabaseManager
 from tests.conftest import get_test_database_url, make_alembic_config
 
 
+def test_database_tests_never_fall_back_to_service_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PADDOCK_TEST_DATABASE_URL", raising=False)
+    monkeypatch.setenv("PADDOCK_DATABASE_URL", "postgresql://localhost/live")
+    with pytest.raises(RuntimeError):
+        get_test_database_url()
+    for name in ["live", "paddock_test?database=live", "postgres"]:
+        monkeypatch.setenv("PADDOCK_TEST_DATABASE_URL", f"postgresql://localhost/{name}")
+        with pytest.raises(RuntimeError):
+            get_test_database_url()
+
+
 @pytest.mark.asyncio
 async def test_alembic_upgrade_downgrade_upgrade_roundtrip() -> None:
     """Prove upgrade (0003) -> downgrade (0002 -> 0001) -> upgrade (0003) in paddock schema."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -329,3 +330,68 @@ def test_retry_preserves_idempotency_key_and_fails_safely_without_advancing_curs
         c3.submit_observation(event)
     assert len(t_503.calls) == 2
     assert c3.state_store.get_submitted_post("3501002") is None
+
+
+def test_queued_review_is_not_a_publication(tmp_path: Path) -> None:
+    cfg = MuseCloudConfig("https://example.invalid", "fixture", state_db_path=tmp_path / "m.db")
+    transport = _RecordingTransport([
+        HttpResponseData(202, json.dumps({
+            "observation_id": "11111111-1111-4111-8111-111111111111",
+            "event_id": None, "state": "needs_review",
+            "review_task_id": "22222222-2222-4222-8222-222222222222",
+        })),
+        HttpResponseData(202, json.dumps({
+            "run_id": "33333333-3333-4333-8333-333333333333",
+            "status": "success", "source_id": cfg.source_id,
+        })),
+    ])
+    client = MuseCloudClient(cfg, transport=transport)
+    result = client.sync_cycle(
+        accounts_scanned=1, posts_scanned=1, candidate_events=[_sample_event()]
+    )
+    assert result.observation_receipts[0]["state"] == "needs_review"
+    assert result.new_events_count == result.updated_events_count == 0
+    assert transport.calls[1]["payload"]["new_events_count"] == 0
+    assert client.submit_observation(_sample_event()) == ("unchanged", None)
+
+
+@pytest.mark.parametrize("body", ["{}", '{"state":"applied","event_id":"invalid"}'])
+def test_incomplete_202_does_not_advance_muse(tmp_path: Path, body: str) -> None:
+    cfg = MuseCloudConfig("https://example.invalid", "fixture", state_db_path=tmp_path / "m.db")
+    client = MuseCloudClient(cfg, transport=_RecordingTransport([HttpResponseData(202, body)]))
+    with pytest.raises(MuseCloudClientError) as error:
+        client.submit_observation(_sample_event())
+    assert error.value.code == "bad_receipt"
+    assert client.state_store.get_account_cursor("tagheuer") is None
+
+
+def test_long_post_id_keeps_digest_in_idempotency_key() -> None:
+    keys = [build_observation_idempotency_key(
+        source_id="muse-instagram-cloud", post_id="a" * 120, body_sha256=char * 64
+    ) for char in "ab"]
+    assert keys[0] != keys[1] and all(len(key) <= 128 for key in keys)
+
+
+def test_lost_ack_after_restart_and_return_to_original_status(tmp_path: Path) -> None:
+    cfg = MuseCloudConfig("https://example.invalid", "fixture",
+                          state_db_path=tmp_path / "m.db", max_retries=0)
+    original = _sample_event()
+    lost = _RecordingTransport([TimeoutError("lost receipt")])
+    with pytest.raises(RetryExhaustedError):
+        MuseCloudClient(cfg, transport=lost).submit_observation(original)
+
+    def applied(n: int) -> HttpResponseData:
+        return HttpResponseData(202, json.dumps({
+            "state": "applied", "observation_id": str(n) * 32,
+            "event_id": "aaaabbbb-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        }))
+
+    delivery = _RecordingTransport([applied(1), applied(2), applied(3)])
+    client = MuseCloudClient(cfg, transport=delivery)
+    for hour, status in [(11, "open"), (12, "sold_out"), (13, "open")]:
+        client.submit_observation(replace(
+            original, observed_at=original.observed_at.replace(hour=hour), booking_status=status
+        ))
+    assert lost.calls[0] == delivery.calls[0]
+    assert len({req["headers"]["Idempotency-Key"] for req in delivery.calls}) == 3
+    assert delivery.calls[2]["payload"]["observed_at"].startswith("2026-12-07T13:")
