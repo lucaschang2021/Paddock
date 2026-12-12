@@ -65,6 +65,9 @@ struct PlanBaseline: Codable, Equatable {
     let startsAt, endsAt: Date?
     let zone: String
     let bookingAt: Date?
+    // Older baselines did not capture these values.
+    let place: String?
+    let entry: String?
 
     init(_ event: DropEvent) {
         lifecycle = event.lifecycle
@@ -75,6 +78,16 @@ struct PlanBaseline: Codable, Equatable {
         endsAt = event.endsAt
         zone = event.timeZoneID
         bookingAt = event.bookingStartTime
+        place = [event.location, event.venue ?? ""].joined(separator: "\u{1F}")
+        entry = event.bookingURL?.absoluteString ?? ""
+    }
+
+    func differs(from event: DropEvent) -> Bool {
+        let now = PlanBaseline(event)
+        return lifecycle != now.lifecycle || booking != now.booking || bookingAt != now.bookingAt
+            || startDate != now.startDate || endDate != now.endDate || zone != now.zone
+            || startsAt != now.startsAt || endsAt != now.endsAt
+            || (place != nil && place != now.place) || (entry != nil && entry != now.entry)
     }
 }
 
@@ -208,13 +221,18 @@ final class PaddockStore {
         } catch { errorMessage = error.localizedDescription }
     }
 
-    func refresh(in context: ModelContext, from client: HTTPFlowTracerClient) async {
+    func refresh(in context: ModelContext, from client: HTTPFlowTracerClient,
+                 incremental: Bool = false) async {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         do {
             let reader = try reader(in: context, key: client.endpoint.cacheKey)
-            if garage == nil {
+            if garage?.key != reader.key {
+                lastSnapshot = nil
+                events = []
+                savedEvents = []
+                refreshedAt = nil
                 garage = reader
                 if !reader.editionData.isEmpty,
                    let cached = try? JSONDecoder().decode(RadarSnapshot.self, from: reader.editionData) {
@@ -223,10 +241,18 @@ final class PaddockStore {
                     try context.save()
                 }
             }
-            var next = try await client.snapshot(previous: lastSnapshot)
+            var next: RadarSnapshot
+            if incremental, let previous = lastSnapshot, reader.key == garage?.key,
+               let full = previous.lastFullRead, (0..<1800).contains(Date.now.timeIntervalSince(full)) {
+                do { next = try await client.incremental(previous: previous) }
+                catch RadarError.http(404) { next = try await client.snapshot(previous: previous) }
+                catch RadarError.pagination { next = try await client.snapshot(previous: previous) }
+            } else {
+                next = try await client.snapshot(previous: lastSnapshot)
+            }
             try Task.checkCancellation()
             let prior = RadarSnapshot.latest(events + savedEvents)
-            let incoming = RadarSnapshot.latest(next.events)
+            let incoming = RadarSnapshot.latest(next.events + next.saved)
             let retained = reader.retainedIDs
             for (id, old) in prior {
                 if let latest = incoming[id] {

@@ -45,6 +45,8 @@ struct RadarSnapshot: Codable {
     var saved: [DropEvent]
     var refreshedAt: Date?
     var mappingVersion: Int?
+    var changeSequence: Int?
+    var lastFullRead: Date?
 
     var events: [DropEvent] {
         let ids = pages.flatMap { $0.events.map(\.id) }
@@ -112,7 +114,57 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             pages.append(page)
             cursor = page.nextCursor
         } while cursor != nil
-        return RadarSnapshot(pages: pages, saved: [], mappingVersion: 2)
+        return RadarSnapshot(pages: pages, saved: [], mappingVersion: 2,
+                             changeSequence: previous?.changeSequence, lastFullRead: .now)
+    }
+
+    // Conditional pages remain authoritative for membership. Never alter the contents
+    // of an ETagged page. Overlay newer revisions, just like a detail refresh.
+    func incremental(previous: RadarSnapshot) async throws -> RadarSnapshot {
+        var seq = previous.changeSequence ?? 0
+        var saved = RadarSnapshot.latest(previous.saved)
+        var latest = RadarSnapshot.latest(previous.events + previous.saved)
+        var next = previous
+        for _ in 0..<4 {
+            try Task.checkCancellation()
+            var parts = URLComponents(url: endpoint.base.appendingPathComponent("v1/events/changes"),
+                                      resolvingAgainstBaseURL: false)!
+            parts.queryItems = [URLQueryItem(name: "since_seq", value: String(seq)),
+                                URLQueryItem(name: "limit", value: "100")]
+            guard let url = parts.url else { throw RadarError.pagination }
+            let (data, response) = try await get(url, tag: nil)
+            guard response.statusCode == 200 else { throw RadarError.invalidResponse }
+            let feed = try Self.decoder.decode(ChangePage.self, from: data)
+            guard feed.items.count <= 100, !feed.items.isEmpty || !feed.has_more else {
+                throw RadarError.pagination
+            }
+            var unknown = false
+            for item in feed.items {
+                guard item.seq > seq else { throw RadarError.pagination }
+                seq = item.seq
+                let event = try item.event.event()
+                guard let current = latest[event.id] else { unknown = true; continue }
+                if (event.revision ?? 0) > (current.revision ?? 0) {
+                    latest[event.id] = event
+                    saved[event.id] = event
+                }
+            }
+            guard feed.next_seq == seq else { throw RadarError.pagination }
+            next.changeSequence = seq
+            if unknown {
+                // New identities must be visible in the canonical index.
+                var full = try await snapshot(previous: previous)
+                full.changeSequence = seq
+                return full
+            }
+            if !feed.has_more {
+                next.saved = Array(saved.values)
+                return next
+            }
+        }
+        var full = try await snapshot(previous: previous)
+        full.changeSequence = seq
+        return full
     }
 
     func event(id: UUID) async throws -> DropEvent {
@@ -164,6 +216,16 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         }
         return decoder
     }
+}
+
+private struct ChangePage: Decodable {
+    struct Item: Decodable {
+        let seq: Int
+        let event: WireEvent
+    }
+    let items: [Item]
+    let next_seq: Int
+    let has_more: Bool
 }
 
 private struct WirePage: Decodable {

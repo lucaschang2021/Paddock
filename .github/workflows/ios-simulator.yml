@@ -1,6 +1,15 @@
 name: iOS 26 simulator
 on:
   workflow_dispatch:
+    inputs:
+      muse_uuid:
+        description: 'Optional public UUID from an applied Muse receipt for strict readback'
+        required: false
+        type: string
+      require_artwork:
+        description: 'Also require a commissioned card for the target UUID'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -30,6 +39,8 @@ jobs:
       - name: Verify network, data mapping and SwiftData cache
         env:
           PADDOCK_READONLY_SMOKE_URL: https://paddock-api.vercel.app
+          PADDOCK_EXPECTED_MUSE_UUID: ${{ inputs.muse_uuid }}
+          PADDOCK_REQUIRE_ARTWORK: ${{ inputs.require_artwork && '1' || '0' }}
         run: swift test
       - name: Prepare the Metal compiler for poster reflections
         run: |

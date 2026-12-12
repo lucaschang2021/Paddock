@@ -140,6 +140,15 @@ private struct EditionReader: View {
             }
         }
         .task { await load() }
+        .task(id: phase) {
+            guard phase == .active, let endpoint else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(300)) } catch { return }
+                guard !Task.isCancelled else { return }
+                await store.refresh(in: context, from: HTTPFlowTracerClient(endpoint: endpoint),
+                                    incremental: true)
+            }
+        }
         .task {
             guard endpoint != nil else { return }
             let monitor = NWPathMonitor()

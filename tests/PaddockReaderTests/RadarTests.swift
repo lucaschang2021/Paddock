@@ -43,6 +43,72 @@ final class RadarTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: ["items": rows, "next_cursor": next as Any? ?? NSNull()])
     }
 
+    private func delta(_ row: [String: Any], seq: Int, more: Bool = false) throws -> Data {
+        let item: [String: Any] = ["seq": seq, "event": row]
+        let result: [String: Any] = ["items": [item], "next_seq": seq, "has_more": more]
+        return try JSONSerialization.data(withJSONObject: result)
+    }
+
+    func testIncrementalPagesRetainHighestRevisionAndOldETag() async throws {
+        let initial = try page([record()])
+        StubTransport.reply = { _ in (200, ["ETag": "first"], initial) }
+        let api = try client()
+        let previous = try await api.snapshot(previous: nil)
+        let old = try XCTUnwrap(previous.events.first)
+        var revised = record(revision: 4, lifecycle: "cancelled")
+        revised["venue"] = "Updated place"
+        revised["booking_status"] = "closed"
+        let first = try delta(revised, seq: 3, more: true)
+        let second = try delta(record(revision: 2), seq: 5)
+        StubTransport.reply = { request in
+            XCTAssertEqual(request.url?.path, "/api/v1/events/changes")
+            let start = request.url?.query?.contains("since_seq=0") == true
+            if !start { XCTAssertTrue(request.url?.query?.contains("since_seq=3") == true) }
+            return (200, [:], start ? first : second)
+        }
+        let merged = try await api.incremental(previous: previous)
+        let latest = try XCTUnwrap(merged.events.first)
+        XCTAssertEqual(merged.changeSequence, 5)
+        XCTAssertEqual(merged.pages.first?.events.first?.revision, 1)
+        XCTAssertEqual(merged.pages.first?.tag, "first")
+        XCTAssertEqual(latest.revision, 4)
+        XCTAssertEqual(latest.lifecycle, .cancelled)
+        XCTAssertEqual(latest.bookingStatus, "closed")
+        var moved = old
+        moved.venue = "Other hall"
+        XCTAssertTrue(PlanBaseline(old).differs(from: moved))
+        XCTAssertFalse(PlanBaseline(old).differs(from: old))
+    }
+
+    func testInvalidChangeCursorCannotAdvance() async throws {
+        let response = try page([record()])
+        StubTransport.reply = { _ in (200, [:], response) }
+        let api = try client()
+        let previous = try await api.snapshot(previous: nil)
+        let broken = Data(#"{"items":[],"next_seq":72,"has_more":true}"#.utf8)
+        StubTransport.reply = { _ in (200, [:], broken) }
+        do {
+            _ = try await api.incremental(previous: previous)
+            XCTFail("A partial update must not advance the checkpoint")
+        } catch RadarError.pagination {}
+        XCTAssertNil(previous.changeSequence)
+    }
+
+    func testNewIdentityReconcilesCanonicalMembership() async throws {
+        let empty = try page([])
+        let rows = try page([record()])
+        let change = try delta(record(), seq: 14)
+        StubTransport.reply = { _ in (200, [:], empty) }
+        let api = try client()
+        let previous = try await api.snapshot(previous: nil)
+        StubTransport.reply = { request in
+            (200, [:], request.url?.path.hasSuffix("/changes") == true ? change : rows)
+        }
+        let next = try await api.incremental(previous: previous)
+        XCTAssertEqual(next.events.first?.id, id)
+        XCTAssertEqual(next.changeSequence, 14)
+    }
+
     override func tearDown() {
         StubTransport.reply = nil
         super.tearDown()

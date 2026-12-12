@@ -277,7 +277,7 @@ private struct ScheduleIndex: View {
                                             else {
                                                 Text(event.occurrenceText).font(.caption).timingType()
                                                 Text(event.statusText + " · " + AppLanguage.text(event.bookingText)).font(.caption)
-                                                if let original = baselines[event.id], original != PlanBaseline(event) {
+                                                if let original = baselines[event.id], original.differs(from: event) {
                                                     Label("行程信息有变，请核对参与方式", systemImage: "exclamationmark.circle").font(.footnote.bold())
                                                     if original.booking != event.bookingStatus {
                                                         Text(AppLanguage.text(DropEvent.bookingText(for: original.booking)) + " → " + AppLanguage.text(event.bookingText)).font(.caption)
