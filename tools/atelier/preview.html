@@ -1,0 +1,133 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Paddock — 车模馆</title><style>
+*{box-sizing:border-box}body{margin:0;color:#17181a;background:#f5f5f6;font:14px Arial,"Microsoft YaHei",sans-serif;--accent:#00d9be;--line:#15191c21;--surface:#ffffffcb;--muted:#646970;--soft:#e8e9eb}
+main{height:100dvh;min-height:560px;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column}
+.stage{position:absolute;inset:0 0 132px;background:radial-gradient(ellipse 65% 75% at 49% 29%,#fff 0%,#ffffff00 100%),linear-gradient(180deg,#dadde0 0%,#edeef0 41%,#c7cbd0 64%,#f5f5f6 100%);z-index:-1}
+header,.heading,.bar,footer,button,label,.options,.cluster,.controls{display:flex;align-items:center}
+header,.bar,.heading,footer{justify-content:space-between}header,.heading,.bar,footer{padding-inline:4.4vw}
+header{padding-top:24px;padding-bottom:20px}button,label,.select{color:inherit;position:relative;cursor:pointer}button,.select{justify-content:center;gap:9px;border:none;background:none;font:inherit;font-weight:600;transition:scale .16s}button:hover,.select:hover{background:var(--surface)}button:active,.select:active{scale:.97}button:focus-visible,label:focus-within,.select:focus-within{outline:2px solid #008978;outline-offset:4px}
+button,select,input{touch-action:manipulation}button,.select{border-radius:40px;padding:0 17px;height:42px}
+.brand{display:flex;align-items:center;gap:13px;letter-spacing:.21em;font-weight:1000;font-size:17px}.brand small{letter-spacing:.06em;font-size:14px;font-weight:500;padding-left:16px;border-left:1px solid var(--line)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.brand svg{width:37px;height:30px;fill:currentColor;stroke:none}.cluster{gap:9px}.select,.round{background:var(--surface);display:flex;align-items:center}.round{padding:0;width:42px}
+.select select{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font:16px Arial}.dot{background:var(--accent);border-radius:100%;width:10px;height:10px}.heading{align-items:start;pointer-events:none;padding-top:2vh}.kicker{font-size:14px;letter-spacing:.1em;font-weight:650;display:flex;align-items:center;gap:10px}
+h1{font-size:clamp(55px,min(8.5vw,12vh),138px);margin:3px 0 0 -.05em;letter-spacing:-.084em;line-height:1;font-style:italic;font-weight:950}
+.edition{text-align:right;line-height:1.5;font-size:17px;font-weight:600}.edition small,.caption, .assist{display:block;color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.04em}
+canvas{position:absolute;display:block;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}canvas:active{cursor:grabbing}.heading{transition:opacity .2s}.detail .heading{opacity:0}.detail .brand{color:white;mix-blend-mode:difference}.bar{margin-top:auto;padding-block:8px 18px;pointer-events:none}.bar>*{pointer-events:auto}.controls,.options{padding:4px;border-radius:44px;background:var(--soft);gap:3px}.controls{background:var(--surface);backdrop-filter:blur(16px)}.controls button,.options button{height:36px;font-size:13px;padding:0 16px;font-weight:500}.controls button[aria-pressed=true],.options button[aria-pressed=true],.round[aria-pressed=true]{background:#17191b;color:white}.assist{margin-left:8px}
+footer{border-top:1px solid var(--line);min-height:132px;padding-block:20px;gap:3vw}section{display:grid;gap:12px}section:last-child{min-width:190px;width:19vw}.caption{font-weight:600;color:inherit;display:flex;justify-content:space-between}.caption span{color:var(--muted);font:12px 'Consolas',monospace}
+.swatches{display:flex;gap:12px;align-items:center;height:44px}.swatches button,.swatches label{padding:0;width:32px;height:32px;border-radius:100%;background:linear-gradient(145deg,#ffffff9c 0%,#fff0 47%,#0003),var(--paint);box-shadow:inset 0 0 0 1px #0001}
+.swatches [aria-pressed=true]{outline:1.8px solid currentColor;outline-offset:3px}
+.swatches label{background:conic-gradient(#ee6677,#ffde77,#5ce1af,#78bafa,#b884ff,#ee6677);overflow:hidden}.swatches label:after{content:"+";width:22px;height:22px;background:var(--surface);border-radius:50%;display:grid;place-items:center;margin:auto;font-size:17px}input[type=color]{position:absolute;opacity:0;cursor:pointer;inset:0;width:100%;height:100%}input[type=range]{accent-color:currentColor;width:100%;height:44px;margin:0;cursor:pointer}.warn{position:absolute;top:48%;align-self:center;background:var(--surface)}
+body.dark{background:#141417;color:#fcfcfd;--line:#fff2;--surface:#28292dee;--soft:#28292d;--muted:#acb0b5}
+.dark .stage{background:radial-gradient(ellipse 73% 52% at 49% 45%,#555c62,#25272b75 63%,#141417 100%),linear-gradient(#191a1d,#55585d 63%,#141417)}
+.dark .controls [aria-pressed=true],.dark .options [aria-pressed=true],.dark .round[aria-pressed=true]{background:#fff;color:#161719}
+@media(max-width:950px){.assist{display:none}.swatches{gap:10px}.swatches button,.swatches label{height:27px;width:27px}footer{gap:12px}.options button{padding:0 11px}section:last-child{min-width:128px}}
+@media(max-width:760px){main{min-height:650px}.stage{bottom:244px}header{padding-block:16px 10px}.brand{gap:7px;font-size:14px}.brand small{display:none}.brand svg{width:27px}
+h1{font-size:clamp(48px,13vw,71px)}.heading{padding-top:10px}.kicker{font-size:11px}.edition{font-size:14px}.edition small{font-size:10px}header .select{font-size:12px;height:36px;padding:0 12px;max-width:47vw}.round{height:36px;width:36px}.bar{padding-bottom:13px}
+footer{height:244px;display:grid;grid-template-columns:1fr;gap:12px;padding-block:11px 20px}
+section{gap:7px}.options button{flex:1;font-size:13px}.swatches{justify-content:space-between;gap:5px}.swatches button,.swatches label{height:34px;width:34px}
+section:last-child{width:100%;grid-template-columns:7em 1fr;align-items:center;gap:20px}input[type=range]{height:32px}.controls button{font-size:12px;padding:0 10px}.controls{gap:0}.cluster{gap:6px}}
+@media(max-width:360px){.controls button{padding:0 7px}.swatches button,.swatches label{width:30px;height:30px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<div class="stage"><canvas tabindex="0" aria-label="三维赛车。拖动旋转，滚轮或捏合缩放，双击复位"></canvas></div>
+<header><div class="brand"><svg viewBox="0 0 38 30"><path fill-rule="evenodd" d="M0 29 12 1H30Q40 1 36 10L33 16Q31 20 25 20H14L10 29ZM17 13H25L27 8H19Z"/></svg>PADDOCK<small>车模馆</small></div>
+<div class="cluster"><label class="select"><span class="dot"></span><span id="team"></span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg><select aria-label="切换车队"></select></label><button class="round" id="theme" aria-label="切换展厅明暗"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button></div></header>
+<div class="heading"><div><div class="kicker">2026 <span> / </span> <span id="number"></span></div><h1></h1></div><div class="edition"><div id="title"></div><small id="sub"></small></div></div>
+<div class="bar"><div class="cluster"><div class="controls" id="views"><button>全车</button><button>侧面</button><button>俯视</button><button>前翼</button><button>座舱</button></div><span class="assist">拖动旋转　滚轮缩放　双击复位</span></div>
+<div class="cluster"><button class="round" id="spin" aria-label="自动旋转"><svg viewBox="0 0 24 24"><path d="M8 6a10 5 0 1 1 -5 4m1-4 5-.4L7 10"/></svg></button><button class="round" id="reset" aria-label="复位镜头"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 .5 7M19 3v6h-6"/></svg></button></div></div>
+<footer><section><div class="caption">涂装</div><div class="options" id="modes"><button>常规</button><button>分站限定</button></div></section>
+<section><div class="caption">车漆<span id="hex"></span></div><div class="swatches"><label title="自选颜色"><input type="color" aria-label="自选色"></label></div></section>
+<section><label class="caption" for="finish">光泽<span id="value"></span></label><input type="range" min="0" max="100" id="finish"></section></footer>
+<div class="warn" role="alert"></div></main><script>
+const grid=__GRID__,mesh='__MESH__',src='data:image/png;base64,__ATLAS__';
+const $=s=>document.querySelector(s),canvas=$('canvas'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
+const vs=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 a;
+layout(location=1) in vec3 b;
+layout(location=2) in vec2 c;
+uniform vec4 eye,focus,axis,settings;
+out vec3 position,normal;
+out vec2 surface;
+__SHAPE__
+void main(){
+    vec3 p=shape(a,c.x,settings.x);
+    vec3 forward=normalize(eye.xyz-focus.xyz);
+    vec3 q=p-eye.xyz;
+    float z=-dot(q,forward);
+    gl_Position=vec4(dot(q,axis.xyz)*eye.w,dot(q,cross(forward,axis.xyz))*focus.w,z*1.002-.2,z);
+    position=a;normal=b;surface=c;
+}`,fs=`#version 300 es
+precision highp float;
+in vec3 position,normal;
+in vec2 surface;
+uniform vec4 eye,settings,base,second,trim;
+uniform sampler2D atlas;
+out vec4 color;
+#define READ(uv) texture(atlas,(uv)/2048.0)
+__SURFACE__
+void main(){color=paint(position,normalize(normal),eye.xyz,floor(surface.x+.5),surface.y,settings,base.xyz,second.xyz,trim.xyz);}`;
+function load(){
+ if(!gl)throw Error('请在支持 WebGL 2 的浏览器打开');
+ const program=gl.createProgram();
+ for(let [type,code] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+ let sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));gl.attachShader(program,sh)}
+ gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);const u={};
+ for(let name of ['eye','focus','axis','settings','base','second','trim'])u[name]=gl.getUniformLocation(program,name);
+ const v=Uint8Array.from(atob(mesh),c=>c.charCodeAt(0)),head=new Uint32Array(v.buffer,0,4),end=16+head[2]*32;
+ for(let [bind,arr] of [[gl.ARRAY_BUFFER,v.subarray(16,end)],[gl.ELEMENT_ARRAY_BUFFER,v.subarray(end)]]){
+ gl.bindBuffer(bind,gl.createBuffer());gl.bufferData(bind,arr,gl.STATIC_DRAW)}
+ for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,32,i*12)}
+ gl.enable(gl.DEPTH_TEST);
+ const image=new Image();image.src=src;image.onload=()=>{
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ draw();canvas.dataset.ready='true'};
+ let idx=0,mode=1,col,finish=.79,spin=false,last=0;
+ const presets=[[-.715,.355,1,-.268,.385,0],[0,.105,1,0,.42,0],[-.001,1.569,1.02,0,.38,0],[-1.57,1.12,2.61,-2.305,.155,0],[-.67,.8,3.1,-.19,.555,0]];
+ let [yaw,pitch,zoom,cx,cy,cz]=presets[0],view=0;
+ function draw(){
+ const scale=Math.min(devicePixelRatio,2),W=Math.round(canvas.clientWidth*scale),H=Math.round(canvas.clientHeight*scale);
+ if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+ document.body.classList.toggle('detail',zoom>1.35);const aspect=W/H,d=9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
+ const span=Math.max(5.96,aspect*(2.93+1.88*Math.abs(sp*sy)))/zoom,lens=2*d/span,car=grid[idx];
+ gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
+ gl.uniform4f(u.focus,cx,cy,cz,lens*aspect);gl.uniform4f(u.axis,co,0,-sy,0);gl.uniform4f(u.settings,idx,mode,finish,0);
+ for(let [n,h] of [['base',col],['second',car.second],['trim',car.trim]]){
+ const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);gl.uniform4f(u[n],...rgb,1)}
+ gl.drawElements(gl.TRIANGLES,head[3],gl.UNSIGNED_INT,0)
+ }
+ const active=(s,i)=>document.querySelectorAll(s+' button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ function color(c){col=c;$('#hex').textContent='#'+col.toUpperCase();$('input[type=color]').value='#'+col;active('.swatches',palette.indexOf(c));draw()}
+ const palette=['','f1eee6','373b42','cf2033','ee752a','04bda1','2558cd'];
+ palette.forEach((_,i)=>{let b=document.createElement('button');b.onclick=()=>color(palette[i]);b.setAttribute('aria-label',i?'色板 '+i:'恢复车队色');$('.swatches').insertBefore(b,$('.swatches label'))})
+ function update(){
+ const a=grid[idx];$('#team').textContent=a.team;$('h1').textContent=a.code;$('#number').textContent='NO. '+a.number;
+ $('#title').textContent=mode?a.special:'赛季涂装';$('#sub').textContent=(mode&&idx===0?'日本大奖赛  /  狼纹演绎':mode?'分站概念设计':'车队配色研究')+' · 非官方模型';
+ document.body.style.setProperty('--accent','#'+a.trim);
+ palette[0]=a.base;document.querySelectorAll('.swatches button').forEach((b,i)=>b.style.setProperty('--paint','#'+palette[i]));
+ active('#modes',mode);$('#finish').value=finish*100;$('#value').textContent=Math.round(finish*100)+'%';color(col||a.base)}
+ grid.forEach(a=>$('select').add(new Option(a.team+'  /  '+a.code)));$('select').onchange=e=>{idx=e.target.selectedIndex;col=null;update()};
+ $('input[type=color]').oninput=e=>color(e.target.value.slice(1));
+ $('#finish').oninput=e=>{finish=e.target.value/100;$('#value').textContent=e.target.value+'%';draw()};
+ document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>{mode=i;update()});
+ function stop(){spin=false;$('#spin').setAttribute('aria-pressed','false')}
+ function choose(i){stop();view=i;[yaw,pitch,zoom,cx,cy,cz]=presets[i];active('#views',view);draw()}
+ document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>choose(i));$('#reset').onclick=()=>choose(0);
+ function rotate(t){if(spin){yaw+=Math.min(50,t-last)*.00038;last=t;draw();requestAnimationFrame(rotate)}}
+ $('#spin').onclick=()=>{if(spin)stop();else{spin=true;$('#spin').setAttribute('aria-pressed','true');active('#views',-1);last=performance.now();requestAnimationFrame(rotate)}};
+ $('#theme').onclick=()=>document.body.classList.toggle('dark');
+ const pointers=new Map(),distance=()=>{let [a,b]=pointers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])};
+ function dolly(f){zoom=Math.max(.65,Math.min(5,zoom*f));draw()}
+ canvas.onpointerdown=e=>{stop();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
+ canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
+ canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let [x,y]=pointers.get(e.pointerId),old=pointers.size===2?distance():0;pointers.set(e.pointerId,[e.clientX,e.clientY]);active('#views',-1);
+ if(old)dolly(distance()/old);else{yaw-=(e.clientX-x)*.008;pitch+=(e.clientY-y)*.008;draw()}};
+ canvas.ondblclick=()=>choose(0);canvas.onwheel=e=>{e.preventDefault();dolly(Math.exp(-e.deltaY*.001))};
+ canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();yaw+=(e.key==='ArrowLeft'?.13:e.key==='ArrowRight'?-.13:0);pitch+=(e.key==='ArrowDown'?-.13:e.key==='ArrowUp'?.13:0);draw()}};
+ window.onresize=draw;update();choose(0);
+}
+try{load()}catch(e){$('.warn').textContent=e.message;console.error(e)}
+</script></body></html>

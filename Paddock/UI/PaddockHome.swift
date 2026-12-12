@@ -412,6 +412,7 @@ private struct PosterWall: View {
 }
 
 private struct ReaderProfile: View {
+    @State private var showingAtelier = false
     @State private var settingsOpen = false
     @Bindable var garage: Garage
     let configureSource: () -> Void
@@ -424,6 +425,16 @@ private struct ReaderProfile: View {
                     Spacer()
                     AppearanceMenu(garage: garage)
                 }
+                Button { showingAtelier = true } label: {
+                    HStack {
+                        Label("车模馆", systemImage: "car.side")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                    }.frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("profile-atelier")
+                .fullScreenCover(isPresented: $showingAtelier) { Atelier() }
                 Button { settingsOpen = true } label: {
                     HStack {
                         Label("设置", systemImage: "gearshape")

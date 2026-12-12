@@ -1,0 +1,217 @@
+"""Paddock open-wheel study, in metres. Authoring only. +Y up, -X forward."""
+from pathlib import Path
+import math, struct
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+from embreex.rtcore_scene import EmbreeScene
+from embreex.mesh_construction import TriangleMesh
+
+ROOT=Path(__file__).resolve().parents[2]/"Paddock"/"Resources"
+parts=[]
+faces=[]
+count=0
+def unit(x):
+    return x / np.maximum(1e-12,np.linalg.norm(x,axis=-1,keepdims=True))
+def sp(x,n):
+    return np.sign(x)*np.abs(x)**n
+def skin(p,m,wrap=True):
+    global count
+    a,b,_=p.shape
+    u=np.gradient(p,axis=0)
+    v=np.roll(p,-1,axis=1)-np.roll(p,1,axis=1) if wrap else np.gradient(p,axis=1)
+    normal=unit(np.cross(v,u))
+    if wrap and (normal*(p-p.mean(axis=1,keepdims=True))).sum()<0: normal*=-1
+    ids=np.arange(a*b).reshape(a,b)+count
+    if wrap: ids=np.column_stack((ids,ids[:,0]))
+    i,j,k,h=ids[:-1,:-1],ids[:-1,1:],ids[1:,1:],ids[1:,:-1]
+    faces.append(np.stack([i,j,k,k,h,i],axis=-1).reshape(-1,3))
+    parts.append(np.c_[p.reshape(-1,3),normal.reshape(-1,3),np.full(a*b,m)])
+    count+=a*b
+def loft(m,rows,n=32,power=.72,k=4,axis=0):
+    # x, bottom, crown, half breadth, lateral offset
+    rows=np.array([tuple(r)+(0,)*(5-len(r)) for r in rows])
+    t=np.arange(len(rows))
+    samples=PchipInterpolator(t,rows)(np.linspace(0,len(rows)-1,(len(rows)-1)*k+1))
+    x,low,high,w,z=samples.T[:,:,None]
+    a=np.arange(n)*(math.tau/n)
+    pts=np.stack(np.broadcast_arrays(x,(high+low)/2+(high-low)/2*sp(np.sin(a),power),
+                                   z+w*sp(np.cos(a),power)),axis=-1)
+    if axis==2:pts=pts[:,:,[2,1,0]]
+    if axis==1:pts=pts[:,:,[1,0,2]]
+    skin(pts,m)
+    for i in [0,-1]:
+        end=pts[i]
+        mid=end.mean(axis=0)
+        skin(np.stack([end,mid+(end-mid)*.001]),m)
+def rod(m,start,end,r,r2=None,n=10,squash=1):
+    a,b=np.array(start),np.array(end)
+    axis=unit(b-a)
+    v=unit(np.cross(axis,[0,1,0] if abs(axis[1])<.98 else [1,0,0]))
+    w=np.cross(axis,v)
+    t=np.arange(n)[:,None]*math.tau/n
+    ring=v*np.cos(t)+w*np.sin(t)*squash
+    r2=r2 if r2 is not None else r
+    skin(np.stack([a+ring*r,b+ring*r2]),m)
+    for p,radius in ((a,r),(b,r2)):skin(np.stack([p+ring*radius,p+ring*.00005]),m)
+def line(m,path,r,n=12):
+    p=PchipInterpolator(range(len(path)),path)(np.linspace(0,len(path)-1,4*(len(path)-1)+1))
+    d=unit(np.gradient(p,axis=0))
+    v=unit(np.cross(d,[0,1,0]))
+    w=np.cross(d,v)
+    t=np.arange(n)[None,:,None]*math.tau/n
+    skin(p[:,None,:]+r*(v[:,None,:]*np.cos(t)+w[:,None,:]*np.sin(t)),m)
+def box(m,x,y,z,l,h,w):
+    r=min(.009,h*.24,l*.16,w*.3)
+    loft(m,[(x-l/2,y-h/2+r,y+h/2-r,w/2-r,z),(x-l/2+r,y-h/2,y+h/2,w/2,z),
+          (x+l/2-r,y-h/2,y+h/2,w/2,z),(x+l/2,y-h/2+r,y+h/2-r,w/2-r,z)],12,.35,1)
+def wheel(m,x,z,s,profile,n=72):
+    a=np.arange(n)*math.tau/n
+    pts=np.array([np.stack(np.broadcast_arrays(x+r*np.cos(a),.36+r*np.sin(a),z+s*d),axis=-1)
+                  for r,d in profile])
+    skin(pts,m)
+# Material IDs. 0 woven carbon, 1 shell, 2 sidepod, 3 engine cover, 4 accent,
+# 5 tyres, 6 rim, 7 alloy, 8 dark opening, 9 wing, 10 tail, 11 halo,
+# 12 red lamp, 13 fin, 14 tyre wall, 15 rear end plate, 16 floor contact.
+# Monocoque with a rising keel and the cockpit cut out of the top.
+loft(1,[(-2.53,.139,.183,.048),(-2.48,.128,.214,.078),(-2.24,.14,.253,.092),
+ (-1.94,.17,.331,.121),(-1.6,.223,.437,.159),(-1.12,.212,.554,.211),
+ (-.83,.108,.598,.265),(-.67,.071,.604,.286),(-.51,.071,.455,.30),
+ (.41,.07,.438,.308),(.85,.08,.397,.266),(1.41,.142,.335,.171),(1.96,.184,.368,.11)],48,.66,6)
+loft(8,[(-.62,.417,.509,.135),(-.47,.419,.563,.223),(.11,.416,.536,.23),(.29,.413,.589,.20)],28)
+loft(0,[(.048,.44,.667,.145),(.129,.438,.714,.17),(.237,.449,.68,.181)],22,.5)
+# Sculpted shark fin, roll hoop, intake and exhaust.
+loft(3,[(.116,.294,.653,.225),(.215,.228,.798,.292),(.30,.188,.918,.301),
+ (.43,.181,.958,.296),(.73,.15,.85,.263),(1.06,.152,.709,.215),
+ (1.44,.161,.555,.172),(1.76,.179,.479,.143),(2.035,.241,.428,.109)],48,.78,6)
+loft(13,[(.40,.547,.963,.042),(.54,.53,.977,.026),(.78,.511,.907,.018),
+ (1.1,.414,.794,.012),(1.47,.388,.648,.011),(1.865,.396,.528,.009)],14,.38)
+loft(1,[(.173,.749,.953,.123),(.202,.738,.975,.139),(.34,.753,.983,.14),
+ (.50,.75,.959,.109),(.68,.75,.867,.067)],32,.82)
+loft(8,[(.168,.766,.941,.107),(.174,.754,.948,.116)],32,.76)
+rod(6,(.164,.755,0),(.164,.95,0),.008)
+rod(6,(.169,.827,-.11),(.169,.827,.11),.006)
+box(0,.32,1.018,0,.067,.048,.057)
+box(4,.313,1.054,0,.095,.036,.237)
+for z in [-.117,.117]: box(6,.315,1.054,z,.092,.039,.012)
+rod(7,(1.96,.376,0),(2.167,.393,0),.059,.054,32)
+rod(8,(2.165,.393,0),(2.17,.393,0),.047,n=32)
+box(0,2.102,.227,0,.23,.158,.116)
+for i in range(5):box(12,2.22,.183+.021*i,0,.01,.012,.069)
+# Ground-effect channels and diffuser.
+loft(0,[(-1.16,.048,.074,.291),(-.99,.042,.086,.682),(-.77,.039,.096,.74),
+ (.31,.037,.084,.752),(1.25,.04,.091,.684),(1.4,.058,.095,.464),
+ (1.74,.09,.142,.38),(2.15,.215,.243,.45)],28,.21)
+for z in np.linspace(-.42,.42,9):
+    loft(0,[(1.67,.072,.137,.005,z*.77),(2.135,.082,.236,.005,z)],8,.28)
+# Multi-element airfoils with curved centres and swept tips.
+def blade(m,x,y,chord,span,rise,sweep,lift):
+    rows=[]
+    for z in np.linspace(-span,span,53):
+        t=abs(z/span)
+        b=y+rise*t**2.5
+        c=chord*(1-.14*t*t)
+        r=[]
+        for f in [0,.04,.13,.29,.55,.79,.96,1,.95,.76,.46,.28,.10,.02]:
+            upper=len(r)<8
+            camber=f**1.48*lift*(.84+.16*t)
+            h=(.022 if upper else -.009)*math.sqrt(max(.01,4*f*(1-f)))
+            r.append((x+sweep*t*t+c*f,b+camber+h,z))
+        rows.append(r)
+    skin(np.array(rows),m)
+blade(9,-2.63,.079,.242,.913,.036,.119,.059)
+blade(9,-2.428,.14,.149,.908,.043,.097,.053)
+blade(9,-2.30,.195,.109,.898,.065,.089,.052)
+blade(10,2.085,.628,.376,.527,.055,-.056,.177)
+blade(10,2.35,.805,.16,.53,.026,-.026,.128)
+blade(0,2.045,.284,.231,.436,.036,0,.066)
+rod(11,(-.635,.551,0),(-.478,.785,0),.023,.017,16)
+line(11,[(.192,.629,-.263),(-.12,.77,-.269),(-.336,.792,-.226),(-.456,.795,-.105),
+         (-.478,.79,0),(-.456,.795,.105),(-.336,.792,.226),(-.12,.77,.269),(.192,.629,.263)],.025,18)
+rod(6,(-.517,.518,-.01),(-.405,.582,-.01),.022)
+box(0,-.398,.572,0,.048,.113,.183)
+box(4,-.369,.581,0,.009,.059,.098)
+for s in [-1,1]:
+    # Cockpit shoulders. Black-backed recessed cooling mouths under a drawn upper lip.
+    loft(1,[(-.839,.214,.558,.063,.179*s),(-.621,.217,.61,.074,.21*s),
+         (-.343,.231,.58,.058,.25*s),(.054,.238,.625,.069,.237*s),
+         (.245,.234,.695,.089,.218*s),(.492,.219,.607,.088,.193*s)],24)
+    loft(2,[(-.527,.324,.514,.15,.453*s),(-.422,.275,.538,.209,.458*s),
+         (-.282,.213,.555,.248,.45*s),(-.073,.171,.555,.267,.435*s),
+         (.22,.132,.515,.272,.411*s),(.517,.118,.44,.242,.389*s),
+         (.868,.095,.31,.199,.356*s),(1.14,.085,.227,.16,.287*s),
+         (1.494,.087,.184,.112,.208*s),(1.723,.134,.209,.055,.147*s)],40,.62,6)
+    loft(8,[(-.55,.355,.519,.154,.449*s),(-.52,.316,.529,.18,.456*s)],24,.48)
+    loft(1,[(-.664,.515,.535,.169,.447*s),(-.567,.493,.564,.202,.449*s),
+         (-.432,.508,.57,.22,.45*s),(-.211,.505,.56,.198,.46*s)],24,.48)
+    rod(0,(-.573,.519,.35*s),(-.519,.708,.489*s),.012)
+    rod(0,(-.565,.65,.46*s),(-.55,.66,.655*s),.009)
+    box(1,-.541,.682,.555*s,.082,.058,.17)
+    box(6,-.497,.682,.555*s,.008,.043,.149)
+    box(4,-.541,.712,.553*s,.062,.008,.169)
+    for j in range(10):
+        x=.465+j*.045
+        y=.516-(x-.465)*.276
+        rod(0,(x,y,.253*s),(x+.046,y-.083,.242*s),.009,.006,7)
+    for j in range(4):
+        z=s*(.309+j*.123)
+        loft(0,[(-1.075,.082,.159,.006,z),(-.955,.084,.234,.008,z+.044*s),
+         (-.704,.082,.141,.006,z+.067*s)],8,.29)
+    loft(0,[(-1.01,.084,.222,.016,.696*s),(-.867,.085,.333,.017,.737*s),
+        (-.757,.084,.339,.012,.756*s),(-.612,.082,.154,.007,.744*s)],12,.34)
+    line(4,[(-1.02,.088,.691*s),(-.5,.094,.753*s),(.20,.086,.75*s),(1.24,.081,.679*s)],.008)
+    loft(0,[(-2.56,.071,.106,.01,.922*s),(-2.443,.064,.186,.017,.919*s),
+        (-2.236,.07,.304,.012,.913*s),(-2.076,.106,.321,.009,.91*s)],14,.27)
+    line(4,[(-2.55,.086,.93*s),(-2.34,.092,.93*s),(-2.093,.14,.928*s)],.009)
+    box(0,-2.434,.139,s*.058,.077,.086,.023)
+    loft(15,[(2.014,.68,.753,.015,.522*s),(2.111,.462,.827,.019,.523*s),
+        (2.296,.36,.940,.018,.529*s),(2.5,.483,.961,.012,.531*s)],20,.30)
+    rod(0,(1.894,.309,.086*s),(2.242,.658,.086*s),.026,.021,12)
+    box(12,2.501,.678,.527*s,.008,.162,.012)
+    # Axle centres, brake ducts, upper and lower wishbones, tie rods and pushrods.
+    for x,z,width in [(-1.645,.815,.305),(1.745,.792,.38)]:
+        back=x>0
+        for y,dy,q in [(.198,.238,.385),(.444,.464,.316),(.334,.324,.26)]:
+            for k in ([-1,1] if y!=.334 else [-1]):
+                rod(0,(x+k*q,y if back else min(y,.237 if k<0 else .365),.048*s),(x+k*.043,dy,(z-.105)*s),.033,.021,12,.4)
+        rod(6,(x+(-.23 if back else .258),.382,.098*s),(x,.173,(z-.11)*s),.016,.012)
+        rod(6,(x,.36,.106*s),(x,.36,.747*s),.029 if back else .016)
+        box(0,x-.097,.36,.59*s,.144,.238,.073)
+        box(8,x-.17,.36,.59*s,.01,.18,.062)
+        d=width/2
+        wheel(5,x,z*s,s,[(.223,-d+.007),(.254,-d),(.303,-d-.004),(.334,-d+.003),
+          (.349,-d+.015),(.357,-d+.034),(.36,-d+.061),(.36,0),(.36,d-.061),
+          (.357,d-.034),(.349,d-.015),(.334,d-.003)])
+        wheel(14,x,z*s,s,[(.334,d-.003),(.314,d+.002),(.281,d+.004),(.245,d+.002),(.222,d-.008)])
+        wheel(6,x,z*s,s,[(.215,-d),(.23,-d),(.23,d-.003),(.227,d+.003),(.21,d+.004),(.201,d-.003),(.2,-d)])
+        wheel(7,x,z*s,s,[(.21,d+.003),(.216,d+.006),(.221,d+.003)])
+        wheel(8,x,z*s,s,[(.003,d-.062),(.206,d-.062),(.205,-d+.001),(.003,-d+.001)])
+        wheel(6,x,z*s,s,[(.031,d-.012),(.073,d-.018),(.13,d-.034),(.184,d-.022),(.2,d-.012)])
+        for j in range(12):
+            a=j*math.pi/6
+            for f in [-1,1]:
+                rod(6,(x+.053*math.cos(a),.36+.053*math.sin(a),(z+d-.012)*s),
+                   (x+.201*math.cos(a+f*.139),.36+.201*math.sin(a+f*.139),(z+d-.002)*s),.011,.006,7)
+        wheel(7,x,z*s,s,[(.025,d+.008),(.045,d+.009),(.051,d+.002),(.052,d-.021)])
+        rod(4,(x,.36,(z+d)*s),(x,.36,(z+d+.015)*s),.032,n=8)
+        rod(8,(x,.36,(z+d+.014)*s),(x,.36,(z+d+.018)*s),.018,n=16)
+# Offline vertex occlusion. Each shader uses two-sided normals.
+verts=np.vstack(parts).astype('<f4')
+idx=np.vstack(faces).astype('<u4')
+scene=EmbreeScene()
+mesh=TriangleMesh(scene,verts[:,:3].copy(),idx.astype('int32'))
+ao=np.zeros(count)
+rng=np.random.default_rng(128)
+p=verts[:,:3].copy()
+normals=verts[:,3:6]
+for _ in range(72):
+    direction=unit(normals+unit(rng.normal(size=p.shape))).astype('f')
+    result=scene.run((p+normals*.0025).astype('f'),direction,query='DISTANCE')
+    ao+=np.clip(1-result/.68,0,1)
+ao=np.maximum(.20,1-ao/72)
+# Ground cutout for an analytic penumbra.
+skin(np.array([[[-4.,-.009,-2.3],[-4.,-.009,2.3]],[[4.,-.009,-2.3],[4.,-.009,2.3]]]),16,False)
+verts=np.c_[np.vstack(parts),np.r_[ao,[1]*4]].astype('<f4')
+idx=np.vstack(faces).astype('<u4')
+assert np.isfinite(verts).all() and idx.max()<count
+print(len(verts),'vertices',len(idx),'triangles',ao.mean())
+(ROOT/'Atelier.mesh').write_bytes(struct.pack('<4I',0x50444631,1,count,idx.size)+verts.tobytes()+idx.tobytes())

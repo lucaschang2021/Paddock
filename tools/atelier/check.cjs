@@ -1,0 +1,30 @@
+// Run against our own offline viewer with playwright-core and a local Chromium browser.
+const {chromium}=require('playwright-core'), path=require('node:path'), {pathToFileURL}=require('node:url'),assert=require('assert');
+(async()=>{
+ const dir=process.argv[2],browser=await chromium.launch({channel:'msedge',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking']});
+ try{
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ page.on('console',m=>console.log(m.type(),m.text().slice(0,300)));
+ page.on('pageerror',e=>console.log(e));
+ await page.goto(pathToFileURL(path.join(dir,'Paddock-Atelier.html')).href);
+ await page.waitForSelector('canvas[data-ready=true]',{timeout:10000});
+ const snap=async(name)=>{await page.screenshot({path:path.join(dir,name+'.png')})};
+ await snap('Studio');
+ await page.locator('#views button').nth(3).click();await snap('Suzuka');
+ await page.locator('#views button').nth(1).click();await snap('Side');
+ await page.locator('#reset').click();await page.locator('#theme').click();
+ await page.locator('select').selectOption({index:1});await snap('Monza');
+ for(let w of [1024,768,390]){
+  await page.setViewportSize({width:w,height:w===390?844:850});
+  await page.locator('select').selectOption({index:w===390?0:2});
+  await page.locator('#reset').click();await snap('Screen-'+w);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ await page.mouse.move(220,302);await page.mouse.down();await page.mouse.move(301,385,{steps:5});await page.mouse.up();
+ await page.mouse.wheel(0,-270);await page.locator('.swatches button').nth(3).click();
+ await page.locator('#finish').fill("26");await page.locator('#modes button').first().click();
+ assert.equal(await page.locator('#hex').innerText(),'#CF2033');await snap('Repaint');
+ for(let i=0;i<11;i++){await page.locator('select').selectOption({index:i});assert(await page.locator('h1').innerText())}
+ console.log('Atelier preview OK');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

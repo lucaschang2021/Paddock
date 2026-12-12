@@ -3,6 +3,37 @@ import XCTest
 
 final class DiscoverFlowTests: XCTestCase {
     @MainActor
+    func testAtelier() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        let profile = app.buttons["tab-profile"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 40))
+        profile.tap()
+        let entrance = app.buttons["profile-atelier"]
+        XCTAssertTrue(entrance.waitForExistence(timeout: 12))
+        entrance.tap()
+        let stage = app.descendants(matching: .any).matching(identifier: "atelier-stage").firstMatch
+        XCTAssertTrue(stage.waitForExistence(timeout: 25), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["W17"].waitForExistence(timeout: 8))
+        keepScreen("Atelier-W17")
+        app.buttons["atelier-view-3"].tap()
+        keepScreen("Atelier-Wolf")
+        app.buttons["atelier-reset"].tap()
+        stage.swipeRight()
+        app.buttons["paint-cf2033"].tap()
+        XCTAssertTrue(app.staticTexts["#CF2033"].waitForExistence(timeout: 5))
+        keepScreen("Atelier-Paint")
+        app.buttons["atelier-factory"].tap()
+        app.buttons["atelier-team"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ferrari")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["SF-26"].waitForExistence(timeout: 10))
+        keepScreen("Atelier-Ferrari")
+        app.buttons["atelier-close"].tap()
+        XCTAssertTrue(entrance.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testEnglishDiscoverLayoutAtStandardAndLargeTextSizes() {
         let app = XCUIApplication()
         for (size, name) in [("UICTContentSizeCategoryL", "English-Discover"),

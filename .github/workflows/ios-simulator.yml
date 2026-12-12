@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    if: github.ref == 'refs/heads/codex/muse-staging'
+    if: github.ref == 'refs/heads/codex/atelier-3d'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -35,62 +35,21 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
             xcrun --sdk iphoneos metal --version
           fi
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: Prepare disposable local PostgreSQL 16 and Python runtime
-        run: |
-          set -euo pipefail
-          export HOMEBREW_NO_AUTO_UPDATE=1
-          if ! test -x "$(brew --prefix postgresql@16)/bin/initdb"; then brew install postgresql@16; fi
-          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
-          cd integration/backend
-          python -c 'import tomllib; print(*tomllib.load(open("pyproject.toml","rb"))["project"]["dependencies"],sep="\n")' > "$RUNNER_TEMP/runtime.txt"
-          python -m pip install -q -r "$RUNNER_TEMP/runtime.txt" cryptography pytest pytest-asyncio
       - name: Check native reader and persistence offline
         run: swift test
       - name: Compile simulator only
         run: |
           xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
-            'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION' build-for-testing
-      - name: Verify Muse submission, discovery, postponement and cancellation
-        shell: bash
+            build-for-testing
+      - name: Inspect the offline Metal car on the simulator
         run: |
-          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/evidence"
           xcrun simctl bootstatus "$UDID" -b
-          "$(brew --prefix openssl@3)/bin/openssl" req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 \
-            -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
-            -addext 'extendedKeyUsage=serverAuth' \
-            -keyout "$RUNNER_TEMP/radar.key" -out "$RUNNER_TEMP/radar.crt"
-          xcrun simctl keychain "$UDID" add-root-cert "$RUNNER_TEMP/radar.crt"
-          export PGDATA="$RUNNER_TEMP/muse-postgres" PGPORT=55483 PGUSER=muse_local
-          initdb -D "$PGDATA" -U "$PGUSER" -A trust --locale=C -E UTF8
-          pg_ctl -l "$RUNNER_TEMP/pg.log" -o "-p 55483 -h 127.0.0.1 -k /tmp" -w start
-          finish() { touch "$RUNNER_TEMP/muse-done"; pg_ctl -m fast -w stop || true; }
-          trap finish EXIT
-          createdb -h 127.0.0.1 paddock_test
-          (
-            cd integration/backend
-            export PADDOCK_TEST_DATABASE_URL="postgresql+asyncpg://muse_local@127.0.0.1:55483/paddock_test"
-            export PADDOCK_SIMULATOR_CONTROL="$RUNNER_TEMP"
-            export PADDOCK_AUTO_TICKS=1
-            python -m pytest -qs tests/test_muse_discover.py --tb=short
-          ) &
-          pid=$!
-          for n in {1..60}; do
-            test ! -e "$RUNNER_TEMP/muse-ready" || break
-            kill -0 "$pid"
-            sleep 1
-          done
-          curl --retry 5 --retry-connrefused --cacert "$RUNNER_TEMP/radar.crt" -fsS https://127.0.0.1:19443/health/ready
           xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
-            -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testMuseDiscover \
+            -parallel-testing-enabled NO -only-testing:PaddockUITests/DiscoverFlowTests/testAtelier \
             -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
-          touch "$RUNNER_TEMP/muse-done"
-          wait "$pid"
       - name: Collect native screenshots
         if: always()
         run: |
