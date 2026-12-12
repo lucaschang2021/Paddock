@@ -64,11 +64,16 @@ def issue(raw: Json, review: Decision, key: bytes) -> Json:
         ):
             raise ValueError("conflicting availability")
         facts["booking_status"] = review.availability.value
+    actionable = facts["booking_status"] in ("open", "reopened", "waitlist")
+    if actionable and review.lifecycle != "scheduled":
+        raise ValueError("inactive event cannot take bookings")
     if review.verified_booking_url:
+        if not actionable:
+            raise ValueError("do not publish a link for inactive bookings")
         if snapshot.booking_url != review.verified_booking_url:
             raise ValueError("link mismatch")
         facts["booking_url"] = review.verified_booking_url
-    if facts["booking_status"] in ("open", "reopened", "waitlist") and not facts.get("booking_url"):
+    if actionable and not facts.get("booking_url"):
         raise ValueError("missing verified booking entry")
     body = {
         "source_id": SOURCE,

@@ -27,6 +27,7 @@ jobs:
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcodebuild -version
+          xcrun simctl boot "$UDID" || xcrun simctl bootstatus "$UDID" -b
           mkdir -p "$RUNNER_TEMP/preview"
       - name: Prepare the Metal compiler for poster reflections
         run: |
@@ -74,6 +75,7 @@ jobs:
             cd integration/backend
             export PADDOCK_TEST_DATABASE_URL="postgresql+asyncpg://muse_local@127.0.0.1:55483/paddock_test"
             export PADDOCK_SIMULATOR_CONTROL="$RUNNER_TEMP"
+            export PADDOCK_AUTO_TICKS=1
             python -m pytest -qs tests/test_muse_discover.py --tb=short
           ) &
           pid=$!

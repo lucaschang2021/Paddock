@@ -9,7 +9,10 @@ import json
 import os
 import secrets
 import socket
+import sqlite3
 import ssl
+import subprocess
+import sys
 import time
 from contextlib import closing
 from pathlib import Path
@@ -41,6 +44,74 @@ class Harness:
         self.root, self.remote, self.key = root, remote, key
         self.eid = ""
         self.n = 0
+        self.worker: subprocess.Popen[bytes] | None = None
+
+    def watch(self, pem: Path) -> None:
+        assert self.remote.origin.startswith("https://127.0.0.1:")
+        assert not isinstance(self.remote, LostReply)
+        source = self.root / "queue.sqlite"
+        with closing(sqlite3.connect(source)) as db:
+            db.executescript("""
+                CREATE TABLE accounts(username,last_read_at,last_read_status,
+                    last_read_count,anomaly_count);
+                CREATE TABLE seen_posts(username,first_seen_at);
+                CREATE TABLE candidates(status);
+                CREATE TABLE outbox(id INTEGER PRIMARY KEY,event_id TEXT,content_hash TEXT,
+                    idempotency_key TEXT UNIQUE,status TEXT,attempts INTEGER DEFAULT 0,
+                    payload_json TEXT,created_at TEXT,delivered_at TEXT,last_error TEXT);
+            """)
+        (self.root / "reviews").mkdir()
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k.upper()
+            in {"SYSTEMROOT", "PATH", "HOME", "TMPDIR", "TEMP", "TMP", "USERPROFILE", "LANG"}
+        }
+        env.update(
+            PADDOCK_API_BASE_URL=self.remote.origin,
+            PADDOCK_MUSE_TOKEN=self.remote.token,
+            SSL_CERT_FILE=str(pem),
+            PYTHONUTF8="1",
+        )
+        with (self.root / "worker.log").open("wb") as log:
+            self.worker = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "scripts.muse_relay",
+                    str(source),
+                    "--send",
+                    "--tickets",
+                    str(self.root / "reviews"),
+                    "--interval",
+                    "15",
+                    "--ledger",
+                    str(self.root / "relay.sqlite"),
+                ],
+                env=env,
+                stdout=log,
+            )
+        limit = time.monotonic() + 10
+        while not (self.root / "worker.log").stat().st_size:
+            assert time.monotonic() < limit and self.worker.poll() is None
+            time.sleep(0.05)
+
+    def wait_for_delivery(self, ticket: relay.Json, n: int) -> None:
+        assert self.worker
+        pending = self.root / "pending"
+        pending.write_text(json.dumps(ticket))
+        pending.replace(self.root / "reviews" / "latest.json")
+        limit = time.monotonic() + 35
+        while time.monotonic() < limit:
+            assert self.worker.poll() is None
+            with closing(relay.readonly(self.root / "relay.sqlite")) as db:
+                stats = relay.metrics(db)
+            if stats["states"] == {"published": n}:
+                assert stats["publication_attempts_24h"] == n
+                assert len(relay.snapshot(self.root / "queue.sqlite")) == 1
+                return
+            time.sleep(0.05)
+        raise AssertionError(stats)
 
     def deliver(self, n: int) -> relay.Json:
         assert n == self.n + 1
@@ -92,27 +163,33 @@ class Harness:
         source = self.root / "queue.sqlite"
         start = time.perf_counter()
         queued(source, raw)
-        with closing(relay.ledger(self.root / "relay.sqlite", self.remote.origin)) as db:
-            stats = relay.reconcile(source, db, self.remote, tickets)
-            if n == 1 and isinstance(self.remote, LostReply):
-                assert stats["states"] == {"retry": 1}
-                assert (
-                    relay.reconcile(source, db, self.remote, tickets)["publication_attempts_24h"]
-                    == 1
-                )
-                print("LOST_REPLY waiting for real backoff", flush=True)
-            else:
-                assert stats["states"] == {"published": n}, stats
-        if n == 1 and isinstance(self.remote, LostReply):
+        if self.worker:
+            self.wait_for_delivery(ticket, n)
+            confirmed = time.perf_counter()
+        else:
             with closing(relay.ledger(self.root / "relay.sqlite", self.remote.origin)) as db:
-                due = db.execute("SELECT due FROM jobs").fetchone()[0]
-                time.sleep(max(0, due - time.time()) + 0.05)
                 stats = relay.reconcile(source, db, self.remote, tickets)
-                assert stats["states"] == {"published": 1}
-                assert stats["publication_attempts_24h"] == 2
-        confirmed = time.perf_counter()
-        with closing(relay.ledger(self.root / "relay.sqlite", self.remote.origin)) as db:
-            assert relay.reconcile(source, db, self.remote, tickets) == stats
+                if n == 1 and isinstance(self.remote, LostReply):
+                    assert stats["states"] == {"retry": 1}
+                    assert (
+                        relay.reconcile(source, db, self.remote, tickets)[
+                            "publication_attempts_24h"
+                        ]
+                        == 1
+                    )
+                    print("LOST_REPLY waiting for real backoff", flush=True)
+                else:
+                    assert stats["states"] == {"published": n}, stats
+            if n == 1 and isinstance(self.remote, LostReply):
+                with closing(relay.ledger(self.root / "relay.sqlite", self.remote.origin)) as db:
+                    due = db.execute("SELECT due FROM jobs").fetchone()[0]
+                    time.sleep(max(0, due - time.time()) + 0.05)
+                    stats = relay.reconcile(source, db, self.remote, tickets)
+                    assert stats["states"] == {"published": 1}
+                    assert stats["publication_attempts_24h"] == 2
+            confirmed = time.perf_counter()
+            with closing(relay.ledger(self.root / "relay.sqlite", self.remote.origin)) as db:
+                assert relay.reconcile(source, db, self.remote, tickets) == stats
         (item,) = self.remote.request("/v1/events")["items"]
         self.eid = self.eid or item["id"]
         assert item["id"] == self.eid and item["revision"] == n and item["lifecycle"] == life
@@ -191,9 +268,11 @@ async def test_muse_discover(
                 while not server.started:
                     assert not task.done()
                     await asyncio.sleep(0.02)
+            if os.environ.get("PADDOCK_AUTO_TICKS") == "1":
+                await asyncio.to_thread(harness.watch, pem)
             if control:
                 (root / "muse-ready").touch()
-                await asyncio.wait_for(done.wait(), timeout=420)
+                await asyncio.wait_for(done.wait(), timeout=900)
                 async with asyncio.timeout(120):
                     while not (root / "muse-done").exists():
                         await asyncio.sleep(0.2)
@@ -210,5 +289,8 @@ async def test_muse_discover(
             )
             assert len(revisions["items"]) == 3
         finally:
+            if harness.worker and harness.worker.poll() is None:
+                harness.worker.terminate()
+                await asyncio.to_thread(harness.worker.wait, timeout=10)
             server.should_exit = True
             await asyncio.wait_for(task, timeout=10)

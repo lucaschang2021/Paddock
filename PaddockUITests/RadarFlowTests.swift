@@ -50,7 +50,13 @@ final class RadarFlowTests: XCTestCase {
                 XCTFail("Revision \(revision) missing. \(app.debugDescription)")
                 return
             }
-            print("MUSE_UI revision=\(revision) id=\(receipt.id) trigger_to_card_ms=\(Int(-start.timeIntervalSinceNow * 1000))")
+            let elapsed = Int(-start.timeIntervalSinceNow * 1000)
+            let measurement = "MUSE_UI revision=\(revision) id=\(receipt.id) trigger_to_card_ms=\(elapsed)"
+            print(measurement)
+            let timing = XCTAttachment(string: measurement)
+            timing.name = "Muse-Latency-\(revision)"
+            timing.lifetime = .keepAlways
+            add(timing)
             XCTAssertEqual(app.buttons.matching(identifier: "feature-" + receipt.id).count, 1)
             for fact in ["From Track To You The Champions Edition", "Plaza PETRONAS, KLCC",
                          "2026-12-11", "2026-12-13", "预约已关闭"] {
