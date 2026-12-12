@@ -80,6 +80,7 @@ enum SlabEdition: String, Codable, CaseIterable {
     case coffee = "slab-coffee-v2"
     case monza = "slab-monza-v2"
     case woking = "slab-woking-v2"
+    case klcc = "slab-klcc-v2"
 
     static func commissioned(for event: DropEvent) -> Self? {
         let registration = KeepsakePrint(event: event)
@@ -94,6 +95,15 @@ enum SlabEdition: String, Codable, CaseIterable {
         }
         // A restored database can assign a different UUID. This particular print
         // is bound to the exact first-party announcement, edition, and civil day.
+        let plaza = "https://www.mymesra.com.my/promotions/fromtracktoyou/"
+        if !event.isSample, event.organizer == "PETRONAS",
+           event.activityCategory == "team_fan_event",
+           event.title == "From Track To You: The Champions Edition",
+           event.startDate == "2026-12-11", event.endDate == "2026-12-13",
+           event.venue == "Plaza PETRONAS, KLCC",
+           event.announcementURL?.absoluteString == plaza, !event.sources.isEmpty {
+            return .klcc
+        }
         let hq = "https://www.mclaren.com/racing/mclaren-racing-club/2026/mclaren-hq-events/"
         if !event.isSample, event.team == .mclaren,
            event.title == "McLaren Racing Club Member Day",
@@ -111,6 +121,7 @@ enum SlabEdition: String, Codable, CaseIterable {
         case .coffee: 6
         case .monza: 7
         case .woking: 8
+        case .klcc: 9
         }
     }
 }

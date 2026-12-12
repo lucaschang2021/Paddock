@@ -321,6 +321,24 @@ private struct SlabLettering: View {
             }.foregroundStyle(Color(paddockHex: "FFE5B8"))
              .frame(width: w * 0.46, alignment: .trailing).padding(w * 0.046)
              .frame(maxWidth: .infinity, alignment: .trailing)
+        case .klcc:
+            VStack(alignment: .leading, spacing: 0) {
+                label("PADDOCK  /  KLCC", tracking: 0.004)
+                Spacer(minLength: 0)
+                label("PETRONAS", size: 0.024, tracking: 0.007)
+                VStack(alignment: .leading, spacing: -w * 0.024) {
+                    line("FROM TRACK", 0.088)
+                    line("TO YOU", 0.128)
+                        .foregroundStyle(Color(paddockHex: "FFCB58"))
+                }.padding(.vertical, w * 0.008)
+                label("THE CHAMPIONS EDITION", size: 0.022, tracking: 0.001)
+                label("11–13  DEC  2026", size: 0.024, tracking: 0.003)
+                    .padding(.top, w * 0.024)
+                Spacer(minLength: 0)
+                label(imprint, size: 0.019)
+            }.foregroundStyle(Color(paddockHex: "FFF3CD"))
+             .frame(width: w * 0.35, alignment: .leading).padding(w * 0.042)
+             .frame(maxWidth: .infinity, alignment: .trailing)
         case .woking:
             VStack(alignment: .leading, spacing: 0) {
                 label("PADDOCK   /   WOKING", tracking: 0.003)

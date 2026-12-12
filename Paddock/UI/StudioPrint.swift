@@ -147,6 +147,7 @@ private extension SlabEdition {
         case .coffee: palette = ("InstrumentSerif-Italic", "FFE0A7", "CD500F", 0.004)
         case .monza: palette = ("BarlowCondensed-BoldItalic", "65030D", "FFCA81", 0.009)
         case .woking: palette = ("InstrumentSerif-Italic", "231F1E", "FF8726", 0.005)
+        case .klcc: palette = ("BarlowCondensed-BoldItalic", "003C3A", "FFCA49", 0.006)
         }
         return .init(layout: theme, asset: rawValue, font: palette.0, ink: palette.1,
                      foil: palette.2, parallax: palette.3, reflection: 0.28)

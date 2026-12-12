@@ -121,7 +121,19 @@ final class RadarFlowTests: XCTestCase {
 
     @MainActor
     func testLocalMuseReplayIssuesWokingEdition() {
-        let app = launch("https://localhost:18443/replay")
+        checkEdition("Woking", path: "replay", title: "McLaren Racing Club Member Day",
+                     expectedDays: ["2026-11-15"])
+    }
+
+    @MainActor
+    func testKualaLumpurWeekendIssuesItsOwnEdition() {
+        checkEdition("KLCC", path: "klcc", title: "From Track To You: The Champions Edition",
+                     expectedDays: ["2026-12-11", "2026-12-12", "2026-12-13"])
+    }
+
+    @MainActor
+    private func checkEdition(_ name: String, path: String, title: String, expectedDays: [String]) {
+        let app = launch("https://localhost:18443/" + path)
         let feature = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-")).firstMatch
         XCTAssertTrue(feature.waitForExistence(timeout: 15))
         feature.tap()
@@ -131,9 +143,9 @@ final class RadarFlowTests: XCTestCase {
         app.buttons["save-memory"].tap()
         let done = app.buttons["memory-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 6))
-        XCTAssertEqual(app.staticTexts["memory-local-date"].label, "2026-11-15")
+        XCTAssertTrue(expectedDays.contains(app.staticTexts["memory-local-date"].label))
         let printProof = XCTAttachment(screenshot: app.screenshot())
-        printProof.name = "Woking-issued"
+        printProof.name = name + "-issued"
         printProof.lifetime = .keepAlways
         add(printProof)
         done.tap()
@@ -141,12 +153,12 @@ final class RadarFlowTests: XCTestCase {
         app.buttons["tab-wall"].tap()
         let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "keepsake-")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 6))
-        XCTAssertTrue(card.label.contains("McLaren Racing Club Member Day"))
+        XCTAssertTrue(card.label.contains(title))
         card.tap()
         let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
         XCTAssertTrue(face.waitForExistence(timeout: 6))
         let evidence = XCTAttachment(screenshot: face.screenshot())
-        evidence.name = "Woking-inspected"
+        evidence.name = name + "-inspected"
         evidence.lifetime = .keepAlways
         add(evidence)
     }

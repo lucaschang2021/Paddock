@@ -96,6 +96,22 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(event.suggestedAttendance(at: now), now)
     }
 
+    func testKualaLumpurPublicReplayKeepsSessionAndEventSeparate() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("fixtures/klcc.json")
+        let data = try Data(contentsOf: file)
+        StubTransport.reply = { _ in (200, [:], data) }
+        let events = try await client().events()
+        var event = try XCTUnwrap(events.first)
+        XCTAssertEqual(event.id.uuidString.lowercased(), "13322306-4be4-470f-8317-c79e59a38888")
+        XCTAssertEqual(event.timeZoneID, "Asia/Kuala_Lumpur")
+        XCTAssertNil(event.startsAt)
+        XCTAssertNil(event.bookingURL)
+        XCTAssertEqual(SlabEdition.commissioned(for: event), .klcc)
+        event.announcementURL = nil
+        XCTAssertNil(SlabEdition.commissioned(for: event))
+    }
+
     func testRegisteredSamplesNeverSupplyRemoteArtwork() async throws {
         let events = try await MockFlowTracerClient(anchor: .now).events()
         let plates = events.compactMap { SlabEdition.commissioned(for: $0) }

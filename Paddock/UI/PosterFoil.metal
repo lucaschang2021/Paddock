@@ -248,10 +248,16 @@ static float3 cardStock(float2 position, float2 size, float3 motion, float3 acce
             axis = p.x - 0.37 + 0.12*sin(8.0*p.y);
             coverage = (1.0 - smoothstep(0.36, 0.62, p.x)) * saturate(relief + ink.r);
             metal = float3(1.0, 0.55, 0.22);
-        } else {
+        } else if (plate < 8.5) {
             axis = p.x + 0.18*p.y - 0.79;
             coverage = smoothstep(0.43, 0.52, p.x) * saturate(ink.r - ink.b + relief);
             metal = float3(1.0, 0.78, 0.45);
+        } else {
+            // Two metallic towers and the sun, with the dark title panel left matte.
+            axis = abs(p.x - 0.303) - 0.06 + 0.065 * (p.y - 0.36);
+            coverage = (1.0 - smoothstep(0.49, 0.57, p.x)) * saturate(relief + lum);
+            metal = mix(float3(0.68, 1.0, 0.95), float3(1.0, 0.84, 0.32),
+                        smoothstep(0.04, 0.44, ink.r - ink.b));
         }
         peak = exp(-10.0 * abs(axis - tilt)) + 0.23 * exp(-22.0 * abs(axis - tilt - 0.14));
     } else {

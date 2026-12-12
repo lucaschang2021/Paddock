@@ -1,0 +1,50 @@
+{
+  "items": [
+    {
+      "id": "13322306-4be4-470f-8317-c79e59a38888",
+      "revision": 1,
+      "kind": "other",
+      "activity_category": "team_fan_event",
+      "lifecycle": "scheduled",
+      "booking_status": "unknown",
+      "title": "From Track To You: The Champions Edition",
+      "organizer": "PETRONAS",
+      "team": null,
+      "location": "Plaza PETRONAS, KLCC, Kuala Lumpur, Malaysia",
+      "region": "Malaysia",
+      "venue": "Plaza PETRONAS, KLCC",
+      "start_date": "2026-12-11",
+      "end_date": "2026-12-13",
+      "starts_at": null,
+      "ends_at": null,
+      "time_zone": "Asia/Kuala_Lumpur",
+      "booking_at": null,
+      "booking_channel": null,
+      "booking_url": null,
+      "drivers": [
+        "George Russell",
+        "Kimi Antonelli"
+      ],
+      "official_announcement_url": "https://www.mymesra.com.my/promotions/fromtracktoyou/",
+      "conflict_evidence": [],
+      "announced_at": null,
+      "last_verified_at": "2026-12-12T05:20:13Z",
+      "summary": null,
+      "cover_title": null,
+      "edition": null,
+      "accent_hex": null,
+      "poster_url": null,
+      "coordinates": null,
+      "pricing": null,
+      "parent_event_id": null,
+      "sources": [
+        {
+          "source_id": "public-review-replay",
+          "source_url": "https://www.mymesra.com.my/promotions/fromtracktoyou/",
+          "observed_at": "2026-12-12T05:20:13Z"
+        }
+      ]
+    }
+  ],
+  "next_cursor": null
+}
