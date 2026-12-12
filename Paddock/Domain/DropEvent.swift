@@ -144,7 +144,13 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var lifecycle: EventLifecycle { publishedLifecycle ?? .scheduled }
     var isSample: Bool { revision == nil }
     var bookingURL: URL? {
-        guard !isSample, !["closed", "sold_out", "cancelled"].contains(bookingStatus ?? "") else { return nil }
+        guard !isSample, lifecycle == .scheduled else { return nil }
+        if sources.contains(where: { $0.sourceID == "muse-instagram-cloud" }) {
+            guard ["open", "reopened", "waitlist"].contains(bookingStatus ?? ""),
+                  !hasFinished(at: .now), let officialBooking else { return nil }
+            return Self.webURL(officialBooking)
+        }
+        guard !["closed", "sold_out", "cancelled", "announced"].contains(bookingStatus ?? "") else { return nil }
         return Self.webURL(officialBooking ?? bookingChannel)
     }
     var remotePosterURL: URL? { isSample ? nil : Self.webURL(posterURL) }

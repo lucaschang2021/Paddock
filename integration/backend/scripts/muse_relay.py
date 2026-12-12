@@ -1,0 +1,598 @@
+"""Standalone Python 3.11+ relay beside Muse. Default mode audits, without network or ACK."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import http.client
+import json
+import os
+import re
+import sqlite3
+import ssl
+import time
+import uuid
+from collections.abc import Callable
+from contextlib import closing
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode, urlsplit
+
+SOURCE = "muse-instagram-cloud"
+FIELDS = (
+    "event_name event_type organizer country city venue start_datetime end_datetime "
+    "timezone drivers booking_url booking_status event_status"
+).split()
+Json = dict[str, Any]
+
+
+def digest(data: Json) -> str:
+    body = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
+def identity(raw: Json) -> tuple[str, str]:
+    # Producer uses Python default separators for this particular subset.
+    data = json.dumps({k: raw.get(k) for k in FIELDS}, sort_keys=True, ensure_ascii=False)
+    content = hashlib.sha256(data.encode()).hexdigest()
+    key = hashlib.sha256(f"{raw['event_id']}:{content}".encode()).hexdigest()[:32]
+    return content, key
+
+
+def parse(raw: Json) -> Json:
+    if "schema_version" in raw:
+        if (
+            raw["schema_version"] != "paddock-event/1"
+            or raw.get("producer") != "muse-paddock-collector"
+            or raw.get("revision") not in ("fresh", "revision")
+        ):
+            raise ValueError("wrong contract")
+        item = dict(raw["event"])
+        if item.get("event_id", raw["event_id"]) != raw["event_id"]:
+            raise ValueError("conflicting identity")
+        item.update({k: raw[k] for k in ("event_id", "content_hash", "idempotency_key")})
+    else:
+        item = dict(raw)
+    if not re.fullmatch(r"evt-[A-Za-z0-9_-]{1,72}", item["event_id"]):
+        raise ValueError("bad identity")
+    if identity(item) != (item["content_hash"], item["idempotency_key"]):
+        raise ValueError("bad digest")
+    return item
+
+
+def timestamp(value: str) -> float:
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is None:
+        raise ValueError("missing timezone")
+    return dt.timestamp()
+
+
+def readonly(path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(path.resolve(strict=True).as_uri() + "?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA query_only=ON")
+    return conn
+
+
+def inventory(path: Path) -> Json:
+    with closing(readonly(path)) as src:
+        src.execute("BEGIN")
+        accounts = [
+            dict(row)
+            for row in src.execute(
+                """SELECT username,last_read_at,last_read_status,last_read_count,anomaly_count,
+            (SELECT count(*) FROM seen_posts s WHERE s.username=a.username
+            AND julianday(s.first_seen_at)>=julianday('now','-24 hours')) AS new_24h
+            FROM accounts a ORDER BY username"""
+            )
+        ]
+        stages = dict(src.execute("SELECT status,count(*) FROM outbox GROUP BY status"))
+        pending = src.execute(
+            "SELECT count(*) FROM candidates WHERE status='pending_analysis'"
+        ).fetchone()[0]
+        return {"accounts": accounts, "upstream": stages, "pending_analysis": pending}
+
+
+def snapshot(path: Path) -> list[Json]:
+    rows = []
+    with closing(readonly(path)) as src:
+        for row in src.execute(
+            """SELECT id,event_id,content_hash,idempotency_key,payload_json
+            FROM outbox WHERE status='queued' ORDER BY id"""
+        ):
+            try:
+                if len(row["payload_json"]) > 65536:
+                    raise ValueError
+                event = parse(json.loads(row["payload_json"]))
+                if any(row[k] != event[k] for k in ("event_id", "content_hash", "idempotency_key")):
+                    raise ValueError
+                rows.append({"row": row["id"], "event": event, "fingerprint": digest(event)})
+            except (TypeError, KeyError, ValueError, RecursionError):
+                rows.append({"row": row["id"], "error": "invalid_snapshot"})
+    return rows
+
+
+class Problem(Exception):
+    def __init__(self, code: str, *, stop: bool = False, delay: int = 0, permanent: bool = False):
+        self.code, self.stop, self.delay, self.permanent = code, stop, delay, permanent
+
+
+class Receiver:
+    def __init__(self, base: str, token: str, context: ssl.SSLContext | None = None):
+        url = urlsplit(base)
+        if (
+            url.scheme != "https"
+            or url.path not in ("", "/")
+            or not url.hostname
+            or url.username is not None
+            or url.query
+            or url.fragment
+            or not token.strip()
+        ):
+            raise ValueError("require HTTPS origin and credential")
+        self.origin = base.rstrip("/")
+        self.host, self.port = url.hostname, url.port
+        self.context = context or ssl.create_default_context()
+        if not self.context.check_hostname or self.context.verify_mode != ssl.CERT_REQUIRED:
+            raise ValueError("TLS verification required")
+        self.token = token
+
+    def request(self, path: str, payload: Json | None = None, proof: str = "") -> Json:
+        headers = {"Accept": "application/json"}
+        if payload or path.startswith("/v1/observations/") or path.startswith("/v1/producer-runs/"):
+            headers["Authorization"] = "Bearer " + self.token
+        if payload:
+            headers.update(
+                {
+                    "Idempotency-Key": "muse-v2-" + digest(payload),
+                    "Content-Type": "application/json",
+                }
+            )
+        if proof:
+            headers["X-Paddock-Review"] = proof
+        with closing(
+            http.client.HTTPSConnection(self.host, self.port, context=self.context, timeout=12)
+        ) as conn:
+            conn.request(
+                "POST" if payload else "GET",
+                path,
+                json.dumps(payload).encode() if payload else None,
+                headers,
+            )
+            reply = conn.getresponse()
+            if (
+                path == "/health/ready"
+                and reply.status == 200
+                and reply.getheader("X-Paddock-Review-Policy") != "muse-hmac-v1"
+            ):
+                raise Problem("review_gate_not_deployed", stop=True)
+            if reply.status == 429:
+                delay = reply.getheader("Retry-After") or ""
+                try:
+                    seconds = (
+                        int(delay)
+                        if delay.isdigit()
+                        else int(parsedate_to_datetime(delay).timestamp() - time.time()) + 1
+                    )
+                except (ValueError, TypeError, OverflowError):
+                    seconds = 60
+                raise Problem("rate_limited", stop=True, delay=max(60, seconds))
+            if reply.status not in ({200, 202} if payload else {200}):
+                transient = reply.status >= 500 or reply.status in (408, 425)
+                raise Problem(
+                    f"http_{reply.status}",
+                    stop=reply.status in (401, 403),
+                    permanent=not transient and not (not payload and reply.status == 404),
+                )
+            raw = reply.read(2_000_001)
+            if len(raw) > 2_000_000:
+                raise Problem("oversized_response")
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise Problem("malformed_reply")
+            return data
+
+
+def confirm(remote: Receiver, job: Json, proof: str) -> tuple[str, Json]:
+    if remote.request("/health/ready").get("status") != "ready":
+        raise Problem("not_ready", stop=True)
+    if "facts" not in job:
+        report = remote.request("/v1/producer-runs", job)
+        run = str(uuid.UUID(report["run_id"]))
+        if (
+            any(report.get(k) != job[k] for k in job if k not in ("started_at", "finished_at"))
+            or remote.request("/v1/producer-runs/" + run) != report
+        ):
+            raise Problem("run_mismatch")
+        return "reported", {"run_id": run}
+    receipt = remote.request("/v1/observations", job, proof)
+    oid = str(uuid.UUID(receipt["observation_id"]))
+    if remote.request("/v1/observations/" + oid) != receipt:
+        raise Problem("receipt_mismatch")
+    if receipt["state"] == "needs_review" and receipt.get("event_id") is None:
+        return "backend_review", {
+            "observation_id": oid,
+            "review_task_id": str(uuid.UUID(receipt["review_task_id"])),
+        }
+    if receipt["state"] != "applied" or receipt.get("review_task_id") is not None:
+        raise Problem("not_applied")
+    eid = str(uuid.UUID(receipt["event_id"]))
+    detail = remote.request("/v1/events/" + eid)
+    if (
+        detail["id"] != eid
+        or type(detail["revision"]) is not int
+        or detail["revision"] < 1
+        or not any(
+            s["source_id"] == SOURCE and s["source_url"] == job["source_url"]
+            for s in detail["sources"]
+        )
+    ):
+        raise Problem("wrong_publication")
+    for key, value in job["facts"].items():
+        actual = detail.get(key)
+        if key in ("starts_at", "ends_at", "booking_at") and value and actual:
+            actual, value = timestamp(actual), timestamp(value)
+        if actual != value:
+            raise Problem("unsynced_revision")
+    params = {"limit": "100"}
+    cursors: set[str] = set()
+    for _ in range(25):
+        page = remote.request("/v1/events?" + urlencode(params))
+        if any(row == detail for row in page["items"]):
+            return "published", {
+                "event_id": eid,
+                "observation_id": oid,
+                "revision": detail["revision"],
+            }
+        cursor = page["next_cursor"]
+        if not cursor or len(cursor) > 512 or cursor in cursors:
+            break
+        cursors.add(cursor)
+        params["cursor"] = cursor
+    raise Problem("not_indexed")
+
+
+def ledger(path: Path, origin: str) -> sqlite3.Connection:
+    db = sqlite3.connect(path, timeout=15)
+    db.row_factory = sqlite3.Row
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS config(origin TEXT PRIMARY KEY, paused REAL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS jobs(
+            fingerprint TEXT PRIMARY KEY, entity TEXT, observed REAL, state TEXT,
+            body TEXT, attempts INTEGER DEFAULT 0, due REAL DEFAULT 0,
+            reason TEXT, receipt TEXT, confirmed REAL, UNIQUE(entity,observed));
+        CREATE TABLE IF NOT EXISTS attempts(
+            fingerprint TEXT, at REAL, outcome TEXT);
+    """)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT INTO config(origin) SELECT ? WHERE NOT EXISTS(SELECT 1 FROM config)", (origin,)
+        )
+        if db.execute("SELECT origin FROM config").fetchone()[0] != origin:
+            raise ValueError("use a separate ledger per environment")
+    return db
+
+
+def stage(db: sqlite3.Connection, event: Json, ticket: Json | None) -> str:
+    fingerprint = digest(event)
+    entity = event["event_id"]
+    observed = timestamp(event["last_checked_at"])
+    if observed > time.time() + 300:
+        raise ValueError("future evidence")
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        previous = db.execute(
+            "SELECT * FROM jobs WHERE entity=? ORDER BY observed DESC LIMIT 1", (entity,)
+        ).fetchone()
+        if previous and previous["observed"] >= observed:
+            if previous["fingerprint"] != fingerprint:
+                return "stale_or_conflicting"
+            if previous["state"] != "waiting_review":
+                return str(previous["state"])
+        else:
+            db.execute(
+                """UPDATE jobs SET state='superseded' WHERE entity=?
+                AND state IN ('waiting_review','queued','retry')""",
+                (entity,),
+            )
+            db.execute(
+                """INSERT INTO jobs(fingerprint,entity,observed,state)
+                       VALUES(?,?,?,'waiting_review')""",
+                (fingerprint, entity, observed),
+            )
+        if not ticket:
+            return "waiting_review"
+        body = ticket["body"]
+        if (
+            ticket["fingerprint"] != fingerprint
+            or body["source_id"] != SOURCE
+            or body["source_url"] != event["post_url"]
+            or body["external_key"] != entity
+            or timestamp(body["observed_at"]) != observed
+            or body["body_sha256"] != fingerprint
+            or not body.get("facts")
+            or not re.fullmatch("[a-f0-9]{64}", ticket["proof"])
+        ):
+            raise ValueError("wrong review")
+        db.execute(
+            "UPDATE jobs SET body=?,state='queued' WHERE fingerprint=?",
+            (json.dumps(body), fingerprint),
+        )
+        return "queued"
+
+
+def flush(
+    db: sqlite3.Connection,
+    remote: Receiver,
+    tickets: dict[str, Json],
+    clock: Callable[[], float] = time.time,
+) -> None:
+    # Single writer per ledger. Never hold the producer database during network I/O.
+    # A killed worker rolls back the job, and replays the same immutable request key.
+    for _ in range(25):
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            origin, paused = db.execute("SELECT origin,paused FROM config").fetchone()
+            if remote.origin != origin:
+                raise ValueError("environment mismatch")
+            now = clock()
+            if paused > now:
+                return
+            row = db.execute(
+                """SELECT * FROM jobs WHERE state IN ('queued','retry') AND due<=?
+                              ORDER BY observed LIMIT 1""",
+                (now,),
+            ).fetchone()
+            if not row:
+                return
+            fp = row["fingerprint"]
+            body = json.loads(row["body"])
+            proof = ""
+            if "facts" in body:
+                ticket = tickets.get(fp)
+                if (
+                    not ticket
+                    or ticket["body"] != body
+                    or not re.fullmatch("[a-f0-9]{64}", ticket.get("proof", ""))
+                ):
+                    db.execute("UPDATE jobs SET state='waiting_review' WHERE fingerprint=?", (fp,))
+                    continue
+                proof = ticket["proof"]
+            try:
+                state, receipt = confirm(remote, body, proof)
+                if state == "published":
+                    prior = db.execute(
+                        """SELECT receipt FROM jobs WHERE entity=?
+                      AND state='published' ORDER BY observed DESC LIMIT 1""",
+                        (row["entity"],),
+                    ).fetchone()
+                    if prior:
+                        old = json.loads(prior[0])
+                        if (
+                            old["event_id"] != receipt["event_id"]
+                            or old["revision"] > receipt["revision"]
+                        ):
+                            raise Problem("identity_drift", permanent=True)
+            except (
+                ValueError,
+                TypeError,
+                KeyError,
+                AttributeError,
+                OSError,
+                http.client.HTTPException,
+                Problem,
+            ) as exc:
+                failure = exc if isinstance(exc, Problem) else Problem(type(exc).__name__)
+                due = clock() + max(failure.delay, min(21600, 60 * 2 ** min(row["attempts"], 9)))
+                state = "blocked" if failure.permanent else "retry"
+                db.execute(
+                    """UPDATE jobs SET state=?,attempts=attempts+1,due=?,reason=?
+                    WHERE fingerprint=?""",
+                    (state, due, failure.code, fp),
+                )
+                db.execute("INSERT INTO attempts VALUES(?,?,?)", (fp, now, failure.code))
+                if failure.stop:
+                    db.execute("UPDATE config SET paused=?", (due,))
+                    return
+            else:
+                db.execute(
+                    """UPDATE jobs SET state=?,attempts=attempts+1,receipt=?,
+                     reason=NULL,confirmed=? WHERE fingerprint=?""",
+                    (state, json.dumps(receipt), clock(), fp),
+                )
+                db.execute("INSERT INTO attempts VALUES(?,?,?)", (fp, now, state))
+
+
+def record_scan(db: sqlite3.Connection, scan: Json) -> None:
+    """Only invoked with a real collector result. Starting the relay is not a scan."""
+    start, end = (timestamp(scan[k]) for k in ("started_at", "finished_at"))
+    count, accounts = scan["fetched_count"], scan["accounts_scanned"]
+    if (
+        not start <= end <= time.time() + 300
+        or type(count) is not int
+        or count < 0
+        or type(accounts) is not int
+        or accounts < 1
+        or scan["status"] not in ("success", "not_modified", "failed")
+    ):
+        raise ValueError("invalid scan")
+    status = scan["status"]
+    if count == 0 and status != "failed" and scan.get("empty_verified") is not True:
+        status = "failed"
+    body = {
+        "source_id": SOURCE,
+        "started_at": scan["started_at"],
+        "finished_at": scan["finished_at"],
+        "fetched_count": count,
+        "status": status,
+        "checkpoint": {"accounts_scanned": accounts},
+        "error_code": "collection_failed" if status == "failed" else None,
+    }
+    fp = digest(body)
+    with db:
+        db.execute(
+            """INSERT INTO jobs(fingerprint,entity,observed,state,body)
+            VALUES(?,?,?,'queued',?) ON CONFLICT(fingerprint) DO NOTHING""",
+            (fp, "scan", end, json.dumps(body)),
+        )
+
+
+def acknowledge(source: Path, db: sqlite3.Connection, row: Json) -> bool:
+    """Opt-in, compare-and-set only this revision. No global scan cursor."""
+    confirmed = db.execute(
+        """SELECT confirmed FROM jobs WHERE fingerprint=?
+        AND state='published' AND receipt IS NOT NULL""",
+        (row["fingerprint"],),
+    ).fetchone()
+    if not confirmed:
+        return False
+    with (
+        closing(
+            sqlite3.connect(source.resolve(strict=True).as_uri() + "?mode=rw", uri=True)
+        ) as src,
+        src,
+    ):
+        src.execute("BEGIN IMMEDIATE")
+        current = src.execute(
+            """SELECT payload_json FROM outbox WHERE id=?
+            AND event_id=? AND content_hash=? AND idempotency_key=? AND status='queued'""",
+            (row["row"], row["event"]["event_id"], *identity(row["event"])),
+        ).fetchone()
+        if not current or digest(parse(json.loads(current[0]))) != row["fingerprint"]:
+            return False
+        stamp = datetime.fromtimestamp(confirmed[0], UTC).isoformat()
+        src.execute(
+            "UPDATE outbox SET status='sent',delivered_at=?,last_error=NULL WHERE id=?",
+            (stamp, row["row"]),
+        )
+        return True
+
+
+def metrics(db: sqlite3.Connection) -> Json:
+    counts = dict(db.execute("SELECT state,count(*) FROM jobs GROUP BY state"))
+    total, success = db.execute(
+        """SELECT count(*),sum(outcome='published') FROM attempts
+        JOIN jobs USING(fingerprint) WHERE entity!='scan' AND at>=?""",
+        (time.time() - 86400,),
+    ).fetchone()
+    return {
+        "states": counts,
+        "publication_attempts_24h": total,
+        "published_per_attempt_24h": success / total if total else None,
+        "last_publication": db.execute(
+            "SELECT max(confirmed) FROM jobs WHERE state='published'"
+        ).fetchone()[0],
+        "deferred_until": db.execute("SELECT paused FROM config").fetchone()[0],
+    }
+
+
+def reconcile(
+    source: Path,
+    db: sqlite3.Connection,
+    receiver: Receiver,
+    tickets: dict[str, Json],
+    *,
+    scan: Json | None = None,
+    ack_source: bool = False,
+) -> Json:
+    """One scheduled tick. Re-read the producer and reviews on every cycle, including retries."""
+    rows = snapshot(source)
+    stats: Json = {"invalid": sum("error" in r for r in rows)}
+    for row in rows:
+        if "error" in row:
+            continue
+        try:
+            state = stage(db, row["event"], tickets.get(row["fingerprint"]))
+            if state == "stale_or_conflicting":
+                stats["invalid"] += 1
+        except (TypeError, KeyError, ValueError):
+            stats["invalid"] += 1
+    if scan is not None:
+        record_scan(db, scan)
+    # Never send a previously prepared revision once it disappears
+    # from the producer queue or is replaced by a corrupt snapshot.
+    current = {r["fingerprint"] for r in rows if "event" in r}
+    flush(db, receiver, {k: v for k, v in tickets.items() if k in current})
+    stats.update(metrics(db))
+    if ack_source:
+        stats["settled"] = sum(acknowledge(source, db, r) for r in rows if "error" not in r)
+    return stats
+
+
+def cycle(args: argparse.Namespace) -> int:
+    stats = inventory(args.source)
+    rows = snapshot(args.source)
+    stats["fingerprints"] = [(r["row"], r.get("fingerprint")) for r in rows]
+    stats["invalid"] = sum("error" in r for r in rows)
+    if args.send:
+        if (
+            not args.ledger
+            or args.source.resolve() == args.ledger.resolve()
+            or (args.ledger.exists() and args.ledger.samefile(args.source))
+        ):
+            raise ValueError("require separate ledger")
+        receiver = Receiver(os.environ["PADDOCK_API_BASE_URL"], os.environ["PADDOCK_MUSE_TOKEN"])
+        tickets = {}
+        if args.tickets:
+            for file in args.tickets.glob("*.json"):
+                ticket = json.loads(file.read_bytes())
+                tickets[ticket["fingerprint"]] = ticket
+        with closing(ledger(args.ledger, receiver.origin)) as db:
+            result = reconcile(
+                args.source,
+                db,
+                receiver,
+                tickets,
+                scan=json.loads(args.scan.read_bytes()) if args.scan else None,
+                ack_source=args.ack_source,
+            )
+            stats.update(result)
+    print(json.dumps(stats, sort_keys=True), flush=True)
+    unresolved = {"waiting_review", "backend_review", "retry", "queued", "blocked"}
+    return (
+        2
+        if (
+            stats["invalid"]
+            or stats["pending_analysis"]
+            or any(s in unresolved for s in stats.get("states", {}))
+        )
+        else 0
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("--ledger", type=Path)
+    parser.add_argument("--tickets", type=Path)
+    parser.add_argument("--scan", type=Path)
+    parser.add_argument("--send", action="store_true")
+    parser.add_argument("--ack-source", action="store_true")
+    parser.add_argument(
+        "--interval", type=int, help="Repeat every N seconds (15..3600), Ctrl-C stops."
+    )
+    args = parser.parse_args()
+    if args.interval is not None and not 15 <= args.interval <= 3600:
+        parser.error("invalid interval")
+    if args.ack_source and not args.send:
+        parser.error("ACK requires explicit send mode")
+    if args.interval is None:
+        return cycle(args)
+    while True:
+        started = time.monotonic()
+        try:
+            cycle(args)
+        except (OSError, sqlite3.Error, KeyError, TypeError, ValueError) as exc:
+            print(json.dumps({"error": type(exc).__name__}), flush=True)
+        time.sleep(max(1, args.interval - (time.monotonic() - started)))
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, sqlite3.Error, KeyError, TypeError, ValueError) as exc:
+        print(json.dumps({"error": type(exc).__name__}))
+        raise SystemExit(1) from None

@@ -21,6 +21,60 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertTrue(element.isHittable)
     }
 
+    #if MUSE_INTEGRATION
+    @MainActor
+    func testMuseDiscover() async throws {
+        struct Receipt: Decodable { let id: String; let revision: Int }
+        let base = "https://127.0.0.1:19443"
+        let app = launch(base)
+        let empty = app.descendants(matching: .any).matching(identifier: "discover-empty").firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 30))
+        var firstID: String?
+        for revision in 1...3 {
+            let start = Date()
+            var request = URLRequest(url: URL(string: base + "/test/advance/\(revision)")!)
+            request.httpMethod = "POST"
+            let (data, response) = try await URLSession.shared.data(for: request)
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+            let receipt = try JSONDecoder().decode(Receipt.self, from: data)
+            XCTAssertEqual(receipt.revision, revision)
+            if firstID == nil { firstID = receipt.id }
+            XCTAssertEqual(firstID, receipt.id)
+            let feature = app.buttons["feature-" + receipt.id]
+            let state = ["已公布", "已延期", "已取消"][revision - 1]
+            let predicate = revision == 1
+                ? NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", state, "已结束")
+                : NSPredicate(format: "label CONTAINS %@", state)
+            let updated = app.buttons.matching(identifier: "feature-" + receipt.id).matching(predicate).firstMatch
+            guard updated.waitForExistence(timeout: 30) else {
+                XCTFail("Revision \(revision) missing. \(app.debugDescription)")
+                return
+            }
+            print("MUSE_UI revision=\(revision) id=\(receipt.id) trigger_to_card_ms=\(Int(-start.timeIntervalSinceNow * 1000))")
+            XCTAssertEqual(app.buttons.matching(identifier: "feature-" + receipt.id).count, 1)
+            for fact in ["From Track To You The Champions Edition", "Plaza PETRONAS, KLCC",
+                         "2026-12-11", "2026-12-13", "预约已关闭"] {
+                XCTAssertTrue(feature.label.contains(fact), feature.label)
+            }
+            if revision == 1 { XCTAssertTrue(feature.label.contains("仅限持证者"), feature.label) }
+            XCTAssertFalse(feature.label.contains("提供预约入口"))
+            let image = XCTAttachment(screenshot: app.screenshot())
+            image.name = "Muse-Discover-\(revision)"
+            image.lifetime = .keepAlways
+            add(image)
+            if revision == 1 {
+                feature.tap()
+                let unavailable = app.staticTexts["暂无可用预约入口"]
+                reveal(unavailable, in: app)
+                XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch.exists)
+                XCTAssertTrue(app.links["官方公告"].exists || app.buttons["官方公告"].exists)
+                app.buttons["close-detail"].tap()
+                XCTAssertTrue(feature.waitForExistence(timeout: 10))
+            }
+        }
+    }
+    #endif
+
     @MainActor
     func testPublishedDiscoverCompletesWithoutSampleFallback() {
         let app = launch("https://paddock-api.vercel.app")

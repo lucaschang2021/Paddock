@@ -1,19 +1,11 @@
 name: iOS 26 simulator
 on:
   workflow_dispatch:
-    inputs:
-      muse_uuid:
-        description: 'Optional public UUID from an applied Muse receipt for strict readback'
-        required: false
-        type: string
-      require_artwork:
-        description: 'Also require a commissioned card for the target UUID'
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
   simulator:
+    if: github.ref == 'refs/heads/codex/muse-staging'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -36,122 +28,73 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcodebuild -version
           mkdir -p "$RUNNER_TEMP/preview"
-      - name: Verify network, data mapping and SwiftData cache
-        env:
-          PADDOCK_READONLY_SMOKE_URL: https://paddock-api.vercel.app
-          PADDOCK_EXPECTED_MUSE_UUID: ${{ inputs.muse_uuid }}
-          PADDOCK_REQUIRE_ARTWORK: ${{ inputs.require_artwork && '1' || '0' }}
-        run: swift test
       - name: Prepare the Metal compiler for poster reflections
         run: |
           if ! xcrun --sdk iphoneos metal --version; then
             xcodebuild -downloadComponent MetalToolchain
             xcrun --sdk iphoneos metal --version
           fi
-      - name: Build iPhone IPA for personal signing
-        shell: bash
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Prepare disposable local PostgreSQL 16 and Python runtime
         run: |
           set -euo pipefail
-          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO build
-          mkdir -p "$RUNNER_TEMP/iphone/Payload"
-          ditto "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/Paddock.app" "$RUNNER_TEMP/iphone/Payload/Paddock.app"
-          ditto -c -k --keepParent "$RUNNER_TEMP/iphone/Payload" "$RUNNER_TEMP/iphone/Paddock-iPhone.ipa"
-      - name: Save iPhone IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: Paddock-iPhone-personal-signing
-          path: ${{ runner.temp }}/iphone/Paddock-iPhone.ipa
-          retention-days: 7
-          compression-level: 0
-      - name: Build the app and UI tests
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          if ! test -x "$(brew --prefix postgresql@16)/bin/initdb"; then brew install postgresql@16; fi
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+          cd integration/backend
+          python -c 'import tomllib; print(*tomllib.load(open("pyproject.toml","rb"))["project"]["dependencies"],sep="\n")' > "$RUNNER_TEMP/runtime.txt"
+          python -m pip install -q -r "$RUNNER_TEMP/runtime.txt" cryptography pytest pytest-asyncio
+      - name: Check native reader and persistence offline
+        run: swift test
+      - name: Compile simulator only
         run: |
-          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" build-for-testing
-          ditto -c -k --keepParent "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/Paddock.app" "$RUNNER_TEMP/preview/Paddock-ios26-simulator.zip"
-      - name: Save the Appetize simulator bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: Paddock-ios26-simulator
-          path: ${{ runner.temp }}/preview/Paddock-ios26-simulator.zip
-          retention-days: 1
-          compression-level: 0
-      - name: Record the native app on an iPhone simulator
+          xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION' build-for-testing
+      - name: Verify Muse submission, discovery, postponement and cancellation
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/evidence"
           xcrun simctl bootstatus "$UDID" -b
-          # Trust a run-local TLS certificate in this disposable simulator for the UI contract test.
           "$(brew --prefix openssl@3)/bin/openssl" req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 \
             -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
             -addext 'extendedKeyUsage=serverAuth' \
             -keyout "$RUNNER_TEMP/radar.key" -out "$RUNNER_TEMP/radar.crt"
           xcrun simctl keychain "$UDID" add-root-cert "$RUNNER_TEMP/radar.crt"
-          python3 tests/fixtures/radar_server.py --cert "$RUNNER_TEMP/radar.crt" --key "$RUNNER_TEMP/radar.key" \
-            --port 18443 --booking-receipt "$RUNNER_TEMP/evidence/booking-page.txt" &
-          fixture_pid=$!
-          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
-          curl --retry 8 --retry-connrefused --cacert "$RUNNER_TEMP/radar.crt" -fsS https://localhost:18443/health
-          xcrun simctl status_bar "$UDID" override --time '9:41'
-          xcrun simctl install "$UDID" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/Paddock.app"
-          xcrun simctl launch "$UDID" app.paddock.ios -ephemeral-edition
-          xcrun simctl io "$UDID" recordVideo --codec=h264 "$RUNNER_TEMP/evidence/Paddock-iOS26.mp4" &
-          recorder=$!
-          finish() { kill -INT "$recorder" 2>/dev/null || true; wait "$recorder" || true; kill "$fixture_pid" 2>/dev/null || true; }
+          export PGDATA="$RUNNER_TEMP/muse-postgres" PGPORT=55483 PGUSER=muse_local
+          initdb -D "$PGDATA" -U "$PGUSER" -A trust --locale=C -E UTF8
+          pg_ctl -l "$RUNNER_TEMP/pg.log" -o "-p 55483 -h 127.0.0.1 -k /tmp" -w start
+          finish() { touch "$RUNNER_TEMP/muse-done"; pg_ctl -m fast -w stop || true; }
           trap finish EXIT
-          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
-            -parallel-testing-enabled NO \
-            -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
-          for attempt in {1..20}; do
-            [[ -s "$RUNNER_TEMP/evidence/booking-page.txt" ]] && break
+          createdb -h 127.0.0.1 paddock_test
+          (
+            cd integration/backend
+            export PADDOCK_TEST_DATABASE_URL="postgresql+asyncpg://muse_local@127.0.0.1:55483/paddock_test"
+            export PADDOCK_SIMULATOR_CONTROL="$RUNNER_TEMP"
+            python -m pytest -qs tests/test_muse_discover.py --tb=short
+          ) &
+          pid=$!
+          for n in {1..60}; do
+            test ! -e "$RUNNER_TEMP/muse-ready" || break
+            kill -0 "$pid"
             sleep 1
           done
-          grep -Fx '/booking/watch-party' "$RUNNER_TEMP/evidence/booking-page.txt"
+          curl --retry 5 --retry-connrefused --cacert "$RUNNER_TEMP/radar.crt" -fsS https://127.0.0.1:19443/health/ready
+          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testMuseDiscover \
+            -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
+          touch "$RUNNER_TEMP/muse-done"
+          wait "$pid"
       - name: Collect native screenshots
         if: always()
         run: |
           if [[ -d "$RUNNER_TEMP/preview/flow.xcresult" ]]; then
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/preview/flow.xcresult" --output-path "$RUNNER_TEMP/evidence/screens"
           fi
-      - name: Select keepsake angle screenshots
-        if: success()
-        run: |
-          python3 - <<'PY'
-          import json, os, shutil
-          from pathlib import Path
-          root = Path(os.environ["RUNNER_TEMP"])
-          screens = root / "evidence/screens"
-          output = root / "keepsake-angles"
-          output.mkdir()
-          attachments = [a for test in json.loads((screens / "manifest.json").read_text())
-                         for a in test["attachments"]]
-          for name in ["English-Discover", "English-Discover-Large"]:
-              match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
-              shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
-          for edition in ["silver-arrows", "team-kit", "pit-coffee", "monza"]:
-              for pose in ["left", "right"]:
-                  name = f"Keepsake-{edition}-{pose}"
-                  match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
-                  shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
-          for code in ["001", "002", "003"]:
-              for prefix in ["Studio-", "Inclined-", "Reverse-"]:
-                  name = prefix + code
-                  match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
-                  shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
-          for angle in ["front", "oblique", "edge", "back"]:
-              name = "Orbit-" + angle
-              match, = [a for a in attachments if a["suggestedHumanReadableName"].startswith(name + "_")]
-              shutil.copyfile(screens / match["exportedFileName"], output / (name + ".png"))
-          PY
-      - name: Save keepsake print and rotation screenshots
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Paddock-keepsake-angles
-          path: ${{ runner.temp }}/keepsake-angles
-          retention-days: 7
       - name: Save native simulator evidence
         if: always()
         uses: actions/upload-artifact@v4

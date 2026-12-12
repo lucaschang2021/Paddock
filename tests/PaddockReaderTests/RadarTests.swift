@@ -327,6 +327,35 @@ final class RadarTests: XCTestCase {
         XCTAssertTrue(garage.retainedIDs.contains(id))
     }
 
+    func testMuseRequiresVerifiedActiveEntry() async throws {
+        var row = record()
+        var provenance = source
+        provenance["source_id"] = "muse-instagram-cloud"
+        row["sources"] = [provenance]
+        row["start_date"] = "2099-02-03"
+        row["booking_channel"] = "https://example.invalid/announcement"
+        row["booking_status"] = "open"
+        let bytes = try page([row])
+        StubTransport.reply = { _ in (200, [:], bytes) }
+        let events = try await client().events()
+        var event = try XCTUnwrap(events.first)
+        XCTAssertNil(event.bookingURL)
+        event.officialBooking = "https://example.invalid/entry"
+        for state in ["open", "reopened", "waitlist"] {
+            event.bookingStatus = state
+            XCTAssertEqual(event.bookingURL?.absoluteString, event.officialBooking)
+        }
+        for state in ["unknown", "closed", "announced", "sold_out"] {
+            event.bookingStatus = state
+            XCTAssertNil(event.bookingURL)
+        }
+        event.bookingStatus = "open"
+        for state in [EventLifecycle.cancelled, .postponed, .completed] {
+            event.publishedLifecycle = state
+            XCTAssertNil(event.bookingURL)
+        }
+    }
+
     func testMappingPreservesPrecisionProvenanceAndSuppliedBookingURL() async throws {
         var row = record()
         row["booking_channel"] = "https://example.invalid/ticket?date=2026"

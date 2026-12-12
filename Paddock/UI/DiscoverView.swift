@@ -202,7 +202,13 @@ struct DiscoverView: View {
             Text("\(event.statusText) · \(event.organizer ?? AppLanguage.text("主办方待公布"))")
             Text(LocalizedStringKey(event.bookingText))
             if let hint = event.timingHint { Text(hint) }
-            Text(event.bookingURL != nil ? AppLanguage.text("提供预约入口") : (event.bookingChannel.isEmpty ? AppLanguage.text("参与方式待公布") : event.displayBookingChannel))
+            if event.scheduled, !event.hasFinished(at: .now), event.bookingURL != nil {
+                Text("提供预约入口")
+            } else if event.scheduled, !event.bookingChannel.isEmpty, DropEvent.webURL(event.bookingChannel) == nil {
+                Text(event.displayBookingChannel)
+            } else if event.scheduled, event.bookingStatus == nil || event.bookingStatus == "unknown" {
+                Text("参与方式待公布")
+            }
         }.font(.caption).foregroundStyle(.secondary)
     }
 

@@ -142,8 +142,13 @@ private struct EditionReader: View {
         .task { await load() }
         .task(id: phase) {
             guard phase == .active, let endpoint else { return }
+            var seconds = 300
+            #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("-ephemeral-radar"),
+               endpoint.base.absoluteString == "https://127.0.0.1:19443" { seconds = 2 }
+            #endif
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(300)) } catch { return }
+                do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
                 guard !Task.isCancelled else { return }
                 await store.refresh(in: context, from: HTTPFlowTracerClient(endpoint: endpoint),
                                     incremental: true)
