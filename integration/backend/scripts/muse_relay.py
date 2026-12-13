@@ -304,6 +304,7 @@ def ledger(path: Path, origin: str) -> sqlite3.Connection:
             reason TEXT, receipt TEXT, confirmed REAL, UNIQUE(entity,observed));
         CREATE TABLE IF NOT EXISTS attempts(
             fingerprint TEXT, at REAL, outcome TEXT);
+        CREATE INDEX IF NOT EXISTS attempts_by_job ON attempts(fingerprint,outcome);
     """)
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -313,6 +314,16 @@ def ledger(path: Path, origin: str) -> sqlite3.Connection:
         if db.execute("SELECT origin FROM config").fetchone()[0] != origin:
             raise ValueError("use a separate ledger per environment")
     return db
+
+
+def matches_review(ticket: Json | None, fp: str, body: Json) -> bool:
+    return bool(
+        ticket
+        and ticket.get("fingerprint") == fp
+        and ticket.get("body") == body
+        and isinstance(ticket.get("proof"), str)
+        and re.fullmatch("[a-f0-9]{64}", ticket["proof"])
+    )
 
 
 def stage(db: sqlite3.Connection, event: Json, ticket: Json | None) -> str:
@@ -331,6 +342,15 @@ def stage(db: sqlite3.Connection, event: Json, ticket: Json | None) -> str:
                 return "stale"
             if previous["fingerprint"] != fingerprint:
                 return "stale_or_conflicting"
+            # A second poll can observe withdrawal during a lease. Fence the
+            # previous worker immediately, even if its retry deadline is in the future.
+            if previous["state"] in ("queued", "retry") and not matches_review(
+                ticket, fingerprint, json.loads(previous["body"])
+            ):
+                db.execute(
+                    "UPDATE jobs SET state='waiting_review' WHERE fingerprint=?", (fingerprint,)
+                )
+                return "waiting_review"
             if previous["state"] != "waiting_review":
                 return str(previous["state"])
         else:
@@ -359,9 +379,15 @@ def stage(db: sqlite3.Connection, event: Json, ticket: Json | None) -> str:
             or not re.fullmatch("[a-f0-9]{64}", ticket["proof"])
         ):
             raise ValueError("wrong review")
+        # A temporarily unavailable ticket does not invalidate an applied
+        # receipt. Only reuse it for the identical request, regardless of JSON key order.
+        retained = None
+        if previous and previous["fingerprint"] == fingerprint and previous["body"]:
+            if digest(json.loads(previous["body"])) == digest(body):
+                retained = previous["receipt"]
         db.execute(
-            """UPDATE jobs SET body=?,state='queued',receipt=NULL WHERE fingerprint=?""",
-            (json.dumps(body), fingerprint),
+            "UPDATE jobs SET body=?,state='queued',receipt=? WHERE fingerprint=?",
+            (json.dumps(body), retained, fingerprint),
         )
         return "queued"
 
@@ -375,6 +401,8 @@ def flush(
     # Claim by attempt number and expiry. Network calls never own a SQLite write lock.
     # A crashed worker leaves either a readback checkpoint or an idempotent POST.
     consecutive_failures = 0
+    # Leave later arrivals alone unless we also have their review.
+    last_row = db.execute("SELECT coalesce(max(rowid),0) FROM jobs").fetchone()[0]
     for _ in range(25):
         with db:
             db.execute("BEGIN IMMEDIATE")
@@ -390,24 +418,32 @@ def flush(
                 """UPDATE jobs SET state='retry' WHERE state='blocked'
                 AND reason IN ('http_401','http_403')"""
             )
-            row = db.execute(
-                """SELECT * FROM jobs WHERE state IN ('queued','retry') AND due<=?
-                  ORDER BY CASE WHEN reason IN ('http_401','http_403') THEN 0 ELSE 1 END,
-                           observed LIMIT 1""",
+            # An expired credential affects the producer. A recurring forbidden
+            # response can also be specific to one event. Give other work a turn.
+            eligible = db.execute(
+                """SELECT rowid,* FROM jobs WHERE state IN ('queued','retry') AND due<=?
+                  ORDER BY CASE
+                    WHEN reason='http_401' THEN 0
+                    WHEN reason='http_403' THEN CASE WHEN
+                      (SELECT count(*) FROM attempts a WHERE a.fingerprint=jobs.fingerprint
+                       AND a.outcome='http_403') < 3 THEN 0 ELSE 2 END
+                    ELSE 1 END, observed""",
                 (now,),
-            ).fetchone()
+            )
+            with closing(eligible):
+                row = next(
+                    (r for r in eligible if r["rowid"] <= last_row or r["fingerprint"] in tickets),
+                    None,
+                )
             if not row:
                 return
             fp = row["fingerprint"]
-            body = json.loads(row["body"])
+            encoded_body: str = row["body"]
+            body = json.loads(encoded_body)
             proof = ""
             if "facts" in body:
                 ticket = tickets.get(fp)
-                if (
-                    not ticket
-                    or ticket["body"] != body
-                    or not re.fullmatch("[a-f0-9]{64}", ticket.get("proof", ""))
-                ):
+                if not ticket or not matches_review(ticket, fp, body):
                     db.execute("UPDATE jobs SET state='waiting_review' WHERE fingerprint=?", (fp,))
                     continue
                 proof = ticket["proof"]
@@ -417,12 +453,14 @@ def flush(
                 (attempt, now + 120, fp),
             )
 
-        def save(receipt: Json, key: str = fp, number: int = attempt) -> None:
+        def save(
+            receipt: Json, key: str = fp, number: int = attempt, original: str = encoded_body
+        ) -> None:
             with db:
                 updated = db.execute(
                     """UPDATE jobs SET receipt=? WHERE fingerprint=? AND attempts=?
-                    AND state IN ('queued','retry')""",
-                    (json.dumps(receipt), key, number),
+                    AND state IN ('queued','retry') AND body=?""",
+                    (json.dumps(receipt), key, number, original),
                 )
                 if not updated.rowcount:
                     raise Problem("claim_lost")
@@ -459,10 +497,10 @@ def flush(
             db.execute("BEGIN IMMEDIATE")
             if not db.execute(
                 """SELECT 1 FROM jobs WHERE fingerprint=? AND attempts=?
-                AND state IN ('queued','retry')""",
-                (fp, attempt),
+                AND state IN ('queued','retry') AND body=?""",
+                (fp, attempt, encoded_body),
             ).fetchone():
-                return
+                continue
             if failure is None and state == "published":
                 prior = db.execute(
                     """SELECT receipt FROM jobs WHERE entity=?
@@ -478,7 +516,14 @@ def flush(
                         failure = Problem("identity_drift", permanent=True)
             if failure is not None:
                 # A persistent stale reservation link must surface for correction.
-                if failure.code == row["reason"] == "booking_url_mismatch":
+                if (
+                    failure.code == "booking_url_mismatch"
+                    and db.execute(
+                        """SELECT 1 FROM attempts WHERE fingerprint=?
+                    AND outcome='booking_url_mismatch' LIMIT 1""",
+                        (fp,),
+                    ).fetchone()
+                ):
                     failure = Problem(failure.code, permanent=True)
                 retry_delay = min(21600, 60 * 2 ** min(row["attempts"], 9))
                 failed_at = clock()
@@ -593,6 +638,7 @@ def reconcile(
     *,
     scan: Json | None = None,
     ack_source: bool = False,
+    refresh_reviews: Callable[[], dict[str, Json]] | None = None,
 ) -> Json:
     """One scheduled tick. Re-read the producer and reviews on every cycle, including retries."""
     rows = snapshot(source)
@@ -636,9 +682,22 @@ def reconcile(
     flush(db, receiver, {k: v for k, v in tickets.items() if k in current})
     stats.update(metrics(db))
     if ack_source:
-        stats["settled"] = sum(
-            acknowledge(source, db, r) for r in rows if r.get("fingerprint") in current
-        )
+        # Publication can precede settlement by many polls. Check approval
+        # again immediately before any opt-in write to the producer.
+        active = refresh_reviews() if refresh_reviews else tickets
+        stats["settled"] = stats["ack_held"] = 0
+        for entry in rows:
+            key = entry.get("fingerprint")
+            if not key or key not in current:
+                continue
+            job = db.execute(
+                "SELECT body FROM jobs WHERE fingerprint=? AND state='published'", (key,)
+            ).fetchone()
+            if job:
+                if matches_review(active.get(key), key, json.loads(job["body"])):
+                    stats["settled"] += int(acknowledge(source, db, entry))
+                else:
+                    stats["ack_held"] += 1
     return stats
 
 
@@ -655,17 +714,25 @@ def cycle(args: argparse.Namespace) -> int:
         ):
             raise ValueError("require separate ledger")
         receiver = Receiver(os.environ["PADDOCK_API_BASE_URL"], os.environ["PADDOCK_MUSE_TOKEN"])
-        tickets = {}
-        if args.tickets:
-            for file in args.tickets.glob("*.json"):
-                ticket = json.loads(file.read_bytes())
-                tickets[ticket["fingerprint"]] = ticket
+
+        def read_reviews() -> dict[str, Json]:
+            tickets: dict[str, Json] = {}
+            if args.tickets:
+                for file in args.tickets.glob("*.json"):
+                    ticket = json.loads(file.read_bytes())
+                    fp = ticket["fingerprint"]
+                    if fp in tickets and tickets[fp] != ticket:
+                        raise ValueError("conflicting reviews")
+                    tickets[fp] = ticket
+            return tickets
+
         with closing(ledger(args.ledger, receiver.origin)) as db:
             result = reconcile(
                 args.source,
                 db,
                 receiver,
-                tickets,
+                read_reviews(),
+                refresh_reviews=read_reviews,
                 scan=json.loads(args.scan.read_bytes()) if args.scan else None,
                 ack_source=args.ack_source,
             )
@@ -678,6 +745,7 @@ def cycle(args: argparse.Namespace) -> int:
         2
         if (
             stats["invalid"]
+            or stats.get("ack_held")
             or stats["pending_analysis"]
             or any(s in unresolved for s in stats.get("states", {}))
         )
