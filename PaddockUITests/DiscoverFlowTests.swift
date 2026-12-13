@@ -28,6 +28,7 @@ final class DiscoverFlowTests: XCTestCase {
         edition.buttons.element(boundBy: 1).tap()
         app.buttons["atelier-full"].tap()
         XCTAssertFalse(entrance.exists)
+        keepScreen("Atelier-Full")
         app.buttons["atelier-full"].tap()
         XCTAssertTrue(entrance.waitForExistence(timeout: 10))
         app.buttons["tab-discover"].tap()

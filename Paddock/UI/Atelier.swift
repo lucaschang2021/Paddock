@@ -67,6 +67,7 @@ private final class ModelStage: MTKView {
     private var finish = PaintChoice()
     private var orbit = OrbitCamera()
     private var sequence = -1
+    private var fitOnDraw = false
     private var previousTime: CFTimeInterval = 0
     private var rotating = false
     var manipulated: (() -> Void)?
@@ -133,9 +134,7 @@ private final class ModelStage: MTKView {
         if sequence != self.sequence {
             self.sequence = sequence
             orbit = OrbitCamera.presets[preset]
-            if preset == 0, bounds.height > bounds.width * 0.9 {
-                orbit = OrbitCamera(yaw: -0.99, pitch: 0.57, zoom: 1.20, center: SIMD3(-0.27, 0.39, 0))
-            }
+            fitOnDraw = preset == 0
         }
         if rotating != spin {
             rotating = spin
@@ -150,6 +149,7 @@ private final class ModelStage: MTKView {
     @objc private func drag(_ gesture: UIPanGestureRecognizer) {
         let delta = gesture.translation(in: self)
         gesture.setTranslation(.zero, in: self)
+        fitOnDraw = false
         if gesture.state == .began { manipulated?() }
         if gesture.numberOfTouches > 1 {
             let units = orbit.span(aspect: Float(bounds.width/max(1, bounds.height))) / Float(max(1, bounds.width))
@@ -164,6 +164,7 @@ private final class ModelStage: MTKView {
 
     @objc private func pinch(_ gesture: UIPinchGestureRecognizer) {
         if gesture.state == .began { manipulated?() }
+        fitOnDraw = false
         orbit.zoom = min(5, max(0.65, orbit.zoom * Float(gesture.scale)))
         gesture.scale = 1
         setNeedsDisplay()
@@ -173,6 +174,12 @@ private final class ModelStage: MTKView {
         guard let pipeline, let geometry, let atlas, let buffer = queue?.makeCommandBuffer(),
               let pass = currentRenderPassDescriptor, let screen = currentDrawable,
               let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        if fitOnDraw && drawableSize.width > 0 && drawableSize.height > 0 {
+            fitOnDraw = false
+            if drawableSize.height > drawableSize.width * 0.9 {
+                orbit = OrbitCamera(yaw: -0.99, pitch: 0.57, zoom: 1.20, center: SIMD3(-0.27, 0.39, 0))
+            }
+        }
         if rotating {
             let now = CACurrentMediaTime()
             if previousTime > 0 { orbit.yaw += Float(min(0.08, now-previousTime))*0.38 }
@@ -338,8 +345,8 @@ struct Atelier: View {
 
     private var viewpoints: some View {
         let names: [LocalizedStringKey] = ["全车", "侧面", "俯视", "前翼", "座舱", "正面", "车尾", "底盘"]
-        return GlassEffectContainer(spacing: 9) {
-            HStack(spacing: 6) {
+        return GlassEffectContainer(spacing: 4) {
+            HStack(spacing: 9) {
                 ScrollView(.horizontal) {
                     HStack(spacing: 0) {
                         ForEach(names.indices, id: \.self) { index in
@@ -351,8 +358,12 @@ struct Atelier: View {
                             }
                             .accessibilityIdentifier("atelier-view-\(index)")
                         }
-                    }.padding(3).glassEffect(.regular, in: .capsule)
-                }.scrollIndicators(.hidden).frame(height: 53)
+                    }.padding(.horizontal, 4)
+                }
+                .scrollIndicators(.hidden)
+                .frame(height: 52)
+                .clipShape(Capsule())
+                .glassEffect(.regular, in: .capsule)
                 if !reduceMotion {
                     Button {
                         spin.toggle()
