@@ -16,29 +16,19 @@ float card(float3 r, float3 axis,float w, float h,float blur) {
     return smoothstep(.0,.3,dot(r,axis))*(1.0-smoothstep(w,w+blur,abs(dot(r,along))))*(1.0-smoothstep(h,h+blur,abs(dot(r,up))));
 }
 float3 shape(float3 pos,float mat,float team){
-    float t=team;
-    if (mat<4.0 || mat==13.0) {
-        float nose=1.0-smoothstep(-2.5,-.88,pos.x);
-        pos.z*=1.0+.126*sin(t*2.51)*nose;
-        pos.y+=.037*sin(t*1.73)*nose*(1.0-nose)*3.0;
-        if (mat==2.0) {
-            pos.y+=.052*sin(t*1.71)*smoothstep(-.38,.38,pos.x)*(1.0-smoothstep(.48,1.35,pos.x));
-            pos.z*=1.0+.073*sin(t*2.1)*smoothstep(-.31,.26,pos.x);
-        }
-        if (mat==13.0) pos.y-=.085*abs(sin(t))*smoothstep(.45,1.48,pos.x);
-    }
-    if (mat==10.0 || mat==15.0) pos.z*=1.0+.045*sin(t*1.71);
     return pos;
 }
+#define sampleMark(origin,size,coord) READ((origin)+(size)*(coord))
+#define mask(origin,size,coord) (sampleMark(origin,size,coord).a*rect(coord))
+#define ink(color,origin,size,coord) mix(color,sampleMark(origin,size,coord).rgb,mask(origin,size,coord))
 float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,float3 base,float3 second,float3 trim,texture2d<float> atlas) {
     float3 v=normalize(eye-p);
     if(dot(n,v)<0.0)n=-n;
     float x=p.x;
     float y=p.y;
     float z=abs(p.z);
-    float team=settings.x;
     float special=settings.y;
-    float row=team*112.0;
+    float row=0.0;
     float side=sign(p.z);
     float gloss=settings.z;
     float rough=.055+(1.0-gloss)*.48;
@@ -47,7 +37,7 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
     float3 pearl=float3(.94,.96,.99);
     float3 rubber=float3(.052,.054,.061);
     float3 carbon=float3(.069,.077,.087);
-    if(mat>15.5) {
+    if(mat==16.0) {
         float shade=0.0;
         float rise=smoothstep(.05,.48,normalize(eye).y);
         float2 floorPoint=float2(x,z);
@@ -60,145 +50,161 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
         shade+=.55*exp(-sq((x+2.36)/.226)-pow(z/.84,6.0));
         return float4(0.0,0.0,0.0,min(.88,shade)*rise);
     }
-    bool plain=mat==0.0||mat==8.0;
-    bool shell=mat==1.0||mat==2.0||mat==3.0||mat==13.0;
-    if(shell) {
-        float band=.526-.218*smoothstep(-.35,1.16,x)+.07*smoothstep(1.16,1.99,x);
-        if(x<-.5)band-=.35*smoothstep(.5,2.42,-x);
-        float belt=y-band;
-        if(team==0.0){
-            albedo=mix(second,base,smoothstep(-.26,.18,belt+.055-.13*smoothstep(.28,.85,x)));
-            if(mat==2.0) albedo=mix(second,base,.17*smoothstep(.24,.54,y));
-            if(mat==1.0 && x<-.56) albedo=mix(second,base,smoothstep(.03,.165,z)+.06);
-            if(mat==3.0||mat==13.0) albedo=mix(base,second,smoothstep(.29,1.19,x));
-            if(x>.74 && y>.473) {
-                float2 grid=float2((x+.36*y)*11.0,y*14.0);
-                float2 star=fract(grid)-.5;
-                float r=length(star);
-                float a=atan2(star.y,star.x);
-                float arms=stripe(sin(1.5*a-2.36),0.0,.19/max(r*6.0,.21));
-                float badge=max(stripe(r,.223,.036),arms*step(r,.206));
-                albedo=mix(albedo,pearl,badge*.66*smoothstep(.74,1.12,x));
-            }
-        }else{
-            float cut=(mat==2.0?band-.115:band-.021)+.054*sin(team*1.3+x*2.7);
-            if(team==2.0||team==5.0||team==9.0) cut+=.19*smoothstep(.17,.93,x);
-            if(team==3.0)cut+=.29;
-            if(team==10.0)cut=.42+.42*sin(x*1.4);
-            albedo=mix(second,base,smoothstep(cut-.008,cut+.008,y));
-            if(mat==1.0&&x<-.56) albedo=mix(base,second,smoothstep(.106,.112,z*.72-.06*sin(x*1.6)));
-            if(team==1.0) albedo=mix(base,pearl,smoothstep(.73,.75,y));
-            if(team==3.0 && mat==3.0 && length(float2(x-.71,y-.643))<.18)albedo=float3(1.0,.661,.014);
-            if(special>.5){
-                float path=x+.38*y+.82*z;
-                float mask=0.0;
-                if(team==1.0){
-                    mask=stripe(path,1.54,.108)+stripe(path,1.369,.02)+step(.741,y);
-                }else if(team==2.0){
-                    mask=step(y,band-.088)+stripe(y,band-.043,.017);
-                    if(mat==1.0&&x<-.8)mask=step(z,.056);
-                }else if(team==3.0){
-                    float2 b=float2(x-.69,y-.61);
-                    float rays=sin(atan2(b.y,b.x)*12.0+length(b)*6.0);
-                    mask=step(.38,rays)*step(length(b),.404);
-                    if(length(b)<.179){mask=0.0;albedo=float3(1.0,.66,.015);}
-                }else if(team==4.0){
-                    mask=stripe(z+.055*sin(x*3.0),.12,.017)+stripe(z,.035,.012);
-                    if(mat==2.0)mask=stripe(y,.289-.084*x,.041);
-                }else if(team==5.0){
-                    mask=smoothstep(.41,.425,y+.118*sin(x*4.0-z*2.0));
-                }else if(team==6.0){
-                    float2 cell=floor(float2(x+y*.45,y)*12.0);
-                    mask=step(.49,fract((cell.x+cell.y)*.5))*smoothstep(.52,1.17,x);
-                }else if(team==7.0){
-                    float r=length(float2(x-.72,y-.646));
-                    mask=step(r,.157)+stripe(r,.221,.007)+stripe(r,.26,.007);
-                }else if(team==8.0){
-                    mask=stripe(fract(path*3.4),.5,.21)*smoothstep(.45,.65,x);
-                }else if(team==9.0){
-                    mask=step(1.06,x+y*.97)*step(x,1.43);
-                }else{
-                    mask=stripe(y,.396+.14*cos(3.8*x),.023)+stripe(y,.443+.14*cos(3.8*x),.009);
+    float2 uv=float2(0.0);
+    bool race=special>.5;
+    float3 black=float3(.033,.041,.049);
+    float weave=sin((x+y+z)*995.0)*sin((x-y-z)*815.0);
+    carbon+=float3(.014*weave);
+    if(mat==1.0 || mat==2.0 || mat==3.0 || mat==13.0){
+        float edge=.457+.158*(1.0-smoothstep(-.48,-.153,x))+.024*smoothstep(.64,1.4,x);
+        float podLine=x-.66*z-.55*(.62-y);
+        float cap=.09+.033*(x+2.5)+.067*smoothstep(-1.67,-.83,x);
+        float margin=cap-z;
+        bool nose=mat==1.0 && x<-.63;
+        bool engine=mat==3.0 || mat==13.0;
+        {
+            albedo=second;
+            if(nose){
+                albedo=mix(second,base,smoothstep(.0,.003,margin)*smoothstep(.14,.42,n.y));
+                albedo=mix(albedo,trim,stripe(margin,-.006,.006)*smoothstep(-2.32,-2.24,x)*step(.04,n.y));
+                if(n.y>.3){
+                    uv=float2(.5+p.z/.135,(-x-2.37)/.144);
+                    albedo=ink(albedo,float2(1648.0,900.0),float2(156.0),uv);
+                    uv=float2(.5+p.z/.15,(-x-2.227)/.077);
+                    albedo=ink(albedo,float2(1490.0,921.0),float2(134.0,86.0),uv);
+                    float band=(-x-1.822)/.098;
+                    uv=float2(.5+p.z/.167,fract(band)*1.92);
+                    if(band>=0.0 && band<4.0){
+                        albedo=mix(albedo,black,mask(float2(8.0,893.0+60.0*floor(band)),float2(288.0,46.0),uv));
+                    }
+                    uv=float2(.5+p.z/.127,(-x-1.707)/.11);
+                    albedo=mix(albedo,black,mask(float2(1507.0,1102.0),float2(304.0,116.0),uv));
+                    uv=float2(.5+p.z/.145,(-x-1.362)/.162);
+                    albedo=ink(albedo,float2(1829.0,894.0),float2(187.0,172.0),uv);
                 }
-                albedo=mix(albedo,trim,sat(mask));
-                if(mat==1.0&&x<-.78)albedo=mix(albedo,trim,stripe(z,.042,.024));
+                if(z>.13 && n.y<.42){
+                    uv=float2(.5+side*(x+.917)/.299,(.593-y+.094*(x+.917))/.044);
+                    if(y>.507 && z>.143)albedo=mix(base,black,mask(float2(8.0,1193.0),float2(288.0,46.0),uv));
+                }
+            }
+            if(mat==2.0){
+                float t=podLine+.464;
+                float panel=fract(t*4.0+.44*t*t);
+                float silver=1.0-smoothstep(.69,.73,panel+.31*max(t,0.0));
+                if(t<.0)silver=1.0;
+                albedo=mix(second,base,silver*step(edge+.018,y)*smoothstep(.26,.31,z));
+                albedo=mix(albedo,trim,stripe(y,edge,.016-.011*smoothstep(.17,1.28,x))*smoothstep(.31,.41,z));
+                if(x<-.38)albedo=mix(albedo,trim,stripe(podLine,-.79,.043)*step(.535,y));
+            }
+            if(engine){
+                if(x<.176 && y>.785)albedo=trim;
+                if(mat==3.0 && x>.692 && y>.506){
+                    float2 cell=float2((x+.43*y)*8.6,y*12.0);
+                    cell.x+=.5*2.0*fract(floor(cell.y)*.5);
+                    float2 star=fract(cell)-.5;
+                    float radius=length(star);
+                    float arm=abs(sin(1.5*atan2(star.y,star.x)-2.356));
+                    float badge=1.0-smoothstep(.116,.15,radius*(arm+.359));
+                    albedo=mix(albedo,pearl,badge*.86);
+                }
+                uv=float2(.5+side*(x-.425)/.404,(.935-y-.067*(x-.425))/.067);
+                albedo=ink(albedo,float2(315.0,1073.0),float2(412.0,46.0),uv);
+                uv=float2(.5+side*(x-.56)/.288,(.797-y)/.039);
+                albedo=mix(albedo,pearl,mask(float2(315.0,1133.0),float2(412.0,46.0),uv));
+                uv=float2(.5+side*(x-.395)/.429,(.693-y)/.057);
+                albedo=mix(albedo,pearl,mask(float2(315.0,893.0),float2(412.0,46.0),uv));
             }
         }
-        if(mat!=13.0&&z>.055&&x<1.69) {
-            float w=team==0.0?.014:.008;
-            albedo=mix(albedo,trim,stripe(belt,0.0,w));
-            if(team==0.0) albedo=mix(albedo,trim,stripe(belt,-.024,.0036)*.75);
+        if(mat==2.0 && z>.398){
+            uv=float2(.5+(x-.295)*side/.798, (.466-y-.023*x)/.102);
+            float label=mask(float2(7.0,row+8.0),float2(740.0,64.0),uv);
+            albedo=mix(albedo,pearl,label);
         }
-        float2 uv=float2(((x-.114)*side+.448)/.896, (.452-y-.095*(x+.22))/.122);
-        if(mat==2.0) {
-            float h=READ(float2(uv.x*740.0+7.0,row+8.0+uv.y*96.0)).a;
-            albedo=mix(albedo,dot(albedo,float3(.3,.59,.11))>.71?carbon:pearl,h*rect(uv)*smoothstep(.41,.536,z));
-        }
-        if(mat==3.0||mat==13.0){
-            uv=float2(.5+side*(x-.643)/.553,(.807-y-.213*(x-.43))/.10);
-            float val=READ(float2(780.0+uv.x*515.0,row+12.0+uv.y*88.0)).a;
-            albedo=mix(albedo,team==0.0?carbon:pearl,val*rect(uv));
-        }
-        if(mat==1.0 && n.y>.35){
-            uv=float2(.5+p.z/.184,(-x-1.863)/.297);
-            float num=READ(float2(1820.0+uv.x*202.0,row+4.0+uv.y*104.0)).a;
-            albedo=mix(albedo,team==0.0?trim:pearl,num*rect(uv));
-            if(team==0.0){
-                float2 b=float2((x+2.353)*.84,p.z);
-                float r=length(b);
-                float spoke=abs(sin(atan2(b.y,b.x)*1.5))*r;
-                albedo=mix(albedo,pearl,max(stripe(r,.048,.0035),step(spoke,.005)*step(r,.047)));
-            }
+        if((nose && n.y>.3) || mat==13.0){
+            uv=nose?float2(.5+p.z/.226,(-x-1.018)/.136):float2(.5+side*(x-1.361)/.183,(.808-y)/.117);
+            float num=mask(float2(1820.0,row+4.0),float2(202.0,71.0),uv);
+            float3 digit=nose?black:trim;
+            albedo=mix(albedo,digit,num);
         }
     }else if (mat==4.0){albedo=trim;}
     else if(mat==5.0||mat==14.0){
         float ax=x<0.0?-1.645:1.745;
         float2 off=float2((x-ax)*side,.36-y);
         albedo=rubber;
-        rough=.47;
+        rough=.419;
         metalness=.02;
         if(mat==14.0) {
             float2 uv=off/.727+.5;
             float4 tire=READ(uv*768.0+float2(0.0,1280.0));
-            albedo=mix(float3(.083,.084,.089),tire.rgb,tire.a);
+            albedo=mix(float3(.127,.126,.131),tire.rgb,tire.a);
             rough=.39;
         }else{
             albedo+=float3(.003)*sin(z*3300.0);
         }
-    }else if(mat==6.0){albedo=float3(.18,.19,.222);rough=.24;metalness=.92;}
+    }else if(mat==6.0){albedo=float3(.092,.098,.111);rough=.24;metalness=.92;}
     else if(mat==7.0){albedo=float3(.70,.72,.755);rough=.17;metalness=.98;}
     else if(mat==9.0){
-        float sweep=(z/.913)*(z/.913);
-        float t=(x+2.63-.114*sweep)/(.44-.024*sweep);
+        float q=z/.693;
+        float t=(x+2.66-.264*(sqrt(q*q+.058)-.241))/(.46-.091*q*q);
         albedo=carbon;
-        if(team==0.0 && special>.5) {
-            float2 uv=float2((z-.075)/.817,1.0-t);
-            float3 ink=READ(float2(800.0+clamp(uv.x,0.0,1.0)*1247.0,1280.0+clamp(uv.y,0.0,1.0)*767.0)).rgb;
-            albedo=mix(albedo,ink,rect(uv));
-        }else{
-            if(t>.499)albedo=base;
-            if(t>.83)albedo=second;
-            if(special>.5) albedo=mix(albedo,trim,stripe(z,.736,.106)+stripe(z,.569,.031));
+        {
+            if(race){
+                uv=float2(q,1.0-t);
+                albedo=READ(float2(801.0,1281.0)+clamp(uv,0.0,1.0)*float2(1245.0,765.0)).rgb;
+                albedo=mix(albedo,black,smoothstep(.337,.372,z)*(1.0-smoothstep(.472,.57,z))*smoothstep(.647,.72,t));
+                rough=.244;
+                metalness=.19;
+                uv=float2(.5+side*(z-.379)/.408,(.173-t)/.121);
+                albedo=mix(albedo,pearl,mask(float2(315.0,893.0),float2(412.0,46.0),uv));
+            }
+            uv=float2(.5+side*(z-.401)/.228,(.94-t)/.075);
+            albedo=mix(albedo,pearl,mask(float2(315.0,1013.0),float2(412.0,46.0),uv));
+            uv=float2(.5+side*(z-.401)/.231,(.847-t)/.109);
+            albedo=mix(albedo,pearl,mask(float2(315.0,953.0),float2(412.0,46.0),uv));
+            if(t>.516)albedo=mix(albedo,trim,stripe(z,.566,.016));
         }
-        albedo=mix(albedo,trim,stripe(t,.026,.025));
     }else if(mat==10.0){
-        albedo=team==1.0?base:second;
-        float2 uv=float2(.5-p.z/.83,(.910-y+.026*z)/.088);
-        if(v.x<0.0)uv=float2(.5+p.z/.83,(.907-y+.026*z)/.088);
-        float ink=READ(float2(1330.0+446.0*uv.x,row+11.0+uv.y*90.0)).a;
-        albedo=mix(albedo,pearl,ink*rect(uv));
-        if(y>.937)albedo=trim;
-    }else if(mat==15.0){
-        albedo=mix(second,base,smoothstep(.445,.89,y));
-        if(y<.49)albedo=trim;
-        float2 uv=float2(.5+side*(x-2.319)/.247,(.805-y)/.184);
-        float num=READ(float2(1820.0+uv.x*202.0,row+4.0+uv.y*104.0)).a;
-        albedo=mix(albedo,pearl,num*rect(uv));
-    }else if(mat==11.0){albedo=team==0.0?second:base;}
+        albedo=second;
+        uv=float2(.5+(v.x<0.0?p.z:-p.z)/.851,(.903-y+.022*z)/.088);
+        float lettering=mask(float2(1330.0,row+11.0),float2(446.0,58.0),uv);
+        float3 tint=pearl;
+        {
+            if(z>.43 && z<.454)albedo=trim;
+            if(v.x>0.0)lettering=mask(float2(8.0,893.0),float2(288.0,46.0),uv);
+        }
+        albedo=mix(albedo,tint,lettering);
+    }else if(mat==15.0 || mat==17.0 || mat==18.0 || mat==19.0){
+        albedo=carbon;
+        {
+            if(mat==17.0 && side*n.z>.0){
+                uv=float2(.5+side*(x+2.337)/.393,(.232-y)/.072);
+                albedo=ink(albedo,float2(315.0,1073.0),float2(412.0,46.0),uv);
+                uv=float2(.5+side*(x+2.154)/.201,(.343-y)/.073);
+                albedo=mix(albedo,pearl,mask(float2(1234.0,893.0),float2(234.0,89.0),uv));
+            }else if(mat==15.0 && side*n.z>.0){
+                uv=float2(.5+side*(x-2.26)/.334,(.861-y)/.054);
+                albedo=mix(albedo,pearl,mask(float2(315.0,1193.0),float2(412.0,46.0),uv));
+                uv=float2(.5+side*(x-2.26)/.302,(.725-y)/.042);
+                albedo=mix(albedo,pearl,mask(float2(8.0,893.0),float2(288.0,46.0),uv));
+            }else if(mat==18.0){
+                uv=float2(.5+side*(z-.553)/.131,(.73-y)/.019);
+                albedo=mix(albedo,pearl,mask(float2(315.0,1013.0),float2(412.0,46.0),uv));
+            }else if(mat==19.0 && side*n.z>.0){
+                uv=float2(.5+side*(x+.682)/.377,(.305-y)/.071);
+                albedo=mix(albedo,pearl,mask(float2(1234.0,1005.0),float2(235.0,61.0),uv));
+            }
+        }
+    }else if(mat==20.0){albedo=float3(.71,.94,.033);}
+    else if(mat==11.0){
+        albedo=second;
+        uv=float2(.5+side*(x+.271)/.246,(.846-y-.164*(x+.271))/.027);
+        if(z>.154)albedo=mix(albedo,pearl,mask(float2(8.0,893.0),float2(288.0,46.0),uv));
+        if(x<-.467 && y>.827 && z<.102)albedo=trim;
+        if(y>.845 && x<-.432)albedo=ink(albedo,float2(1648.0,900.0),float2(156.0),float2(.5+p.z/.047,(-x-.444)/.047));
+    }
     else if(mat==12.0){return float4(.96,.038,.014,1.0);}
-    if(plain){
-        float weave=sin((x+y+z)*995.0)*sin((x-y-z)*815.0);
-        albedo=mat==8.0?float3(.009):carbon+float3(.015*weave);
+    else if(mat==0.0 || mat==8.0){
+        albedo=mat==8.0?float3(.009):carbon;
         rough=mat==8.0?.76:.29;
         metalness=.19;
     }
@@ -208,18 +214,19 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
     float3 fill=normalize(float3(1.2,.9,-.9));
     float light=.34+.66*sat(dot(n,key))+.56*sat(dot(n,fill))+.31*sat(n.y);
     float ao=.16+.84*occ;
-    float fr=.034+metalness*.055+.57*pow(1.0-facing,4.0);
+    float fr=.016+metalness*.045+.46*pow(1.0-facing,4.0);
     float blaze=card(r,normalize(float3(0.13,1.0,-.84)),.82,.083,rough);
     blaze+=.89*card(r,normalize(float3(-.28,.92,.69)),.89,.124,rough);
     blaze+=.75*card(r,normalize(float3(-1.0,.31,.02)),.35,.078,rough);
     blaze+=.76*card(r,normalize(float3(.97,.12,.32)),.12,.55,rough);
+    blaze+=.69*card(r,normalize(float3(-.5,.25,.96)),.92,.026,rough*.44);
     float env=.032+.48*smoothstep(-.02,.98,r.y)+.18*stripe(r.y,-.22,.12);
     float sun=pow(sat(dot(r,key)),19.0/(rough+.015));
-    float3 spec=(float3(.88,.95,1.0)*(env+blaze*(2.7-3.9*min(rough,.63)))+float3(1.0,.946,.83)*sun*5.5)*fr;
+    float3 spec=(float3(.95,.967,1.0)*(env+blaze*(2.7-3.9*min(rough,.63)))+float3(1.0,.946,.83)*sun*5.5)*fr;
     spec*=mix(float3(1.0),albedo,.46*metalness);
     float3 linear=albedo*albedo*light*ao+spec*ao;
     float3 rgb=sqrt(max(linear,float3(.0)))/(1.0+.19*linear);
-    return float4(clamp(rgb*1.055,0.0,1.0),1.0);
+    return float4(clamp(rgb*1.08,0.0,1.0),1.0);
 }
 
 vertex SampleVertex paddockCarVertex(uint id [[vertex_id]], device const float4 *stream [[buffer(0)]],constant Orbit &u [[buffer(1)]]){

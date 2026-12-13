@@ -3,12 +3,12 @@ import MetalKit
 import simd
 
 private struct Study: Decodable, Identifiable {
-    let id, team, code, base, second, trim, special, number: String
+    let id, team, year, code, base, second, trim, special, number: String
     static let grid: [Study] = {
         guard let url = Bundle.main.url(forResource: "Atelier", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let rows = try? JSONDecoder().decode([Study].self, from: data),
-              rows.map(\.id) == TeamLivery.allCases.filter({ $0 != .official }).map(\.rawValue)
+              rows.count == 1, rows.first?.code == "W17", rows.first?.id == "mercedes"
         else { return [] }
         return rows
     }()
@@ -29,15 +29,18 @@ private struct PaintChoice: Codable, Equatable {
     var gloss = 0.79
 }
 private struct OrbitCamera {
-    var yaw: Float = -0.715
-    var pitch: Float = 0.355
-    var zoom: Float = 1
-    var center = SIMD3<Float>(-0.268, 0.385, 0)
+    var yaw: Float = -0.733
+    var pitch: Float = 0.318
+    var zoom: Float = 1.015
+    var center = SIMD3<Float>(-0.268, 0.408, 0)
     static let presets: [OrbitCamera] = [
-        .init(), .init(yaw: 0, pitch: 0.105, center: SIMD3(0, 0.42, 0)),
+        .init(), .init(yaw: 0, pitch: 0.105, zoom: 1, center: SIMD3(0, 0.42, 0)),
         .init(yaw: 0, pitch: .pi/2, zoom: 1.02, center: SIMD3(0, 0.38, 0)),
-        .init(yaw: -.pi/2, pitch: 1.12, zoom: 2.61, center: SIMD3(-2.305, 0.155, 0)),
-        .init(yaw: -0.67, pitch: 0.8, zoom: 3.1, center: SIMD3(-0.19, 0.555, 0))
+        .init(yaw: -.pi/2, pitch: 1.034, zoom: 3.87, center: SIMD3(-2.356, 0.172, 0)),
+        .init(yaw: -0.67, pitch: 0.8, zoom: 3.1, center: SIMD3(-0.19, 0.555, 0)),
+        .init(yaw: -.pi/2, pitch: 0.084, zoom: 1.64, center: SIMD3(-0.3, 0.41, 0)),
+        .init(yaw: .pi/2, pitch: 0.17, zoom: 1.65, center: SIMD3(0.3, 0.46, 0)),
+        .init(yaw: 0, pitch: -.pi/2, zoom: 1, center: SIMD3(0, 0.4, 0))
     ]
     var radial: SIMD3<Float> { SIMD3(sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch)) }
     var right: SIMD3<Float> { SIMD3(cos(yaw), 0, -sin(yaw)) }
@@ -130,6 +133,9 @@ private final class ModelStage: MTKView {
         if sequence != self.sequence {
             self.sequence = sequence
             orbit = OrbitCamera.presets[preset]
+            if preset == 0, bounds.height > bounds.width * 0.9 {
+                orbit = OrbitCamera(yaw: -0.99, pitch: 0.57, zoom: 1.20, center: SIMD3(-0.27, 0.39, 0))
+            }
         }
         if rotating != spin {
             rotating = spin
@@ -220,21 +226,19 @@ private struct StageBridge: UIViewRepresentable {
 }
 
 struct Atelier: View {
-    @Environment(\.dismiss) private var dismiss
+    @Binding var immersive: Bool
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("paddock.atelier.paint.v1") private var saved = Data()
-    @AppStorage("paddock.atelier.team") private var team = "mercedes"
     @State private var preset = 0
     @State private var sequence = 0
     @State private var free = false
     @State private var spin = false
     @State private var failed = false
-    @State private var immersive = false
     @State private var paints: [String: PaintChoice] = [:]
-    private var item: Int { Study.grid.firstIndex { $0.id == team } ?? 0 }
+    private let item = 0
     private var car: Study { Study.grid[item] }
     private var choice: PaintChoice {
         get { paints[car.id] ?? PaintChoice() }
@@ -252,61 +256,27 @@ struct Atelier: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if failed || Study.grid.isEmpty {
-                    ContentUnavailableView("车模暂时无法显示", systemImage: "car.side")
-                } else {
-                    GeometryReader { geo in
-                        let compact = geo.size.height < 450
-                        VStack(spacing: 0) {
-                            if !immersive && !compact { title }
-                            stage
-                            viewpoints
-                            if !immersive && !compact {
-                                Divider()
-                                if typeSize.isAccessibilitySize || geo.size.height < 635 {
-                                    ScrollView { tools }.frame(height: min(230,geo.size.height*0.36))
-                                } else { tools }
-                            }
+        Group {
+            if failed || Study.grid.isEmpty {
+                ContentUnavailableView("车模暂时无法显示", systemImage: "car.side")
+                    .onAppear { immersive = false }
+            } else {
+                GeometryReader { geo in
+                    let compact = geo.size.height < 430
+                    VStack(spacing: 0) {
+                        if !immersive && !compact { title }
+                        stage.overlay(alignment: .topTrailing) {
+                            if immersive || compact { expand.padding(.trailing, 16) }
                         }
-                        .background(backdrop)
-                    }
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel("关闭车模馆").accessibilityIdentifier("atelier-close")
-                }
-                if !Study.grid.isEmpty {
-                    ToolbarItem(placement: .principal) {
-                        Menu {
-                            ForEach(Study.grid) { entry in
-                                Button {
-                                    team = entry.id
-                                    move(0)
-                                } label: {
-                                    if entry.id == car.id { Label(entry.team, systemImage: "checkmark") }
-                                    else { Text(verbatim: entry.team) }
-                                }
-                                .accessibilityIdentifier("team-" + entry.id)
-                            }
-                        } label: {
-                            HStack(spacing: 7) {
-                                Circle().fill(Study.swatch(car.trim)).frame(width: 10, height: 10)
-                                Text(verbatim: car.team).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                                Image(systemName: "chevron.down").font(.caption.bold())
-                            }.foregroundStyle(.primary).frame(minHeight: 44)
+                        viewpoints
+                        if !immersive && !compact {
+                            Divider()
+                            if typeSize.isAccessibilitySize || geo.size.height < 665 {
+                                ScrollView { tools }.frame(height: min(220,geo.size.height*0.35))
+                            } else { tools }
                         }
-                        .accessibilityIdentifier("atelier-team")
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { immersive.toggle() } label: {
-                            Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                        }.accessibilityLabel(immersive ? "显示调色板" : "全屏查阅").accessibilityIdentifier("atelier-full")
-                    }
+                    .background(backdrop)
                 }
             }
         }
@@ -316,18 +286,30 @@ struct Atelier: View {
         }
     }
 
+    private var expand: some View {
+        Button { immersive.toggle() } label: {
+            Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                .frame(width: 44, height: 44)
+        }
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel(immersive ? "显示调色板" : "全屏查阅")
+        .accessibilityIdentifier("atelier-full")
+    }
+
     private var title: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: "2026  /  NO. " + car.number).font(.caption.bold()).monospacedDigit().fontDesign(.monospaced)
+                Text(verbatim: car.team + " / " + car.year + " / " + car.number).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.72).monospacedDigit().fontDesign(.monospaced)
                 Text(verbatim: car.code).font(.system(size: 50, weight: .black)).italic().tracking(-2.5)
                     .lineLimit(1).minimumScaleFactor(0.5)
             }.layoutPriority(1)
             Spacer(minLength: 10)
             VStack(alignment: .trailing, spacing: 5) {
                 Text(choice.special ? LocalizedStringKey(car.special) : "赛季涂装").font(.subheadline.bold())
-                Text(choice.special && item != 0 ? "分站概念设计" : "非官方车模").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier(choice.special ? "atelier-suzuka" : "atelier-season")
+                Text(choice.color == nil ? "非官方车模" : "自定义车漆").font(.caption).foregroundStyle(.secondary)
             }.multilineTextAlignment(.trailing).lineLimit(2)
+            expand
         }
         .padding(.horizontal, 21).padding(.top, 11)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -355,7 +337,7 @@ struct Atelier: View {
     }
 
     private var viewpoints: some View {
-        let names: [LocalizedStringKey] = ["全车", "侧面", "俯视", "前翼", "座舱"]
+        let names: [LocalizedStringKey] = ["全车", "侧面", "俯视", "前翼", "座舱", "正面", "车尾", "底盘"]
         return GlassEffectContainer(spacing: 9) {
             HStack(spacing: 6) {
                 ScrollView(.horizontal) {

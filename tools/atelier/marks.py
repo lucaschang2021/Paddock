@@ -1,23 +1,12 @@
-"""Original cut-paper wolf, enamel badges, race type and sidewall markings."""
+"""Generate the garage's shared print atlas."""
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
 from math import sin,cos,pi
 import json,random
 root=Path(__file__).resolve().parents[2]/'Paddock'/'Resources'
 rows=[
- ('mercedes','Mercedes-AMG','W17','c4cbd0','091518','00E1CC','PETRONAS','AMG','PETRONAS','63','铃鹿 · 狼纹'),
- ('ferrari','Ferrari','SF-26','e51622','aa0514','FFDB36','FERRARI','S C U D E R I A','FERRARI','16','蒙扎 · 金带'),
- ('mclaren','McLaren','MCL40','FF7700','17191c','83CDFF','McLaren','R A C I N G','McLAREN','1','摩纳哥 · 海湾'),
- ('redbull','Red Bull','RB22','243989','111b37','ed143b','ORACLE','Red Bull','Red Bull','3','斯皮尔伯格 · 日轮'),
- ('aston_martin','Aston Martin','AMR26','008373','023f37','B9EA18','aramco','ASTON MARTIN','ASTON MARTIN','14','银石 · 英伦绿'),
- ('alpine','Alpine','A526','1065ef','092d88','ff9fd2','BWT','A L P I N E','ALPINE','10','迈阿密 · 落日'),
- ('williams','Williams','FW48','1061ee','101642','f6f8ff','WILLIAMS','R A C I N G','WILLIAMS','55','银石 · 冰蓝'),
- ('rb','Racing Bulls','VCARB 03','e5eaff','1d49a9','e92943','VISA','Racing Bulls','VISA','30','铃鹿 · 空色'),
- ('haas','Haas','VF-26','f4f3f1','292a2e','ed1123','HAAS','F1 TEAM','HAAS','31','奥斯汀 · 红线'),
- ('audi','Audi','R26','aab0b5','1a1b20','ff3511','AUDI','REVOLUT','AUDI','27','蒙扎 · 钛红'),
- ('cadillac','Cadillac','MAC-26','efede7','1b1d22','d2b477','CADILLAC','FORMULA 1 TEAM','CADILLAC','11','拉斯维加斯 · 香槟')
+ ('mercedes','Mercedes-AMG','W17','c4cbd0','090a0d','00E1CC','PETRONAS','AMG','PETRONAS','63','铃鹿 · 狼纹'),
 ]
-# The other ten special liveries are fictional colour studies.
 out=[]
 atlas=Image.new('RGBA',(2048,2048),(0,0,0,0))
 def text(s,rect,font='ARIALNBI.TTF'):
@@ -28,62 +17,126 @@ def text(s,rect,font='ARIALNBI.TTF'):
     ImageDraw.Draw(tile).text((-a,-b),s,font=face,fill='white')
     atlas.paste(tile.resize((w,h),Image.Resampling.LANCZOS),(x,y))
 for i,(id,team,code,base,second,trim,side,fin,wing,num,special) in enumerate(rows):
-    out.append(dict(id=id,team=team,code=code,base=base,second=second,trim=trim,special=special,number=num))
-    y=i*112
-    text(side,(7,y+8,740,96))
-    text(fin,(780,y+12,515,88))
-    text(wing,(1330,y+11,446,90))
-    text(num,(1820,y+4,202,104),'arialbi.ttf')
+    out.append(dict(id=id,team=team,year="2026",code=code,base=base,second=second,trim=trim,special=special,number=num))
+    y=i*80
+    text(side,(7,y+8,740,64))
+    text(fin,(780,y+12,515,56))
+    text(wing,(1330,y+11,446,58))
+    face=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf",168)
+    a,b,c,d=face.getbbox(num)
+    digits=Image.new("RGBA",(c-a+16,d-b+16))
+    ImageDraw.Draw(digits).text((8-a,8-b),num,font=face,fill=(0,0,0,0),stroke_width=7,stroke_fill="white")
+    atlas.paste(digits.resize((202,71),Image.Resampling.LANCZOS),(1820,4))
 (root/'Atelier.json').write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding='utf-8')
 t=Image.new('RGBA',(768,768))
 d=ImageDraw.Draw(t)
-yellow='#ffe32e'
-for radius,wd in [(364,3),(305,3),(312,1),(261,2)]:
+yellow='#f9f8ec'
+for radius,wd in [(347,2),(294,3),(299,1),(261,2)]:
     d.ellipse([384-radius,384-radius,384+radius,384+radius],outline=yellow if radius!=261 else '#72747a',width=wd)
 def arc(label,start,step):
     for i,ch in enumerate(label):
-        f=ImageFont.truetype("C:/Windows/Fonts/arialbi.ttf",60)
+        f=ImageFont.truetype("C:/Windows/Fonts/arialbi.ttf",48)
         g=Image.new('RGBA',(80,80))
         ImageDraw.Draw(g).text((40,40),ch,font=f,anchor='mm',fill=yellow)
         ang=start+(i-(len(label)-1)*.5)*step
         t.alpha_composite(g.rotate(-ang,resample=Image.Resampling.BICUBIC),
-            (int(344+335*sin(ang*pi/180)),int(344-335*cos(ang*pi/180))))
-arc('P ZERO',0,7.8)
-arc('PIRELLI',180,6.9)
+            (int(344+315*sin(ang*pi/180)),int(344-315*cos(ang*pi/180))))
+arc('P ZERO',180,7.8)
+arc('PIRELLI',0,6.9)
 for j in range(6):
     for k in (65,245):
         d.arc([53,53,715,715],k+8*j,k+8*j+4,fill=yellow,width=8)
 atlas.paste(t,(0,1280))
-# Vector strokes for the twin Suzuka wolves. The muzzle points to the centre of the wing.
-wolf=Image.new('RGBA',(2496,1536),'#071319')
+def stamp(label,rect,font="arialbd.ttf",color="white"):
+    x,y,w,h=rect
+    face=ImageFont.truetype("C:/Windows/Fonts/"+font,180)
+    a,b,c,d=face.getbbox(label)
+    tile=Image.new("RGBA",(c-a,d-b))
+    ImageDraw.Draw(tile).text((-a,-b),label,font=face,fill=color)
+    atlas.alpha_composite(tile.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+
+for i,label in enumerate(["CROWDSTRIKE","INEOS","PIRELLI","AKKODIS","SAP","AMG"]):
+    stamp(label,(8,893+i*60,288,46),"arialbd.ttf" if i!=1 else "times.ttf")
+for i,label in enumerate(["TeamViewer","Syntium","PETRONAS","","SOLERA","Snapdragon"]):
+    if label: stamp(label,(315,893+i*60,412,46),"ARIALNBI.TTF" if i==1 else "arialbd.ttf")
+stamp("IWC",(1234,893,234,89),"timesbd.ttf")
+stamp("signify",(1234,1005,235,61))
+art=ImageDraw.Draw(atlas)
+for i,color in enumerate(["#f44b20","#8ed234","#19abed","#ffbc07"]):
+    x,y=315+23*(i%2),1073+23*(i//2)
+    art.rectangle((x,y,x+20,y+20),fill=color)
+stamp("Microsoft",(369,1073,356,46))
+art.rectangle((8,1013,297,1021),fill="white")
+art.rectangle((8,1021,28,1058),fill="white")
+art.polygon([(1492,923),(1622,923),(1554,1004),(1492,1004)],fill="#0d1114")
+stamp("SAP",(1497,939,91,54))
+art.ellipse((1650,902,1802,1054),outline="#141820",width=8)
+art.ellipse((1654,906,1798,1050),outline="#ffffff",width=3)
+for i in range(3):
+    angle=i*2*pi/3
+    tip=(1726+74*sin(angle),978-74*cos(angle))
+    for sign,color in [(1,"#15191c"),(-1,"white")]:
+        art.polygon([(1726,978),tip,(1726+9*sign*cos(angle),978+9*sign*sin(angle))],fill=color)
+art.polygon([(1841,975),(1909,897),(2012,897),(1943,978)],fill="#009d90",outline="white",width=6)
+art.ellipse((1832,941,1954,1063),fill="#009d90",outline="white",width=6)
+art.ellipse((1851,960,1935,1044),outline="white",width=6)
+art.line([(1909,901),(1957,954)],fill="white",width=6)
+art.polygon([(1510,1105),(1632,1158),(1703,1169),(1652,1146),(1780,1177),(1807,1203),(1786,1160),(1670,1119)],fill="white")
+art.polygon([(1574,1158),(1662,1206),(1729,1215),(1684,1186),(1779,1190)],fill="white")
+# One side of a single continuous face. Text is projected separately on both wings.
+wolf=Image.new("RGBA",(2496,1536),"#07090d")
 d=ImageDraw.Draw(wolf)
-def poly(col,xy):
-    d.polygon([(2*x,2*y) for x,y in xy],fill='#'+col)
-ink='08151a'
-snow='f1f4ed'
-steel='738e94'
-mint='00e3c4'
-poly(steel,[(72,379),(270,260),(382,159),(728,73),(989,2),(931,166),(1248,59),(1020,279),(1248,282),(1093,384),(1247,468),(821,460),(995,700),(624,552),(575,683),(237,684),(112,552)])
-poly(snow,[(400,194),(723,87),(965,10),(819,162),(1055,112),(879,242),(1190,197),(978,299),(1176,327),(881,396),(1050,462),(764,436),(896,589),(661,489),(565,619),(219,655),(121,535),(60,368),(241,323)])
-poly(ink,[(598,145),(871,52),(753,196),(927,162),(635,340),(772,310),(492,469),(79,450),(79,378),(310,324),(362,270),(564,246),(765,110)])
-poly(snow,[(68,403),(250,351),(396,304),(549,292),(385,365),(427,371),(224,428),(465,407),(343,490),(168,498)])
-poly(ink,[(55,380),(179,380),(230,421),(170,473),(114,458)])
-poly(ink,[(112,500),(334,445),(641,361),(502,488),(331,596),(233,623)])
-poly(mint,[(330,267),(405,219),(572,206),(733,137),(562,253),(375,285)])
-poly(ink,[(336,281),(371,231),(492,237),(630,193),(482,287)])
-poly(snow,[(368,245),(418,264),(507,240),(424,237)])
-poly('e82928',[(417,235),(451,232),(440,255),(419,259)])
-for x,y,h in [(150,490,85),(209,482,36),(246,476,43),(292,461,68),(367,441,54),(428,428,38),(481,409,40)]:
-    poly(snow,[(x,y),(x+37,y-14),(x+27,y+h)])
-for x,y in [(219,612),(270,597),(317,574),(376,542),(427,497)]:
-    poly(snow,[(x,y+10),(x+38,y-10),(x+4,y-56)])
 rng=random.Random(63)
-for i in range(135):
-    x=rng.randint(575,1100);y=rng.randint(132,565)
-    off=(y-337)*.76-82
-    poly(rng.choice([steel,ink,snow,ink,snow,mint]),[(x,y),(x+rng.randrange(90,380),y+off),(x+37,y+rng.randrange(1,20))])
-for i in range(22):
-    x=rng.randrange(10,1200)
-    poly(mint,[(x,741),(x+145,683),(x+70,731)])
+def poly(col,xy):
+    d.polygon([(2*x,2*y) for x,y in xy],fill=col)
+def ellipse(x,y,w,h,col):
+    d.ellipse(((x-w)*2,(y-h)*2,(x+w)*2,(y+h)*2),fill=col)
+ink="#07090d"
+snow="#e2e6ea"
+red="#d60c16"
+poly("#949da6",[(0,39),(378,6),(480,180),(835,354),(505,571),(0,704)])
+for i in range(4300):
+    x=rng.uniform(111,949)
+    y=rng.uniform(max(0,(x-421)*.45),min(632,709-x*.19))
+    length=rng.uniform(26,209)*(1-.43*x/950)
+    dy=rng.uniform(-.92,-.15)*length+(x-600)*.057
+    if x<378 and y<330:dy=-1.35*length
+    width=rng.uniform(.8,17)
+    tone=int(max(5,min(244,rng.gauss(232-.26*(x-240),93))))
+    poly((tone,tone+3,tone+7),[(x,y),(x+length*.42,y+dy*.35-width),(x+length,y+dy),(x+length*.45,y+dy*.41+width*.22)])
+for i in range(420):
+    x=rng.uniform(145,518)
+    y=rng.uniform(431,630)
+    poly(rng.choice([snow,"#c5c7cf","#757981",ink]),[(x,y),(x+5,y),(x+rng.uniform(-8,100),y-rng.uniform(39,138))])
+poly(ink,[(140,0),(219,31),(418,0),(493,191),(459,274),(391,316),(238,419),(204,296)])
+poly(snow,[(222,379),(244,193),(284,145),(406,59),(433,26),(448,155),(431,235),(364,290)])
+poly(ink,[(233,357),(255,195),(302,142),(422,65),(439,179),(414,242),(357,282)])
+poly(red,[(392,103),(419,76),(424,131)])
+poly(red,[(247,336),(248,293),(281,313)])
+ellipse(335,220,77,71,"#fcfbef")
+ellipse(335,221,70,65,ink)
+ellipse(334,221,63,60,"#ffa600")
+for i in range(370):
+    a=rng.random()*2*pi
+    r=rng.uniform(16,51)
+    poly(rng.choice(["#ffcf30","#ffed6b","#b7600d"]),[(334+r*cos(a),221+r*sin(a)),(338+r*cos(a),220+r*sin(a)),(334+59*cos(a),221+56*sin(a))])
+ellipse(321,231,20,20,"#fff4c9")
+ellipse(321,231,16,17,ink)
+ellipse(331,221,4,4,"white")
+poly(ink,[(0,408),(149,376),(233,460),(172,527),(0,589)])
+ellipse(393,559,78,65,ink)
+ellipse(389,562,68,56,red)
+ellipse(397,568,66,53,ink)
+poly(ink,[(0,633),(182,621),(358,554),(383,598),(270,716),(0,768)])
+ellipse(66,582,163,115,red)
+ellipse(66,574,166,112,"#ced3d9")
+for i in range(109):
+    x=rng.uniform(0,213)
+    y=624-x*x*.0014+rng.uniform(-31,32)
+    ellipse(x,y,4,3,"#62686e")
+    ellipse(x,y-2,3,2,"white")
+for x,y,w,h in [(9,704,62,67),(89,696,65,77),(164,674,73,87),(250,651,69,96)]:
+    poly(snow,[(x,y),(x+w,y-10),(x+w*.52,y+h),(x+w*.29,y+h-7)])
+    poly("#999fa7",[(x+w*.7,y),(x+w,y-10),(x+w*.52,y+h)])
 atlas.paste(wolf.resize((1248,768),Image.Resampling.LANCZOS),(800,1280))
 atlas.save(root/'Insignia.png',optimize=True)

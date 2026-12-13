@@ -264,7 +264,6 @@
 "全屏查阅" = "Inspect in full screen";
 "赛季涂装" = "Season livery";
 "非官方车模" = "Unofficial model";
-"分站概念设计" = "Concept livery";
 "全车" = "Car";
 "侧面" = "Side";
 "俯视" = "Top";
@@ -283,13 +282,6 @@
 "三维赛车" = "3D racing car";
 "单指旋转，双指缩放或平移，轻点两下复位" = "Drag to rotate, pinch to zoom, pan with two fingers. Double-tap to reset.";
 "铃鹿 · 狼纹" = "Suzuka · Wolf";
-"蒙扎 · 金带" = "Monza · Oro";
-"摩纳哥 · 海湾" = "Monaco · Gulf";
-"斯皮尔伯格 · 日轮" = "Spielberg · Solar";
-"银石 · 英伦绿" = "Silverstone · British Green";
-"迈阿密 · 落日" = "Miami · Sunset";
-"银石 · 冰蓝" = "Silverstone · Ice";
-"铃鹿 · 空色" = "Suzuka · Sky";
-"奥斯汀 · 红线" = "Austin · Redline";
-"蒙扎 · 钛红" = "Monza · Titanium";
-"拉斯维加斯 · 香槟" = "Las Vegas · Champagne";
+"车尾" = "Rear";
+"底盘" = "Underbody";
+"自定义车漆" = "Custom paint";

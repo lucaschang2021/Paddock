@@ -2,12 +2,13 @@ import SwiftUI
 import UserNotifications
 
 enum PaddockTab: String, CaseIterable, Identifiable {
-    case discover, schedule, wall, profile
+    case discover, schedule, atelier, wall, profile
     var id: Self { self }
 
     var title: String {
         switch self {
         case .discover: "发现"
+        case .atelier: "车模馆"
         case .wall: "收藏墙"
         case .profile: "我的"
         case .schedule: "行程"
@@ -17,6 +18,7 @@ enum PaddockTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .discover: "square.grid.2x2"
+        case .atelier: "car.side"
         case .wall: "square.stack.3d.up"
         case .profile: "person.crop.circle"
         case .schedule: "calendar"
@@ -34,6 +36,7 @@ struct PaddockHome: View {
     @Environment(\.modelContext) private var context
     @Namespace private var zoom
     @State private var tab = PaddockTab.discover
+    @State private var inspectingCar = false
     @State private var selectedCity: WorldCity?
     @State private var path: [DropRoute] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,6 +52,27 @@ struct PaddockHome: View {
         return events + savedEvents.filter { !ids.contains($0.id) } + issued
     }
 
+    private var bottomControls: some View {
+        GlassEffectContainer(spacing: 6) {
+            VStack(spacing: 8) {
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    let pinned = path.first.flatMap { route in
+                        route.entrance == .mini ? events.first { $0.id == route.id } : nil
+                    }
+                    if let event = pinned ?? DropEvent.next(in: discoverable, after: tick.date),
+                       let start = event.bookingStartTime {
+                        MiniDropBar(event: event, start: start, now: tick.date, zoom: zoom)
+                    }
+                }
+                FloatingTabs(selection: $tab)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
     private struct ReminderInputs: Equatable {
         let events: [DropEvent]
         let ids: [UUID]
@@ -61,6 +85,8 @@ struct PaddockHome: View {
                 case .discover:
                     DiscoverView(events: discoverable, garage: garage, zoom: zoom, selectedCity: $selectedCity,
                                  configureSource: configureSource, loadedIndex: loadedIndex)
+                case .atelier:
+                    Atelier(immersive: $inspectingCar)
                 case .wall:
                     PosterWall(events: library, garage: garage, zoom: zoom)
                 case .profile:
@@ -73,25 +99,7 @@ struct PaddockHome: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { LiveryMist(accent: .gray, companion: .gray, showsMark: false) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                GlassEffectContainer(spacing: 6) {
-                    VStack(spacing: 8) {
-                        TimelineView(.periodic(from: .now, by: 1)) { tick in
-                            // Keep the original mini-bar as the return target even if a booking opens in detail.
-                            let pinned = path.first.flatMap { route in
-                                route.entrance == .mini ? events.first { $0.id == route.id } : nil
-                            }
-                            if let event = pinned ?? DropEvent.next(in: discoverable, after: tick.date),
-                               let start = event.bookingStartTime {
-                                MiniDropBar(event: event, start: start, now: tick.date, zoom: zoom)
-                            }
-                        }
-                        FloatingTabs(selection: $tab)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 4)
-                    .frame(maxWidth: 640)
-                    .frame(maxWidth: .infinity)
-                }
+                if !inspectingCar { bottomControls }
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DropRoute.self) { route in
@@ -201,10 +209,8 @@ private struct FloatingTabs: View {
     @Binding var selection: PaddockTab
     @Environment(\.dynamicTypeSize) private var type
 
-    @Environment(\.locale) private var locale
-
     var body: some View {
-        let stacked = locale.language.languageCode?.identifier == "en" && !type.isAccessibilitySize
+        let stacked = !type.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 6))
         HStack(spacing: 0) {
             ForEach(PaddockTab.allCases) { item in
@@ -218,7 +224,8 @@ private struct FloatingTabs: View {
                             Text(LocalizedStringKey(item.title))
                                 .font((stacked ? Font.caption : .footnote).weight(selection == item ? .semibold : .regular))
                                 .multilineTextAlignment(.center)
-                                .lineLimit(stacked ? 2 : 1)
+                                .minimumScaleFactor(0.75)
+                                .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -412,7 +419,6 @@ private struct PosterWall: View {
 }
 
 private struct ReaderProfile: View {
-    @State private var showingAtelier = false
     @State private var settingsOpen = false
     @Bindable var garage: Garage
     let configureSource: () -> Void
@@ -425,16 +431,6 @@ private struct ReaderProfile: View {
                     Spacer()
                     AppearanceMenu(garage: garage)
                 }
-                Button { showingAtelier = true } label: {
-                    HStack {
-                        Label("车模馆", systemImage: "car.side")
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
-                    }.frame(minHeight: 44).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("profile-atelier")
-                .fullScreenCover(isPresented: $showingAtelier) { Atelier() }
                 Button { settingsOpen = true } label: {
                     HStack {
                         Label("设置", systemImage: "gearshape")

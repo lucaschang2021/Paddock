@@ -2,111 +2,12 @@
   {
     "id": "mercedes",
     "team": "Mercedes-AMG",
+    "year": "2026",
     "code": "W17",
     "base": "c4cbd0",
-    "second": "091518",
+    "second": "090a0d",
     "trim": "00E1CC",
     "special": "铃鹿 · 狼纹",
     "number": "63"
-  },
-  {
-    "id": "ferrari",
-    "team": "Ferrari",
-    "code": "SF-26",
-    "base": "e51622",
-    "second": "aa0514",
-    "trim": "FFDB36",
-    "special": "蒙扎 · 金带",
-    "number": "16"
-  },
-  {
-    "id": "mclaren",
-    "team": "McLaren",
-    "code": "MCL40",
-    "base": "FF7700",
-    "second": "17191c",
-    "trim": "83CDFF",
-    "special": "摩纳哥 · 海湾",
-    "number": "1"
-  },
-  {
-    "id": "redbull",
-    "team": "Red Bull",
-    "code": "RB22",
-    "base": "243989",
-    "second": "111b37",
-    "trim": "ed143b",
-    "special": "斯皮尔伯格 · 日轮",
-    "number": "3"
-  },
-  {
-    "id": "aston_martin",
-    "team": "Aston Martin",
-    "code": "AMR26",
-    "base": "008373",
-    "second": "023f37",
-    "trim": "B9EA18",
-    "special": "银石 · 英伦绿",
-    "number": "14"
-  },
-  {
-    "id": "alpine",
-    "team": "Alpine",
-    "code": "A526",
-    "base": "1065ef",
-    "second": "092d88",
-    "trim": "ff9fd2",
-    "special": "迈阿密 · 落日",
-    "number": "10"
-  },
-  {
-    "id": "williams",
-    "team": "Williams",
-    "code": "FW48",
-    "base": "1061ee",
-    "second": "101642",
-    "trim": "f6f8ff",
-    "special": "银石 · 冰蓝",
-    "number": "55"
-  },
-  {
-    "id": "rb",
-    "team": "Racing Bulls",
-    "code": "VCARB 03",
-    "base": "e5eaff",
-    "second": "1d49a9",
-    "trim": "e92943",
-    "special": "铃鹿 · 空色",
-    "number": "30"
-  },
-  {
-    "id": "haas",
-    "team": "Haas",
-    "code": "VF-26",
-    "base": "f4f3f1",
-    "second": "292a2e",
-    "trim": "ed1123",
-    "special": "奥斯汀 · 红线",
-    "number": "31"
-  },
-  {
-    "id": "audi",
-    "team": "Audi",
-    "code": "R26",
-    "base": "aab0b5",
-    "second": "1a1b20",
-    "trim": "ff3511",
-    "special": "蒙扎 · 钛红",
-    "number": "27"
-  },
-  {
-    "id": "cadillac",
-    "team": "Cadillac",
-    "code": "MAC-26",
-    "base": "efede7",
-    "second": "1b1d22",
-    "trim": "d2b477",
-    "special": "拉斯维加斯 · 香槟",
-    "number": "11"
   }
 ]

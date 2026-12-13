@@ -7,11 +7,8 @@ final class DiscoverFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
         app.launch()
-        let profile = app.buttons["tab-profile"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 40))
-        profile.tap()
-        let entrance = app.buttons["profile-atelier"]
-        XCTAssertTrue(entrance.waitForExistence(timeout: 12))
+        let entrance = app.buttons["tab-atelier"]
+        XCTAssertTrue(entrance.waitForExistence(timeout: 40))
         entrance.tap()
         let stage = app.descendants(matching: .any).matching(identifier: "atelier-stage").firstMatch
         XCTAssertTrue(stage.waitForExistence(timeout: 25), app.debugDescription)
@@ -25,12 +22,15 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["#CF2033"].waitForExistence(timeout: 5))
         keepScreen("Atelier-Paint")
         app.buttons["atelier-factory"].tap()
-        app.buttons["atelier-team"].tap()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ferrari")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["SF-26"].waitForExistence(timeout: 10))
-        keepScreen("Atelier-Ferrari")
-        app.buttons["atelier-close"].tap()
+        let edition = app.segmentedControls["atelier-edition"]
+        edition.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["atelier-season"].waitForExistence(timeout: 8))
+        edition.buttons.element(boundBy: 1).tap()
+        app.buttons["atelier-full"].tap()
+        XCTAssertFalse(entrance.exists)
+        app.buttons["atelier-full"].tap()
         XCTAssertTrue(entrance.waitForExistence(timeout: 10))
+        app.buttons["tab-discover"].tap()
     }
 
     @MainActor
