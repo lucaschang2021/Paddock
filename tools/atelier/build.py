@@ -6,8 +6,7 @@ here=Path(__file__).resolve().parent
 app=here.parents[1]/'Paddock'
 assets=app/'Resources'
 s=(here/'surface.glsl').read_text().replace('patch','tyrePatch')
-shape=s[s.index('vec3 shape'):s.index('vec4 paint')]
-html=(here/'preview.html').read_text(encoding='utf-8').replace('__SHAPE__',shape)
+html=(here/'preview.html').read_text(encoding='utf-8')
 html=html.replace('__SURFACE__',s.replace(',TEX_ARG','')).replace('__GRID__',(assets/'Atelier.json').read_text(encoding='utf-8'))
 for name,path in [('__MESH__','Atelier.mesh'),('__ATLAS__','Insignia.png')]:
     html=html.replace(name,b64encode((assets/path).read_bytes()).decode())
@@ -20,11 +19,11 @@ struct SampleVertex {float4 clip [[position]];float3 p;float3 n;float2 surface;}
 constexpr sampler paintSampler(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear);
 #define READ(uv) atlas.sample(paintSampler,(uv)/2048.0f)
 """
-shader+=s.replace("vec","float").replace("atan(","atan2(").replace("TEX_ARG","texture2d<float> atlas")
+shader+=s.replace("vec","float").replace("atan(","atan2(").replace("TEX_ARG","texture2d<float> atlas").replace("discard;","discard_fragment();")
 shader+="""
 vertex SampleVertex paddockCarVertex(uint id [[vertex_id]], device const float4 *stream [[buffer(0)]],constant Orbit &u [[buffer(1)]]){
     float4 a=stream[id*2],b=stream[id*2+1];
-    float3 p=shape(a.xyz,b.z,u.settings.x);
+    float3 p=a.xyz;
     float3 forward=normalize(u.eye.xyz-u.focus.xyz);
     float3 q=p-u.eye.xyz;
     float z=-dot(q,forward);

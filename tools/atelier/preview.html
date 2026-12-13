@@ -13,7 +13,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .select{cursor:default}.dot{background:var(--accent);border-radius:100%;width:10px;height:10px}.heading{align-items:start;pointer-events:none;padding-top:2vh}.kicker{font-size:14px;letter-spacing:.1em;font-weight:650;display:flex;align-items:center;gap:10px}
 h1{font-size:clamp(55px,min(8.5vw,12vh),138px);margin:3px 0 0 -.05em;letter-spacing:-.084em;line-height:1;font-style:italic;font-weight:950}
 .edition{text-align:right;line-height:1.5;font-size:17px;font-weight:600}.edition small,.caption, .assist{display:block;color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.04em}
-canvas{position:absolute;display:block;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}canvas:active{cursor:grabbing}.heading{transition:opacity .2s}.detail .heading{opacity:0}.detail .brand{color:inherit}.bar{margin-top:auto;padding-block:8px 18px;pointer-events:none}.bar>*{pointer-events:auto}.controls,.options{padding:4px;border-radius:44px;background:var(--soft);gap:3px}.controls{background:var(--surface);backdrop-filter:blur(16px)}.controls button,.options button{height:36px;font-size:13px;padding:0 16px;font-weight:500}.controls button[aria-pressed=true],.options button[aria-pressed=true],.round[aria-pressed=true]{background:#17191b;color:white}.assist{margin-left:8px}
+canvas{position:absolute;display:block;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}canvas:active{cursor:grabbing}.heading{transition:opacity .2s}.detail .heading{opacity:0}.detail .brand{visibility:hidden}.detail .heading{transition:none}.bar{margin-top:auto;padding-block:8px 18px;pointer-events:none}.bar>*{pointer-events:auto}.controls,.options{padding:4px;border-radius:44px;background:var(--soft);gap:3px}.controls{background:var(--surface);backdrop-filter:blur(16px)}.controls button,.options button{height:36px;font-size:13px;padding:0 16px;font-weight:500}.controls button[aria-pressed=true],.options button[aria-pressed=true],.round[aria-pressed=true]{background:#17191b;color:white}.assist{margin-left:8px}
 footer{border-top:1px solid var(--line);min-height:132px;padding-block:20px;gap:3vw}section{display:grid;gap:12px}section:last-child{min-width:190px;width:19vw}.caption{font-weight:600;color:inherit;display:flex;justify-content:space-between}.caption span{color:var(--muted);font:12px 'Consolas',monospace}
 .swatches{display:flex;gap:12px;align-items:center;height:44px}.swatches button,.swatches label{padding:0;width:32px;height:32px;border-radius:100%;background:linear-gradient(145deg,#ffffff9c 0%,#fff0 47%,#0003),var(--paint);box-shadow:inset 0 0 0 1px #0001}
 .swatches [aria-pressed=true]{outline:1.8px solid currentColor;outline-offset:3px}
@@ -52,9 +52,8 @@ layout(location=2) in vec2 c;
 uniform vec4 eye,focus,axis,settings;
 out vec3 position,normal;
 out vec2 surface;
-__SHAPE__
 void main(){
-    vec3 p=shape(a,c.x,settings.x);
+    vec3 p=a;
     vec3 forward=normalize(eye.xyz-focus.xyz);
     vec3 q=p-eye.xyz;
     float z=-dot(q,forward);
@@ -92,7 +91,7 @@ function load(){
  function draw(){
  const scale=Math.min(devicePixelRatio,2),W=Math.round(canvas.clientWidth*scale),H=Math.round(canvas.clientHeight*scale);
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
- document.body.classList.toggle('detail',zoom>1.35);const aspect=W/H,d=9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
+ document.body.classList.toggle('detail',zoom>1.35||Math.abs(Math.sin(pitch))>.89);const aspect=W/H,d=9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
  const span=Math.max(5.96,aspect*(2.93+1.88*Math.abs(sp*sy)))/zoom,lens=2*d/span,car=grid[idx];
  gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
@@ -116,7 +115,9 @@ function load(){
  $('#finish').oninput=e=>{finish=e.target.value/100;$('#value').textContent=e.target.value+'%';draw()};
  document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>{mode=i;update()});
  function stop(){spin=false;$('#spin').setAttribute('aria-pressed','false')}
- function choose(i){stop();view=i;[yaw,pitch,zoom,cx,cy,cz]=presets[i];active('#views',view);draw()}
+ function choose(i){stop();view=i;
+ const portrait=canvas.clientHeight>canvas.clientWidth*.9;
+ [yaw,pitch,zoom,cx,cy,cz]=i===0&&portrait?[-.99,.57,1.2,-.27,.39,0]:presets[i];active('#views',view);draw()}
  document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>choose(i));$('#reset').onclick=()=>choose(0);
  function rotate(t){if(spin){yaw+=Math.min(50,t-last)*.00038;last=t;draw();requestAnimationFrame(rotate)}}
  $('#spin').onclick=()=>{if(spin)stop();else{spin=true;$('#spin').setAttribute('aria-pressed','true');active('#views',-1);last=performance.now();requestAnimationFrame(rotate)}};
@@ -126,10 +127,17 @@ function load(){
  canvas.onpointerdown=e=>{stop();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
  canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
  canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let [x,y]=pointers.get(e.pointerId),old=pointers.size===2?distance():0;pointers.set(e.pointerId,[e.clientX,e.clientY]);active('#views',-1);
- if(old)dolly(distance()/old);else{yaw-=(e.clientX-x)*.008;pitch+=(e.clientY-y)*.008;draw()}};
+ if(old){
+  const units=Math.max(5.96,canvas.clientWidth/canvas.clientHeight*(2.93+1.88*Math.abs(Math.sin(pitch)*Math.sin(yaw))))/(zoom*canvas.clientWidth);
+  const dx=(e.clientX-x)*units*.5,dy=(e.clientY-y)*units*.5;
+  cx=Math.min(2.6,Math.max(-2.6,cx-dx*Math.cos(yaw)-dy*Math.sin(pitch)*Math.sin(yaw)));
+  cy=Math.min(1.35,Math.max(-.35,cy+dy*Math.cos(pitch)));
+  cz=Math.min(1.1,Math.max(-1.1,cz+dx*Math.sin(yaw)-dy*Math.sin(pitch)*Math.cos(yaw)));
+  dolly(distance()/old);
+ }else{yaw-=(e.clientX-x)*.008;pitch+=(e.clientY-y)*.008;draw()}};
  canvas.ondblclick=()=>choose(0);canvas.onwheel=e=>{e.preventDefault();dolly(Math.exp(-e.deltaY*.001))};
  canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();yaw+=(e.key==='ArrowLeft'?.13:e.key==='ArrowRight'?-.13:0);pitch+=(e.key==='ArrowDown'?-.13:e.key==='ArrowUp'?.13:0);draw()}};
- window.onresize=draw;update();choose(0);
+ window.onresize=()=>draw();update();choose(0);
 }
 try{load()}catch(e){$('.warn').textContent=e.message;console.error(e)}
 </script></body></html>

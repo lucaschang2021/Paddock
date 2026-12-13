@@ -8,7 +8,23 @@ const {chromium}=require('playwright-core'), path=require('node:path'), {pathToF
  page.on('pageerror',e=>console.log(e));
  await page.goto(pathToFileURL(path.join(dir,'Paddock-Atelier.html')).href);
  await page.waitForSelector('canvas[data-ready=true]',{timeout:10000});
- const snap=async(name)=>{await page.screenshot({path:path.join(dir,name+'.png')})};
+ const snap=async name=>{
+  const coverage=await page.evaluate(()=>{
+   window.onresize();
+   const sample=document.createElement('canvas');
+   sample.width=120;
+   sample.height=64;
+   const context=sample.getContext('2d');
+   context.drawImage(document.querySelector('canvas'),0,0,120,64);
+   const pixels=context.getImageData(0,0,120,64).data;
+   let opaque=0;
+   for(let i=3;i<pixels.length;i+=4) if(pixels[i]>245)opaque++;
+   return opaque/(120*64);
+  });
+  assert(coverage>.018,name+' empty view');
+  console.log(name,Math.round(coverage*100)+'%');
+  await page.screenshot({path:path.join(dir,name+'.png')});
+ };
  await snap('Studio');
  await page.locator('#views button').nth(3).click();await snap('Suzuka');
  await page.locator('#views button').nth(1).click();await snap('Side');

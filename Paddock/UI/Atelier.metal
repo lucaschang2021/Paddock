@@ -15,9 +15,6 @@ float card(float3 r, float3 axis,float w, float h,float blur) {
     float3 along=normalize(cross(up,axis));
     return smoothstep(.0,.3,dot(r,axis))*(1.0-smoothstep(w,w+blur,abs(dot(r,along))))*(1.0-smoothstep(h,h+blur,abs(dot(r,up))));
 }
-float3 shape(float3 pos,float mat,float team){
-    return pos;
-}
 #define sampleMark(origin,size,coord) READ((origin)+(size)*(coord))
 #define mask(origin,size,coord) (sampleMark(origin,size,coord).a*rect(coord))
 #define ink(color,origin,size,coord) mix(color,sampleMark(origin,size,coord).rgb,mask(origin,size,coord))
@@ -38,6 +35,7 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
     float3 rubber=float3(.052,.054,.061);
     float3 carbon=float3(.069,.077,.087);
     if(mat==16.0) {
+        if(eye.y<=0.0) discard_fragment();
         float shade=0.0;
         float rise=smoothstep(.05,.48,normalize(eye).y);
         float2 floorPoint=float2(x,z);
@@ -143,7 +141,7 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
         }
     }else if(mat==6.0){albedo=float3(.092,.098,.111);rough=.24;metalness=.92;}
     else if(mat==7.0){albedo=float3(.70,.72,.755);rough=.17;metalness=.98;}
-    else if(mat==9.0){
+    else if(mat==9.0 && n.y>0.0){
         float q=z/.693;
         float t=(x+2.66-.264*(sqrt(q*q+.058)-.241))/(.46-.091*q*q);
         albedo=carbon;
@@ -151,10 +149,10 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
             if(race){
                 uv=float2(q,1.0-t);
                 albedo=READ(float2(801.0,1281.0)+clamp(uv,0.0,1.0)*float2(1245.0,765.0)).rgb;
-                albedo=mix(albedo,black,smoothstep(.337,.372,z)*(1.0-smoothstep(.472,.57,z))*smoothstep(.647,.72,t));
+                albedo=mix(albedo,black,smoothstep(.26,.294,z)*(1.0-smoothstep(.472,.57,z))*smoothstep(.647,.72,t));
                 rough=.244;
                 metalness=.19;
-                uv=float2(.5+side*(z-.379)/.408,(.173-t)/.121);
+                uv=float2(.5+side*(z-.397)/.4,(.173-t)/.121);
                 albedo=mix(albedo,pearl,mask(float2(315.0,893.0),float2(412.0,46.0),uv));
             }
             uv=float2(.5+side*(z-.401)/.228,(.94-t)/.075);
@@ -163,7 +161,8 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
             albedo=mix(albedo,pearl,mask(float2(315.0,953.0),float2(412.0,46.0),uv));
             if(t>.516)albedo=mix(albedo,trim,stripe(z,.566,.016));
         }
-    }else if(mat==10.0){
+    }else if(mat==9.0){albedo=carbon;}
+    else if(mat==10.0){
         albedo=second;
         uv=float2(.5+(v.x<0.0?p.z:-p.z)/.851,(.903-y+.022*z)/.088);
         float lettering=mask(float2(1330.0,row+11.0),float2(446.0,58.0),uv);
@@ -172,7 +171,7 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
             if(z>.43 && z<.454)albedo=trim;
             if(v.x>0.0)lettering=mask(float2(8.0,893.0),float2(288.0,46.0),uv);
         }
-        albedo=mix(albedo,tint,lettering);
+        if(eye.y>0.0)albedo=mix(albedo,tint,lettering);
     }else if(mat==15.0 || mat==17.0 || mat==18.0 || mat==19.0){
         albedo=carbon;
         {
@@ -195,6 +194,12 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
             }
         }
     }else if(mat==20.0){albedo=float3(.71,.94,.033);}
+    else if(mat==21.0){
+        float grain=sin(z*1671.0+.7*sin(x*39.0))+sin(z*583.0+x*5.0);
+        albedo=float3(.49,.366,.239)+.026*float3(grain);
+        rough=.53;
+        metalness=.02;
+    }
     else if(mat==11.0){
         albedo=second;
         uv=float2(.5+side*(x+.271)/.246,(.846-y-.164*(x+.271))/.027);
@@ -212,7 +217,7 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
     float facing=sat(dot(n,v));
     float3 key=normalize(float3(-.8,1.5,.9));
     float3 fill=normalize(float3(1.2,.9,-.9));
-    float light=.34+.66*sat(dot(n,key))+.56*sat(dot(n,fill))+.31*sat(n.y);
+    float light=.34+.31*sat(-n.y)*sat(-v.y)+.66*sat(dot(n,key))+.56*sat(dot(n,fill))+.31*sat(n.y);
     float ao=.16+.84*occ;
     float fr=.016+metalness*.045+.46*pow(1.0-facing,4.0);
     float blaze=card(r,normalize(float3(0.13,1.0,-.84)),.82,.083,rough);
@@ -231,7 +236,7 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
 
 vertex SampleVertex paddockCarVertex(uint id [[vertex_id]], device const float4 *stream [[buffer(0)]],constant Orbit &u [[buffer(1)]]){
     float4 a=stream[id*2],b=stream[id*2+1];
-    float3 p=shape(a.xyz,b.z,u.settings.x);
+    float3 p=a.xyz;
     float3 forward=normalize(u.eye.xyz-u.focus.xyz);
     float3 q=p-u.eye.xyz;
     float z=-dot(q,forward);
