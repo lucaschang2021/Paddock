@@ -19,6 +19,61 @@ jobs:
       IOS_CASE: ${{ inputs.direct && 'testCloudArrival' || 'testMuseDiscover' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Open a temporary write-only inbox for the pre-reviewed delivery
+        if: inputs.direct
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          export HOMEBREW_NO_INSTALL_CLEANUP=1
+          command -v cloudflared || brew install cloudflared
+          cd integration/backend
+          mkdir "$RUNNER_TEMP/bridge"
+          python3 -u -m scripts.muse_drop "$RUNNER_TEMP/arrival.json" "$PADDOCK_EXPECTED_DIGEST" > "$RUNNER_TEMP/drop.log" 2>&1 < /dev/null &
+          drop=$!
+          echo "$drop" > "$RUNNER_TEMP/bridge/drop.pid"
+          echo "Starting isolated listener."
+          for n in {1..60}; do
+            if grep -q '^READY' "$RUNNER_TEMP/drop.log"; then break; fi
+            kill -0 "$drop"
+            sleep 1
+          done
+          grep -q '^READY' "$RUNNER_TEMP/drop.log" || { echo "Listener timeout"; exit 1; }
+          status="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:19444/v1/drop)"
+          test "$status" = 403
+          echo "Listener rejected unapproved message. Starting tunnel."
+          cloudflared tunnel --url http://127.0.0.1:19444 > "$RUNNER_TEMP/tunnel.log" 2>&1 < /dev/null &
+          tunnel=$!
+          echo "$tunnel" > "$RUNNER_TEMP/bridge/tunnel.pid"
+          for n in {1..60}; do
+            kill -0 "$drop"
+            if ! kill -0 "$tunnel" 2>/dev/null; then
+              echo "Quick Tunnel ended before becoming available."
+              python3 - "$RUNNER_TEMP/tunnel.log" <<'PY'
+          import re, sys
+          for line in open(sys.argv[1], errors="replace"):
+              if re.search("err|fail|invalid|status code|denied|rate limit|forbidden|response|timeout|fatal|panic|support", line, re.I):
+                  print("tunnel diagnostic", re.sub(r"[A-Za-z0-9_.+/=-]{25,}", "[redacted]", line.split("<")[0][:200].strip()))
+          PY
+              exit 1
+            fi
+            if grep -q "Registered tunnel connection" "$RUNNER_TEMP/tunnel.log" && grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$RUNNER_TEMP/tunnel.log" | grep -v '^https://api\.' | sort -u > "$RUNNER_TEMP/endpoint.txt"; then
+              test "$(wc -l < "$RUNNER_TEMP/endpoint.txt")" -eq 1 || { echo "Ambiguous host"; exit 1; }
+              echo "Received single public inbox address."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Timed out waiting for a public address."
+          exit 1
+      - name: Return the temporary inbox address
+        if: inputs.direct
+        uses: actions/upload-artifact@v4
+        with:
+          name: Muse-delivery-address
+          path: ${{ runner.temp }}/endpoint.txt
+          if-no-files-found: error
+          retention-days: 1
       - name: Select Xcode and an available iOS 26 iPhone
         shell: bash
         run: |
@@ -63,52 +118,6 @@ jobs:
           xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
             'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION' build-for-testing
-      - name: Open a temporary write-only inbox for the pre-reviewed delivery
-        if: inputs.direct
-        shell: bash
-        run: |
-          set -euo pipefail
-          export HOMEBREW_NO_AUTO_UPDATE=1
-          export HOMEBREW_NO_INSTALL_CLEANUP=1
-          command -v cloudflared || brew install cloudflared
-          cd integration/backend
-          mkdir "$RUNNER_TEMP/bridge"
-          python -u -m scripts.muse_drop "$RUNNER_TEMP/arrival.json" "$PADDOCK_EXPECTED_DIGEST" > "$RUNNER_TEMP/drop.log" 2>&1 < /dev/null &
-          drop=$!
-          echo "$drop" > "$RUNNER_TEMP/bridge/drop.pid"
-          echo "Starting isolated listener."
-          for n in {1..60}; do
-            if grep -q '^READY' "$RUNNER_TEMP/drop.log"; then break; fi
-            kill -0 "$drop"
-            sleep 1
-          done
-          grep -q '^READY' "$RUNNER_TEMP/drop.log" || { echo "Listener timeout"; exit 1; }
-          status="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:19444/v1/drop)"
-          test "$status" = 403
-          echo "Listener rejected unapproved message. Starting tunnel."
-          cloudflared tunnel --protocol http2 --no-autoupdate --url http://127.0.0.1:19444 > "$RUNNER_TEMP/tunnel.log" 2>&1 < /dev/null &
-          tunnel=$!
-          echo "$tunnel" > "$RUNNER_TEMP/bridge/tunnel.pid"
-          for n in {1..60}; do
-            kill -0 "$drop"
-            kill -0 "$tunnel"
-            if grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$RUNNER_TEMP/tunnel.log" | grep -v '^https://api\.' | sort -u > "$RUNNER_TEMP/endpoint.txt"; then
-              test "$(wc -l < "$RUNNER_TEMP/endpoint.txt")" -eq 1 || { echo "Ambiguous host"; exit 1; }
-              echo "Received single public inbox address."
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "Timed out waiting for a public address."
-          exit 1
-      - name: Return the temporary inbox address
-        if: inputs.direct
-        uses: actions/upload-artifact@v4
-        with:
-          name: Muse-delivery-address
-          path: ${{ runner.temp }}/endpoint.txt
-          if-no-files-found: error
-          retention-days: 1
       - name: Verify the native Discover flow
         shell: bash
         run: |
