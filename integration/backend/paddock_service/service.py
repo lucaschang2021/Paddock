@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from paddock_service import API_VERSION
 from paddock_service.auth import AuthenticatedProducer
 from paddock_service.intelligence import (
+    REVIEWED_FEEDS,
     SHA256_RE,
     SOURCE_ID_RE,
     ActivityCategory,
@@ -1443,7 +1444,7 @@ class PaddockService:
         # The alias lock serializes competing ledgers. Equal timestamps carry
         # no ordering information, even if both Muse payloads passed review.
         same_time_conflict = False
-        if source.id == "muse-instagram-cloud" and editorial_approval:
+        if source.id in REVIEWED_FEEDS and editorial_approval:
             conflicting = select(ObservationModel.id).where(
                 ObservationModel.source_id == source.id,
                 ObservationModel.external_key == obs_row.external_key,
@@ -1461,7 +1462,7 @@ class PaddockService:
             facts=facts,
             existing_events=candidates,
             authoritative_first_party=(
-                source.id != "muse-instagram-cloud" or editorial_approval
+                source.id not in REVIEWED_FEEDS or editorial_approval
             ),
         )
         now_utc = datetime.now(UTC)

@@ -128,6 +128,9 @@ struct DropDetailSheet: View {
                         if event.scheduled, !event.hasFinished(at: .now), let url = event.bookingURL {
                             Link("前往预约", destination: url).frame(minHeight: 44)
                                 .accessibilityIdentifier("booking-link")
+                                #if MUSE_INTEGRATION
+                                .accessibilityValue(Text(verbatim: url.absoluteString))
+                                #endif
                         } else {
                             Text("暂无可用预约入口").foregroundStyle(.secondary)
                         }

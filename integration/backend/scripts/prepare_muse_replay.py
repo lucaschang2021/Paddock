@@ -25,6 +25,7 @@ class Input(BaseModel):
 
 class Snapshot(Input):
     event_id: str = Field(pattern=r"^evt-[A-Za-z0-9_-]{1,72}$")
+    source_platform: Literal["instagram", "official"] = "instagram"
     event_name: str = Field(min_length=1, max_length=300)
     event_type: str
     source_account: str = Field(pattern=r"^@?[A-Za-z0-9_.]{1,30}$")
@@ -65,7 +66,11 @@ def prepare(snapshot: Snapshot, review: Review | None) -> dict[str, Any] | None:
         return None
     if (review.event_id, review.post_url) != (snapshot.event_id, snapshot.post_url):
         raise ValueError("Review and source revision do not match")
-    validate_permalink(snapshot.post_url)
+    if snapshot.source_platform == "official":
+        if snapshot.post_url != review.announcement:
+            raise ValueError("the reviewed organizer page must be the source")
+    else:
+        validate_permalink(snapshot.post_url)
     validate_https_url(review.announcement)
     zone = ZoneInfo(snapshot.timezone)
     if snapshot.first_seen_at > snapshot.last_checked_at or review.last_day < review.first_day:

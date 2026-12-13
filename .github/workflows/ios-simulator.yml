@@ -1,6 +1,11 @@
 name: iOS 26 simulator
 on:
   workflow_dispatch:
+    inputs:
+      direct:
+        description: Receive the pre-reviewed one-time Muse envelope on the isolated test host
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -8,6 +13,10 @@ jobs:
     if: github.ref == 'refs/heads/codex/muse-staging'
     runs-on: macos-26
     timeout-minutes: 45
+    env:
+      PADDOCK_EXPECTED_DIGEST: '6a8a348f1f1358d73d33562a1359967988b0273acfa0d0f11a41fcd25c7a6a97'
+      PY_CASE: ${{ inputs.direct && 'test_muse_direct' || 'test_muse_discover' }}
+      IOS_CASE: ${{ inputs.direct && 'testCloudArrival' || 'testMuseDiscover' }}
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode and an available iOS 26 iPhone
@@ -54,7 +63,46 @@ jobs:
           xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
             'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION' build-for-testing
-      - name: Verify Muse submission, discovery, postponement and cancellation
+      - name: Open a temporary write-only inbox for the pre-reviewed delivery
+        if: inputs.direct
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          command -v cloudflared || brew install cloudflared
+          cd integration/backend
+          mkdir "$RUNNER_TEMP/bridge"
+          python -u -m scripts.muse_drop "$RUNNER_TEMP/arrival.json" "$PADDOCK_EXPECTED_DIGEST" > "$RUNNER_TEMP/drop.log" 2>&1 < /dev/null &
+          drop=$!
+          echo "$drop" > "$RUNNER_TEMP/bridge/drop.pid"
+          for n in {1..20}; do
+            if grep -q '^READY' "$RUNNER_TEMP/drop.log"; then break; fi
+            kill -0 "$drop"
+            sleep 1
+          done
+          grep -q '^READY' "$RUNNER_TEMP/drop.log"
+          cloudflared tunnel --url http://127.0.0.1:19444 --no-autoupdate > "$RUNNER_TEMP/tunnel.log" 2>&1 < /dev/null &
+          tunnel=$!
+          echo "$tunnel" > "$RUNNER_TEMP/bridge/tunnel.pid"
+          for n in {1..60}; do
+            kill -0 "$drop"
+            kill -0 "$tunnel"
+            if grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$RUNNER_TEMP/tunnel.log" > "$RUNNER_TEMP/endpoint.txt"; then
+              test "$(wc -l < "$RUNNER_TEMP/endpoint.txt")" -eq 1
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Return the temporary inbox address
+        if: inputs.direct
+        uses: actions/upload-artifact@v4
+        with:
+          name: Muse-delivery-address
+          path: ${{ runner.temp }}/endpoint.txt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Verify the native Discover flow
         shell: bash
         run: |
           set -euo pipefail
@@ -76,7 +124,7 @@ jobs:
             export PADDOCK_TEST_DATABASE_URL="postgresql+asyncpg://muse_local@127.0.0.1:55483/paddock_test"
             export PADDOCK_SIMULATOR_CONTROL="$RUNNER_TEMP"
             export PADDOCK_AUTO_TICKS=1
-            python -m pytest -qs tests/test_muse_discover.py --tb=short
+            python -m pytest -qs "tests/$PY_CASE.py" --tb=short
           ) &
           pid=$!
           for n in {1..60}; do
@@ -87,10 +135,22 @@ jobs:
           curl --retry 5 --retry-connrefused --cacert "$RUNNER_TEMP/radar.crt" -fsS https://127.0.0.1:19443/health/ready
           xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
-            -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testMuseDiscover \
+            -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/"$IOS_CASE" \
             -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
           touch "$RUNNER_TEMP/muse-done"
           wait "$pid"
+      - name: Close the single-delivery listener and tunnel
+        if: always() && inputs.direct
+        shell: bash
+        run: |
+          for proc in tunnel drop; do
+            file="$RUNNER_TEMP/bridge/$proc.pid"
+            if test -s "$file"; then
+              pid="$(cat "$file")"
+              if ps -p "$pid" -o command= | grep -Eq 'cloudflared tunnel|scripts\.muse_drop'; then kill "$pid" || true; fi
+            fi
+          done
+          grep -E '^MUSE_ARRIVAL_MS [0-9]+$' "$RUNNER_TEMP/drop.log" || true
       - name: Collect native screenshots
         if: always()
         run: |

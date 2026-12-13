@@ -22,11 +22,21 @@ from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 SOURCE = "muse-instagram-cloud"
+OFFICIAL = "muse-official-cloud"
 FIELDS = (
     "event_name event_type organizer country city venue start_datetime end_datetime "
     "timezone drivers booking_url booking_status event_status"
 ).split()
 Json = dict[str, Any]
+
+
+def source_for(event: Json) -> str:
+    platform = event.get("source_platform", "instagram")
+    if platform == "official":
+        return OFFICIAL
+    if platform == "instagram":
+        return SOURCE
+    raise ValueError("unreviewed source platform")
 
 
 def digest(data: Json) -> str:
@@ -255,7 +265,7 @@ def confirm(
         raise Problem("wrong_publication")
     # The public view keeps only the latest attribution per source, not per alias.
     # An applied receipt may only be supporting evidence. Never ACK it as published.
-    sources = [s for s in detail["sources"] if s["source_id"] == SOURCE]
+    sources = [s for s in detail["sources"] if s["source_id"] == job.get("source_id", SOURCE)]
     if len(sources) != 1:
         raise Problem("wrong_publication")
     observed = timestamp(sources[0]["observed_at"])
@@ -370,7 +380,7 @@ def stage(db: sqlite3.Connection, event: Json, ticket: Json | None) -> str:
         body = ticket["body"]
         if (
             ticket["fingerprint"] != fingerprint
-            or body["source_id"] != SOURCE
+            or body["source_id"] != source_for(event)
             or body["source_url"] != event["post_url"]
             or body["external_key"] != entity
             or timestamp(body["observed_at"]) != observed

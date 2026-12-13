@@ -23,6 +23,51 @@ final class RadarFlowTests: XCTestCase {
 
     #if MUSE_INTEGRATION
     @MainActor
+    func testCloudArrival() throws {
+        let app = launch("https://127.0.0.1:19443")
+        let features = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
+        let card = features.firstMatch
+        let empty = app.descendants(matching: .any).matching(identifier: "discover-empty").firstMatch
+        let initiallyEmpty = empty.waitForExistence(timeout: 15)
+        print("MUSE_INITIAL_EMPTY \(initiallyEmpty)")
+        guard card.waitForExistence(timeout: 760) else {
+            XCTFail("No event arrived from cloud producer")
+            return
+        }
+        let ms = Int64(Date().timeIntervalSince1970 * 1000)
+        let receipt = "MUSE_CARD_MS \(ms) \(card.identifier) initially_empty=\(initiallyEmpty)"
+        print(receipt)
+        let timing = XCTAttachment(string: receipt)
+        timing.name = "Cloud-Card-Time"
+        timing.lifetime = .keepAlways
+        add(timing)
+        XCTAssertEqual(features.count, 1)
+        for field in ["The Formula 1 Exhibition - Munich", "Pineapple Park", "2026-07-31",
+                      "2027-04-04", "已公布", "可预约", "提供预约入口"] {
+            XCTAssertTrue(card.label.contains(field), card.label)
+        }
+        func capture(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        capture("Cloud-Discover")
+        card.tap()
+        let link = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
+        reveal(link, in: app)
+        capture("Cloud-Booking")
+        guard link.value as? String == "https://feverup.com/m/595215/en" else {
+            XCTFail("Incorrect ticket destination")
+            return
+        }
+        link.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20))
+        print("MUSE_TICKET_HANDOFF \(safari.state == .runningForeground)")
+    }
+
+    @MainActor
     func testMuseDiscover() async throws {
         struct Receipt: Decodable { let id: String; let revision: Int }
         let base = "https://127.0.0.1:19443"

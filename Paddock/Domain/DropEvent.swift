@@ -145,7 +145,7 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var isSample: Bool { revision == nil }
     var bookingURL: URL? {
         guard !isSample, lifecycle == .scheduled else { return nil }
-        if sources.contains(where: { $0.sourceID == "muse-instagram-cloud" }) {
+        if sources.contains(where: { ["muse-instagram-cloud", "muse-official-cloud"].contains($0.sourceID) }) {
             guard ["open", "reopened", "waitlist"].contains(bookingStatus ?? ""),
                   !hasFinished(at: .now), let officialBooking else { return nil }
             return Self.webURL(officialBooking)

@@ -13,7 +13,7 @@ from pydantic import Field
 
 from paddock_service.intelligence import validate_https_url
 from paddock_service.schemas import BookingStatus, ObservationIn
-from scripts.muse_relay import SOURCE, Json, digest, parse
+from scripts.muse_relay import Json, digest, parse, source_for
 from scripts.prepare_muse_replay import Review, Snapshot, prepare, read
 
 
@@ -76,7 +76,7 @@ def issue(raw: Json, review: Decision, key: bytes) -> Json:
     if actionable and not facts.get("booking_url"):
         raise ValueError("missing verified booking entry")
     body = {
-        "source_id": SOURCE,
+        "source_id": source_for(event),
         "external_key": event["event_id"],
         "observed_at": reviewed["observed_at"],
         "source_url": reviewed["permalink"],
