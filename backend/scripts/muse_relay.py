@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import http.client
 import json
+import math
 import os
 import re
 import sqlite3
@@ -120,7 +121,15 @@ class Problem(Exception):
 
 
 class Receiver:
-    def __init__(self, base: str, token: str, context: ssl.SSLContext | None = None):
+    def __init__(
+        self,
+        base: str,
+        token: str,
+        context: ssl.SSLContext | None = None,
+        *,
+        clock: Callable[[], float] = time.time,
+    ):
+        self.clock = clock
         url = urlsplit(base)
         if (
             url.scheme != "https"
@@ -171,12 +180,16 @@ class Receiver:
             if reply.status == 429:
                 delay = reply.getheader("Retry-After") or ""
                 try:
-                    seconds = (
-                        int(delay)
-                        if delay.isdigit()
-                        else int(parsedate_to_datetime(delay).timestamp() - time.time()) + 1
-                    )
-                except (ValueError, TypeError, OverflowError):
+                    if delay.isdigit():
+                        seconds = int(delay)
+                    else:
+                        deadline = parsedate_to_datetime(delay)
+                        if deadline.tzinfo is None:
+                            deadline = deadline.replace(tzinfo=UTC)
+                        seconds = math.ceil(deadline.timestamp() - self.clock())
+                    if seconds > 2**53:
+                        raise ValueError("delay exceeds clock precision")
+                except (ValueError, TypeError, OverflowError, OSError):
                     seconds = 60
                 raise Problem("rate_limited", stop=True, delay=max(60, seconds))
             if reply.status not in ({200, 202} if payload else {200}):
@@ -195,7 +208,14 @@ class Receiver:
             return data
 
 
-def confirm(remote: Receiver, job: Json, proof: str) -> tuple[str, Json]:
+def confirm(
+    remote: Receiver,
+    job: Json,
+    proof: str,
+    *,
+    saved: Json | None = None,
+    checkpoint: Callable[[Json], None] | None = None,
+) -> tuple[str, Json]:
     if remote.request("/health/ready").get("status") != "ready":
         raise Problem("not_ready", stop=True)
     if "facts" not in job:
@@ -207,8 +227,19 @@ def confirm(remote: Receiver, job: Json, proof: str) -> tuple[str, Json]:
         ):
             raise Problem("run_mismatch")
         return "reported", {"run_id": run}
-    receipt = remote.request("/v1/observations", job, proof)
+    receipt = saved if saved is not None else remote.request("/v1/observations", job, proof)
     oid = str(uuid.UUID(receipt["observation_id"]))
+    if saved is None and checkpoint and receipt.get("state") == "applied":
+        # Only persist the approved wire fields. A checkpoint alone cannot trigger ACK.
+        if receipt.get("review_task_id") is not None or set(receipt) - {
+            "observation_id",
+            "event_id",
+            "state",
+            "review_task_id",
+        }:
+            raise Problem("malformed_receipt")
+        uuid.UUID(receipt["event_id"])
+        checkpoint(receipt)
     if remote.request("/v1/observations/" + oid) != receipt:
         raise Problem("receipt_mismatch")
     if receipt["state"] == "needs_review" and receipt.get("event_id") is None:
@@ -220,17 +251,25 @@ def confirm(remote: Receiver, job: Json, proof: str) -> tuple[str, Json]:
         raise Problem("not_applied")
     eid = str(uuid.UUID(receipt["event_id"]))
     detail = remote.request("/v1/events/" + eid)
-    if (
-        detail["id"] != eid
-        or type(detail["revision"]) is not int
-        or detail["revision"] < 1
-        or not any(
-            s["source_id"] == SOURCE and s["source_url"] == job["source_url"]
-            for s in detail["sources"]
-        )
-    ):
+    if detail["id"] != eid or type(detail["revision"]) is not int or detail["revision"] < 1:
         raise Problem("wrong_publication")
-    for key, value in job["facts"].items():
+    # The public view keeps only the latest attribution per source, not per alias.
+    # An applied receipt may only be supporting evidence. Never ACK it as published.
+    sources = [s for s in detail["sources"] if s["source_id"] == SOURCE]
+    if len(sources) != 1:
+        raise Problem("wrong_publication")
+    observed = timestamp(sources[0]["observed_at"])
+    expected = timestamp(job["observed_at"])
+    if observed > expected:
+        raise Problem("newer_source_evidence", permanent=True)
+    if observed < expected or sources[0]["source_url"] != job["source_url"]:
+        raise Problem("wrong_publication")
+    facts = job["facts"]
+    if detail.get("booking_url") != facts.get("booking_url") or (
+        facts.get("lifecycle") == "cancelled" and detail.get("booking_url") is not None
+    ):
+        raise Problem("booking_url_mismatch")
+    for key, value in facts.items():
         actual = detail.get(key)
         if key in ("starts_at", "ends_at", "booking_at") and value and actual:
             actual, value = timestamp(actual), timestamp(value)
@@ -265,6 +304,7 @@ def ledger(path: Path, origin: str) -> sqlite3.Connection:
             reason TEXT, receipt TEXT, confirmed REAL, UNIQUE(entity,observed));
         CREATE TABLE IF NOT EXISTS attempts(
             fingerprint TEXT, at REAL, outcome TEXT);
+        CREATE INDEX IF NOT EXISTS attempts_by_job ON attempts(fingerprint,outcome);
     """)
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -274,6 +314,16 @@ def ledger(path: Path, origin: str) -> sqlite3.Connection:
         if db.execute("SELECT origin FROM config").fetchone()[0] != origin:
             raise ValueError("use a separate ledger per environment")
     return db
+
+
+def matches_review(ticket: Json | None, fp: str, body: Json) -> bool:
+    return bool(
+        ticket
+        and ticket.get("fingerprint") == fp
+        and ticket.get("body") == body
+        and isinstance(ticket.get("proof"), str)
+        and re.fullmatch("[a-f0-9]{64}", ticket["proof"])
+    )
 
 
 def stage(db: sqlite3.Connection, event: Json, ticket: Json | None) -> str:
@@ -288,14 +338,26 @@ def stage(db: sqlite3.Connection, event: Json, ticket: Json | None) -> str:
             "SELECT * FROM jobs WHERE entity=? ORDER BY observed DESC LIMIT 1", (entity,)
         ).fetchone()
         if previous and previous["observed"] >= observed:
+            if previous["observed"] > observed:
+                return "stale"
             if previous["fingerprint"] != fingerprint:
                 return "stale_or_conflicting"
+            # A second poll can observe withdrawal during a lease. Fence the
+            # previous worker immediately, even if its retry deadline is in the future.
+            if previous["state"] in ("queued", "retry") and not matches_review(
+                ticket, fingerprint, json.loads(previous["body"])
+            ):
+                db.execute(
+                    "UPDATE jobs SET state='waiting_review' WHERE fingerprint=?", (fingerprint,)
+                )
+                return "waiting_review"
             if previous["state"] != "waiting_review":
                 return str(previous["state"])
         else:
             db.execute(
                 """UPDATE jobs SET state='superseded' WHERE entity=?
-                AND state IN ('waiting_review','queued','retry')""",
+                AND (state IN ('waiting_review','queued','retry')
+                 OR (state='blocked' AND reason IN ('http_401','http_403')))""",
                 (entity,),
             )
             db.execute(
@@ -317,9 +379,15 @@ def stage(db: sqlite3.Connection, event: Json, ticket: Json | None) -> str:
             or not re.fullmatch("[a-f0-9]{64}", ticket["proof"])
         ):
             raise ValueError("wrong review")
+        # A temporarily unavailable ticket does not invalidate an applied
+        # receipt. Only reuse it for the identical request, regardless of JSON key order.
+        retained = None
+        if previous and previous["fingerprint"] == fingerprint and previous["body"]:
+            if digest(json.loads(previous["body"])) == digest(body):
+                retained = previous["receipt"]
         db.execute(
-            "UPDATE jobs SET body=?,state='queued' WHERE fingerprint=?",
-            (json.dumps(body), fingerprint),
+            "UPDATE jobs SET body=?,state='queued',receipt=? WHERE fingerprint=?",
+            (json.dumps(body), retained, fingerprint),
         )
         return "queued"
 
@@ -330,8 +398,11 @@ def flush(
     tickets: dict[str, Json],
     clock: Callable[[], float] = time.time,
 ) -> None:
-    # Single writer per ledger. Never hold the producer database during network I/O.
-    # A killed worker rolls back the job, and replays the same immutable request key.
+    # Claim by attempt number and expiry. Network calls never own a SQLite write lock.
+    # A crashed worker leaves either a readback checkpoint or an idempotent POST.
+    consecutive_failures = 0
+    # Leave later arrivals alone unless we also have their review.
+    last_row = db.execute("SELECT coalesce(max(rowid),0) FROM jobs").fetchone()[0]
     for _ in range(25):
         with db:
             db.execute("BEGIN IMMEDIATE")
@@ -341,65 +412,135 @@ def flush(
             now = clock()
             if paused > now:
                 return
-            row = db.execute(
-                """SELECT * FROM jobs WHERE state IN ('queued','retry') AND due<=?
-                              ORDER BY observed LIMIT 1""",
+            # Auth failures block this producer until cooldown. Retry the affected
+            # item first so a revoked token does not consume the remaining queue.
+            db.execute(
+                """UPDATE jobs SET state='retry' WHERE state='blocked'
+                AND reason IN ('http_401','http_403')"""
+            )
+            # An expired credential affects the producer. A recurring forbidden
+            # response can also be specific to one event. Give other work a turn.
+            eligible = db.execute(
+                """SELECT rowid,* FROM jobs WHERE state IN ('queued','retry') AND due<=?
+                  ORDER BY CASE
+                    WHEN reason='http_401' THEN 0
+                    WHEN reason='http_403' THEN CASE WHEN
+                      (SELECT count(*) FROM attempts a WHERE a.fingerprint=jobs.fingerprint
+                       AND a.outcome='http_403') < 3 THEN 0 ELSE 2 END
+                    ELSE 1 END, observed""",
                 (now,),
-            ).fetchone()
+            )
+            with closing(eligible):
+                row = next(
+                    (r for r in eligible if r["rowid"] <= last_row or r["fingerprint"] in tickets),
+                    None,
+                )
             if not row:
                 return
             fp = row["fingerprint"]
-            body = json.loads(row["body"])
+            encoded_body: str = row["body"]
+            body = json.loads(encoded_body)
             proof = ""
             if "facts" in body:
                 ticket = tickets.get(fp)
-                if (
-                    not ticket
-                    or ticket["body"] != body
-                    or not re.fullmatch("[a-f0-9]{64}", ticket.get("proof", ""))
-                ):
+                if not ticket or not matches_review(ticket, fp, body):
                     db.execute("UPDATE jobs SET state='waiting_review' WHERE fingerprint=?", (fp,))
                     continue
                 proof = ticket["proof"]
-            try:
-                state, receipt = confirm(remote, body, proof)
-                if state == "published":
-                    prior = db.execute(
-                        """SELECT receipt FROM jobs WHERE entity=?
-                      AND state='published' ORDER BY observed DESC LIMIT 1""",
-                        (row["entity"],),
+            attempt = row["attempts"] + 1
+            db.execute(
+                "UPDATE jobs SET attempts=?,due=? WHERE fingerprint=?",
+                (attempt, now + 120, fp),
+            )
+
+        def save(
+            receipt: Json, key: str = fp, number: int = attempt, original: str = encoded_body
+        ) -> None:
+            with db:
+                updated = db.execute(
+                    """UPDATE jobs SET receipt=? WHERE fingerprint=? AND attempts=?
+                    AND state IN ('queued','retry') AND body=?""",
+                    (json.dumps(receipt), key, number, original),
+                )
+                if not updated.rowcount:
+                    raise Problem("claim_lost")
+
+        failure: Problem | None = None
+        try:
+            state, receipt = confirm(
+                remote,
+                body,
+                proof,
+                saved=json.loads(row["receipt"]) if row["receipt"] else None,
+                checkpoint=save,
+            )
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OSError,
+            http.client.HTTPException,
+            Problem,
+        ) as exc:
+            failure = exc if isinstance(exc, Problem) else Problem(type(exc).__name__)
+            outage = (
+                failure.code.startswith("http_5")
+                or failure.code in ("http_408", "http_425")
+                or isinstance(exc, (OSError, http.client.HTTPException))
+            )
+            consecutive_failures = consecutive_failures + 1 if outage else 0
+        else:
+            consecutive_failures = 0
+
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute(
+                """SELECT 1 FROM jobs WHERE fingerprint=? AND attempts=?
+                AND state IN ('queued','retry') AND body=?""",
+                (fp, attempt, encoded_body),
+            ).fetchone():
+                continue
+            if failure is None and state == "published":
+                prior = db.execute(
+                    """SELECT receipt FROM jobs WHERE entity=?
+                    AND state='published' ORDER BY observed DESC LIMIT 1""",
+                    (row["entity"],),
+                ).fetchone()
+                if prior:
+                    old = json.loads(prior[0])
+                    if (
+                        old["event_id"] != receipt["event_id"]
+                        or old["revision"] > receipt["revision"]
+                    ):
+                        failure = Problem("identity_drift", permanent=True)
+            if failure is not None:
+                # A persistent stale reservation link must surface for correction.
+                if (
+                    failure.code == "booking_url_mismatch"
+                    and db.execute(
+                        """SELECT 1 FROM attempts WHERE fingerprint=?
+                    AND outcome='booking_url_mismatch' LIMIT 1""",
+                        (fp,),
                     ).fetchone()
-                    if prior:
-                        old = json.loads(prior[0])
-                        if (
-                            old["event_id"] != receipt["event_id"]
-                            or old["revision"] > receipt["revision"]
-                        ):
-                            raise Problem("identity_drift", permanent=True)
-            except (
-                ValueError,
-                TypeError,
-                KeyError,
-                AttributeError,
-                OSError,
-                http.client.HTTPException,
-                Problem,
-            ) as exc:
-                failure = exc if isinstance(exc, Problem) else Problem(type(exc).__name__)
-                due = clock() + max(failure.delay, min(21600, 60 * 2 ** min(row["attempts"], 9)))
+                ):
+                    failure = Problem(failure.code, permanent=True)
+                retry_delay = min(21600, 60 * 2 ** min(row["attempts"], 9))
+                failed_at = clock()
+                due = 0.0 if failure.permanent else failed_at + max(failure.delay, retry_delay)
                 state = "blocked" if failure.permanent else "retry"
                 db.execute(
-                    """UPDATE jobs SET state=?,attempts=attempts+1,due=?,reason=?
-                    WHERE fingerprint=?""",
+                    """UPDATE jobs SET state=?,due=?,reason=? WHERE fingerprint=?""",
                     (state, due, failure.code, fp),
                 )
                 db.execute("INSERT INTO attempts VALUES(?,?,?)", (fp, now, failure.code))
-                if failure.stop:
-                    db.execute("UPDATE config SET paused=?", (due,))
+                if failure.stop or consecutive_failures >= 2:
+                    pause = due if failure.stop and not failure.permanent else failed_at + 60
+                    db.execute("UPDATE config SET paused=max(paused,?)", (pause,))
                     return
             else:
                 db.execute(
-                    """UPDATE jobs SET state=?,attempts=attempts+1,receipt=?,
+                    """UPDATE jobs SET state=?,receipt=?,due=0,
                      reason=NULL,confirmed=? WHERE fingerprint=?""",
                     (state, json.dumps(receipt), clock(), fp),
                 )
@@ -497,28 +638,66 @@ def reconcile(
     *,
     scan: Json | None = None,
     ack_source: bool = False,
+    refresh_reviews: Callable[[], dict[str, Json]] | None = None,
 ) -> Json:
     """One scheduled tick. Re-read the producer and reviews on every cycle, including retries."""
     rows = snapshot(source)
-    stats: Json = {"invalid": sum("error" in r for r in rows)}
+    stats: Json = {"invalid": sum("error" in r for r in rows), "stale": 0}
+    # Resolve the whole snapshot before sending. Row order must not break a tie.
+    by_entity: dict[str, list[tuple[float, Json]]] = {}
     for row in rows:
         if "error" in row:
             continue
         try:
-            state = stage(db, row["event"], tickets.get(row["fingerprint"]))
-            if state == "stale_or_conflicting":
-                stats["invalid"] += 1
+            event = row["event"]
+            observed = timestamp(event["last_checked_at"])
+            if observed > time.time() + 300:
+                raise ValueError("future evidence")
+            by_entity.setdefault(event["event_id"], []).append((observed, row))
         except (TypeError, KeyError, ValueError):
             stats["invalid"] += 1
+    current: set[str] = set()
+    for group in by_entity.values():
+        latest = max(t for t, _ in group)
+        newest = [r for t, r in group if t == latest]
+        stats["stale"] += len(group) - len(newest)
+        fp = newest[0]["fingerprint"]
+        if any(r["fingerprint"] != fp for r in newest):
+            stats["invalid"] += len(newest)
+            continue
+        try:
+            state = stage(db, newest[0]["event"], tickets.get(fp))
+            if state == "stale":
+                stats["stale"] += len(newest)
+            elif state == "stale_or_conflicting":
+                stats["invalid"] += len(newest)
+            else:
+                current.add(fp)
+        except (TypeError, KeyError, ValueError):
+            stats["invalid"] += len(newest)
     if scan is not None:
         record_scan(db, scan)
     # Never send a previously prepared revision once it disappears
     # from the producer queue or is replaced by a corrupt snapshot.
-    current = {r["fingerprint"] for r in rows if "event" in r}
     flush(db, receiver, {k: v for k, v in tickets.items() if k in current})
     stats.update(metrics(db))
     if ack_source:
-        stats["settled"] = sum(acknowledge(source, db, r) for r in rows if "error" not in r)
+        # Publication can precede settlement by many polls. Check approval
+        # again immediately before any opt-in write to the producer.
+        active = refresh_reviews() if refresh_reviews else tickets
+        stats["settled"] = stats["ack_held"] = 0
+        for entry in rows:
+            key = entry.get("fingerprint")
+            if not key or key not in current:
+                continue
+            job = db.execute(
+                "SELECT body FROM jobs WHERE fingerprint=? AND state='published'", (key,)
+            ).fetchone()
+            if job:
+                if matches_review(active.get(key), key, json.loads(job["body"])):
+                    stats["settled"] += int(acknowledge(source, db, entry))
+                else:
+                    stats["ack_held"] += 1
     return stats
 
 
@@ -535,27 +714,38 @@ def cycle(args: argparse.Namespace) -> int:
         ):
             raise ValueError("require separate ledger")
         receiver = Receiver(os.environ["PADDOCK_API_BASE_URL"], os.environ["PADDOCK_MUSE_TOKEN"])
-        tickets = {}
-        if args.tickets:
-            for file in args.tickets.glob("*.json"):
-                ticket = json.loads(file.read_bytes())
-                tickets[ticket["fingerprint"]] = ticket
+
+        def read_reviews() -> dict[str, Json]:
+            tickets: dict[str, Json] = {}
+            if args.tickets:
+                for file in args.tickets.glob("*.json"):
+                    ticket = json.loads(file.read_bytes())
+                    fp = ticket["fingerprint"]
+                    if fp in tickets and tickets[fp] != ticket:
+                        raise ValueError("conflicting reviews")
+                    tickets[fp] = ticket
+            return tickets
+
         with closing(ledger(args.ledger, receiver.origin)) as db:
             result = reconcile(
                 args.source,
                 db,
                 receiver,
-                tickets,
+                read_reviews(),
+                refresh_reviews=read_reviews,
                 scan=json.loads(args.scan.read_bytes()) if args.scan else None,
                 ack_source=args.ack_source,
             )
             stats.update(result)
+            if result.get("settled"):
+                stats.update(inventory(args.source))
     print(json.dumps(stats, sort_keys=True), flush=True)
     unresolved = {"waiting_review", "backend_review", "retry", "queued", "blocked"}
     return (
         2
         if (
             stats["invalid"]
+            or stats.get("ack_held")
             or stats["pending_analysis"]
             or any(s in unresolved for s in stats.get("states", {}))
         )

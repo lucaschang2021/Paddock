@@ -305,17 +305,26 @@ def _wire_to_facts(obs_in: ObservationIn) -> EventFacts:
 
 
 def _build_attributions(
-    observations: Sequence[ObservationModel],
+    observations: Sequence[ObservationModel], primary_id: uuid.UUID,
 ) -> tuple[list[AttributionWire], str | None]:
     """Deduplicate supporting observations by source_id (newest per source) + max verified."""
     if not observations:
         return [], None
     latest_verified = max(obs.observed_at for obs in observations)
     by_source: dict[str, ObservationModel] = {}
-    for obs in sorted(observations, key=lambda o: (o.observed_at, str(o.id))):
-        prev = by_source.get(obs.source_id)
-        if prev is None or obs.observed_at >= prev.observed_at:
-            by_source[obs.source_id] = obs
+    # Equal-time evidence in existing histories must point to the observation
+    # chosen for this revision, independently of insertion order and UUIDs.
+    for obs in sorted(
+        observations,
+        key=lambda o: (
+            o.observed_at,
+            o.id == primary_id,
+            o.decided_at or o.received_at,
+            o.source_url,
+            o.request_sha256,
+        ),
+    ):
+        by_source[obs.source_id] = obs
 
     ordered = sorted(by_source.values(), key=lambda o: (o.observed_at, o.source_id), reverse=True)
     items = [
@@ -337,7 +346,7 @@ def _revision_to_event_wire(
     rev: EventRevisionModel,
     observations: Sequence[ObservationModel],
 ) -> EventWire:
-    sources, last_verified_at = _build_attributions(observations)
+    sources, last_verified_at = _build_attributions(observations, rev.primary_observation_id)
     coords = (
         CoordinatesWire(latitude=rev.latitude, longitude=rev.longitude)
         if rev.latitude is not None and rev.longitude is not None
@@ -1431,7 +1440,20 @@ class PaddockService:
 
         # 7. Load candidate canonical events for 4-stage resolution
         candidates = await self._load_candidate_records(source.id, obs_row.external_key, facts)
+        # The alias lock serializes competing ledgers. Equal timestamps carry
+        # no ordering information, even if both Muse payloads passed review.
+        same_time_conflict = False
+        if source.id == "muse-instagram-cloud" and editorial_approval:
+            conflicting = select(ObservationModel.id).where(
+                ObservationModel.source_id == source.id,
+                ObservationModel.external_key == obs_row.external_key,
+                ObservationModel.state == ResolutionState.APPLIED.value,
+                ObservationModel.observed_at == obs_row.observed_at,
+                ObservationModel.request_sha256 != request_sha256,
+            )
+            same_time_conflict = bool(await self.session.scalar(select(conflicting.exists())))
         decision = resolve_observation(
+            same_time_conflict=same_time_conflict,
             source_id=source.id,
             source_tier=AuthorityTier(source.tier),
             external_key=obs_row.external_key,

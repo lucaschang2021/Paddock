@@ -326,11 +326,21 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
     assert r1_dup_key.status_code == 202
     assert r1_dup_key.json()["event_id"] == event_id
 
-    # 4. Status change (open -> sold_out) bumps revision to 2 & emits booking_sold_out notification
+    # At the same observation time a different booking claim needs review.
+    tie = await reviewed_client.post(
+        "/v1/observations",
+        headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-heineken-tie"},
+        json=_obs("sold_out", "post-v2"),
+    )
+    assert tie.status_code == 202 and tie.json()["state"] == "needs_review"
+    current = (await reviewed_client.get(f"/v1/events/{event_id}")).json()
+    assert (current["revision"], current["booking_status"]) == (1, "open")
+
+    # 4. A later change (open -> sold_out) bumps revision and emits one notification.
     r2 = await reviewed_client.post(
         "/v1/observations",
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "muse-heineken-2"},
-        json=_obs("sold_out", "post-v2"),
+        json=dict(_obs("sold_out", "post-v2"), observed_at="2026-12-07T11:01:00Z"),
     )
     assert r2.status_code == 202
     ev_v2 = (await reviewed_client.get(f"/v1/events/{event_id}")).json()
@@ -406,7 +416,12 @@ async def test_muse_closed_loop_observations_heartbeats_and_failure_recovery(
         rev_after = (
             await session.execute(select(func.count(EventRevisionModel.revision)))
         ).scalar_one()
-        assert obs_after == obs_before == 3
+        assert obs_after == obs_before == 4
+        counts = await session.execute(
+            select(ObservationModel.state, func.count(ObservationModel.id))
+            .group_by(ObservationModel.state)
+        )
+        assert {state: n for state, n in counts} == {"applied": 3, "needs_review": 1}
         assert ev_after == ev_before == 1
         assert rev_after == rev_before == 2
 

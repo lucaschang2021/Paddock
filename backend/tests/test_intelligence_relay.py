@@ -166,6 +166,14 @@ def exercise(tmp: Path, base: str, token: str, secret: bytes, pem: Path) -> None
         if directory:
             assert relay.acknowledge(src, db, first)
             return
+        # A new ledger has no local tie history. The backend must quarantine
+        # equally dated, contradictory evidence even when both reviews are valid.
+        other = seal(dict(raw, venue="Conflicting Hall"))
+        clash = issue(other, decision(other), secret)
+        outcome, ref = relay.confirm(client, clash["body"], clash["proof"])
+        assert outcome == "backend_review"
+        assert relay.confirm(client, clash["body"], clash["proof"]) == (outcome, ref)
+        assert client.request("/v1/events/" + eid) == row
         for n, lifecycle in enumerate(("scheduled", "postponed", "cancelled"), 2):
             updated = seal(
                 dict(
@@ -186,7 +194,10 @@ def exercise(tmp: Path, base: str, token: str, secret: bytes, pem: Path) -> None
             relay.flush(db, client, {row2["fingerprint"]: fresh})
             assert relay.acknowledge(src, db, row2)
             assert not relay.acknowledge(src, db, row2)
-            assert relay.stage(db, raw, ticket) == "stale_or_conflicting"
+            assert relay.stage(db, raw, ticket) == "stale"
+            with pytest.raises(relay.Problem) as stale:
+                relay.confirm(client, ticket["body"], ticket["proof"])
+            assert stale.value.permanent and stale.value.code == "newer_source_evidence"
             index = client.request("/v1/events")["items"]
             assert len(index) == 1 and index[0]["id"] == eid and index[0]["revision"] == n
             assert index[0]["lifecycle"] == lifecycle and index[0]["booking_status"] == "sold_out"
@@ -279,6 +290,57 @@ async def test_four_milan_activities_are_distinct(
     if export := os.getenv("PADDOCK_MILAN_EXPORT"):
         with Path(export).open("x", encoding="utf-8") as f:
             json.dump({"scope": "isolated_postgresql", "items": events}, f, indent=2)
+
+
+async def test_milan_ticket_alert_is_not_a_reservation(
+    api_client: httpx.AsyncClient, seed_source: SeedSourceFn
+) -> None:
+    """Replay the 13 Dec review of TicketOne's Milan detail page, never live inventory."""
+    _, token = await seed_source(
+        source_id="formula1-milan-local",
+        tier=1,
+        allowed_hosts=["www.formula1.com", "www.ticketone.it"],
+    )
+    path = Path(__file__).parent / "fixtures" / "milan-flowtracer.json"
+    initial = json.loads(path.read_bytes())[0]["payload"]
+    assert initial["facts"]["title"] == "F1 The Show"
+    url = "https://www.ticketone.it/event/f1-the-show-unipol-dome-milano-santa-giulia-22492839/"
+    # The listing said available. All seven visible tariffs on the event page
+    # were unavailable. Email alerts do not reserve a seat or prove a permanent sellout.
+    evidence: Json = {
+        "page": url,
+        "local_start": "2027-02-18T20:00:00+01:00",
+        "unavailable": 7,
+        "available": 0,
+        "email_alert": True,
+    }
+    note = "核验时各票档均不可购。邮件提醒不保留座位。"
+    reviewed = dict(
+        initial,
+        source_url=url,
+        observed_at="2026-12-13T10:00:00Z",  # isolated replay clock
+        body_sha256=relay.digest(evidence),
+        facts=dict(initial["facts"], starts_at=evidence["local_start"], booking_channel=note),
+    )
+    ids = set()
+    for body in (initial, reviewed, reviewed):
+        response = await api_client.post(
+            "/v1/observations",
+            json=body,
+            headers={
+                "Authorization": "Bearer " + token,
+                "Idempotency-Key": "ft-v2-" + relay.digest(body),
+            },
+        )
+        assert response.status_code == 202 and response.json()["state"] == "applied"
+        ids.add(response.json()["event_id"])
+    (event,) = (await api_client.get("/v1/events")).json()["items"]
+    assert ids == {event["id"]} and event["revision"] == 2
+    assert relay.timestamp(event["starts_at"]) == relay.timestamp(evidence["local_start"])
+    assert event["booking_status"] == "unknown" and event["booking_url"] is None
+    assert event["booking_channel"] == note
+    assert event["official_announcement_url"] == initial["source_url"]
+    assert event["sources"][0]["source_url"] == url
 
 
 def test_backoff_survives_restart_and_stops_batch(tmp_path: Path) -> None:
