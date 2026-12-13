@@ -69,30 +69,37 @@ jobs:
         run: |
           set -euo pipefail
           export HOMEBREW_NO_AUTO_UPDATE=1
+          export HOMEBREW_NO_INSTALL_CLEANUP=1
           command -v cloudflared || brew install cloudflared
           cd integration/backend
           mkdir "$RUNNER_TEMP/bridge"
           python -u -m scripts.muse_drop "$RUNNER_TEMP/arrival.json" "$PADDOCK_EXPECTED_DIGEST" > "$RUNNER_TEMP/drop.log" 2>&1 < /dev/null &
           drop=$!
           echo "$drop" > "$RUNNER_TEMP/bridge/drop.pid"
-          for n in {1..20}; do
+          echo "Starting isolated listener."
+          for n in {1..60}; do
             if grep -q '^READY' "$RUNNER_TEMP/drop.log"; then break; fi
             kill -0 "$drop"
             sleep 1
           done
-          grep -q '^READY' "$RUNNER_TEMP/drop.log"
-          cloudflared tunnel --url http://127.0.0.1:19444 --no-autoupdate > "$RUNNER_TEMP/tunnel.log" 2>&1 < /dev/null &
+          grep -q '^READY' "$RUNNER_TEMP/drop.log" || { echo "Listener timeout"; exit 1; }
+          status="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:19444/v1/drop)"
+          test "$status" = 403
+          echo "Listener rejected unapproved message. Starting tunnel."
+          cloudflared tunnel --protocol http2 --no-autoupdate --url http://127.0.0.1:19444 > "$RUNNER_TEMP/tunnel.log" 2>&1 < /dev/null &
           tunnel=$!
           echo "$tunnel" > "$RUNNER_TEMP/bridge/tunnel.pid"
           for n in {1..60}; do
             kill -0 "$drop"
             kill -0 "$tunnel"
-            if grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$RUNNER_TEMP/tunnel.log" > "$RUNNER_TEMP/endpoint.txt"; then
-              test "$(wc -l < "$RUNNER_TEMP/endpoint.txt")" -eq 1
+            if grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$RUNNER_TEMP/tunnel.log" | grep -v '^https://api\.' | sort -u > "$RUNNER_TEMP/endpoint.txt"; then
+              test "$(wc -l < "$RUNNER_TEMP/endpoint.txt")" -eq 1 || { echo "Ambiguous host"; exit 1; }
+              echo "Received single public inbox address."
               exit 0
             fi
             sleep 1
           done
+          echo "Timed out waiting for a public address."
           exit 1
       - name: Return the temporary inbox address
         if: inputs.direct
@@ -150,7 +157,12 @@ jobs:
               if ps -p "$pid" -o command= | grep -Eq 'cloudflared tunnel|scripts\.muse_drop'; then kill "$pid" || true; fi
             fi
           done
-          grep -E '^MUSE_ARRIVAL_MS [0-9]+$' "$RUNNER_TEMP/drop.log" || true
+          if test -f "$RUNNER_TEMP/drop.log"; then
+            grep -E '^READY|^MUSE_ARRIVAL_MS [0-9]+$|Error:' "$RUNNER_TEMP/drop.log" || true
+          fi
+          if test -f "$RUNNER_TEMP/tunnel.log"; then
+            grep -oE 'Registered tunnel connection|[0-9]{3} (Forbidden|Bad Gateway|Too Many Requests)|connection refused|timeout|failed to request quick Tunnel|Cannot determine|Incorrect Usage|flag provided but not defined' "$RUNNER_TEMP/tunnel.log" | sort -u || true
+          fi
       - name: Collect native screenshots
         if: always()
         run: |

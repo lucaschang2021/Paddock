@@ -13,6 +13,7 @@ import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 
 
 def listener(inbox: Path, expected: str, port: int = 0) -> HTTPServer:
@@ -64,7 +65,14 @@ def listener(inbox: Path, expected: str, port: int = 0) -> HTTPServer:
             self.send_header("Content-Length", "0")
             self.end_headers()
 
-    return HTTPServer(("127.0.0.1", port), Receiver)
+    class LoopbackServer(HTTPServer):
+        def server_bind(self) -> None:
+            # No hostname resolution needed for a fixed loopback-only port.
+            TCPServer.server_bind(self)
+            self.server_name = "localhost"
+            self.server_port = self.server_address[1]
+
+    return LoopbackServer(("127.0.0.1", port), Receiver)
 
 
 def main() -> None:

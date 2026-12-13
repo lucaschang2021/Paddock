@@ -22,12 +22,11 @@ from pydantic import SecretStr
 from paddock_service.config import Settings
 from paddock_service.db import DatabaseManager
 from paddock_service.main import create_app
-from paddock_service.schemas import BookingStatus
 from scripts import muse_relay as relay
 from scripts.muse_drop import listener
-from scripts.review_muse import Decision, issue
+from scripts.muse_intake import Approval, PublicFacts, admit
 from tests.conftest import SeedSourceFn
-from tests.relay_support import cert, queued, seal
+from tests.relay_support import cert, queued
 from tests.test_muse_discover import Harness
 
 # Independent check of public fields, separate from the hash of the actual
@@ -48,51 +47,17 @@ REVIEW = {
 
 
 def deliver(harness: Harness, inbox: Path, expected: str) -> None:
-    blob = inbox.read_bytes()
-    if hashlib.sha256(blob).hexdigest() != expected:
-        raise ValueError("receipt digest mismatch")
-    event = json.loads(blob)
-    if uuid.UUID(event.pop("delivery_id")).version != 4 or event != REVIEW:
-        raise ValueError("unreviewed evidence")
-    raw = seal(
-        dict(
-            event_id="evt-exhibition-munich-2026",
-            event_name=event["title"],
-            event_type="motorsport exhibition",
-            source_platform="official",
-            source_account="f1exhibition",
-            organizer="The Formula 1 Exhibition",
-            country=event["country"],
-            city=event["city"],
-            venue=event["venue"],
-            start_datetime=None,
-            end_datetime=None,
-            timezone=event["timezone"],
-            drivers=[],
-            booking_status=event["booking_status"],
-            booking_url=event["booking_url"],
-            confidence="high",
-            verification_status="verified",
-            event_status="scheduled",
-            first_seen_at=event["observed_at"],
-            last_checked_at=event["observed_at"],
-            post_url=event["announcement"],
-            post_published_at=None,
-        )
-    )
-    review = Decision(
-        event_id=raw["event_id"],
-        post_url=REVIEW["announcement"],
-        announcement=REVIEW["announcement"],
-        first_day=REVIEW["first_day"],
-        last_day=REVIEW["last_day"],
-        time_scope="whole_event",
-        verified_booking_url=REVIEW["booking_url"],
-        availability=BookingStatus.OPEN,
+    approval = Approval(
+        event_id="evt-exhibition-munich-2026",
+        event_type="motorsport exhibition",
+        account="f1exhibition",
+        organizer="The Formula 1 Exhibition",
         lifecycle="scheduled",
-        fingerprint=relay.digest(raw),
+        sha256=expected,
+        facts=PublicFacts.model_validate(REVIEW),
     )
-    ticket = issue(raw, review, harness.key)
+    raw, ticket = admit(inbox.read_bytes(), approval, harness.key)
+    event = REVIEW
     queued(harness.root / "queue.sqlite", raw)
     harness.wait_for_delivery(ticket, 1)
     (item,) = harness.remote.request("/v1/events")["items"]
