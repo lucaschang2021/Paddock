@@ -855,6 +855,7 @@ def resolve_observation(
     facts: EventFacts,
     existing_events: Sequence[CandidateEventRecord],
     authoritative_first_party: bool = True,
+    same_time_conflict: bool = False,
 ) -> ResolutionDecision:
     """Execute 4-stage deterministic entity resolution & 5-tier authority arbitration."""
     require_aware_datetime(observed_at, "observed_at")
@@ -867,6 +868,12 @@ def resolve_observation(
         return _review(
             tuple(r.event_id for r in matches), "unverified_secondary_source",
             "secondary source requires independent review",
+        )
+    if same_time_conflict:
+        return _review(
+            (hit.event_id,) if hit else (),
+            "observation_time_conflict",
+            "different payloads for the same alias and observation time",
         )
     if hit is not None:
         return _resolve_known_alias(
