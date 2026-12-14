@@ -14,11 +14,46 @@ from pathlib import Path
 from typing import Literal
 
 from paddock_service.db import DatabaseManager
+from scripts import muse_relay as relay
 from scripts.muse_intake import Approval, PublicFacts, admit
 from tests.conftest import SeedSourceFn
 from tests.relay_support import queued
 from tests.test_muse_direct import REVIEW, deliver, isolated_service, simulate_sender
 from tests.test_muse_discover import Harness
+
+
+def silverstone(key: bytes) -> tuple[relay.Json, relay.Json]:
+    """Separate event. Its admission rules are distinct from the main museum tickets."""
+    announcement = (
+        "https://www.silverstone.co.uk/news/"
+        "christmas-silverstone-2026-7-festive-activities-enjoy-circuit"
+    )
+    row = dict(
+        title="Silverstone Museum Pop-Up",
+        city="Silverstone",
+        country="United Kingdom",
+        venue="Christmas at Silverstone, Silverstone Circuit",
+        timezone="Europe/London",
+        first_day="2026-12-11",
+        last_day="2026-12-31",
+        announcement=announcement,
+        booking_status="unknown",
+        booking_url=None,
+        observed_at="2026-12-14T03:18:00Z",
+    )
+    body = json.dumps(dict(row, delivery_id=str(uuid.uuid4()))).encode()
+    note = "12 月 25 日闭馆。快闪展未确认有独立预约入口。"
+    review = Approval(
+        event_id="evt-silverstone-christmas-2026-popup",
+        event_type="pop-up exhibition",
+        account="silverstone",
+        organizer="Silverstone",
+        lifecycle="scheduled",
+        sha256=hashlib.sha256(body).hexdigest(),
+        facts=PublicFacts.model_validate(row),
+        admission_note=note,
+    )
+    return admit(body, review, key)
 
 
 def inject_update(
@@ -76,6 +111,20 @@ async def test_muse_booking_replay(
             print("REPLAY_CONFIRMED_MS", time.time_ns() // 1_000_000, n, eid, flush=True)
         history = await asyncio.to_thread(h.remote.request, f"/v1/events/{eid}/revisions")
         assert len(history["items"]) == 3
+        if control:
+            assert await asyncio.wait_for(trigger.get(), timeout=300) == 4
+        print("POPUP_START_MS", time.time_ns() // 1_000_000, flush=True)
+        raw, ticket = silverstone(h.key)
+        queued(h.root / "queue.sqlite", raw, row=2)
+        await asyncio.to_thread(h.wait_for_delivery, ticket, 4, rows=2)
+        items = (await asyncio.to_thread(h.remote.request, "/v1/events"))["items"]
+        assert len(items) == 2
+        (popup,) = (item for item in items if item["id"] != eid)
+        assert popup["revision"] == 1 and popup["kind"] == "popup"
+        assert popup["booking_url"] is None and popup["booking_status"] == "unknown"
+        assert popup["booking_channel"] == ticket["body"]["facts"]["booking_channel"]
+        assert next(item for item in items if item["id"] == eid)["revision"] == 3
+        print("POPUP_CONFIRMED_MS", time.time_ns() // 1_000_000, popup["id"], flush=True)
         if control:
             async with asyncio.timeout(150):
                 while not (root / "muse-done").exists():

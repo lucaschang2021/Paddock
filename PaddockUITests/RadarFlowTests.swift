@@ -137,6 +137,47 @@ final class RadarFlowTests: XCTestCase {
             if close.waitForExistence(timeout: 8) { close.tap() }
             XCTAssertTrue(card.waitForExistence(timeout: 10))
         }
+
+        // A second real announcement has no verified standalone booking.
+        var popupRequest = URLRequest(url: URL(string: base + "/test/replay/4")!)
+        popupRequest.httpMethod = "POST"
+        let (_, popupResponse) = try await URLSession.shared.data(for: popupRequest)
+        XCTAssertEqual((popupResponse as? HTTPURLResponse)?.statusCode, 200)
+        let popup = features.matching(NSPredicate(format: "label CONTAINS %@", "Silverstone Museum")).firstMatch
+        let firstCard = app.buttons[try XCTUnwrap(identity)]
+        if !popup.waitForExistence(timeout: 28), firstCard.isHittable {
+            firstCard.swipeLeft()
+        }
+        guard popup.waitForExistence(timeout: 32) else {
+            capture("Missing-4")
+            XCTFail("Reviewed popup missing: \(app.debugDescription)")
+            return
+        }
+        for _ in 0..<3 {
+            let offset = popup.frame.midX - app.frame.midX
+            if abs(offset) < app.frame.width * 0.35 && popup.isHittable { break }
+            if offset > 0 { firstCard.swipeLeft() } else { firstCard.swipeRight() }
+        }
+        let ms = Int64(Date().timeIntervalSince1970 * 1000)
+        let observed = "POPUP_CARD_MS \(ms) \(popup.identifier)"
+        print(observed)
+        let timing = XCTAttachment(string: observed)
+        timing.name = "Replay-Time-4"
+        timing.lifetime = .keepAlways
+        add(timing)
+        capture("Popup")
+        XCTAssertTrue(popup.isHittable)
+        XCTAssertNotEqual(popup.identifier, identity)
+        for field in ["Silverstone Museum Pop-Up", "Silverstone Circuit", "2026-12-11",
+                      "2026-12-31", "已公布", "预约状态待公布", "25 日闭馆"] {
+            XCTAssertTrue(popup.label.contains(field), popup.label)
+        }
+        XCTAssertFalse(popup.label.contains("提供预约入口"))
+        popup.tap()
+        reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
+        XCTAssertFalse(link.exists)
+        XCTAssertTrue(app.links["官方公告"].exists || app.buttons["官方公告"].exists)
+        capture("Popup-Details")
     }
 
     @MainActor

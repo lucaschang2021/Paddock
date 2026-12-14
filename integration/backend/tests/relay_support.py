@@ -22,18 +22,19 @@ def seal(raw: Json) -> Json:
     return dict(raw, content_hash=content, idempotency_key=key)
 
 
-def queued(path: Path, event: Json) -> Json:
+def queued(path: Path, event: Json, *, row: int = 1) -> Json:
     with closing(sqlite3.connect(path)) as c, c:
         c.execute("""CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY,event_id TEXT,
         content_hash TEXT,idempotency_key TEXT UNIQUE,status TEXT,attempts INTEGER DEFAULT 0,
         payload_json TEXT,created_at TEXT,delivered_at TEXT,last_error TEXT)""")
         c.execute(
             """INSERT INTO outbox(id,event_id,content_hash,idempotency_key,status,payload_json)
-        VALUES(1,?,?,?,'queued',?) ON CONFLICT(id) DO UPDATE SET content_hash=excluded.content_hash,
+        VALUES(?,?,?,?,'queued',?) ON CONFLICT(id) DO UPDATE SET content_hash=excluded.content_hash,
         idempotency_key=excluded.idempotency_key,status='queued',payload_json=excluded.payload_json""",
-            (event["event_id"], event["content_hash"], event["idempotency_key"], json.dumps(event)),
+            (row, event["event_id"], event["content_hash"],
+             event["idempotency_key"], json.dumps(event)),
         )
-    return relay.snapshot(path)[0]
+    return next(entry for entry in relay.snapshot(path) if entry["row"] == row)
 
 
 def cert(tmp: Path) -> tuple[Path, Path]:

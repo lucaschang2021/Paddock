@@ -104,9 +104,12 @@ async def isolated_service(
 ) -> AsyncIterator[tuple[Harness, Path]]:
     _, token = await seed_source(
         source_id=relay.OFFICIAL,
-        allowed_hosts=["f1exhibition.com"],
+        allowed_hosts=(
+            ["f1exhibition.com", "www.silverstone.co.uk"] if trigger is not None
+            else ["f1exhibition.com"]
+        ),
         tier=2,
-        publisher="The Formula 1 Exhibition",
+        publisher="Reviewed test sources" if trigger is not None else "The Formula 1 Exhibition",
         source_type="api",
         raw_token=secrets.token_hex(24),
     )
@@ -121,7 +124,7 @@ async def isolated_service(
     if trigger is not None:
         @app.post("/test/replay/{revision}")
         async def requested(revision: int) -> dict[str, int]:
-            if revision not in (1, 2, 3):
+            if revision not in (1, 2, 3, 4):
                 raise ValueError("invalid test revision")
             trigger.put_nowait(revision)
             return {"queued": revision}

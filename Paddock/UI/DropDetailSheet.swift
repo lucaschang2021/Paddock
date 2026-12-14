@@ -34,6 +34,50 @@ struct DropDetailSheet: View {
     private var inCalendar: Bool { garage.calendarEntries.contains(event.id) }
 
     var body: some View {
+        VStack(spacing: 0) {
+            detailHeader
+            detailBody.clipped()
+            actionBar
+        }
+        .background { LiveryMist(accent: accent, companion: event.posterInk, immersive: true) }
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $editingMemory) { MemoryEditor(event: event, garage: garage) }
+        .alert("活动操作", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("好") { message = nil }
+        } message: {
+            Text(AppLanguage.text(message ?? ""))
+        }
+    }
+
+    private var detailHeader: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            GlassEffectContainer(spacing: 8) {
+                HStack {
+                    Button(action: onClose) {
+                        Image(systemName: "chevron.backward").font(.headline)
+                            .frame(width: 46, height: 46)
+                            .contentShape(.circle)
+                    }
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel("返回").accessibilityIdentifier("close-detail")
+                    Spacer()
+                    Button { togglePlan() } label: {
+                        Label(planned ? "移出行程" : "加入行程", systemImage: planned ? "calendar.badge.minus" : "calendar.badge.plus").font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12).frame(minHeight: 46)
+                            .contentShape(.capsule)
+                    }
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .accessibilityLabel(planned ? "移出行程" : "加入行程")
+                    .accessibilityIdentifier("toggle-plan")
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 20).padding(.vertical, 4)
+            }
+            Text("加入行程仅用于个人安排，不代表已获得活动名额。").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
+        }
+    }
+
+    private var detailBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 CoverArt(event: event, feature: true)
@@ -153,42 +197,6 @@ struct DropDetailSheet: View {
             .frame(maxWidth: 620, alignment: .leading)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 22).padding(.vertical, 14)
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(alignment: .trailing, spacing: 2) {
-                GlassEffectContainer(spacing: 8) {
-                    HStack {
-                        Button(action: onClose) {
-                            Image(systemName: "chevron.backward").font(.headline)
-                                .frame(width: 46, height: 46)
-                                .contentShape(.circle)
-                        }
-                        .glassEffect(.regular.interactive(), in: .circle)
-                        .accessibilityLabel("返回").accessibilityIdentifier("close-detail")
-                        Spacer()
-                        Button { togglePlan() } label: {
-                            Label(planned ? "移出行程" : "加入行程", systemImage: planned ? "calendar.badge.minus" : "calendar.badge.plus").font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 12).frame(minHeight: 46)
-                                .contentShape(.capsule)
-                        }
-                        .glassEffect(.regular.interactive(), in: .capsule)
-                        .accessibilityLabel(planned ? "移出行程" : "加入行程")
-                        .accessibilityIdentifier("toggle-plan")
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 20).padding(.vertical, 4)
-                }
-                Text("加入行程仅用于个人安排，不代表已获得活动名额。").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
-        .background { LiveryMist(accent: accent, companion: event.posterInk, immersive: true) }
-        .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $editingMemory) { MemoryEditor(event: event, garage: garage) }
-        .alert("活动操作", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("好") { message = nil }
-        } message: {
-            Text(AppLanguage.text(message ?? ""))
         }
     }
 

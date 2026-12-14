@@ -54,7 +54,10 @@ def listener(inbox: Path, expected: str, port: int = 0) -> HTTPServer:
             # HTTPServer is serial. Only this process owns this private inbox.
             if inbox.exists():
                 os.unlink(temp.name)
-                self.reply(200)
+                # A duplicate must match the bytes still in the isolated inbox.
+                with inbox.open("rb") as stored:
+                    identical = hmac.compare_digest(data, stored.read(4097))
+                self.reply(200 if identical else 409)
                 return
             os.replace(temp.name, inbox)
             print("MUSE_ARRIVAL_MS", time.time_ns() // 1_000_000, flush=True)
@@ -62,6 +65,8 @@ def listener(inbox: Path, expected: str, port: int = 0) -> HTTPServer:
 
         def reply(self, code: int) -> None:
             self.send_response(code)
+            if code in (200, 202):
+                self.send_header("X-Paddock-Received-SHA256", expected)
             self.send_header("Content-Length", "0")
             self.end_headers()
 

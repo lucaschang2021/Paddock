@@ -96,7 +96,7 @@ class Harness:
             assert time.monotonic() < limit and self.worker.poll() is None
             time.sleep(0.05)
 
-    def wait_for_delivery(self, ticket: relay.Json, n: int) -> None:
+    def wait_for_delivery(self, ticket: relay.Json, n: int, *, rows: int = 1) -> None:
         assert self.worker
         pending = self.root / "pending"
         pending.write_text(json.dumps(ticket))
@@ -108,7 +108,7 @@ class Harness:
                 stats = relay.metrics(db)
             if stats["states"] == {"published": n}:
                 assert stats["publication_attempts_24h"] == n
-                assert len(relay.snapshot(self.root / "queue.sqlite")) == 1
+                assert len(relay.snapshot(self.root / "queue.sqlite")) == rows
                 return
             time.sleep(0.05)
         raise AssertionError(stats)

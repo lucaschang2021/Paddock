@@ -85,6 +85,7 @@ def prepare(snapshot: Snapshot, review: Review | None) -> dict[str, Any] | None:
         "fan festival": ("other", "team_fan_event"),
         "pop-up": ("popup", "popup_store"),
         "brand pop-up": ("popup", "popup_store"),
+        "pop-up exhibition": ("popup", "f1_exhibition"),
         "driver meet & greet": ("other", "driver_appearance"),
         "driver appearance": ("other", "driver_appearance"),
         "sponsor activation": ("other", "sponsor_activation"),

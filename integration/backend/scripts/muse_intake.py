@@ -28,6 +28,10 @@ class PublicFacts(BaseModel):
     timezone: str
     first_day: date
     last_day: date
+    # Date-only exhibits omit both fields. A reviewed timed session must
+    # retain its offset and pass the venue date checks in prepare().
+    start_datetime: str | None = None
+    end_datetime: str | None = None
     observed_at: str
     announcement: str
     booking_status: BookingStatus
@@ -46,6 +50,7 @@ class Approval(BaseModel):
     lifecycle: Literal["scheduled", "postponed", "cancelled", "completed"]
     sha256: str = Field(pattern="^[a-f0-9]{64}$")
     facts: PublicFacts
+    admission_note: str | None = Field(default=None, min_length=1, max_length=180)
 
 
 def unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -65,7 +70,7 @@ def admit(blob: bytes, approval: Approval, key: bytes) -> tuple[relay.Json, rela
         raise ValueError("missing delivery identifier")
     if uuid.UUID(payload.pop("delivery_id")).version != 4:
         raise ValueError("invalid delivery identifier")
-    if payload != approval.facts.model_dump(mode="json"):
+    if payload != approval.facts.model_dump(mode="json", exclude_unset=True):
         raise ValueError("unreviewed evidence")
     # The delivery ID never enters the event identity or the idempotency key.
     event = PublicFacts.model_validate(payload)
@@ -84,8 +89,8 @@ def admit(blob: bytes, approval: Approval, key: bytes) -> tuple[relay.Json, rela
         country=event.country,
         city=event.city,
         venue=event.venue,
-        start_datetime=None,
-        end_datetime=None,
+        start_datetime=event.start_datetime,
+        end_datetime=event.end_datetime,
         timezone=event.timezone,
         drivers=[],
         booking_status=event.booking_status.value,
@@ -108,6 +113,7 @@ def admit(blob: bytes, approval: Approval, key: bytes) -> tuple[relay.Json, rela
         time_scope="whole_event",
         verified_booking_url=approval.facts.booking_url,
         availability=approval.facts.booking_status,
+        admission_note=approval.admission_note,
         lifecycle=approval.lifecycle,
         fingerprint=relay.digest(raw),
     )
