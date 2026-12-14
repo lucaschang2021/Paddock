@@ -23,6 +23,11 @@ IANA_TZ_RE = re.compile(r"^[A-Za-z0-9_+.-]+(?:/[A-Za-z0-9_+.-]+)*$")
 SLUG_CLEAN_RE = re.compile(r"[^a-z0-9\u4e00-\u9fff]+")
 ASCII_SLUG_CLEAN_RE = re.compile(r"[^a-z0-9]+")
 
+REVIEWED_FEEDS = frozenset({
+    "muse-instagram-cloud", "muse-official-cloud", "muse-xiaohongshu-cloud",
+    "muse-douyin-cloud", "muse-threads-cloud",
+})
+
 STOP_SUBJECT_WORDS = frozenset(
     {
         "the",
@@ -878,7 +883,7 @@ def resolve_observation(
     if hit is not None:
         return _resolve_known_alias(
             source_tier, observed_at, facts, hit,
-            complete_admission=source_id == hit.primary_source_id == "muse-instagram-cloud",
+            complete_admission=source_id == hit.primary_source_id and source_id in REVIEWED_FEEDS,
         )
 
     # Stage 2 & Stage 3: Candidate blocking (separating distinct cities/venues)

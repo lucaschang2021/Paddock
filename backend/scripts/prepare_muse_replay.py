@@ -17,6 +17,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 
 from paddock_service.intelligence import validate_https_url
 from scripts.check_muse_publication import validate_permalink
+from scripts.social_sources import validate_source
 
 
 class Input(BaseModel):
@@ -25,6 +26,9 @@ class Input(BaseModel):
 
 class Snapshot(Input):
     event_id: str = Field(pattern=r"^evt-[A-Za-z0-9_-]{1,72}$")
+    source_platform: Literal[
+        "instagram", "official", "xiaohongshu", "douyin", "threads"
+    ] = "instagram"
     event_name: str = Field(min_length=1, max_length=300)
     event_type: str
     source_account: str = Field(pattern=r"^@?[A-Za-z0-9_.]{1,30}$")
@@ -65,7 +69,17 @@ def prepare(snapshot: Snapshot, review: Review | None) -> dict[str, Any] | None:
         return None
     if (review.event_id, review.post_url) != (snapshot.event_id, snapshot.post_url):
         raise ValueError("Review and source revision do not match")
-    validate_permalink(snapshot.post_url)
+    if snapshot.source_platform == "official":
+        if snapshot.post_url != review.announcement:
+            raise ValueError("the reviewed organizer page must be the source")
+    elif (
+        snapshot.source_platform == "instagram"
+        and "source_platform" not in snapshot.model_fields_set
+    ):
+        # Legacy Instagram sender. Preserve its historical permalink contract.
+        validate_permalink(snapshot.post_url)
+    elif validate_source(snapshot.source_platform, snapshot.post_url) != snapshot.post_url:
+        raise ValueError("review the canonical social permalink before issuing a ticket")
     validate_https_url(review.announcement)
     zone = ZoneInfo(snapshot.timezone)
     if snapshot.first_seen_at > snapshot.last_checked_at or review.last_day < review.first_day:
@@ -80,6 +94,7 @@ def prepare(snapshot: Snapshot, review: Review | None) -> dict[str, Any] | None:
         "fan festival": ("other", "team_fan_event"),
         "pop-up": ("popup", "popup_store"),
         "brand pop-up": ("popup", "popup_store"),
+        "pop-up exhibition": ("popup", "f1_exhibition"),
         "driver meet & greet": ("other", "driver_appearance"),
         "driver appearance": ("other", "driver_appearance"),
         "sponsor activation": ("other", "sponsor_activation"),

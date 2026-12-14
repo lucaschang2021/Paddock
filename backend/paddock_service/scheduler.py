@@ -32,7 +32,12 @@ from sqlalchemy import and_, or_, select, update
 from paddock_service.auth import AuthenticatedProducer
 from paddock_service.config import Settings
 from paddock_service.db import DatabaseManager
-from paddock_service.intelligence import PaddockDomainError, compute_request_sha256, format_rfc3339
+from paddock_service.intelligence import (
+    REVIEWED_FEEDS,
+    PaddockDomainError,
+    compute_request_sha256,
+    format_rfc3339,
+)
 from paddock_service.models import (
     EventRevisionModel,
     ObservationModel,
@@ -432,7 +437,7 @@ class ContinuousScheduler:
                 .where(
                     and_(
                         SourceModel.enabled.is_(True),
-                        SourceModel.id != "muse-instagram-cloud",
+                        SourceModel.id.not_in(REVIEWED_FEEDS),
                         SourceScheduleStateModel.health_status != "paused",
                         SourceScheduleStateModel.next_run_at <= now_utc,
                         or_(
