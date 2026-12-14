@@ -6,17 +6,22 @@ on:
         description: Receive the pre-reviewed one-time Muse envelope on the isolated test host
         type: boolean
         default: false
+      booking_replay:
+        description: Replay reviewed public facts locally and simulate booking changes (no public inbox)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   simulator:
-    if: github.ref == 'refs/heads/codex/muse-staging'
+    if: github.ref == 'refs/heads/codex/muse-staging' && !(inputs.direct && inputs.booking_replay)
     runs-on: macos-26
     timeout-minutes: 45
     env:
       PADDOCK_EXPECTED_DIGEST: '6a8a348f1f1358d73d33562a1359967988b0273acfa0d0f11a41fcd25c7a6a97'
-      PY_CASE: ${{ inputs.direct && 'test_muse_direct' || 'test_muse_discover' }}
-      IOS_CASE: ${{ inputs.direct && 'testCloudArrival' || 'testMuseDiscover' }}
+      PY_CASE: ${{ inputs.direct && 'test_muse_direct' || inputs.booking_replay && 'test_muse_booking_replay' || 'test_muse_discover' }}
+      IOS_CASE: ${{ inputs.direct && 'testCloudArrival' || inputs.booking_replay && 'testReviewedBookingReplay' || 'testMuseDiscover' }}
+      PADDOCK_REPLAY_ONLY: ${{ inputs.booking_replay && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode and an available iOS 26 iPhone

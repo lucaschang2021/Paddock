@@ -68,6 +68,78 @@ final class RadarFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testReviewedBookingReplay() async throws {
+        let base = "https://127.0.0.1:19443"
+        let app = launch(base)
+        let empty = app.descendants(matching: .any).matching(identifier: "discover-empty").firstMatch
+        guard empty.waitForExistence(timeout: 35) else {
+            XCTFail("Replay must start from an empty account")
+            return
+        }
+        print("REPLAY_INITIAL_EMPTY true")
+        let features = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
+        let link = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
+        var identity: String?
+        func capture(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Replay-" + name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        for revision in 1...3 {
+            var request = URLRequest(url: URL(string: base + "/test/replay/\(revision)")!)
+            request.httpMethod = "POST"
+            let (_, response) = try await URLSession.shared.data(for: request)
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+            let state = ["已公布", "已延期", "已取消"][revision - 1]
+            let predicate = NSPredicate(format: "label CONTAINS %@", state)
+            let card = features.matching(predicate).firstMatch
+            guard card.waitForExistence(timeout: 55) else {
+                capture("Missing-\(revision)")
+                XCTFail("Missing replay revision \(revision): \(app.debugDescription)")
+                return
+            }
+            let ms = Int64(Date().timeIntervalSince1970 * 1000)
+            let receipt = "REPLAY_CARD_MS \(ms) \(revision) \(card.identifier)"
+            print(receipt)
+            let time = XCTAttachment(string: receipt)
+            time.name = "Replay-Time-\(revision)"
+            time.lifetime = .keepAlways
+            add(time)
+            if identity == nil { identity = card.identifier }
+            XCTAssertEqual(card.identifier, identity)
+            XCTAssertEqual(features.count, 1)
+            for field in ["The Formula 1 Exhibition - Munich", "Pineapple Park", "2026-07-31",
+                          "2027-04-04", revision == 1 ? "可预约" : "预约已关闭"] {
+                XCTAssertTrue(card.label.contains(field), card.label)
+            }
+            XCTAssertEqual(card.label.contains("提供预约入口"), revision == 1)
+            capture(revision == 1 ? "Discover" : "Simulated-\(revision)")
+            card.tap()
+            if revision == 1 {
+                reveal(link, in: app)
+                capture("Booking")
+                guard link.value as? String == "https://feverup.com/m/595215/en" else {
+                    XCTFail("Wrong ticket URL or missing value: \(link.debugDescription)")
+                    return
+                }
+                link.tap()
+                let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+                let handedOff = safari.wait(for: .runningForeground, timeout: 20)
+                print("REPLAY_TICKET_HANDOFF \(handedOff)")
+                XCTAssertTrue(handedOff)
+                app.activate()
+            } else {
+                reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
+                XCTAssertFalse(link.exists)
+            }
+            let close = app.buttons["close-detail"].firstMatch
+            if close.waitForExistence(timeout: 8) { close.tap() }
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+        }
+    }
+
+    @MainActor
     func testMuseDiscover() async throws {
         struct Receipt: Decodable { let id: String; let revision: Int }
         let base = "https://127.0.0.1:19443"

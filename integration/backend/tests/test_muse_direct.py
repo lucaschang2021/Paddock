@@ -13,6 +13,8 @@ import socket
 import ssl
 import time
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
@@ -30,7 +32,8 @@ from tests.relay_support import cert, queued
 from tests.test_muse_discover import Harness
 
 # Independent check of public fields, separate from the hash of the actual
-# wire bytes held by the cloud producer. Never use this dict as an input in CI.
+# wire bytes held by the cloud producer. The direct CI test must receive the
+# original packet. Only explicitly named replays can synthesize a sender.
 REVIEW = {
     "announcement": "https://f1exhibition.com/munich/",
     "booking_status": "open",
@@ -94,9 +97,11 @@ async def simulate_sender(inbox: Path) -> str:
     return expected
 
 
-async def test_muse_direct(
-    db_manager: DatabaseManager, seed_source: SeedSourceFn, tmp_path: Path
-) -> None:
+@asynccontextmanager
+async def isolated_service(
+    db_manager: DatabaseManager, seed_source: SeedSourceFn, tmp_path: Path,
+    *, trigger: asyncio.Queue[int] | None = None,
+) -> AsyncIterator[tuple[Harness, Path]]:
     _, token = await seed_source(
         source_id=relay.OFFICIAL,
         allowed_hosts=["f1exhibition.com"],
@@ -113,11 +118,16 @@ async def test_muse_direct(
         muse_review_key=SecretStr(secret),
     )
     app = create_app(settings=settings, db_manager=db_manager)
+    if trigger is not None:
+        @app.post("/test/replay/{revision}")
+        async def requested(revision: int) -> dict[str, int]:
+            if revision not in (1, 2, 3):
+                raise ValueError("invalid test revision")
+            trigger.put_nowait(revision)
+            return {"queued": revision}
+
     control = os.environ.get("PADDOCK_SIMULATOR_CONTROL")
-    if os.getenv("GITHUB_ACTIONS") and not control:
-        raise RuntimeError("CI requires a direct cloud delivery")
     root = Path(control) if control else tmp_path
-    inbox = root / "arrival.json"
     pem, key = (root / "radar.crt", root / "radar.key") if control else cert(tmp_path)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 19443 if control else 0))
@@ -144,22 +154,33 @@ async def test_muse_direct(
                     await asyncio.sleep(0.02)
             await asyncio.to_thread(harness.watch, pem)
             assert not (await asyncio.to_thread(remote.request, "/v1/events"))["items"]
-            if control:
-                expected = os.environ["PADDOCK_EXPECTED_DIGEST"]
-                (root / "muse-ready").touch()
-                async with asyncio.timeout(850):
-                    while not inbox.is_file():
-                        await asyncio.sleep(0.1)
-            else:
-                expected = await simulate_sender(inbox)
-            await asyncio.to_thread(deliver, harness, inbox, expected)
-            if control:
-                async with asyncio.timeout(240):
-                    while not (root / "muse-done").exists():
-                        await asyncio.sleep(0.2)
+            yield harness, root
         finally:
             if harness.worker and harness.worker.poll() is None:
                 harness.worker.terminate()
                 await asyncio.to_thread(harness.worker.wait, timeout=10)
             server.should_exit = True
             await asyncio.wait_for(task, timeout=10)
+
+
+async def test_muse_direct(
+    db_manager: DatabaseManager, seed_source: SeedSourceFn, tmp_path: Path
+) -> None:
+    control = os.environ.get("PADDOCK_SIMULATOR_CONTROL")
+    if os.getenv("GITHUB_ACTIONS") and not control:
+        raise RuntimeError("CI requires a direct cloud delivery")
+    async with isolated_service(db_manager, seed_source, tmp_path) as (harness, root):
+        inbox = root / "arrival.json"
+        if control:
+            expected = os.environ["PADDOCK_EXPECTED_DIGEST"]
+            (root / "muse-ready").touch()
+            async with asyncio.timeout(850):
+                while not inbox.is_file():
+                    await asyncio.sleep(0.1)
+        else:
+            expected = await simulate_sender(inbox)
+        await asyncio.to_thread(deliver, harness, inbox, expected)
+        if control:
+            async with asyncio.timeout(240):
+                while not (root / "muse-done").exists():
+                    await asyncio.sleep(0.2)
