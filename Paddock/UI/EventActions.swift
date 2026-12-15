@@ -66,15 +66,15 @@ extension DropEvent {
         return nil
     }
     var displayID: String { isSample ? posterName : id.uuidString.lowercased() }
-    var displayZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .gmt }
+    var displayZone: TimeZone { knownTimeZone ?? .current }
     func timestamp(_ date: Date) -> String {
-        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: AppLanguage.selected.locale, timeZone: displayZone)
-        return date.formatted(style) + " · " + displayZone.identifier
+        formattedTimestamp(date, locale: AppLanguage.selected.locale)
     }
     var occurrenceText: String {
-        if let startsAt { return [timestamp(startsAt), endsAt.map(timestamp)].compactMap { $0 }.joined(separator: " — ") }
-        if let startDate { return [startDate, endDate == startDate ? nil : endDate].compactMap { $0 }.joined(separator: " — ") }
-        return AppLanguage.text("举办时间待公布")
+        let postponedPrefix = AppLanguage.selected.localization == "en" ? "Originally" : "原定"
+        return formattedOccurrence(locale: AppLanguage.selected.locale,
+                                   postponedPrefix: postponedPrefix,
+                                   pendingText: AppLanguage.text("举办时间待公布"))
     }
     var occurrence: CalendarOccurrence? {
         guard scheduled else { return nil }

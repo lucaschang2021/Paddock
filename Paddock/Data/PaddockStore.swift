@@ -251,13 +251,18 @@ final class PaddockStore {
                 next = try await client.snapshot(previous: lastSnapshot)
             }
             try Task.checkCancellation()
+            let didReset = next.didResetCache
             let prior = RadarSnapshot.latest(events + savedEvents)
             let incoming = RadarSnapshot.latest(next.events + next.saved)
             let retained = reader.retainedIDs
             for (id, old) in prior {
                 if let latest = incoming[id] {
-                    if (old.revision ?? 0) > (latest.revision ?? 0) { next.saved.append(old) }
-                } else if retained.contains(id) { next.saved.append(old) }
+                    if !didReset, (old.revision ?? 0) > (latest.revision ?? 0) { next.saved.append(old) }
+                } else if retained.contains(id) {
+                    var archived = old
+                    archived.unpublished = true
+                    next.saved.append(archived)
+                }
             }
             offline = false
             next.refreshedAt = .now
@@ -265,10 +270,24 @@ final class PaddockStore {
             errorMessage = nil
         } catch {
             if !Task.isCancelled {
-                offline = (error as? URLError).map { [.notConnectedToInternet, .networkConnectionLost].contains($0.code) } ?? false
+                offline = Self.isOfflineError(error)
                 errorMessage = error.localizedDescription
             }
         }
+    }
+
+    static func isOfflineError(_ error: Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        return [
+            .notConnectedToInternet,
+            .networkConnectionLost,
+            .timedOut,
+            .cannotConnectToHost,
+            .cannotFindHost,
+            .dnsLookupFailed,
+            .dataNotAllowed,
+            .internationalRoamingOff
+        ].contains(urlError.code)
     }
 
     func refreshDetail(_ id: UUID, in context: ModelContext, from client: HTTPFlowTracerClient) async {
@@ -308,9 +327,11 @@ final class PaddockStore {
     }
 
     private func show(_ snapshot: RadarSnapshot) {
-        lastSnapshot = snapshot
-        events = snapshot.events
-        savedEvents = snapshot.saved
-        refreshedAt = snapshot.refreshedAt
+        var clean = snapshot
+        clean.didResetCache = false
+        lastSnapshot = clean
+        events = clean.events
+        savedEvents = clean.saved
+        refreshedAt = clean.refreshedAt
     }
 }

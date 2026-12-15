@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct RadarEndpoint: Equatable {
     let base: URL
@@ -47,6 +48,11 @@ struct RadarSnapshot: Codable {
     var mappingVersion: Int?
     var changeSequence: Int?
     var lastFullRead: Date?
+    var didResetCache: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case pages, saved, refreshedAt, mappingVersion, changeSequence, lastFullRead
+    }
 
     var events: [DropEvent] {
         let ids = pages.flatMap { $0.events.map(\.id) }
@@ -65,6 +71,7 @@ struct RadarSnapshot: Codable {
 }
 
 struct HTTPFlowTracerClient: FlowTracerClient {
+    private static let logger = Logger(subsystem: "com.paddock.reader", category: "radar")
     let endpoint: RadarEndpoint
     let session: URLSession
     private let sleep: (TimeInterval) async throws -> Void
@@ -85,6 +92,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         var cursor: String?
         var seen = Set<String>()
         var cachedPages: [String: RadarPage] = [:]
+        var usedCachedPage = false
         if previous?.mappingVersion == 2 {
             for page in previous?.pages ?? [] { cachedPages[page.cursor ?? ""] = page }
         }
@@ -102,18 +110,48 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             let page: RadarPage
             if response.statusCode == 304 {
                 guard let cached, cached.tag != nil else { throw RadarError.invalidResponse }
+                usedCachedPage = true
                 page = cached
             } else {
                 let wire = try Self.decoder.decode(WirePage.self, from: data)
                 guard wire.items.count <= 100 else { throw RadarError.invalidResponse }
-                page = try RadarPage(cursor: cursor, nextCursor: wire.nextCursor,
-                                     tag: response.value(forHTTPHeaderField: "ETag"),
-                                     events: wire.items.map { try $0.event() })
+                let decodedEvents: [DropEvent] = wire.items.enumerated().compactMap { index, row in
+                    guard let item = row.value else {
+                        let reason = row.error.map { String(describing: $0) } ?? "unknown"
+                        Self.logger.warning("Skipping undecodable event at index \(index, privacy: .public): \(reason, privacy: .public)")
+                        return nil
+                    }
+                    do {
+                        return try item.event(logger: Self.logger)
+                    } catch {
+                        Self.logger.warning("Skipping invalid event \(item.id.uuidString, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                        return nil
+                    }
+                }
+                page = RadarPage(cursor: cursor, nextCursor: wire.nextCursor,
+                                 tag: response.value(forHTTPHeaderField: "ETag"),
+                                 events: decodedEvents)
             }
             if let next = page.nextCursor, next.isEmpty || next.count > 512 { throw RadarError.pagination }
             pages.append(page)
             cursor = page.nextCursor
         } while cursor != nil
+        let previousPageEvents = RadarSnapshot.latest(previous?.pages.flatMap(\.events) ?? [])
+        let incomingPageEvents = RadarSnapshot.latest(pages.flatMap(\.events))
+        let revisionRegressed = incomingPageEvents.contains { id, incoming in
+            guard let oldRev = previousPageEvents[id]?.revision, let newRev = incoming.revision else { return false }
+            return newRev < oldRev
+        }
+        if revisionRegressed {
+            Self.logger.warning("Detected server revision regression on full read; resetting snapshot cache.")
+            if usedCachedPage {
+                var fresh = try await snapshot(previous: nil)
+                fresh.didResetCache = true
+                return fresh
+            }
+            return RadarSnapshot(pages: pages, saved: [], mappingVersion: 2,
+                                 changeSequence: nil, lastFullRead: .now, didResetCache: true)
+        }
         return RadarSnapshot(pages: pages, saved: [], mappingVersion: 2,
                              changeSequence: previous?.changeSequence, lastFullRead: .now)
     }
@@ -125,6 +163,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         var saved = RadarSnapshot.latest(previous.saved)
         var latest = RadarSnapshot.latest(previous.events + previous.saved)
         var next = previous
+        next.didResetCache = false
         for _ in 0..<4 {
             try Task.checkCancellation()
             var parts = URLComponents(url: endpoint.base.appendingPathComponent("v1/events/changes"),
@@ -138,11 +177,36 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             guard feed.items.count <= 100, !feed.items.isEmpty || !feed.has_more else {
                 throw RadarError.pagination
             }
+            if let head = feed.head_seq, head < seq {
+                Self.logger.warning("Server head_seq \(head, privacy: .public) < stored changeSequence \(seq, privacy: .public); resetting cache.")
+                var full = try await snapshot(previous: nil)
+                full.changeSequence = max(0, head)
+                full.didResetCache = true
+                return full
+            }
+            if feed.items.isEmpty && !feed.has_more && feed.next_seq < seq {
+                Self.logger.warning("Server next_seq \(feed.next_seq, privacy: .public) < stored changeSequence \(seq, privacy: .public); resetting cache.")
+                var full = try await snapshot(previous: nil)
+                full.changeSequence = max(0, feed.next_seq)
+                full.didResetCache = true
+                return full
+            }
             var unknown = false
             for item in feed.items {
                 guard item.seq > seq else { throw RadarError.pagination }
                 seq = item.seq
-                let event = try item.event.event()
+                guard let wire = item.event.value else {
+                    let reason = item.event.error.map { String(describing: $0) } ?? "unknown"
+                    Self.logger.warning("Skipping undecodable change event at seq \(item.seq, privacy: .public): \(reason, privacy: .public)")
+                    continue
+                }
+                let event: DropEvent
+                do {
+                    event = try wire.event(logger: Self.logger)
+                } catch {
+                    Self.logger.warning("Skipping invalid change event \(wire.id.uuidString, privacy: .public) at seq \(item.seq, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                    continue
+                }
                 guard let current = latest[event.id] else { unknown = true; continue }
                 if (event.revision ?? 0) > (current.revision ?? 0) {
                     latest[event.id] = event
@@ -154,7 +218,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             if unknown {
                 // New identities must be visible in the canonical index.
                 var full = try await snapshot(previous: previous)
-                full.changeSequence = seq
+                full.changeSequence = full.didResetCache ? nil : seq
                 return full
             }
             if !feed.has_more {
@@ -163,7 +227,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             }
         }
         var full = try await snapshot(previous: previous)
-        full.changeSequence = seq
+        full.changeSequence = full.didResetCache ? nil : seq
         return full
     }
 
@@ -171,24 +235,25 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         let url = endpoint.base.appendingPathComponent("v1/events").appendingPathComponent(id.uuidString.lowercased())
         let (data, response) = try await get(url, tag: nil)
         guard response.statusCode == 200 else { throw RadarError.invalidResponse }
-        let event = try Self.decoder.decode(WireEvent.self, from: data).event()
+        let event = try Self.decoder.decode(WireEvent.self, from: data).event(logger: Self.logger)
         guard event.id == id else { throw RadarError.invalidEvent }
         return event
     }
 
     private func get(_ url: URL, tag: String?) async throws -> (Data, HTTPURLResponse) {
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(tag, forHTTPHeaderField: "If-None-Match")
         for attempt in 0...2 {
             try Task.checkCancellation()
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
+                                     timeoutInterval: attempt == 0 ? 6 : 8)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue(tag, forHTTPHeaderField: "If-None-Match")
             do {
                 let (data, result) = try await session.data(for: request)
                 guard let http = result as? HTTPURLResponse else { throw RadarError.invalidResponse }
                 if http.statusCode == 200 || http.statusCode == 304 { return (data, http) }
                 guard attempt < 2, [408, 429, 500, 502, 503, 504].contains(http.statusCode)
                 else { throw RadarError.http(http.statusCode) }
-                var delay = Double(attempt + 1) / 2
+                var delay = Double(attempt + 1) * 0.4
                 if let header = http.value(forHTTPHeaderField: "Retry-After") {
                     // Leave a longer or date-based server cooldown for a later user refresh.
                     guard let seconds = Int(header), (0...5).contains(seconds) else { throw RadarError.http(http.statusCode) }
@@ -198,7 +263,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             } catch let error as URLError {
                 guard attempt < 2, [.timedOut, .networkConnectionLost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code)
                 else { throw error }
-                try await sleep(Double(attempt + 1) / 2)
+                try await sleep(Double(attempt + 1) * 0.4)
             }
         }
         throw RadarError.invalidResponse
@@ -218,23 +283,39 @@ struct HTTPFlowTracerClient: FlowTracerClient {
     }
 }
 
+private struct Failable<Value: Decodable>: Decodable {
+    let value: Value?
+    let error: Error?
+
+    init(from decoder: Decoder) throws {
+        do {
+            value = try Value(from: decoder)
+            error = nil
+        } catch {
+            value = nil
+            self.error = error
+        }
+    }
+}
+
 private struct ChangePage: Decodable {
     struct Item: Decodable {
         let seq: Int
-        let event: WireEvent
+        let event: Failable<WireEvent>
     }
     let items: [Item]
     let next_seq: Int
     let has_more: Bool
+    let head_seq: Int?
 }
 
 private struct WirePage: Decodable {
-    let items: [WireEvent]
+    let items: [Failable<WireEvent>]
     let nextCursor: String?
     enum CodingKeys: String, CodingKey { case items, nextCursor = "next_cursor" }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        items = try values.decode([WireEvent].self, forKey: .items)
+        items = try values.decode([Failable<WireEvent>].self, forKey: .items)
         nextCursor = try values.decode(String?.self, forKey: .nextCursor)
     }
 }
@@ -250,7 +331,7 @@ private struct WireEvent: Decodable {
     let kind: String
     let title: String
     let lifecycle: EventLifecycle
-    let sources: [Source]
+    let sources: [Failable<Source>]?
     let team, location, start_date, end_date, time_zone: String?
     let starts_at, ends_at, booking_at, announced_at: Date?
     let booking_channel, poster_url, accent_hex, summary, cover_title, edition: String?
@@ -263,14 +344,23 @@ private struct WireEvent: Decodable {
     let pricing: EventPricing?
     let official_announcement_url: String?
 
-    func event() throws -> DropEvent {
-        guard revision > 0, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !sources.isEmpty,
+    func event(logger: Logger? = nil) throws -> DropEvent {
+        guard revision > 0, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               [start_date, end_date].compactMap({ $0 }).allSatisfy(Self.isCivilDate),
               end_date == nil || (start_date != nil && start_date! <= end_date!),
               ends_at == nil || (starts_at != nil && starts_at! <= ends_at!)
         else { throw RadarError.invalidEvent }
-        let attributions = try sources.map { source in
-            guard !source.source_id.isEmpty, let url = DropEvent.webURL(source.source_url) else { throw RadarError.invalidEvent }
+        let eventID = id.uuidString
+        let attributions: [EventSource] = (sources ?? []).compactMap { entry in
+            guard let source = entry.value else {
+                let reason = entry.error.map { String(describing: $0) } ?? "unknown"
+                logger?.warning("Skipping malformed source entry for event \(eventID, privacy: .public): \(reason, privacy: .public)")
+                return nil
+            }
+            guard !source.source_id.isEmpty, let url = DropEvent.webURL(source.source_url) else {
+                logger?.warning("Skipping invalid source URL for event \(eventID, privacy: .public) source=\(source.source_id, privacy: .public)")
+                return nil
+            }
             return EventSource(sourceID: source.source_id, sourceURL: url, observedAt: source.observed_at)
         }
         let categories: [String: EventCategory] = ["race_weekend": .raceWeekend, "popup": .popup,

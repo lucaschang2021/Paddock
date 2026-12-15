@@ -27,10 +27,10 @@ struct DiscoverView: View {
     @Environment(\.dynamicTypeSize) private var type
 
     private var filtered: [DropEvent] {
-        events.filter { (selectedKind.isEmpty || $0.typeTitle == selectedKind) &&
-            (selectedCity?.matches(location: $0.location) ?? true) }
+        DropEvent.discoverOrdered(events.filter { (selectedKind.isEmpty || $0.typeTitle == selectedKind) &&
+            (selectedCity?.matches(location: $0.location) ?? true) })
     }
-    private var features: [DropEvent] { Array(filtered.prefix(2)) }
+    private var features: [DropEvent] { DropEvent.discoverFeatured(from: filtered) }
 
     var body: some View {
         ScrollView {

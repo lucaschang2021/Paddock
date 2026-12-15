@@ -53,10 +53,77 @@ enum EventLifecycle: String, Codable {
     case scheduled, postponed, cancelled, completed
 }
 
+enum SourcePlatform: String, Codable, Equatable {
+    case instagram, xiaohongshu, douyin, threads, official, web
+
+    var isSocial: Bool {
+        switch self {
+        case .instagram, .xiaohongshu, .douyin, .threads: true
+        case .official, .web: false
+        }
+    }
+}
+
 struct EventSource: Codable, Hashable {
     let sourceID: String
     let sourceURL: URL
     let observedAt: Date
+
+    static let socialSourceIDs: Set<String> = [
+        "muse-instagram-cloud",
+        "muse-xiaohongshu-cloud",
+        "muse-douyin-cloud",
+        "muse-threads-cloud"
+    ]
+
+    var platform: SourcePlatform {
+        let host = (sourceURL.host ?? "").lowercased()
+        let id = sourceID.lowercased()
+        if host == "instagram.com" || host.hasSuffix(".instagram.com") || id == "muse-instagram-cloud" {
+            return .instagram
+        }
+        if host == "xiaohongshu.com" || host.hasSuffix(".xiaohongshu.com") || id == "muse-xiaohongshu-cloud" {
+            return .xiaohongshu
+        }
+        if host == "douyin.com" || host.hasSuffix(".douyin.com") || id == "muse-douyin-cloud" {
+            return .douyin
+        }
+        if host == "threads.net" || host.hasSuffix(".threads.net")
+            || host == "threads.com" || host.hasSuffix(".threads.com")
+            || id == "muse-threads-cloud" {
+            return .threads
+        }
+        if id == "muse-official-cloud" || id.hasPrefix("official-") || id.contains("-official") {
+            return .official
+        }
+        return .web
+    }
+
+    var isSocialFeed: Bool {
+        Self.socialSourceIDs.contains(sourceID.lowercased()) || platform.isSocial
+    }
+
+    var displayLabel: String {
+        switch platform {
+        case .instagram: return "Instagram"
+        case .xiaohongshu: return "小红书"
+        case .douyin: return "抖音"
+        case .threads: return "Threads"
+        case .official:
+            if let domain = Self.cleanHost(sourceURL.host) {
+                return "官方公告 · \(domain)"
+            }
+            return "官方公告"
+        case .web:
+            return Self.cleanHost(sourceURL.host) ?? sourceID
+        }
+    }
+
+    private static func cleanHost(_ raw: String?) -> String? {
+        guard var host = raw?.lowercased(), !host.isEmpty else { return nil }
+        if host.hasPrefix("www.") { host.removeFirst(4) }
+        return host.isEmpty ? nil : host
+    }
 }
 
 struct EventCoordinates: Codable, Hashable {
@@ -106,6 +173,7 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var coordinates: EventCoordinates?
     var pricing: EventPricing?
     var announcementURL: URL?
+    var unpublished: Bool?
 
     var typeTitle: String {
         switch activityCategory {
@@ -143,11 +211,13 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var lastObservedAt: Date? { sources.map(\.observedAt).max() }
     var lifecycle: EventLifecycle { publishedLifecycle ?? .scheduled }
     var isSample: Bool { revision == nil }
+    var isUnpublished: Bool { unpublished == true }
+    var requiresVerifiedBooking: Bool { sources.isEmpty || sources.contains(where: \.isSocialFeed) }
     var bookingURL: URL? {
-        guard !isSample, lifecycle == .scheduled else { return nil }
-        if sources.contains(where: { $0.sourceID == "muse-instagram-cloud" }) {
+        guard !isSample, !isUnpublished, lifecycle == .scheduled, !hasFinished(at: .now) else { return nil }
+        if requiresVerifiedBooking {
             guard ["open", "reopened", "waitlist"].contains(bookingStatus ?? ""),
-                  !hasFinished(at: .now), let officialBooking else { return nil }
+                  let officialBooking else { return nil }
             return Self.webURL(officialBooking)
         }
         guard !["closed", "sold_out", "cancelled", "announced"].contains(bookingStatus ?? "") else { return nil }
@@ -166,7 +236,34 @@ struct DropEvent: Identifiable, Codable, Hashable {
 
     var posterName: String { isSample ? URL(string: posterURL)?.host ?? "" : id.uuidString.lowercased() }
 
-    var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .gmt }
+    var knownTimeZone: TimeZone? { TimeZone(identifier: timeZoneID) }
+    var timeZone: TimeZone { knownTimeZone ?? .gmt }
+
+    func formattedTimestamp(_ date: Date, locale: Locale, fallbackZone: TimeZone = .current) -> String {
+        let zone = knownTimeZone ?? fallbackZone
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale, timeZone: zone)
+        if let knownTimeZone {
+            return date.formatted(style) + " · " + knownTimeZone.identifier
+        }
+        return date.formatted(style)
+    }
+
+    func formattedOccurrence(locale: Locale, postponedPrefix: String = "原定",
+                             pendingText: String = "举办时间待公布",
+                             fallbackZone: TimeZone = .current) -> String {
+        let base: String?
+        if let startsAt {
+            base = [formattedTimestamp(startsAt, locale: locale, fallbackZone: fallbackZone),
+                    endsAt.map { formattedTimestamp($0, locale: locale, fallbackZone: fallbackZone) }]
+                .compactMap { $0 }.joined(separator: " — ")
+        } else if let startDate {
+            base = [startDate, endDate == startDate ? nil : endDate].compactMap { $0 }.joined(separator: " — ")
+        } else {
+            base = nil
+        }
+        guard let base else { return pendingText }
+        return lifecycle == .postponed ? "\(postponedPrefix) \(base)" : base
+    }
 
     /// The final published civil day is inclusive in the venue's time zone.
     static func localDays(first: String, last: String?, zone: TimeZone) -> DateInterval? {
@@ -231,9 +328,56 @@ struct DropEvent: Identifiable, Codable, Hashable {
         return min(1, max(0, now.timeIntervalSince(announcedAt) / start.timeIntervalSince(announcedAt)))
     }
 
+    func isDemotedInDiscover(at now: Date) -> Bool {
+        !isSample && (lifecycle == .cancelled || hasFinished(at: now))
+    }
+
+    func discoverSortDate() -> Date? {
+        if let startsAt { return startsAt }
+        if let startDate {
+            let zone = knownTimeZone ?? .gmt
+            return Self.localDays(first: startDate, last: nil, zone: zone)?.start
+        }
+        return nil
+    }
+
+    func discoverRank(at now: Date) -> Int {
+        if lifecycle == .cancelled { return 4 }
+        if hasFinished(at: now) { return 3 }
+        if lifecycle == .postponed { return 2 }
+        if discoverSortDate() == nil { return 1 }
+        return 0
+    }
+
+    static func discoverOrdered(_ events: [Self], at now: Date = .now) -> [Self] {
+        guard !events.allSatisfy(\.isSample) else { return events }
+        return events.sorted { lhs, rhs in
+            let leftRank = lhs.discoverRank(at: now)
+            let rightRank = rhs.discoverRank(at: now)
+            if leftRank != rightRank { return leftRank < rightRank }
+            let leftDate = lhs.discoverSortDate()
+            let rightDate = rhs.discoverSortDate()
+            switch (leftDate, rightDate) {
+            case let (l?, r?) where l != r:
+                return leftRank == 3 ? l > r : l < r
+            case (.some, .none):
+                return true
+            case (.none, .some):
+                return false
+            default:
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+        }
+    }
+
+    static func discoverFeatured(from ordered: [Self], at now: Date = .now, limit: Int = 2) -> [Self] {
+        let active = ordered.filter { !$0.isDemotedInDiscover(at: now) }
+        return Array((active.isEmpty ? ordered : active).prefix(limit))
+    }
+
     static func next(in events: [Self], after now: Date) -> Self? {
         events.lazy.compactMap { event -> (Date, Self)? in
-            guard event.lifecycle == .scheduled, let start = event.upcomingBookingTime, start > now else { return nil }
+            guard !event.isUnpublished, event.lifecycle == .scheduled, let start = event.upcomingBookingTime, start > now else { return nil }
             return (start, event)
         }.min { $0.0 < $1.0 }?.1
     }

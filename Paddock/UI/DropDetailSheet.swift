@@ -9,7 +9,7 @@ struct BookingDateLabel: View {
     var body: some View {
         if let start = event.bookingStartTime {
             let format = Date.FormatStyle(date: .abbreviated, time: .shortened,
-                                          locale: AppLanguage.selected.locale, timeZone: event.timeZone)
+                                          locale: AppLanguage.selected.locale, timeZone: event.knownTimeZone ?? .current)
             Text(verbatim: start.formatted(format)).timingType()
         } else {
             Text("时间待公布")
@@ -51,6 +51,11 @@ struct DropDetailSheet: View {
                             .accessibilityLabel("活动状态")
                             .accessibilityValue(event.statusText)
                             .accessibilityIdentifier("event-lifecycle")
+                        if event.isUnpublished {
+                            Label("该活动已从当前雷达列表下线，以下为上次保存的信息。", systemImage: "archivebox")
+                                .font(.footnote).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("event-unpublished-notice")
+                        }
                         LabeledContent("预约状态", value: AppLanguage.text(event.bookingText))
                         if let venue = event.venue { LabeledContent("场地", value: venue) }
                         if let region = event.region { LabeledContent("地区", value: region) }
@@ -131,19 +136,26 @@ struct DropDetailSheet: View {
                         } else {
                             Text("暂无可用预约入口").foregroundStyle(.secondary)
                         }
-                        Divider()
-                        Text("信息来源").font(.headline)
-                        ForEach(Array(event.sources.enumerated()), id: \.offset) { _, source in
-                            Link(destination: source.sourceURL) {
-                                Label(source.sourceID, systemImage: "arrow.up.right.square")
+                        if !event.sources.isEmpty || event.announcementURL != nil || event.lastObservedAt != nil || event.verifiedAt != nil {
+                            Divider()
+                            Text("信息来源").font(.headline)
+                            if let url = event.announcementURL {
+                                Link("官方公告", destination: url)
                                     .frame(minHeight: 44)
+                                    .accessibilityIdentifier("official-announcement-link")
                             }
+                            ForEach(Array(event.sources.enumerated()), id: \.offset) { _, source in
+                                Link(destination: source.sourceURL) {
+                                    Label(source.displayLabel, systemImage: "arrow.up.right.square")
+                                        .frame(minHeight: 44)
+                                }
+                                .accessibilityIdentifier("source-link-\(source.platform.rawValue)")
+                            }
+                            if let verified = event.lastObservedAt {
+                                Text("最近来源记录 · \(event.timestamp(verified))").font(.caption).timingType()
+                            }
+                            if let verifiedAt = event.verifiedAt { Text("最近核验 · \(event.timestamp(verifiedAt))").font(.caption).timingType() }
                         }
-                        if let verified = event.lastObservedAt {
-                            Text("最近来源记录 · \(event.timestamp(verified))").font(.caption).timingType()
-                        }
-                        if let verifiedAt = event.verifiedAt { Text("最近核验 · \(event.timestamp(verifiedAt))").font(.caption).timingType() }
-                        if let url = event.announcementURL { Link("官方公告", destination: url) }
                     }
                 }
             }
@@ -300,7 +312,9 @@ private struct CountdownPanel: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     BookingDateLabel(event: event).timingType()
-                    Text(event.timeZone.identifier).fontDesign(.monospaced)
+                    if let known = event.knownTimeZone {
+                        Text(known.identifier).fontDesign(.monospaced)
+                    }
                 }
                 .font(.caption).foregroundStyle(.secondary)
             } else {

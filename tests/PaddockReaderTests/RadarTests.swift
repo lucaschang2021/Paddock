@@ -426,9 +426,195 @@ final class RadarTests: XCTestCase {
         do { _ = try await api.events(); XCTFail("Expected cycle failure") } catch RadarError.pagination {}
         var row = record()
         row["start_date"] = "2026-02-30"
-        let bad = try page([row])
-        StubTransport.reply = { _ in (200, [:], bad) }
-        do { _ = try await api.events(); XCTFail("Expected invalid civil date") } catch RadarError.invalidEvent {}
+        let single = try JSONSerialization.data(withJSONObject: row)
+        StubTransport.reply = { _ in (200, [:], single) }
+        do { _ = try await api.event(id: id); XCTFail("Expected invalid civil date") } catch RadarError.invalidEvent {}
+        let badPage = try page([row])
+        StubTransport.reply = { _ in (200, [:], badPage) }
+        let recovered = try await api.events()
+        XCTAssertTrue(recovered.isEmpty)
+    }
+
+    func testTolerantPageAndChangeDecodingSkipsMalformedRowsAndAllowsEmptySources() async throws {
+        let validID = UUID(uuidString: "A0000000-0000-4000-8000-000000000010")!
+        let emptySourceID = UUID(uuidString: "A0000000-0000-4000-8000-000000000011")!
+        let badDateID = UUID(uuidString: "A0000000-0000-4000-8000-000000000012")!
+        let unknownLifecycleID = UUID(uuidString: "A0000000-0000-4000-8000-000000000013")!
+
+        var validRow = record(revision: 1)
+        validRow["id"] = validID.uuidString
+        var badDateRow = record(revision: 1)
+        badDateRow["id"] = badDateID.uuidString
+        badDateRow["start_date"] = "2026-02-30"
+        var badLifecycleRow = record(revision: 1)
+        badLifecycleRow["id"] = unknownLifecycleID.uuidString
+        badLifecycleRow["lifecycle"] = "archived_future_state"
+        var emptySourceRow = record(revision: 1)
+        emptySourceRow["id"] = emptySourceID.uuidString
+        emptySourceRow["sources"] = []
+
+        let mixed = try page([validRow, badDateRow, badLifecycleRow, emptySourceRow])
+        StubTransport.reply = { _ in (200, [:], mixed) }
+        let api = try client()
+        let snapshot = try await api.snapshot(previous: nil)
+        XCTAssertEqual(snapshot.events.map(\.id), [validID, emptySourceID])
+        let noSourceEvent = try XCTUnwrap(snapshot.events.last)
+        XCTAssertTrue(noSourceEvent.sources.isEmpty)
+        XCTAssertTrue(noSourceEvent.requiresVerifiedBooking)
+
+        var revisedValid = validRow
+        revisedValid["revision"] = 2
+        revisedValid["lifecycle"] = "postponed"
+        let changePayload: [String: Any] = [
+            "items": [
+                ["seq": 2, "event": badLifecycleRow],
+                ["seq": 3, "event": revisedValid]
+            ],
+            "next_seq": 3,
+            "has_more": false
+        ]
+        let changeBytes = try JSONSerialization.data(withJSONObject: changePayload)
+        StubTransport.reply = { _ in (200, [:], changeBytes) }
+        let updated = try await api.incremental(previous: snapshot)
+        XCTAssertEqual(updated.changeSequence, 3)
+        XCTAssertEqual(updated.events.first(where: { $0.id == validID })?.lifecycle, .postponed)
+    }
+
+    func testDiscoverOrderingLifecycleDemotionAndDisplayFormatting() async throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-05-01T00:00:00Z"))
+        func makeEvent(_ suffix: String, lifecycle: EventLifecycle, startDate: String? = nil,
+                       endDate: String? = nil, timeZone: String = "Asia/Shanghai") -> DropEvent {
+            DropEvent(
+                id: UUID(uuidString: "B0000000-0000-4000-8000-0000000000\(suffix)")!,
+                title: "Event \(suffix)", team: .mercedes, category: .popup, location: "Shanghai",
+                bookingStartTime: nil, bookingChannel: "", posterURL: "", accentHex: "00D2BE", summary: "",
+                coverTitle: "Event \(suffix)", edition: "", timeZoneID: timeZone, announcedAt: nil,
+                revision: 1, publishedLifecycle: lifecycle, startDate: startDate, endDate: endDate,
+                attributions: []
+            )
+        }
+        let cancelled = makeEvent("01", lifecycle: .cancelled, startDate: "2026-05-02")
+        let completed = makeEvent("02", lifecycle: .completed, startDate: "2026-04-20", endDate: "2026-04-21")
+        let postponed = makeEvent("03", lifecycle: .postponed, startDate: "2026-07-01")
+        let dateless = makeEvent("04", lifecycle: .scheduled, startDate: nil, timeZone: "")
+        let later = makeEvent("05", lifecycle: .scheduled, startDate: "2026-09-01")
+        let sooner = makeEvent("06", lifecycle: .scheduled, startDate: "2026-06-01")
+
+        let ordered = DropEvent.discoverOrdered([cancelled, completed, postponed, dateless, later, sooner], at: now)
+        XCTAssertEqual(ordered.map(\.id), [sooner.id, later.id, dateless.id, postponed.id, completed.id, cancelled.id])
+        XCTAssertEqual(DropEvent.discoverFeatured(from: ordered, at: now).map(\.id), [sooner.id, later.id])
+
+        // Even with only 1 active event, completed/cancelled events must never occupy slot 2 of Featured.
+        let oneActive = DropEvent.discoverOrdered([cancelled, completed, sooner], at: now)
+        XCTAssertEqual(DropEvent.discoverFeatured(from: oneActive, at: now).map(\.id), [sooner.id])
+
+        // Postponed caveat & no misleading GMT when time zone is unknown.
+        let zh = Locale(identifier: "zh_Hans")
+        XCTAssertEqual(postponed.formattedOccurrence(locale: zh), "原定 2026-07-01")
+        XCTAssertEqual(dateless.formattedOccurrence(locale: zh), "举办时间待公布")
+        XCTAssertFalse(dateless.formattedTimestamp(now, locale: zh, fallbackZone: TimeZone(secondsFromGMT: 8 * 3600)!).contains("GMT"))
+        XCTAssertTrue(sooner.formattedTimestamp(now, locale: zh).contains("Asia/Shanghai"))
+    }
+
+    @MainActor
+    func testCacheResetOnSequenceAndRevisionRegressionAndUnpublishedMarker() async throws {
+        let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let api = try client("https://reset-test.invalid/api/")
+        let store = PaddockStore()
+
+        // 1. Seed initial rev 4 + changeSequence = 50.
+        let rev4 = try page([record(revision: 4)])
+        StubTransport.reply = { _ in (200, ["ETag": "v4"], rev4) }
+        await store.refresh(in: context, from: api)
+        XCTAssertEqual(store.events.first?.revision, 4)
+
+        let advance50 = try delta(record(revision: 5), seq: 50)
+        StubTransport.reply = { _ in (200, [:], advance50) }
+        await store.refresh(in: context, from: api, incremental: true)
+        XCTAssertEqual(store.events.first?.revision, 5)
+
+        // 2. Server DB resets: /v1/events/changes reports head_seq 2 < 50 and /v1/events serves rev 1.
+        let regressedChanges = Data(#"{"items":[],"next_seq":2,"has_more":false,"head_seq":2}"#.utf8)
+        let rev1 = try page([record(revision: 1)])
+        StubTransport.reply = { request in
+            if request.url?.path.hasSuffix("/changes") == true {
+                return (200, [:], regressedChanges)
+            }
+            return (200, ["ETag": "v1-reset"], rev1)
+        }
+        await store.refresh(in: context, from: api, incremental: true)
+        XCTAssertEqual(store.events.first?.revision, 1)
+
+        // 3. Full read revision regression (rev 3 -> rev 1) also resets cache cleanly.
+        let rev3 = try page([record(revision: 3)])
+        StubTransport.reply = { _ in (200, ["ETag": "v3"], rev3) }
+        await store.refresh(in: context, from: api)
+        XCTAssertEqual(store.events.first?.revision, 3)
+
+        var bookableRev1 = record(revision: 1)
+        bookableRev1["start_date"] = "2099-06-01"
+        bookableRev1["booking_url"] = "https://example.invalid/tickets"
+        bookableRev1["booking_status"] = "open"
+        let bookableRev1Page = try page([bookableRev1])
+        StubTransport.reply = { _ in (200, ["ETag": "v1-again"], bookableRev1Page) }
+        await store.refresh(in: context, from: api)
+        XCTAssertEqual(store.events.first?.revision, 1)
+        XCTAssertNotNil(store.events.first?.bookingURL)
+
+        // 4. Retained event that disappears from full read is marked unpublished and suppresses booking CTA.
+        store.garage?.planned = [id]
+        try context.save()
+        let empty = try page([])
+        StubTransport.reply = { _ in (200, [:], empty) }
+        await store.refresh(in: context, from: api)
+        XCTAssertTrue(store.events.isEmpty)
+        let archived = try XCTUnwrap(store.savedEvents.first)
+        XCTAssertTrue(archived.isUnpublished)
+        XCTAssertNil(archived.bookingURL)
+
+        // 5. Cold-start timeout & cannotConnectToHost classify as offline.
+        XCTAssertTrue(PaddockStore.isOfflineError(URLError(.timedOut)))
+        XCTAssertTrue(PaddockStore.isOfflineError(URLError(.cannotConnectToHost)))
+        XCTAssertFalse(PaddockStore.isOfflineError(RadarError.http(500)))
+    }
+
+    func testMultiPlatformSourceLabelsAndUniversalSocialBookingGate() async throws {
+        let now = Date(timeIntervalSince1970: 1_796_000_000)
+        let cases: [(String, String, String, Bool)] = [
+            ("muse-instagram-cloud", "https://www.instagram.com/p/ABC123/", "Instagram", true),
+            ("muse-xiaohongshu-cloud", "https://www.xiaohongshu.com/explore/0123456789abcdef01234567", "小红书", true),
+            ("muse-douyin-cloud", "https://www.douyin.com/video/7123456789012345678", "抖音", true),
+            ("muse-threads-cloud", "https://www.threads.com/@f1/post/XYZ789", "Threads", true),
+            ("muse-official-cloud", "https://www.mclaren.com/racing/events/", "官方公告 · mclaren.com", false),
+            ("f1-exhibition", "https://f1exhibition.com/london/", "f1exhibition.com", false)
+        ]
+        for (sourceID, rawURL, expectedLabel, expectedSocial) in cases {
+            let url = try XCTUnwrap(URL(string: rawURL))
+            let src = EventSource(sourceID: sourceID, sourceURL: url, observedAt: now)
+            XCTAssertEqual(src.displayLabel, expectedLabel)
+            XCTAssertEqual(src.isSocialFeed, expectedSocial)
+
+            if expectedSocial {
+                var row = record()
+                row["start_date"] = "2099-03-01"
+                row["booking_channel"] = "https://example.invalid/unverified"
+                row["booking_status"] = "open"
+                row["sources"] = [["source_id": sourceID, "source_url": rawURL, "observed_at": "2026-12-01T06:01:23Z"]]
+                let bytes = try page([row])
+                StubTransport.reply = { _ in (200, [:], bytes) }
+                var event = try XCTUnwrap(try await client().events().first)
+                XCTAssertNil(event.bookingURL, "Social source \(sourceID) must not fall back to booking_channel")
+                event.officialBooking = "https://official.example.invalid/tickets"
+                XCTAssertEqual(event.bookingURL?.absoluteString, "https://official.example.invalid/tickets")
+                event.bookingStatus = "unknown"
+                XCTAssertNil(event.bookingURL)
+                event.bookingStatus = "reopened"
+                XCTAssertEqual(event.bookingURL?.absoluteString, "https://official.example.invalid/tickets")
+                event.publishedLifecycle = .postponed
+                XCTAssertNil(event.bookingURL)
+            }
+        }
     }
 
     @MainActor
