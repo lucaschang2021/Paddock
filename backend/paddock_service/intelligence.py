@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import re
 import uuid
@@ -14,6 +15,12 @@ from enum import IntEnum, StrEnum
 from typing import Any
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from paddock_service.social_sources import (
+    SocialPlatform,
+    SocialSourceValidationError,
+    validate_source,
+)
 
 SOURCE_ID_RE = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
@@ -27,6 +34,264 @@ REVIEWED_FEEDS = frozenset({
     "muse-instagram-cloud", "muse-official-cloud", "muse-xiaohongshu-cloud",
     "muse-douyin-cloud", "muse-threads-cloud",
 })
+
+DISCOVERY_GATED_FEEDS = frozenset({
+    "paddock-news-rss-radar",
+})
+
+SOCIAL_FEED_PLATFORMS: dict[str, SocialPlatform] = {
+    "muse-instagram-cloud": SocialPlatform.INSTAGRAM,
+    "muse-xiaohongshu-cloud": SocialPlatform.XIAOHONGSHU,
+    "muse-douyin-cloud": SocialPlatform.DOUYIN,
+    "muse-threads-cloud": SocialPlatform.THREADS,
+}
+
+# Hosts always forbidden on wildcard open-web discovery feeds
+DISALLOWED_OPEN_WEB_HOSTS: frozenset[str] = frozenset(
+    {
+        "mp.weixin.qq.com",
+        "weixin.qq.com",
+        "wechat.com",
+        "www.wechat.com",
+        "xhslink.com",
+        "v.douyin.com",
+        "instagr.am",
+        "l.instagram.com",
+    }
+)
+
+_WILDCARD_BLOCKED_SOCIAL_HOSTS: frozenset[str] = frozenset(
+    {
+        "instagram.com",
+        "www.instagram.com",
+        "xiaohongshu.com",
+        "www.xiaohongshu.com",
+        "douyin.com",
+        "www.douyin.com",
+        "threads.com",
+        "www.threads.com",
+        "threads.net",
+        "www.threads.net",
+    }
+)
+
+# Allowlisted official F1 / FIA / team / circuit / partner / ticketing domains for
+# the Automated Trust Gate (exact host or subdomain match).
+ALLOWLISTED_OFFICIAL_HOSTS: frozenset[str] = frozenset(
+    {
+        # Governing body & championship & official F1 experiences
+        "fia.com",
+        "formula1.com",
+        "f1.com",
+        "f1exhibition.com",
+        "f1arcade.com",
+        "f1experiences.com",
+        "f1authentics.com",
+        "f1academy.com",
+        "f1lasvegasgp.com",
+        "f1miamigp.com",
+        "kimifromhere.com",
+        # F1 Constructors (11 teams)
+        "mercedesamgf1.com",
+        "ferrari.com",
+        "mclaren.com",
+        "redbullracing.com",
+        "redbull.com",
+        "astonmartinf1.com",
+        "alpinecars.com",
+        "alpinef1team.com",
+        "williamsf1.com",
+        "visacashapprb.com",
+        "racingbulls.com",
+        "haasf1team.com",
+        "sauber-group.com",
+        "audi.com",
+        "audif1.com",
+        "cadillac.com",
+        "cadillacf1.com",
+        # Circuits & Grand Prix promoters
+        "silverstone.co.uk",
+        "monzanet.it",
+        "suzukacircuit.jp",
+        "singaporegp.sg",
+        "grandprix.com.au",
+        "yasmarinacircuit.com",
+        "bahraingp.com",
+        "saudiarabiangp.com",
+        "acm.mc",
+        "circuitcat.com",
+        "redbullring.com",
+        "spa-francorchamps.be",
+        "dutchgp.com",
+        "hungaroring.hu",
+        "bakucitycircuit.com",
+        "circuitoftheamericas.com",
+        "gpcanada.ca",
+        "mexicogp.mx",
+        "f1saopaulo.com.br",
+        "lusailcircuit.com",
+        "imola.it",
+        "autodromoimola.it",
+        "jussports.com",
+        "f1china.com",
+        "sepangcircuit.com",
+        "madring.com",
+        # Major F1 sponsors & apparel / activation brands
+        "tagheuer.com",
+        "puma.com",
+        "adidas.com",
+        "tommy.com",
+        "lego.com",
+        "castore.com",
+        "newera.com",
+        "neweracap.com",
+        "kitheurope.com",
+        "kith.com",
+        "ray-ban.com",
+        "pirelli.com",
+        "heineken.com",
+        "peroni.com",
+        "lenovo.com",
+        "hp.com",
+        "shell.com",
+        "petronas.com",
+        "aramco.com",
+        "hilton.com",
+        "marriott.com",
+        "louisvuitton.com",
+        "lvmh.com",
+        # Official ticketing platforms
+        "feverup.com",
+        "universe.com",
+        "ticketmaster.com",
+        "ticketmaster.co.uk",
+        "ticketmaster.de",
+        "ticketmaster.fr",
+        "ticketmaster.it",
+        "ticketmaster.com.au",
+        "ticketmaster.sg",
+        "eventbrite.com",
+        "eventbrite.co.uk",
+        "livenation.com",
+        "seetickets.com",
+        "axs.com",
+        "dice.fm",
+        "damai.cn",
+        "maoyan.com",
+        "pia.jp",
+        "eplus.jp",
+    }
+)
+
+# CJK <-> English city alias canonicalization map (21+ core F1 cities & common variants)
+CITY_ALIAS_MAP: dict[str, str] = {
+    "上海": "shanghai",
+    "蒙扎": "monza",
+    "银石": "silverstone",
+    "銀石": "silverstone",
+    "铃鹿": "suzuka",
+    "鈴鹿": "suzuka",
+    "新加坡": "singapore",
+    "摩纳哥": "monaco",
+    "摩納哥": "monaco",
+    "蒙特卡洛": "monaco",
+    "蒙地卡羅": "monaco",
+    "迈阿密": "miami",
+    "邁阿密": "miami",
+    "拉斯维加斯": "las-vegas",
+    "拉斯維加斯": "las-vegas",
+    "墨尔本": "melbourne",
+    "墨爾本": "melbourne",
+    "阿布扎比": "abu-dhabi",
+    "阿布達比": "abu-dhabi",
+    "东京": "tokyo",
+    "東京": "tokyo",
+    "米兰": "milan",
+    "米蘭": "milan",
+    "慕尼黑": "munich",
+    "伦敦": "london",
+    "倫敦": "london",
+    "巴林": "bahrain",
+    "吉达": "jeddah",
+    "吉達": "jeddah",
+    "巴塞罗那": "barcelona",
+    "巴塞隆納": "barcelona",
+    "奥斯汀": "austin",
+    "奧斯汀": "austin",
+    "墨西哥城": "mexico-city",
+    "圣保罗": "sao-paulo",
+    "聖保羅": "sao-paulo",
+    "吉隆坡": "kuala-lumpur",
+    "北京": "beijing",
+    "深圳": "shenzhen",
+    "广州": "guangzhou",
+    "廣州": "guangzhou",
+    "成都": "chengdu",
+    "香港": "hong-kong",
+    "马德里": "madrid",
+    "馬德里": "madrid",
+    "蒙特利尔": "montreal",
+    "蒙特利爾": "montreal",
+    "多伦多": "toronto",
+    "多倫多": "toronto",
+    "维也纳": "vienna",
+    "維也納": "vienna",
+    "阿姆斯特丹": "amsterdam",
+    "迪拜": "dubai",
+    "杜拜": "dubai",
+    "多哈": "doha",
+    "巴库": "baku",
+    "巴庫": "baku",
+    "布达佩斯": "budapest",
+    "布達佩斯": "budapest",
+    "伊莫拉": "imola",
+    "圣马力诺": "san-marino",
+    "马拉内罗": "maranello",
+    "馬拉內羅": "maranello",
+    # English spelling variants
+    "münchen": "munich",
+    "munchen": "munich",
+    "milano": "milan",
+    "são paulo": "sao-paulo",
+    "sao paulo": "sao-paulo",
+    "las vegas": "las-vegas",
+    "abu dhabi": "abu-dhabi",
+    "mexico city": "mexico-city",
+    "kuala lumpur": "kuala-lumpur",
+    "klcc": "kuala-lumpur",
+    "monte carlo": "monaco",
+    "monte-carlo": "monaco",
+}
+
+# Common CJK -> English F1 entity token normalization for cross-language subject matching
+_CROSS_LANG_SUBJECT_MAP: dict[str, str] = {
+    "法拉利": "ferrari",
+    "梅赛德斯": "mercedes",
+    "奔驰": "mercedes",
+    "迈凯伦": "mclaren",
+    "麥拉倫": "mclaren",
+    "红牛": "redbull",
+    "紅牛": "redbull",
+    "阿斯顿马丁": "aston-martin",
+    "威廉姆斯": "williams",
+    "阿尔派": "alpine",
+    "哈斯": "haas",
+    "奥迪": "audi",
+    "凯迪拉克": "cadillac",
+    "泰格豪雅": "tagheuer",
+    "豪雅": "tagheuer",
+    "彪马": "puma",
+    "阿迪达斯": "adidas",
+    "乐高": "lego",
+    "快闪": "popup",
+    "快闪店": "popup",
+    "主题展": "exhibition",
+    "展览": "exhibition",
+    "车迷": "fan",
+    "观赛": "watch",
+    "派对": "party",
+    "见面会": "appearance",
+}
 
 STOP_SUBJECT_WORDS = frozenset(
     {
@@ -102,6 +367,11 @@ KNOWN_LOCALITIES = frozenset(
         "oberhausen",
         "vienna",
         "buenos-aires",
+        "munich",
+        "kuala-lumpur",
+        "imola",
+        "san-marino",
+        "hong-kong",
     }
 )
 
@@ -320,13 +590,137 @@ class ResolutionDecision:
     reason: str
 
 
+def is_social_feed(source_id: str) -> bool:
+    """Return True if `source_id` is one of the 4 social-media Muse feeds."""
+    return source_id in SOCIAL_FEED_PLATFORMS
+
+
+def is_discovery_gated_feed(source_id: str) -> bool:
+    """Return True if `source_id` is an open-web discovery feed requiring corroboration or verification."""
+    return source_id in DISCOVERY_GATED_FEEDS
+
+
+def validate_social_source_url(source_id: str, url: str) -> str:
+    """Fail-closed social URL validation & canonicalization for social feeds.
+
+    For non-social sources returns ``url`` unchanged. For social feeds
+    (instagram/xiaohongshu/douyin/threads), enforces ``social_sources.validate_source``
+    and raises ``PaddockDomainError`` on any malformed/untrusted/shortlink URL.
+    """
+    platform = SOCIAL_FEED_PLATFORMS.get(source_id)
+    if platform is None:
+        return url
+    try:
+        return validate_source(platform.value, url)
+    except SocialSourceValidationError as exc:
+        raise PaddockDomainError(exc.message, code=exc.code) from exc
+
+
+def is_allowlisted_official_host(
+    url: str | None,
+    *,
+    extra_allowed_hosts: Sequence[str] | None = None,
+) -> bool:
+    """Return True iff `url` is a valid https:// URL on an allowlisted official/partner host."""
+    if not url or not url.strip():
+        return False
+    try:
+        validate_https_url(url.strip(), field_name="official_url")
+    except PaddockDomainError:
+        return False
+    host = (urlsplit(url.strip()).hostname or "").lower()
+    if not host:
+        return False
+    allowed = set(ALLOWLISTED_OFFICIAL_HOSTS)
+    if extra_allowed_hosts:
+        for raw_host in extra_allowed_hosts:
+            cleaned = raw_host.strip().lower()
+            if cleaned:
+                allowed.add(cleaned)
+    return any(host == dom or host.endswith(f".{dom}") for dom in allowed)
+
+
+@dataclass(frozen=True, slots=True)
+class TrustGateDecision:
+    """Automated Trust Gate evaluation for an incoming observation."""
+
+    trusted: bool
+    reason: str
+
+
+def evaluate_automated_trust_gate(
+    *,
+    source_id: str,
+    source_url: str,
+    official_announcement_url: str | None = None,
+    official_url_verified: bool = False,
+    editorial_approval: bool = False,
+    corroborating_source_count: int = 0,
+    corroborated_by_official: bool = False,
+    corroborated_by_existing: bool = False,
+) -> TrustGateDecision:
+    """Evaluate zero-rumor Automated Trust Gate without blocking on human laptop HMAC.
+
+    Rules:
+    - Official Tier 1-4 feeds (not in ``REVIEWED_FEEDS`` and not in ``DISCOVERY_GATED_FEEDS``):
+      auto-trusted.
+    - ``muse-official-cloud``: auto-trusted when ``editorial_approval=True`` OR
+      ``source_url`` / ``official_announcement_url`` is on an allowlisted official host.
+    - Social feeds (``muse-{instagram,xiaohongshu,douyin,threads}-cloud``) AND discovery-gated
+      open-web news feeds (``paddock-news-rss-radar``):
+      Single uncorroborated claim stays untrusted (``needs_review``).
+      Auto-promotes when ANY of:
+      (a) valid ``X-Paddock-Review`` HMAC (``editorial_approval=True``),
+      (b) server-verified ``official_url_verified=True`` AND ``official_announcement_url``
+          is on an allowlisted official/team/circuit/brand/ticketing host,
+      (c) corroborated by ``>= 2`` distinct independent trusted sources
+          (``corroborating_source_count >= 1`` besides this source), or by 1 official source,
+          or matching an already-published corroborated event without schedule conflict.
+    """
+    if source_id not in REVIEWED_FEEDS and source_id not in DISCOVERY_GATED_FEEDS:
+        return TrustGateDecision(True, "official_first_party_feed")
+    if editorial_approval:
+        return TrustGateDecision(True, "editorial_hmac_approved")
+    if source_id == "muse-official-cloud":
+        if is_allowlisted_official_host(source_url) or is_allowlisted_official_host(
+            official_announcement_url
+        ):
+            return TrustGateDecision(True, "muse_official_allowlisted_host")
+        return TrustGateDecision(False, "muse_official_host_not_allowlisted")
+    # Social & discovery-gated feeds: zero-rumor default deny
+    prefix = "discovery" if source_id in DISCOVERY_GATED_FEEDS else "social"
+    if official_url_verified and is_allowlisted_official_host(official_announcement_url):
+        return TrustGateDecision(True, f"{prefix}_verified_official_url")
+    if corroborated_by_official:
+        return TrustGateDecision(True, f"{prefix}_corroborated_by_official")
+    if corroborated_by_existing:
+        return TrustGateDecision(True, f"{prefix}_corroborated_by_existing_event")
+    if corroborating_source_count >= 1:
+        return TrustGateDecision(True, f"{prefix}_multi_source_corroborated")
+    reason = "unverified_discovery_source" if prefix == "discovery" else "unverified_secondary_source"
+    return TrustGateDecision(False, reason)
+
+
+def _is_disallowed_wildcard_host(host: str) -> bool:
+    if host in {"localhost"} or host.endswith((".localhost", ".local", ".internal")):
+        return True
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        pass
+    if any(host == d or host.endswith(f".{d}") for d in DISALLOWED_OPEN_WEB_HOSTS):
+        return True
+    return any(host == s or host.endswith(f".{s}") for s in _WILDCARD_BLOCKED_SOCIAL_HOSTS)
+
+
 def validate_https_url(
     url: str,
     *,
     allowed_hosts: Sequence[str] | None = None,
     field_name: str = "url",
 ) -> None:
-    """Validate strict https:// URL and optional host allowlist."""
+    """Validate strict https:// URL and optional host allowlist (supports safe '*' wildcard)."""
     if not url or len(url) > 2048 or any(ord(ch) <= 32 for ch in url):
         raise PaddockDomainError(f"{field_name} must be a valid https:// URL", code="invalid_url")
     parsed = urlsplit(url)
@@ -339,6 +733,13 @@ def validate_https_url(
     if allowed_hosts is not None:
         host = parsed.hostname.lower()
         permitted = {h.strip().lower() for h in allowed_hosts if h and h.strip()}
+        if "*" in permitted:
+            if "." not in host or _is_disallowed_wildcard_host(host):
+                raise PaddockDomainError(
+                    f"source_url host '{host}' is blocked on open-web wildcard feed",
+                    code="disallowed_source_host",
+                )
+            return
         if host not in permitted:
             raise PaddockDomainError(
                 f"source_url host '{host}' is outside source allowed_hosts",
@@ -437,17 +838,46 @@ def build_canonical_external_key(
     return "-".join(parts)[:256]
 
 
+def canonicalize_city(raw: str | None) -> str | None:
+    """Canonicalize CJK or English city text into a canonical lowercase slug if known."""
+    if not raw or not raw.strip():
+        return None
+    text_lower = raw.strip().casefold()
+    # Direct alias lookup first (covers exact CJK and multi-word English aliases)
+    if text_lower in CITY_ALIAS_MAP:
+        return CITY_ALIAS_MAP[text_lower]
+    # Substring match for CJK aliases (CJK scripts do not use ASCII word boundaries)
+    for alias, canonical in CITY_ALIAS_MAP.items():
+        if any("\u4e00" <= ch <= "\u9fff" for ch in alias):
+            if alias in raw:
+                return canonical
+        else:
+            if re.search(rf"(?:^|[^a-z0-9]){re.escape(alias)}(?:$|[^a-z0-9])", text_lower):
+                return canonical
+    norm = ASCII_SLUG_CLEAN_RE.sub("-", text_lower).strip("-")
+    for known in KNOWN_LOCALITIES:
+        if re.search(rf"(?:^|-){re.escape(known)}(?:$|-)", norm):
+            return known
+    return None
+
+
 def normalize_place_token(location: str | None, edition: str | None = None) -> str | None:
-    """Extract primary normalized locality token."""
+    """Extract primary normalized locality token with CJK <-> EN city canonicalization."""
     if edition and edition.strip():
+        canonical_ed = canonicalize_city(edition)
+        if canonical_ed:
+            return canonical_ed
         ed = SLUG_CLEAN_RE.sub("-", edition.strip().casefold()).strip("-")
         if ed:
             return ed
     if not location or not location.strip():
         return None
+    canonical_loc = canonicalize_city(location)
+    if canonical_loc:
+        return canonical_loc
     segments = [
         SLUG_CLEAN_RE.sub("-", seg.strip().casefold()).strip("-")
-        for seg in re.split(r"[,/|\u00b7]", location)
+        for seg in re.split(r"[,/|\u00b7\u3001\uff0c]", location)
         if seg.strip()
     ]
     segments = [seg for seg in segments if seg]
@@ -467,7 +897,14 @@ def _extract_location_cities(location: str | None, edition: str | None) -> set[s
     for raw in (edition, location):
         if not raw or not raw.strip():
             continue
-        norm = ASCII_SLUG_CLEAN_RE.sub("-", raw.casefold()).strip("-")
+        text_lower = raw.casefold()
+        for alias, canonical in CITY_ALIAS_MAP.items():
+            if any("\u4e00" <= ch <= "\u9fff" for ch in alias):
+                if alias in raw:
+                    found.add(canonical)
+            elif re.search(rf"(?:^|[^a-z0-9]){re.escape(alias)}(?:$|[^a-z0-9])", text_lower):
+                found.add(canonical)
+        norm = ASCII_SLUG_CLEAN_RE.sub("-", text_lower).strip("-")
         for known in KNOWN_LOCALITIES:
             if re.search(rf"(?:^|-){re.escape(known)}(?:$|-)", norm):
                 found.add(known)
@@ -483,8 +920,12 @@ def localities_compatible(left: EventFacts, right: EventFacts) -> bool:
             return False
         # Guard distinct sub-editions in the same metro area (e.g. THE BUND vs JINGAN)
         if left.edition and right.edition:
-            le = SLUG_CLEAN_RE.sub("-", left.edition.casefold()).strip("-")
-            re_ed = SLUG_CLEAN_RE.sub("-", right.edition.casefold()).strip("-")
+            le = canonicalize_city(left.edition) or SLUG_CLEAN_RE.sub(
+                "-", left.edition.casefold()
+            ).strip("-")
+            re_ed = canonicalize_city(right.edition) or SLUG_CLEAN_RE.sub(
+                "-", right.edition.casefold()
+            ).strip("-")
             if le and re_ed and le != re_ed and le not in left_cities and re_ed not in right_cities:
                 return False
         return True
@@ -498,19 +939,36 @@ def localities_compatible(left: EventFacts, right: EventFacts) -> bool:
 
 def _subject_tokens(facts: EventFacts) -> set[str]:
     chunks = [facts.title, facts.organizer or "", facts.location or ""]
-    combined = " ".join(chunks).casefold()
-    words = [w for w in SLUG_CLEAN_RE.sub(" ", combined).split() if len(w) >= 2]
+    combined = " ".join(chunks)
+    # Extract cross-language CJK F1 brand/activity tokens before stripping city names
+    mapped_tokens: set[str] = set()
+    for cjk_term, en_tok in _CROSS_LANG_SUBJECT_MAP.items():
+        if cjk_term in combined:
+            mapped_tokens.add(en_tok)
+    if facts.team is not None and facts.team is not TeamLivery.F1_OFFICIAL:
+        mapped_tokens.add(facts.team.value)
+    # Strip CJK city aliases from raw text so city substrings don't leak into subject tokens
+    cleaned_text = combined
+    for alias in CITY_ALIAS_MAP:
+        if any("\u4e00" <= ch <= "\u9fff" for ch in alias):
+            cleaned_text = cleaned_text.replace(alias, " ")
+    words = [w for w in SLUG_CLEAN_RE.sub(" ", cleaned_text.casefold()).split() if len(w) >= 2]
     cities = _extract_location_cities(facts.location, facts.edition)
     city_words = {part for c in cities for part in c.split("-")}
-    return {w for w in words if w not in STOP_SUBJECT_WORDS and w not in city_words}
+    base = {w for w in words if w not in STOP_SUBJECT_WORDS and w not in city_words}
+    return base | mapped_tokens
 
 
 def effective_authority_rank(
     tier: AuthorityTier,
     kind: EventKind,
     activity_category: ActivityCategory = ActivityCategory.OTHER,
+    *,
+    source_id: str | None = None,
 ) -> int:
-    """Return domain-specific precedence rank (1 = highest authority, 5 = lowest)."""
+    """Return domain-specific precedence rank (1 = highest authority, 6 = social/discovery)."""
+    if source_id is not None and (is_social_feed(source_id) or is_discovery_gated_feed(source_id)):
+        return 6
     if kind is EventKind.RACE_WEEKEND or activity_category is ActivityCategory.RACE_WEEKEND:
         return int(tier)
     if activity_category in (
@@ -545,22 +1003,51 @@ def effective_authority_rank(
     return order_venue.index(tier) + 1
 
 
+def effective_start_date(facts: EventFacts) -> date | None:
+    """Return canonical UTC start date (`starts_at` in UTC takes precedence for instant equivalence)."""
+    if facts.starts_at is not None:
+        return facts.starts_at.astimezone(UTC).date()
+    return facts.start_date
+
+
+def effective_end_date(facts: EventFacts) -> date | None:
+    """Return canonical UTC end date, falling back to effective start date."""
+    if facts.ends_at is not None:
+        return facts.ends_at.astimezone(UTC).date()
+    if facts.end_date is not None:
+        return facts.end_date
+    return effective_start_date(facts)
+
+
+def utc_instants_equivalent(left: EventFacts, right: EventFacts) -> bool:
+    """Return True when both records carry the exact same UTC `starts_at` instant."""
+    if left.starts_at is None or right.starts_at is None:
+        return False
+    return left.starts_at.astimezone(UTC) == right.starts_at.astimezone(UTC)
+
+
 def _dates_overlap(left: EventFacts, right: EventFacts) -> bool:
-    if left.start_date is None or right.start_date is None:
+    if utc_instants_equivalent(left, right):
+        return True
+    ls = effective_start_date(left)
+    rs = effective_start_date(right)
+    if ls is None or rs is None:
         return left.edition is not None and left.edition == right.edition
-    left_end = left.end_date or left.start_date
-    right_end = right.end_date or right.start_date
-    return left.start_date <= right_end and right.start_date <= left_end
+    left_end = effective_end_date(left) or ls
+    right_end = effective_end_date(right) or rs
+    return ls <= right_end and rs <= left_end
 
 
 def _dates_compatible(left: EventFacts, right: EventFacts, *, max_date_gap_days: int) -> bool:
     if _dates_overlap(left, right):
         return True
-    if left.start_date is None or right.start_date is None:
+    ls = effective_start_date(left)
+    rs = effective_start_date(right)
+    if ls is None or rs is None:
         return False
-    left_end = left.end_date or left.start_date
-    right_end = right.end_date or right.start_date
-    gap = min(abs((left.start_date - right_end).days), abs((right.start_date - left_end).days))
+    left_end = effective_end_date(left) or ls
+    right_end = effective_end_date(right) or rs
+    gap = min(abs((ls - right_end).days), abs((rs - left_end).days))
     return gap <= max_date_gap_days
 
 
@@ -689,14 +1176,31 @@ def merge_event_facts(
     incoming_tier: AuthorityTier,
     same_alias: bool,
     clear_occurrence_times: bool = False,
+    existing_source_id: str | None = None,
+    incoming_source_id: str | None = None,
 ) -> EventFacts:
     """Arbitrate canonical fields between existing revision and incoming observation."""
     if same_alias:
         # Same publisher updating its own alias: incoming non-null values win, lifecycle updates,
-        # and explicit postponement without replacement dates clears stale occurrence instants.
-        next_starts_at = None if clear_occurrence_times else incoming.starts_at
-        next_ends_at = None if clear_occurrence_times else incoming.ends_at
-        next_booking_at = None if clear_occurrence_times else incoming.booking_at
+        # explicit postponement without replacement dates clears stale occurrence instants,
+        # and partial dateless follow-ups NEVER wipe a confirmed start_date / starts_at.
+        if clear_occurrence_times:
+            next_starts_at = None
+            next_ends_at = None
+            next_booking_at = None
+        else:
+            if incoming.starts_at is not None:
+                next_starts_at = incoming.starts_at
+                next_ends_at = incoming.ends_at
+            elif incoming.start_date is None:
+                next_starts_at = existing.starts_at
+                next_ends_at = existing.ends_at
+            else:
+                next_starts_at = None
+                next_ends_at = None
+            next_booking_at = (
+                incoming.booking_at if incoming.booking_at is not None else existing.booking_at
+            )
         return EventFacts(
             kind=incoming.kind,
             activity_category=(
@@ -753,8 +1257,12 @@ def merge_event_facts(
         )
 
     # Cross-platform arbitration by kind/category authority rank (smaller rank = higher authority).
-    in_rank = effective_authority_rank(incoming_tier, existing.kind, existing.activity_category)
-    ex_rank = effective_authority_rank(existing_tier, existing.kind, existing.activity_category)
+    in_rank = effective_authority_rank(
+        incoming_tier, existing.kind, existing.activity_category, source_id=incoming_source_id
+    )
+    ex_rank = effective_authority_rank(
+        existing_tier, existing.kind, existing.activity_category, source_id=existing_source_id
+    )
     winner, fallback = (incoming, existing) if in_rank < ex_rank else (existing, incoming)
 
     chosen_start = winner.start_date if winner.start_date is not None else fallback.start_date
@@ -827,9 +1335,68 @@ def merge_event_facts(
 def _core_schedule_contradicts(incoming: EventFacts, existing: EventFacts) -> bool:
     if incoming.lifecycle is not existing.lifecycle:
         return True
-    if incoming.start_date and existing.start_date and incoming.start_date != existing.start_date:
+    # UTC-instant equivalence: identical starts_at instants across different local timezones
+    # (e.g., 2026-03-14T23:30-05:00 vs 2026-03-15T04:30Z) NEVER constitute a schedule conflict.
+    if utc_instants_equivalent(incoming, existing):
+        if incoming.ends_at and existing.ends_at:
+            return incoming.ends_at.astimezone(UTC) != existing.ends_at.astimezone(UTC)
+        return False
+    in_start = effective_start_date(incoming)
+    ex_start = effective_start_date(existing)
+    if in_start and ex_start and in_start != ex_start:
         return True
-    return bool(incoming.end_date and existing.end_date and incoming.end_date != existing.end_date)
+    in_end = effective_end_date(incoming) if (incoming.end_date or incoming.ends_at) else None
+    ex_end = effective_end_date(existing) if (existing.end_date or existing.ends_at) else None
+    return bool(in_end and ex_end and in_end != ex_end)
+
+
+def check_corroboration_match(left: EventFacts, right: EventFacts) -> bool:
+    """Return True iff two independent observations corroborate the same non-conflicting event."""
+    if not _kinds_compatible(left, right):
+        return False
+    if (
+        left.activity_category is not ActivityCategory.OTHER
+        and right.activity_category is not ActivityCategory.OTHER
+        and left.activity_category is not right.activity_category
+    ):
+        return False
+    if (
+        left.team
+        and right.team
+        and left.team is not right.team
+        and TeamLivery.F1_OFFICIAL not in (left.team, right.team)
+    ):
+        return False
+    if not localities_compatible(left, right):
+        return False
+    if _core_schedule_contradicts(left, right):
+        return False
+    ls = effective_start_date(left)
+    rs = effective_start_date(right)
+    if ls is not None and rs is not None:
+        if not _dates_compatible(left, right, max_date_gap_days=1):
+            return False
+    elif ls is None and rs is None:
+        # Two dateless observations require explicit canonical locality to corroborate
+        if normalize_place_token(left.location, left.edition) is None:
+            return False
+    else:
+        # One dated, one dateless: require shared subject tokens or same edition
+        if not (_subject_tokens(left) & _subject_tokens(right)) and not (
+            left.edition and left.edition == right.edition
+        ):
+            return False
+    subject_overlap = _subject_tokens(left) & _subject_tokens(right)
+    same_specific_category = (
+        left.activity_category is not ActivityCategory.OTHER
+        and left.activity_category is right.activity_category
+    )
+    same_team = (
+        left.team is not None
+        and left.team is right.team
+        and left.team is not TeamLivery.F1_OFFICIAL
+    )
+    return bool(subject_overlap or same_specific_category or same_team)
 
 
 def _review(
@@ -882,7 +1449,11 @@ def resolve_observation(
         )
     if hit is not None:
         return _resolve_known_alias(
-            source_tier, observed_at, facts, hit,
+            source_id,
+            source_tier,
+            observed_at,
+            facts,
+            hit,
             complete_admission=source_id == hit.primary_source_id and source_id in REVIEWED_FEEDS,
         )
 
@@ -921,7 +1492,7 @@ def resolve_observation(
                 "same source submitted unseen external_key matching existing event window",
             )
 
-        return _resolve_cross_platform_candidate(source_tier, facts, candidate)
+        return _resolve_cross_platform_candidate(source_id, source_tier, facts, candidate)
 
     return ResolutionDecision(
         state=ResolutionState.APPLIED,
@@ -937,6 +1508,7 @@ def resolve_observation(
 
 
 def _resolve_known_alias(
+    source_id: str,
     source_tier: AuthorityTier,
     observed_at: datetime,
     incoming: EventFacts,
@@ -962,12 +1534,21 @@ def _resolve_known_alias(
         return _review((existing.event_id,), lc.conflict_code, lc.reason, existing.event_id)
 
     in_rank = effective_authority_rank(
-        source_tier, existing.facts.kind, existing.facts.activity_category
+        source_tier, existing.facts.kind, existing.facts.activity_category, source_id=source_id
     )
     ex_rank = effective_authority_rank(
-        existing.primary_tier, existing.facts.kind, existing.facts.activity_category
+        existing.primary_tier,
+        existing.facts.kind,
+        existing.facts.activity_category,
+        source_id=existing.primary_source_id,
     )
-    if in_rank > ex_rank and _core_schedule_contradicts(incoming, existing.facts):
+    if in_rank > ex_rank and (
+        _core_schedule_contradicts(incoming, existing.facts)
+        or (
+            incoming.lifecycle is EventLifecycle.CANCELLED
+            and existing.facts.lifecycle is not EventLifecycle.CANCELLED
+        )
+    ):
         return _review(
             (existing.event_id,),
             "authority_contradiction",
@@ -995,6 +1576,8 @@ def _resolve_known_alias(
         incoming_tier=source_tier,
         same_alias=True,
         clear_occurrence_times=lc.clear_occurrence_times,
+        existing_source_id=existing.primary_source_id,
+        incoming_source_id=source_id,
     )
     if complete_admission:
         # A reviewed Muse snapshot replaces the entire admission record. Carrying
@@ -1028,6 +1611,7 @@ def _resolve_known_alias(
 
 
 def _resolve_cross_platform_candidate(
+    source_id: str,
     source_tier: AuthorityTier,
     incoming: EventFacts,
     candidate: CandidateEventRecord,
@@ -1042,8 +1626,13 @@ def _resolve_cross_platform_candidate(
     same_race_weekend = (
         incoming.kind is EventKind.RACE_WEEKEND and ex.kind is EventKind.RACE_WEEKEND
     )
+    same_team = (
+        incoming.team is not None
+        and incoming.team is ex.team
+        and incoming.team is not TeamLivery.F1_OFFICIAL
+    )
 
-    if not subject_overlap and not same_specific_category and not same_race_weekend:
+    if not subject_overlap and not same_specific_category and not same_race_weekend and not same_team:
         # Unrelated non-race events in the same city on overlapping dates -> review if ambiguous
         return _review(
             (candidate.event_id,),
@@ -1058,10 +1647,14 @@ def _resolve_cross_platform_candidate(
     if lc.requires_review:
         return _review((candidate.event_id,), lc.conflict_code, lc.reason, candidate.event_id)
 
-    in_rank = effective_authority_rank(source_tier, ex.kind, ex.activity_category)
-    ex_rank = effective_authority_rank(candidate.primary_tier, ex.kind, ex.activity_category)
+    in_rank = effective_authority_rank(
+        source_tier, ex.kind, ex.activity_category, source_id=source_id
+    )
+    ex_rank = effective_authority_rank(
+        candidate.primary_tier, ex.kind, ex.activity_category, source_id=candidate.primary_source_id
+    )
 
-    # Lower-authority or equal-authority schedule contradiction -> needs_review
+    # Lower-authority (including social feeds vs official) or equal-authority schedule contradiction -> needs_review
     if _core_schedule_contradicts(incoming, ex):
         if in_rank > ex_rank:
             return _review(
@@ -1085,6 +1678,8 @@ def _resolve_cross_platform_candidate(
         incoming_tier=source_tier,
         same_alias=False,
         clear_occurrence_times=lc.clear_occurrence_times and in_rank <= ex_rank,
+        existing_source_id=candidate.primary_source_id,
+        incoming_source_id=source_id,
     )
     if merged == ex:
         return ResolutionDecision(
@@ -1123,7 +1718,8 @@ def compute_blocking_lock_namespace(facts: EventFacts) -> str:
     locality = (
         cities[0] if cities else (normalize_place_token(facts.location, facts.edition) or "*")
     )
-    year = str(facts.start_date.year) if facts.start_date else "nodate"
+    eff_start = effective_start_date(facts)
+    year = str(eff_start.year) if eff_start else "nodate"
     return f"paddock:resolve:{locality}:{year}"
 
 

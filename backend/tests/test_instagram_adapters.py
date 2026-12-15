@@ -44,16 +44,25 @@ def test_adapters_conform_to_protocol_and_exclude_disallowed_platforms() -> None
     assert biz.adapter_kind is AdapterKind.BUSINESS_DISCOVERY
     assert conn.adapter_kind is AdapterKind.CONNECTOR
 
+    # Valid 24-hex Xiaohongshu direct post URL is allowed & canonicalized via social_sources
+    assert (
+        assert_allowed_platform_url(
+            "https://xiaohongshu.com/discovery/item/6758a1b2c3d4e5f601234567"
+        )
+        == "https://www.xiaohongshu.com/explore/6758a1b2c3d4e5f601234567"
+    )
+
     for bad_domain in (
         "https://www.xiaohongshu.com/explore/123",
         "https://xhslink.com/abc",
+        "https://v.douyin.com/abc",
         "https://mp.weixin.qq.com/s/xyz",
         "https://weixin.qq.com/r/123",
     ):
         with pytest.raises(PermissionBoundaryError):
             assert_allowed_platform_url(bad_domain)
 
-    for bad_handle in ("xiaohongshu_official", "wechat_f1"):
+    for bad_handle in ("xhslink_official", "wechat_f1", "weixin_f1"):
         with pytest.raises(PermissionBoundaryError):
             normalize_handle(bad_handle)
 

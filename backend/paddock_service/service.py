@@ -8,18 +8,21 @@ import hashlib
 import json
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+import secrets
 from typing import Any, Literal, cast
 
 import structlog
-from sqlalchemy import Select, and_, func, or_, select, text
+from sqlalchemy import Date, Select, and_, case, cast as sa_cast, func, literal, or_, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from paddock_service import API_VERSION
 from paddock_service.auth import AuthenticatedProducer
 from paddock_service.intelligence import (
+    ALLOWLISTED_OFFICIAL_HOSTS,
+    DISCOVERY_GATED_FEEDS,
     REVIEWED_FEEDS,
     SHA256_RE,
     SOURCE_ID_RE,
@@ -34,15 +37,24 @@ from paddock_service.intelligence import (
     Pricing,
     ResolutionState,
     TeamLivery,
+    check_corroboration_match,
     compute_advisory_lock_key,
     compute_blocking_lock_namespace,
     compute_request_sha256,
+    effective_authority_rank,
+    evaluate_automated_trust_gate,
+    evaluate_lifecycle_transition,
     evaluate_upstream_failure,
     format_rfc3339,
+    hash_producer_token,
     infer_activity_category,
+    is_discovery_gated_feed,
+    is_social_feed,
+    merge_event_facts,
     require_aware_datetime,
     resolve_observation,
     validate_https_url,
+    validate_social_source_url,
 )
 from paddock_service.ios_projection import project_ios_drop_event
 from paddock_service.models import (
@@ -64,6 +76,8 @@ from paddock_service.notifications import (
     build_notifications_for_revision,
     extended_fields_changed,
     merge_extended_fields,
+    normalize_conflict_evidence,
+    normalize_drivers,
     validate_extended_fields,
 )
 from paddock_service.schemas import (
@@ -86,6 +100,9 @@ from paddock_service.schemas import (
     ProducerRunIn,
     ProducerRunReceipt,
     ReceiptWire,
+    ReviewResolveIn,
+    ReviewTaskListWire,
+    ReviewTaskWire,
     SchedulerHealthWire,
     SourceCandidateListWire,
     SourceCandidateWire,
@@ -133,23 +150,124 @@ class FetchFailureIsolationReport:
     revisions_created: int
 
 
-def encode_event_cursor(last_event_id: uuid.UUID) -> str:
-    raw = json.dumps({"v": "1.1", "after": str(last_event_id)}, separators=(",", ":")).encode(
-        "utf-8"
+_SENTINEL_DATE = date(9999, 12, 31)
+_SENTINEL_INSTANT = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
+_LIFECYCLE_SORT_RANK: dict[str, int] = {
+    EventLifecycle.SCHEDULED.value: 0,
+    EventLifecycle.POSTPONED.value: 1,
+    EventLifecycle.COMPLETED.value: 2,
+    EventLifecycle.CANCELLED.value: 3,
+}
+
+
+@dataclass(frozen=True, slots=True, order=True)
+class EventCursorKey:
+    """Deterministic keyset cursor matching /v1/events smart ordering."""
+
+    lifecycle_rank: int
+    date_null_rank: int
+    sort_date: date
+    sort_instant: datetime
+    event_id: uuid.UUID
+
+
+def event_sort_key_for_revision(rev: EventRevisionModel) -> EventCursorKey:
+    """Compute deterministic smart ordering key for an EventRevisionModel."""
+    lc_rank = _LIFECYCLE_SORT_RANK.get(rev.lifecycle, 4)
+    has_date = rev.start_date is not None or rev.starts_at is not None
+    date_null_rank = 0 if has_date else 1
+    if rev.start_date is not None:
+        sort_date = rev.start_date
+    elif rev.starts_at is not None:
+        sort_date = rev.starts_at.astimezone(UTC).date()
+    else:
+        sort_date = _SENTINEL_DATE
+    sort_instant = rev.starts_at.astimezone(UTC) if rev.starts_at is not None else _SENTINEL_INSTANT
+    return EventCursorKey(
+        lifecycle_rank=lc_rank,
+        date_null_rank=date_null_rank,
+        sort_date=sort_date,
+        sort_instant=sort_instant,
+        event_id=rev.event_id,
     )
+
+
+def _event_order_expressions() -> tuple[Any, Any, Any, Any, Any]:
+    """Return SQLAlchemy ORDER BY expressions: scheduled soonest-first -> postponed -> completed/cancelled."""
+    lc_expr = case(
+        (EventRevisionModel.lifecycle == EventLifecycle.SCHEDULED.value, 0),
+        (EventRevisionModel.lifecycle == EventLifecycle.POSTPONED.value, 1),
+        (EventRevisionModel.lifecycle == EventLifecycle.COMPLETED.value, 2),
+        (EventRevisionModel.lifecycle == EventLifecycle.CANCELLED.value, 3),
+        else_=4,
+    )
+    date_null_expr = case(
+        (
+            and_(
+                EventRevisionModel.start_date.is_(None),
+                EventRevisionModel.starts_at.is_(None),
+            ),
+            1,
+        ),
+        else_=0,
+    )
+    utc_starts_date = sa_cast(func.timezone("UTC", EventRevisionModel.starts_at), Date)
+    sort_date_expr = func.coalesce(
+        EventRevisionModel.start_date,
+        utc_starts_date,
+        literal(_SENTINEL_DATE),
+    )
+    sort_instant_expr = func.coalesce(
+        EventRevisionModel.starts_at,
+        literal(_SENTINEL_INSTANT),
+    )
+    return lc_expr, date_null_expr, sort_date_expr, sort_instant_expr, EventModel.id
+
+
+def encode_event_cursor(
+    last_event_id: uuid.UUID,
+    *,
+    rev: EventRevisionModel | None = None,
+) -> str:
+    if rev is not None:
+        key = event_sort_key_for_revision(rev)
+        payload: dict[str, Any] = {
+            "v": "2.0",
+            "lc": key.lifecycle_rank,
+            "dn": key.date_null_rank,
+            "d": key.sort_date.isoformat(),
+            "ts": format_rfc3339(key.sort_instant),
+            "id": str(key.event_id),
+        }
+    else:
+        payload = {"v": "1.1", "after": str(last_event_id)}
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
-def decode_event_cursor(cursor: str) -> uuid.UUID:
+def decode_event_cursor(cursor: str) -> EventCursorKey | uuid.UUID:
     if not cursor or len(cursor) > 512:
         raise ServiceError(400, "invalid_cursor", "Cursor must be 1..512 characters")
     padded = cursor + "=" * (-len(cursor) % 4)
     try:
         decoded = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
-        if not isinstance(decoded, dict) or decoded.get("v") != "1.1":
-            raise ValueError("bad version")
-        return uuid.UUID(str(decoded["after"]))
-    except (ValueError, KeyError, binascii.Error, UnicodeDecodeError) as exc:
+        if not isinstance(decoded, dict):
+            raise ValueError("bad cursor")
+        version = decoded.get("v")
+        if version == "2.0":
+            sort_ts = datetime.fromisoformat(str(decoded["ts"]).replace("Z", "+00:00"))
+            require_aware_datetime(sort_ts, "cursor.ts")
+            return EventCursorKey(
+                lifecycle_rank=int(decoded["lc"]),
+                date_null_rank=int(decoded["dn"]),
+                sort_date=date.fromisoformat(str(decoded["d"])),
+                sort_instant=sort_ts.astimezone(UTC),
+                event_id=uuid.UUID(str(decoded["id"])),
+            )
+        if version == "1.1":
+            return uuid.UUID(str(decoded["after"]))
+        raise ValueError("bad version")
+    except (ValueError, KeyError, TypeError, binascii.Error, UnicodeDecodeError, PaddockDomainError) as exc:
         raise ServiceError(400, "invalid_cursor", "Malformed pagination cursor") from exc
 
 
@@ -421,6 +539,512 @@ def _revision_to_history_wire(
     )
 
 
+def compute_scheduler_health_summary(
+    *,
+    src_rows: Sequence[tuple[SourceModel, SourceScheduleStateModel | None]],
+    runs_24h: Sequence[SchedulerRunLogModel],
+    now_utc: datetime | None = None,
+) -> SchedulerHealthWire:
+    """Compute honest scheduler health: NEVER 'healthy' if runs_24h == 0 or sources are overdue."""
+    now = (now_utc or datetime.now(UTC)).astimezone(UTC)
+    total_runs = len(runs_24h)
+    total_304 = sum(1 for r in runs_24h if r.http_304_hits > 0)
+    hit_rate = (total_304 / total_runs) if total_runs > 0 else 0.0
+    latencies = sorted(r.duration_ms for r in runs_24h if r.duration_ms > 0)
+    p50 = latencies[len(latencies) // 2] if latencies else None
+    p95 = latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))] if latencies else None
+
+    source_items: list[SourceHealthItemWire] = []
+    alerts: list[str] = []
+    healthy_cnt = 0
+    stale_cnt = 0
+    degraded_cnt = 0
+    backoff_cnt = 0
+    circuit_cnt = 0
+    enabled_cnt = 0
+
+    for src, st in src_rows:
+        if src.enabled:
+            enabled_cnt += 1
+        health = st.health_status if st is not None else "healthy"
+        interval = st.poll_interval_seconds if st else (src.poll_interval_minutes or 60) * 60
+        grace = timedelta(seconds=max(300, interval))
+        last_success = st.last_success_at if st else None
+        next_run = st.next_run_at if st is not None else None
+        if not src.enabled:
+            health = "paused"
+        elif health == "healthy":
+            stale_reason: str | None = None
+            if last_success is None:
+                stale_reason = "never_succeeded"
+            elif now - last_success > timedelta(seconds=2 * interval):
+                stale_reason = "heartbeat_overdue"
+            elif next_run is not None and now > next_run + grace:
+                stale_reason = "next_run_overdue"
+
+            if stale_reason is not None:
+                health = "stale"
+                alerts.append(f"{src.id}: stale ({stale_reason})")
+                stale_cnt += 1
+            else:
+                healthy_cnt += 1
+        elif health == "degraded":
+            degraded_cnt += 1
+            alerts.append(f"{src.id}: degraded ({st.last_error_code if st else 'unknown'})")
+        elif health == "backoff":
+            backoff_cnt += 1
+            alerts.append(f"{src.id}: backoff ({st.last_error_code if st else 'unknown'})")
+        elif health == "circuit_open":
+            circuit_cnt += 1
+            alerts.append(f"{src.id}: circuit_open ({st.last_error_code if st else 'unknown'})")
+
+        source_items.append(
+            SourceHealthItemWire(
+                source_id=src.id,
+                publisher=src.publisher,
+                tier=src.tier,
+                enabled=src.enabled,
+                health_status=health,
+                priority=st.priority if st is not None else 50,
+                poll_interval_seconds=interval,
+                next_run_at=format_rfc3339(st.next_run_at if st is not None else now),
+                last_run_at=format_rfc3339(st.last_run_at) if st and st.last_run_at else None,
+                last_success_at=(
+                    format_rfc3339(st.last_success_at) if st and st.last_success_at else None
+                ),
+                last_error_code=st.last_error_code if st else None,
+                consecutive_failures=st.consecutive_failures if st else 0,
+                consecutive_unchanged=st.consecutive_unchanged if st else 0,
+                requests_used_today=st.requests_used_today if st else 0,
+                daily_budget_requests=st.daily_budget_requests if st else 500,
+                last_latency_ms=st.last_latency_ms if st else None,
+                avg_latency_ms=st.avg_latency_ms if st else None,
+                items_discovered_total=st.items_discovered_total if st else 0,
+                backoff_until=(
+                    format_rfc3339(st.backoff_until) if st and st.backoff_until else None
+                ),
+                circuit_open_until=(
+                    format_rfc3339(st.circuit_open_until)
+                    if st and st.circuit_open_until
+                    else None
+                ),
+            )
+        )
+
+    if enabled_cnt > 0 and total_runs == 0:
+        alerts.append("scheduler: stale (no_runs_24h)")
+
+    overall: Literal["healthy", "stale", "degraded", "idle"]
+    if enabled_cnt == 0:
+        overall = "idle"
+    elif degraded_cnt > 0 or backoff_cnt > 0 or circuit_cnt > 0:
+        overall = "degraded"
+    elif stale_cnt > 0 or total_runs == 0:
+        overall = "stale"
+    else:
+        overall = "healthy"
+
+    return SchedulerHealthWire(
+        status=overall,
+        total_sources=len(src_rows),
+        enabled_sources=enabled_cnt,
+        healthy_sources=healthy_cnt,
+        stale_sources=stale_cnt,
+        degraded_sources=degraded_cnt,
+        backoff_sources=backoff_cnt,
+        circuit_open_sources=circuit_cnt,
+        total_runs_24h=total_runs,
+        http_304_hit_rate=round(hit_rate, 4),
+        p50_latency_ms=p50,
+        p95_latency_ms=p95,
+        alerts=alerts,
+        sources=source_items,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class DefaultSourceSpec:
+    """Declarative specification for idempotent source registry bootstrap."""
+
+    source_id: str
+    publisher: str
+    tier: int
+    source_type: Literal["url", "rss", "api"]
+    recommended_mode: Literal["native_static", "official_json_api", "wp3_dynamic_candidate"]
+    allowed_hosts: tuple[str, ...]
+    poll_interval_minutes: int
+    authority_scope: str
+    enabled: bool = True
+
+
+_OFFICIAL_HOSTS_WITH_WWW: tuple[str, ...] = tuple(
+    sorted(
+        ALLOWLISTED_OFFICIAL_HOSTS
+        | {f"www.{h}" for h in ALLOWLISTED_OFFICIAL_HOSTS if not h.startswith("www.")}
+    )
+)
+
+
+DEFAULT_BOOTSTRAP_SOURCES: tuple[DefaultSourceSpec, ...] = (
+    # Active pushed/polled producers (enabled=True)
+    DefaultSourceSpec(
+        source_id="muse-official-cloud",
+        publisher="Muse Cloud Official Organizer Connector",
+        tier=2,
+        source_type="api",
+        recommended_mode="official_json_api",
+        allowed_hosts=_OFFICIAL_HOSTS_WITH_WWW,
+        poll_interval_minutes=30,
+        authority_scope="Official F1 non-race announcements delivered via Muse Cloud",
+        enabled=True,
+    ),
+    DefaultSourceSpec(
+        source_id="muse-instagram-cloud",
+        publisher="Muse Cloud Instagram Connector",
+        tier=5,
+        source_type="api",
+        recommended_mode="official_json_api",
+        allowed_hosts=("www.instagram.com", "instagram.com"),
+        poll_interval_minutes=30,
+        authority_scope="Instagram scheduled non-race F1 intelligence via Muse Cloud",
+        enabled=True,
+    ),
+    DefaultSourceSpec(
+        source_id="muse-xiaohongshu-cloud",
+        publisher="Muse Cloud Xiaohongshu Connector",
+        tier=5,
+        source_type="api",
+        recommended_mode="official_json_api",
+        allowed_hosts=("www.xiaohongshu.com", "xiaohongshu.com"),
+        poll_interval_minutes=30,
+        authority_scope="Xiaohongshu non-race F1 intelligence via Muse Cloud",
+        enabled=True,
+    ),
+    DefaultSourceSpec(
+        source_id="muse-douyin-cloud",
+        publisher="Muse Cloud Douyin Connector",
+        tier=5,
+        source_type="api",
+        recommended_mode="official_json_api",
+        allowed_hosts=("www.douyin.com", "douyin.com"),
+        poll_interval_minutes=30,
+        authority_scope="Douyin non-race F1 intelligence via Muse Cloud",
+        enabled=True,
+    ),
+    DefaultSourceSpec(
+        source_id="muse-threads-cloud",
+        publisher="Muse Cloud Threads Connector",
+        tier=5,
+        source_type="api",
+        recommended_mode="official_json_api",
+        allowed_hosts=("www.threads.com", "threads.com", "www.threads.net", "threads.net"),
+        poll_interval_minutes=30,
+        authority_scope="Threads non-race F1 intelligence via Muse Cloud",
+        enabled=True,
+    ),
+    DefaultSourceSpec(
+        source_id="paddock-official-web-radar",
+        publisher="Paddock Official Web Radar",
+        tier=2,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=_OFFICIAL_HOSTS_WITH_WWW,
+        poll_interval_minutes=30,
+        authority_scope="Verified first-party official F1, team, circuit & ticketing web polls",
+        enabled=True,
+    ),
+    DefaultSourceSpec(
+        source_id="paddock-news-rss-radar",
+        publisher="Paddock Live News RSS Radar",
+        tier=3,
+        source_type="rss",
+        recommended_mode="native_static",
+        allowed_hosts=("*",),
+        poll_interval_minutes=30,
+        authority_scope="Discovery-gated active open-web news RSS for global F1 non-race events",
+        enabled=True,
+    ),
+    # Passive catalog seeds (enabled=False by default; polled via paddock-official-web-radar
+    # unless explicitly enabled for standalone run_scheduler.py workers)
+    DefaultSourceSpec(
+        source_id="fia-official",
+        publisher="FIA Official",
+        tier=1,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("www.fia.com", "fia.com"),
+        poll_interval_minutes=120,
+        authority_scope="FIA Formula One World Championship calendar and official notices",
+        enabled=False,
+    ),
+    DefaultSourceSpec(
+        source_id="f1-official-web",
+        publisher="Formula 1 Official",
+        tier=2,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("www.formula1.com", "formula1.com"),
+        poll_interval_minutes=60,
+        authority_scope="Official Formula 1 news, fan zones, and activations",
+        enabled=False,
+    ),
+    DefaultSourceSpec(
+        source_id="f1-exhibition-official",
+        publisher="The Formula 1 Exhibition",
+        tier=2,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("f1exhibition.com", "www.f1exhibition.com", "feverup.com", "www.feverup.com"),
+        poll_interval_minutes=60,
+        authority_scope="Official Formula 1 Exhibition global touring stops and tickets",
+        enabled=False,
+    ),
+    DefaultSourceSpec(
+        source_id="f1-arcade-official",
+        publisher="F1 Arcade",
+        tier=5,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("f1arcade.com", "www.f1arcade.com"),
+        poll_interval_minutes=60,
+        authority_scope="F1 Arcade watch parties and venue activations",
+        enabled=False,
+    ),
+    DefaultSourceSpec(
+        source_id="silverstone-official",
+        publisher="Silverstone Circuit",
+        tier=3,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("www.silverstone.co.uk", "silverstone.co.uk"),
+        poll_interval_minutes=60,
+        authority_scope="Silverstone Circuit and Museum non-race exhibitions and events",
+        enabled=False,
+    ),
+    DefaultSourceSpec(
+        source_id="mclaren-official",
+        publisher="McLaren Racing",
+        tier=4,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("www.mclaren.com", "mclaren.com"),
+        poll_interval_minutes=60,
+        authority_scope="McLaren Racing Club and fan activations",
+        enabled=False,
+    ),
+    DefaultSourceSpec(
+        source_id="ferrari-official",
+        publisher="Scuderia Ferrari",
+        tier=4,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("www.ferrari.com", "ferrari.com"),
+        poll_interval_minutes=60,
+        authority_scope="Scuderia Ferrari fan events, exhibitions, and museum activities",
+        enabled=False,
+    ),
+    DefaultSourceSpec(
+        source_id="mercedes-f1-official",
+        publisher="Mercedes-AMG PETRONAS F1 Team",
+        tier=4,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("www.mercedesamgf1.com", "mercedesamgf1.com"),
+        poll_interval_minutes=60,
+        authority_scope="Mercedes-AMG F1 fan events and brand activations",
+        enabled=False,
+    ),
+    DefaultSourceSpec(
+        source_id="redbull-racing-official",
+        publisher="Oracle Red Bull Racing",
+        tier=4,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=("www.redbullracing.com", "redbullracing.com", "www.redbull.com"),
+        poll_interval_minutes=60,
+        authority_scope="Red Bull Racing showruns, fan zones, and pop-ups",
+        enabled=False,
+    ),
+)
+
+
+def merge_corroborated_extended_fields(
+    *,
+    existing: ExtendedRevisionFields,
+    incoming: ExtendedRevisionFields,
+) -> ExtendedRevisionFields:
+    """Merge extended fields across corroborated quarantined + incoming observations (newer non-null wins)."""
+    next_booking = (
+        incoming.booking_status
+        if incoming.booking_status is not BookingStatus.UNKNOWN
+        else existing.booking_status
+    )
+    next_official_url = incoming.official_announcement_url or existing.official_announcement_url
+    next_region = incoming.region or existing.region
+    next_venue = incoming.venue or existing.venue
+    merged_drivers = normalize_drivers([*existing.drivers, *incoming.drivers])
+    merged_evidence = normalize_conflict_evidence(
+        [*existing.conflict_evidence, *incoming.conflict_evidence]
+    )
+    return ExtendedRevisionFields(
+        booking_status=next_booking,
+        drivers=merged_drivers,
+        official_announcement_url=next_official_url,
+        region=next_region,
+        venue=next_venue,
+        conflict_evidence=merged_evidence,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class BootstrapSourcesResult:
+    created: tuple[str, ...]
+    updated: tuple[str, ...]
+    existing: tuple[str, ...]
+
+
+_ALLOWED_REVIEW_OVERRIDE_FIELDS: frozenset[str] = frozenset(
+    {
+        "title",
+        "organizer",
+        "location",
+        "venue",
+        "region",
+        "start_date",
+        "end_date",
+        "starts_at",
+        "ends_at",
+        "time_zone",
+        "lifecycle",
+        "booking_status",
+        "booking_url",
+        "booking_channel",
+        "official_announcement_url",
+        "summary",
+        "date_unknown",
+    }
+)
+
+
+def _apply_review_overrides(
+    base_facts: EventFacts,
+    base_ext: ExtendedRevisionFields,
+    overrides: Mapping[str, Any] | None,
+) -> tuple[EventFacts, ExtendedRevisionFields]:
+    """Validate and apply explicit reviewer overrides against strict field allowlist."""
+    if not overrides:
+        return base_facts, base_ext
+
+    unknown = sorted(set(overrides.keys()) - _ALLOWED_REVIEW_OVERRIDE_FIELDS)
+    if unknown:
+        raise ServiceError(
+            422,
+            "invalid_override_field",
+            f"Unsupported override field(s): {', '.join(unknown)}",
+        )
+
+    facts_kwargs: dict[str, Any] = {}
+    ext_booking = base_ext.booking_status
+    ext_official_url = base_ext.official_announcement_url
+    ext_region = base_ext.region
+    ext_venue = base_ext.venue
+
+    try:
+        if overrides.get("date_unknown") is True:
+            if any(
+                overrides.get(k) is not None for k in ("start_date", "end_date", "starts_at", "ends_at")
+            ):
+                raise PaddockDomainError(
+                    "date_unknown=True cannot be combined with explicit dates",
+                    code="contradictory_unknown_date",
+                )
+            facts_kwargs.update(
+                {"start_date": None, "end_date": None, "starts_at": None, "ends_at": None}
+            )
+        elif "date_unknown" in overrides and not isinstance(overrides["date_unknown"], bool):
+            raise PaddockDomainError("date_unknown must be a boolean", code="invalid_override_value")
+
+        for text_field in ("title", "organizer", "location", "booking_channel", "summary", "time_zone"):
+            if text_field in overrides:
+                val = overrides[text_field]
+                if val is None:
+                    if text_field == "title":
+                        raise PaddockDomainError("title cannot be null", code="bad_title")
+                    facts_kwargs[text_field] = None
+                elif isinstance(val, str):
+                    facts_kwargs[text_field] = val.strip() or None
+                else:
+                    raise PaddockDomainError(
+                        f"{text_field} must be a string", code="invalid_override_value"
+                    )
+
+        if "booking_url" in overrides:
+            val = overrides["booking_url"]
+            if val is None:
+                facts_kwargs["booking_url"] = None
+            elif isinstance(val, str):
+                facts_kwargs["booking_url"] = val.strip() or None
+            else:
+                raise PaddockDomainError("booking_url must be a string", code="invalid_override_value")
+
+        for date_field in ("start_date", "end_date"):
+            if date_field in overrides and overrides.get("date_unknown") is not True:
+                val = overrides[date_field]
+                if val is None:
+                    facts_kwargs[date_field] = None
+                elif isinstance(val, date) and not isinstance(val, datetime):
+                    facts_kwargs[date_field] = val
+                elif isinstance(val, str):
+                    facts_kwargs[date_field] = date.fromisoformat(val)
+                else:
+                    raise PaddockDomainError(
+                        f"{date_field} must be ISO YYYY-MM-DD", code="bad_dates"
+                    )
+
+        for dt_field in ("starts_at", "ends_at"):
+            if dt_field in overrides and overrides.get("date_unknown") is not True:
+                val = overrides[dt_field]
+                if val is None:
+                    facts_kwargs[dt_field] = None
+                elif isinstance(val, datetime):
+                    facts_kwargs[dt_field] = val
+                elif isinstance(val, str):
+                    facts_kwargs[dt_field] = datetime.fromisoformat(val.replace("Z", "+00:00"))
+                else:
+                    raise PaddockDomainError(
+                        f"{dt_field} must be an ISO-8601 timestamp", code="bad_datetime"
+                    )
+
+        if "lifecycle" in overrides:
+            facts_kwargs["lifecycle"] = EventLifecycle(str(overrides["lifecycle"]))
+        if "booking_status" in overrides:
+            ext_booking = BookingStatus(str(overrides["booking_status"]))
+        if "official_announcement_url" in overrides:
+            val = overrides["official_announcement_url"]
+            ext_official_url = None if val is None else str(val)
+        if "region" in overrides:
+            val = overrides["region"]
+            ext_region = None if val is None else str(val)
+        if "venue" in overrides:
+            val = overrides["venue"]
+            ext_venue = None if val is None else str(val)
+
+        next_facts = replace(base_facts, **facts_kwargs) if facts_kwargs else base_facts
+        next_ext = validate_extended_fields(
+            booking_status=ext_booking,
+            drivers=base_ext.drivers,
+            official_announcement_url=ext_official_url,
+            region=ext_region,
+            venue=ext_venue,
+            conflict_evidence=base_ext.conflict_evidence,
+        )
+        return next_facts, next_ext
+    except (ValueError, PaddockDomainError) as exc:
+        code = exc.code if isinstance(exc, PaddockDomainError) else "invalid_override_value"
+        msg = exc.message if isinstance(exc, PaddockDomainError) else str(exc)
+        raise ServiceError(422, code, msg) from exc
+
+
 class PaddockService:
     """Core application service executing against real PostgreSQL 16."""
 
@@ -510,7 +1134,10 @@ class PaddockService:
         return grouped
 
     async def list_events(self, params: EventFilterParams) -> tuple[EventPageWire, str]:
-        after_uuid = decode_event_cursor(params.cursor) if params.cursor else None
+        after_cursor = decode_event_cursor(params.cursor) if params.cursor else None
+        lc_expr, date_null_expr, sort_date_expr, sort_instant_expr, id_expr = (
+            _event_order_expressions()
+        )
 
         stmt = (
             select(EventRevisionModel)
@@ -521,11 +1148,28 @@ class PaddockService:
                     EventModel.current_revision == EventRevisionModel.revision,
                 ),
             )
-            .order_by(EventModel.id.asc())
+            .order_by(
+                lc_expr.asc(),
+                date_null_expr.asc(),
+                sort_date_expr.asc(),
+                sort_instant_expr.asc(),
+                id_expr.asc(),
+            )
         )
 
-        if after_uuid is not None:
-            stmt = stmt.where(EventModel.id > after_uuid)
+        if isinstance(after_cursor, EventCursorKey):
+            stmt = stmt.where(
+                tuple_(lc_expr, date_null_expr, sort_date_expr, sort_instant_expr, id_expr)
+                > (
+                    after_cursor.lifecycle_rank,
+                    after_cursor.date_null_rank,
+                    after_cursor.sort_date,
+                    after_cursor.sort_instant,
+                    after_cursor.event_id,
+                )
+            )
+        elif isinstance(after_cursor, uuid.UUID):
+            stmt = stmt.where(EventModel.id > after_cursor)
         if params.kind is not None:
             stmt = stmt.where(EventRevisionModel.kind == params.kind.value)
         if params.activity_category is not None:
@@ -594,7 +1238,9 @@ class PaddockService:
         has_more = len(revs) > params.limit
         page_revs = revs[: params.limit]
         next_cursor = (
-            encode_event_cursor(page_revs[-1].event_id) if has_more and page_revs else None
+            encode_event_cursor(page_revs[-1].event_id, rev=page_revs[-1])
+            if has_more and page_revs
+            else None
         )
 
         obs_map = await self._load_supporting_map([(r.event_id, r.revision) for r in page_revs])
@@ -704,6 +1350,9 @@ class PaddockService:
         non_race_only: bool = False,
         preserve_null_team: bool = False,
     ) -> tuple[list[IOSDropEventWire], str]:
+        lc_expr, date_null_expr, sort_date_expr, sort_instant_expr, id_expr = (
+            _event_order_expressions()
+        )
         stmt = (
             select(EventRevisionModel)
             .join(
@@ -713,7 +1362,13 @@ class PaddockService:
                     EventModel.current_revision == EventRevisionModel.revision,
                 ),
             )
-            .order_by(EventModel.id.asc())
+            .order_by(
+                lc_expr.asc(),
+                date_null_expr.asc(),
+                sort_date_expr.asc(),
+                sort_instant_expr.asc(),
+                id_expr.asc(),
+            )
         )
         if activity_category is not None:
             stmt = stmt.where(EventRevisionModel.activity_category == activity_category.value)
@@ -816,7 +1471,15 @@ class PaddockService:
         since_seq: int = 0,
         limit: int = 50,
     ) -> tuple[EventChangesFeedWire, str]:
-        """Return monotonic incremental event snapshots for O(delta) iOS sync."""
+        """Return monotonic incremental event snapshots + current `head_seq` for O(delta) iOS sync."""
+        head_seq = int(
+            (
+                await self.session.scalar(
+                    select(func.coalesce(func.max(EventNotificationModel.seq), 0))
+                )
+            )
+            or 0
+        )
         stmt = (
             select(EventNotificationModel)
             .where(EventNotificationModel.seq > since_seq)
@@ -829,8 +1492,15 @@ class PaddockService:
         next_seq = page_rows[-1].seq if page_rows else since_seq
 
         if not page_rows:
-            etag = compute_strong_etag(API_VERSION, "event_changes", since_seq, limit, next_seq)
-            return EventChangesFeedWire(items=[], next_seq=next_seq, has_more=False), etag
+            etag = compute_strong_etag(
+                API_VERSION, "event_changes", since_seq, limit, next_seq, head_seq
+            )
+            return (
+                EventChangesFeedWire(
+                    items=[], next_seq=next_seq, head_seq=head_seq, has_more=False
+                ),
+                etag,
+            )
 
         # Deduplicate multiple notifications in the same window to the latest seq per event
         latest_by_event: dict[uuid.UUID, EventNotificationModel] = {}
@@ -880,12 +1550,19 @@ class PaddockService:
             since_seq,
             limit,
             next_seq,
+            head_seq,
             [(i.seq, str(i.event.id), i.event.revision) for i in items],
         )
-        return EventChangesFeedWire(items=items, next_seq=next_seq, has_more=has_more), etag
+        return (
+            EventChangesFeedWire(
+                items=items, next_seq=next_seq, head_seq=head_seq, has_more=has_more
+            ),
+            etag,
+        )
 
-    async def get_scheduler_health(self) -> SchedulerHealthWire:
-        """Compute live per-source scheduler health, 304 hit rate, and P50/P95 latency."""
+    async def get_scheduler_health(self, *, now: datetime | None = None) -> SchedulerHealthWire:
+        """Compute honest per-source scheduler health, 304 hit rate, and P50/P95 latency."""
+        now_utc = (now or datetime.now(UTC)).astimezone(UTC)
         src_rows = (
             await self.session.execute(
                 select(SourceModel, SourceScheduleStateModel)
@@ -897,7 +1574,7 @@ class PaddockService:
             )
         ).all()
 
-        cutoff = datetime.now(UTC) - timedelta(hours=24)
+        cutoff = now_utc - timedelta(hours=24)
         runs = list(
             (
                 await self.session.execute(
@@ -907,107 +1584,7 @@ class PaddockService:
             .scalars()
             .all()
         )
-        total_runs = len(runs)
-        total_304 = sum(1 for r in runs if r.http_304_hits > 0)
-        hit_rate = (total_304 / total_runs) if total_runs > 0 else 0.0
-        latencies = sorted(r.duration_ms for r in runs if r.duration_ms > 0)
-        p50 = latencies[len(latencies) // 2] if latencies else None
-        p95 = latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))] if latencies else None
-
-        source_items: list[SourceHealthItemWire] = []
-        alerts: list[str] = []
-        healthy_cnt = 0
-        degraded_cnt = 0
-        backoff_cnt = 0
-        circuit_cnt = 0
-        enabled_cnt = 0
-        now_utc = datetime.now(UTC)
-
-        for src, st in src_rows:
-            if src.enabled:
-                enabled_cnt += 1
-            health = st.health_status if st is not None else "healthy"
-            interval = st.poll_interval_seconds if st else (src.poll_interval_minutes or 60) * 60
-            last_success = st.last_success_at if st else None
-            if not src.enabled:
-                health = "paused"
-            if health == "healthy" and (
-                last_success is None or now_utc - last_success > timedelta(seconds=2 * interval)
-            ):
-                health = "degraded"
-                reason = "never_succeeded" if last_success is None else "heartbeat_overdue"
-                alerts.append(f"{src.id}: degraded ({reason})")
-                degraded_cnt += 1
-            elif health == "healthy":
-                healthy_cnt += 1
-            elif health == "degraded":
-                degraded_cnt += 1
-                alerts.append(f"{src.id}: degraded ({st.last_error_code if st else 'unknown'})")
-            elif health == "backoff":
-                backoff_cnt += 1
-                alerts.append(f"{src.id}: backoff ({st.last_error_code if st else 'unknown'})")
-            elif health == "circuit_open":
-                circuit_cnt += 1
-                alerts.append(
-                    f"{src.id}: circuit_open ({st.last_error_code if st else 'unknown'})"
-                )
-
-            source_items.append(
-                SourceHealthItemWire(
-                    source_id=src.id,
-                    publisher=src.publisher,
-                    tier=src.tier,
-                    enabled=src.enabled,
-                    health_status=health,
-                    priority=st.priority if st is not None else 50,
-                    poll_interval_seconds=interval,
-                    next_run_at=format_rfc3339(st.next_run_at if st is not None else now_utc),
-                    last_run_at=format_rfc3339(st.last_run_at) if st and st.last_run_at else None,
-                    last_success_at=(
-                        format_rfc3339(st.last_success_at) if st and st.last_success_at else None
-                    ),
-                    last_error_code=st.last_error_code if st else None,
-                    consecutive_failures=st.consecutive_failures if st else 0,
-                    consecutive_unchanged=st.consecutive_unchanged if st else 0,
-                    requests_used_today=st.requests_used_today if st else 0,
-                    daily_budget_requests=st.daily_budget_requests if st else 500,
-                    last_latency_ms=st.last_latency_ms if st else None,
-                    avg_latency_ms=st.avg_latency_ms if st else None,
-                    items_discovered_total=st.items_discovered_total if st else 0,
-                    backoff_until=(
-                        format_rfc3339(st.backoff_until) if st and st.backoff_until else None
-                    ),
-                    circuit_open_until=(
-                        format_rfc3339(st.circuit_open_until)
-                        if st and st.circuit_open_until
-                        else None
-                    ),
-                )
-            )
-
-        overall: Literal["healthy", "degraded", "idle"]
-        if enabled_cnt == 0:
-            overall = "idle"
-        elif healthy_cnt < enabled_cnt:
-            overall = "degraded"
-        else:
-            overall = "healthy"
-
-        return SchedulerHealthWire(
-            status=overall,
-            total_sources=len(src_rows),
-            enabled_sources=enabled_cnt,
-            healthy_sources=healthy_cnt,
-            degraded_sources=degraded_cnt,
-            backoff_sources=backoff_cnt,
-            circuit_open_sources=circuit_cnt,
-            total_runs_24h=total_runs,
-            http_304_hit_rate=round(hit_rate, 4),
-            p50_latency_ms=p50,
-            p95_latency_ms=p95,
-            alerts=alerts,
-            sources=source_items,
-        )
+        return compute_scheduler_health_summary(src_rows=src_rows, runs_24h=runs, now_utc=now_utc)
 
     async def list_source_candidates(
         self,
@@ -1286,6 +1863,7 @@ class PaddockService:
         raw_payload: Mapping[str, Any],
         obs_in: ObservationIn,
         editorial_approval: bool = False,
+        server_verified_official_url: bool = False,
     ) -> ReceiptWire:
         """Validate, idempotency-fence, and atomically resolve one source observation."""
         # 1. Source-scoped authorization check (403 if bound to different source or disabled)
@@ -1345,6 +1923,7 @@ class PaddockService:
                 allowed_hosts=source.allowed_hosts,
                 field_name="source_url",
             )
+            canonical_source_url = validate_social_source_url(obs_in.source_id, obs_in.source_url)
             require_aware_datetime(obs_in.observed_at, "observed_at")
             # This timestamp orders evidence within an alias. A bad producer
             # clock must not freeze all subsequent updates until a future date.
@@ -1426,7 +2005,7 @@ class PaddockService:
             external_key=obs_in.external_key.strip(),
             idempotency_key=idempotency_key,
             request_sha256=request_sha256,
-            source_url=obs_in.source_url,
+            source_url=canonical_source_url,
             observed_at=obs_in.observed_at.astimezone(UTC),
             body_sha256=obs_in.body_sha256,
             facts=raw_facts_obj,
@@ -1439,12 +2018,58 @@ class PaddockService:
         self.session.add(obs_row)
         await self.session.flush()
 
-        # 7. Load candidate canonical events for 4-stage resolution
+        # 7. Load candidate canonical events & evaluate Automated Trust Gate
         candidates = await self._load_candidate_records(source.id, obs_row.external_key, facts)
+        corroborating_quarantined: list[
+            tuple[ObservationModel, ResolutionReviewTaskModel, EventFacts, ExtendedRevisionFields]
+        ] = []
+        corroborated_by_official = False
+        corroborated_by_existing = False
+        needs_corroboration = is_social_feed(source.id) or is_discovery_gated_feed(source.id)
+        if needs_corroboration and not editorial_approval:
+            corroborated_by_official = any(
+                not is_social_feed(c.primary_source_id)
+                and not is_discovery_gated_feed(c.primary_source_id)
+                and check_corroboration_match(facts, c.facts)
+                for c in candidates
+            )
+            if not corroborated_by_official:
+                # 3rd-source recognition: an incoming social/discovery observation matching an
+                # already-published corroborated event from a distinct source attaches cleanly.
+                corroborated_by_existing = any(
+                    c.primary_source_id != source.id
+                    and not any(alias_src == source.id for alias_src, _ in c.aliases)
+                    and check_corroboration_match(facts, c.facts)
+                    for c in candidates
+                )
+            if not corroborated_by_official and not corroborated_by_existing:
+                corroborating_quarantined = await self._find_corroborating_quarantined(
+                    exclude_source_id=source.id,
+                    incoming_facts=facts,
+                )
+
+        # NEVER trust client-supplied official_url_verified=True from an unreviewed producer token!
+        effective_official_url_verified = bool(
+            server_verified_official_url
+            or (
+                obs_in.facts.official_url_verified
+                and (editorial_approval or producer.has_admin_write_scope())
+            )
+        )
+        trust = evaluate_automated_trust_gate(
+            source_id=source.id,
+            source_url=canonical_source_url,
+            official_announcement_url=ext_fields.official_announcement_url,
+            official_url_verified=effective_official_url_verified,
+            editorial_approval=editorial_approval,
+            corroborating_source_count=len({o.source_id for o, _, _, _ in corroborating_quarantined}),
+            corroborated_by_official=corroborated_by_official,
+            corroborated_by_existing=corroborated_by_existing,
+        )
         # The alias lock serializes competing ledgers. Equal timestamps carry
         # no ordering information, even if both Muse payloads passed review.
         same_time_conflict = False
-        if source.id in REVIEWED_FEEDS and editorial_approval:
+        if (source.id in REVIEWED_FEEDS or source.id in DISCOVERY_GATED_FEEDS) and trust.trusted:
             conflicting = select(ObservationModel.id).where(
                 ObservationModel.source_id == source.id,
                 ObservationModel.external_key == obs_row.external_key,
@@ -1461,23 +2086,27 @@ class PaddockService:
             observed_at=obs_row.observed_at,
             facts=facts,
             existing_events=candidates,
-            authoritative_first_party=(
-                source.id not in REVIEWED_FEEDS or editorial_approval
-            ),
+            authoritative_first_party=trust.trusted,
         )
         now_utc = datetime.now(UTC)
 
         if decision.state is ResolutionState.NEEDS_REVIEW:
             obs_row.state = ResolutionState.NEEDS_REVIEW.value
             obs_row.event_id = None
-            obs_row.decided_by = "resolver-v1.1"
+            obs_row.decided_by = "resolver-v2"
             obs_row.decided_at = now_utc
             obs_row.decision_note = decision.reason
+            conflict_code = decision.conflict_code or "manual_review_required"
+            if (
+                conflict_code == "unverified_secondary_source"
+                and is_discovery_gated_feed(source.id)
+            ):
+                conflict_code = "unverified_discovery_source"
             review_task = ResolutionReviewTaskModel(
                 id=uuid.uuid4(),
                 observation_id=obs_row.id,
                 candidate_event_ids=list(decision.candidate_event_ids),
-                conflict_code=decision.conflict_code or "manual_review_required",
+                conflict_code=conflict_code,
                 status="open",
             )
             self.session.add(review_task)
@@ -1500,6 +2129,24 @@ class PaddockService:
         merged = decision.merged_facts
 
         if decision.action == "create_event":
+            # If promoted via multi-source corroboration, merge confirmed facts AND extended fields
+            # from corroborated quarantined observations (newer non-null wins, preserving prior non-null).
+            merged_ext = ext_fields
+            for _, _, q_facts, q_ext in corroborating_quarantined:
+                merged = merge_event_facts(
+                    existing=q_facts,
+                    existing_tier=AuthorityTier(source.tier),
+                    incoming=merged,
+                    incoming_tier=AuthorityTier(source.tier),
+                    same_alias=True,
+                    existing_source_id=source.id,
+                    incoming_source_id=source.id,
+                )
+                merged_ext = merge_corroborated_extended_fields(
+                    existing=q_ext,
+                    incoming=merged_ext,
+                )
+
             new_event_id = uuid.uuid4()
             event_row = EventModel(
                 id=new_event_id,
@@ -1511,9 +2158,13 @@ class PaddockService:
 
             obs_row.state = ResolutionState.APPLIED.value
             obs_row.event_id = new_event_id
-            obs_row.decided_by = "resolver-v1.1"
+            obs_row.decided_by = "auto-trust-gate-v2" if corroborating_quarantined else "resolver-v2"
             obs_row.decided_at = now_utc
-            obs_row.decision_note = decision.reason
+            obs_row.decision_note = (
+                f"{decision.reason} ({trust.reason})"
+                if trust.reason != "official_first_party_feed"
+                else decision.reason
+            )
             await self.session.flush()
 
             self.session.add(
@@ -1528,11 +2179,11 @@ class PaddockService:
                 event_id=new_event_id,
                 revision=1,
                 facts=merged,
-                ext=ext_fields,
+                ext=merged_ext,
                 primary_observation_id=obs_row.id,
                 published_at=now_utc,
-                decided_by="resolver-v1.1",
-                reason=decision.reason,
+                decided_by=obs_row.decided_by,
+                reason=obs_row.decision_note,
             )
             self.session.add(rev_row)
             await self.session.flush()
@@ -1544,6 +2195,49 @@ class PaddockService:
                     observation_id=obs_row.id,
                 )
             )
+            # Auto-promote any corroborated quarantined observations and close their open review tasks
+            for q_obs, q_task, _, _ in corroborating_quarantined:
+                q_obs.state = ResolutionState.APPLIED.value
+                q_obs.event_id = new_event_id
+                q_obs.decided_by = "auto-trust-gate-v2"
+                q_obs.decided_at = now_utc
+                q_obs.decision_note = (
+                    f"auto-promoted via independent corroboration from {source.id}"
+                )
+                q_task.status = "resolved_created"
+                q_task.resolved_event_id = new_event_id
+                q_task.resolved_by = "auto-trust-gate-v2"
+                q_task.resolved_at = now_utc
+                q_task.resolution_note = (
+                    f"corroborated by distinct trusted source {source.id}"
+                )
+                await self.session.flush()
+                existing_q_alias = (
+                    await self.session.execute(
+                        select(EventAliasModel).where(
+                            and_(
+                                EventAliasModel.source_id == q_obs.source_id,
+                                EventAliasModel.external_key == q_obs.external_key,
+                            )
+                        )
+                    )
+                ).scalar_one_or_none()
+                if existing_q_alias is None:
+                    self.session.add(
+                        EventAliasModel(
+                            source_id=q_obs.source_id,
+                            external_key=q_obs.external_key,
+                            event_id=new_event_id,
+                            first_observation_id=q_obs.id,
+                        )
+                    )
+                self.session.add(
+                    SupportingObservationModel(
+                        event_id=new_event_id,
+                        revision=1,
+                        observation_id=q_obs.id,
+                    )
+                )
             for notif in build_notifications_for_revision(
                 event_id=new_event_id,
                 revision=1,
@@ -1559,6 +2253,8 @@ class PaddockService:
                 observation_id=str(obs_row.id),
                 event_id=str(new_event_id),
                 source_id=source.id,
+                trust_reason=trust.reason,
+                corroborated_count=len(corroborating_quarantined),
             )
             return ReceiptWire(
                 observation_id=obs_row.id,
@@ -1639,13 +2335,17 @@ class PaddockService:
             )
         ).scalar_one()
 
-        from paddock_service.intelligence import effective_authority_rank
-
         in_rank = effective_authority_rank(
-            AuthorityTier(source.tier), merged.kind, merged.activity_category
+            AuthorityTier(source.tier),
+            merged.kind,
+            merged.activity_category,
+            source_id=source.id,
         )
         ex_rank = effective_authority_rank(
-            AuthorityTier(primary_src.tier), merged.kind, merged.activity_category
+            AuthorityTier(primary_src.tier),
+            merged.kind,
+            merged.activity_category,
+            source_id=primary_src.id,
         )
         same_alias_source = source.id == primary_src.id
         merged_ext = merge_extended_fields(
@@ -1981,4 +2681,479 @@ class PaddockService:
             published_at=published_at,
             decided_by=decided_by,
             reason=reason,
+        )
+
+    async def _find_corroborating_quarantined(
+        self,
+        *,
+        exclude_source_id: str,
+        incoming_facts: EventFacts,
+    ) -> list[tuple[ObservationModel, ResolutionReviewTaskModel, EventFacts, ExtendedRevisionFields]]:
+        """Find open quarantined social/discovery observations from distinct sources corroborating `incoming_facts`."""
+        stmt = (
+            select(ObservationModel, ResolutionReviewTaskModel)
+            .join(
+                ResolutionReviewTaskModel,
+                ResolutionReviewTaskModel.observation_id == ObservationModel.id,
+            )
+            .where(
+                and_(
+                    ObservationModel.state == ResolutionState.NEEDS_REVIEW.value,
+                    ObservationModel.source_id != exclude_source_id,
+                    ResolutionReviewTaskModel.status == "open",
+                    ResolutionReviewTaskModel.conflict_code.in_(
+                        ("unverified_secondary_source", "unverified_discovery_source")
+                    ),
+                )
+            )
+            .order_by(ObservationModel.observed_at.desc())
+            .limit(100)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        matched: list[
+            tuple[ObservationModel, ResolutionReviewTaskModel, EventFacts, ExtendedRevisionFields]
+        ] = []
+        for q_obs, q_task in rows:
+            try:
+                parsed = ObservationIn.model_validate(
+                    {
+                        "source_id": q_obs.source_id,
+                        "external_key": q_obs.external_key,
+                        "source_url": q_obs.source_url,
+                        "observed_at": q_obs.observed_at,
+                        "body_sha256": q_obs.body_sha256,
+                        "facts": q_obs.facts,
+                    }
+                )
+                q_facts = _wire_to_facts(parsed)
+                q_ext = validate_extended_fields(
+                    booking_status=parsed.facts.booking_status,
+                    drivers=parsed.facts.drivers,
+                    official_announcement_url=parsed.facts.official_announcement_url,
+                    region=parsed.facts.region,
+                    venue=parsed.facts.venue,
+                    conflict_evidence=parsed.facts.conflict_evidence,
+                )
+            except Exception:
+                continue
+            if check_corroboration_match(incoming_facts, q_facts):
+                matched.append((q_obs, q_task, q_facts, q_ext))
+        return matched
+
+    async def list_review_tasks(
+        self,
+        *,
+        status: Literal[
+            "open", "resolved_linked", "resolved_created", "resolved_rejected", "all"
+        ] = "open",
+        limit: int = 50,
+    ) -> ReviewTaskListWire:
+        """List review tasks joined with their source observation payload."""
+        stmt = (
+            select(ResolutionReviewTaskModel, ObservationModel)
+            .join(ObservationModel, ObservationModel.id == ResolutionReviewTaskModel.observation_id)
+            .order_by(ResolutionReviewTaskModel.created_at.desc(), ResolutionReviewTaskModel.id.asc())
+        )
+        if status != "all":
+            stmt = stmt.where(ResolutionReviewTaskModel.status == status)
+        stmt = stmt.limit(limit)
+        rows = (await self.session.execute(stmt)).all()
+        items = [self._review_models_to_wire(task, obs) for task, obs in rows]
+        return ReviewTaskListWire(items=items, total=len(items))
+
+    async def resolve_review_task(
+        self,
+        *,
+        task_id: uuid.UUID,
+        body: ReviewResolveIn,
+    ) -> ReviewTaskWire:
+        """Resolve an open ResolutionReviewTaskModel with strict audit & domain validation."""
+        resolved_by = body.resolved_by.strip()
+        note = body.note.strip()
+        if not resolved_by or not note:
+            raise ServiceError(
+                422,
+                "invalid_review_resolution",
+                "resolved_by and note must be non-blank",
+            )
+
+        row = (
+            await self.session.execute(
+                select(ResolutionReviewTaskModel, ObservationModel)
+                .join(
+                    ObservationModel,
+                    ObservationModel.id == ResolutionReviewTaskModel.observation_id,
+                )
+                .where(ResolutionReviewTaskModel.id == task_id)
+                .with_for_update()
+            )
+        ).first()
+        if row is None:
+            raise ServiceError(404, "review_task_not_found", f"Review task '{task_id}' not found")
+        task, obs = row
+        if task.status != "open":
+            raise ServiceError(
+                409,
+                "review_already_resolved",
+                f"Review task '{task_id}' is already resolved ({task.status})",
+            )
+
+        now_utc = datetime.now(UTC)
+
+        if body.action == "reject":
+            if body.target_event_id is not None or body.overrides:
+                raise ServiceError(
+                    422,
+                    "invalid_review_resolution",
+                    "reject action cannot specify target_event_id or overrides",
+                )
+            obs.state = ResolutionState.REJECTED.value
+            obs.event_id = None
+            obs.decided_by = resolved_by
+            obs.decided_at = now_utc
+            obs.decision_note = note
+            task.status = "resolved_rejected"
+            task.resolved_event_id = None
+            task.resolved_by = resolved_by
+            task.resolved_at = now_utc
+            task.resolution_note = note
+            await self.session.commit()
+            return self._review_models_to_wire(task, obs)
+
+        # Parse original observation facts & extended fields
+        try:
+            obs_in = ObservationIn.model_validate(
+                {
+                    "source_id": obs.source_id,
+                    "external_key": obs.external_key,
+                    "source_url": obs.source_url,
+                    "observed_at": obs.observed_at,
+                    "body_sha256": obs.body_sha256,
+                    "facts": obs.facts,
+                }
+            )
+            obs_facts = _wire_to_facts(obs_in)
+            obs_ext = validate_extended_fields(
+                booking_status=obs_in.facts.booking_status,
+                drivers=obs_in.facts.drivers,
+                official_announcement_url=obs_in.facts.official_announcement_url,
+                region=obs_in.facts.region,
+                venue=obs_in.facts.venue,
+                conflict_evidence=obs_in.facts.conflict_evidence,
+            )
+        except (ValueError, PaddockDomainError) as exc:
+            raise ServiceError(422, "invalid_observation", str(exc)) from exc
+
+        if body.action == "approve_create":
+            if body.target_event_id is not None:
+                raise ServiceError(
+                    422,
+                    "invalid_review_resolution",
+                    "approve_create cannot specify target_event_id",
+                )
+            final_facts, final_ext = _apply_review_overrides(obs_facts, obs_ext, body.overrides)
+            new_event_id = uuid.uuid4()
+            self.session.add(
+                EventModel(
+                    id=new_event_id,
+                    parent_event_id=final_facts.parent_event_id,
+                    current_revision=1,
+                )
+            )
+            await self.session.flush()
+
+            obs.state = ResolutionState.APPLIED.value
+            obs.event_id = new_event_id
+            obs.decided_by = resolved_by
+            obs.decided_at = now_utc
+            obs.decision_note = note
+            await self.session.flush()
+
+            existing_alias = (
+                await self.session.execute(
+                    select(EventAliasModel).where(
+                        and_(
+                            EventAliasModel.source_id == obs.source_id,
+                            EventAliasModel.external_key == obs.external_key,
+                        )
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing_alias is None:
+                self.session.add(
+                    EventAliasModel(
+                        source_id=obs.source_id,
+                        external_key=obs.external_key,
+                        event_id=new_event_id,
+                        first_observation_id=obs.id,
+                    )
+                )
+
+            rev_row = self._build_revision_model(
+                event_id=new_event_id,
+                revision=1,
+                facts=final_facts,
+                ext=final_ext,
+                primary_observation_id=obs.id,
+                published_at=now_utc,
+                decided_by=resolved_by,
+                reason=f"admin review approve_create: {note}",
+            )
+            self.session.add(rev_row)
+            await self.session.flush()
+
+            self.session.add(
+                SupportingObservationModel(
+                    event_id=new_event_id,
+                    revision=1,
+                    observation_id=obs.id,
+                )
+            )
+            for notif in build_notifications_for_revision(
+                event_id=new_event_id,
+                revision=1,
+                new_rev=rev_row,
+                prev_rev=None,
+                created_at=now_utc,
+                source_id=obs.source_id,
+            ):
+                self.session.add(notif)
+
+            task.status = "resolved_created"
+            task.resolved_event_id = new_event_id
+            task.resolved_by = resolved_by
+            task.resolved_at = now_utc
+            task.resolution_note = note
+            await self.session.commit()
+            return self._review_models_to_wire(task, obs)
+
+        # approve_link or override -> requires target_event_id
+        if body.target_event_id is None:
+            raise ServiceError(
+                422,
+                "invalid_review_resolution",
+                f"{body.action} requires target_event_id",
+            )
+        if body.action == "override" and not body.overrides:
+            raise ServiceError(
+                422,
+                "invalid_review_resolution",
+                "override action requires a non-empty overrides dictionary",
+            )
+
+        locked_event = (
+            await self.session.execute(
+                select(EventModel)
+                .where(EventModel.id == body.target_event_id)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if locked_event is None:
+            raise ServiceError(
+                404,
+                "event_not_found",
+                f"Target event '{body.target_event_id}' not found",
+            )
+
+        current_rev_row = (
+            await self.session.execute(
+                select(EventRevisionModel).where(
+                    and_(
+                        EventRevisionModel.event_id == locked_event.id,
+                        EventRevisionModel.revision == locked_event.current_revision,
+                    )
+                )
+            )
+        ).scalar_one()
+        current_facts = _model_to_facts(current_rev_row)
+        merged_base_ext = merge_extended_fields(
+            existing=current_rev_row,
+            incoming=obs_ext,
+            incoming_wins=True,
+        )
+        # Apply incoming observation facts onto existing revision, then explicit overrides
+        obs_src = (
+            await self.session.execute(select(SourceModel).where(SourceModel.id == obs.source_id))
+        ).scalar_one()
+        merged_facts = merge_event_facts(
+            existing=current_facts,
+            existing_tier=AuthorityTier(obs_src.tier),
+            incoming=obs_facts,
+            incoming_tier=AuthorityTier(obs_src.tier),
+            same_alias=True,
+        )
+        final_facts, final_ext = _apply_review_overrides(
+            merged_facts, merged_base_ext, body.overrides
+        )
+        lc = evaluate_lifecycle_transition(
+            current_facts.lifecycle,
+            final_facts.lifecycle,
+            has_replacement_schedule=(
+                final_facts.start_date is not None or final_facts.starts_at is not None
+            ),
+            reviewer_override=body.allow_terminal_reversal,
+        )
+        if not lc.allowed:
+            raise ServiceError(422, lc.conflict_code or "invalid_lifecycle", lc.reason)
+
+        obs.state = ResolutionState.APPLIED.value
+        obs.event_id = locked_event.id
+        obs.decided_by = resolved_by
+        obs.decided_at = now_utc
+        obs.decision_note = note
+        await self.session.flush()
+
+        existing_alias = (
+            await self.session.execute(
+                select(EventAliasModel).where(
+                    and_(
+                        EventAliasModel.source_id == obs.source_id,
+                        EventAliasModel.external_key == obs.external_key,
+                    )
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_alias is None:
+            self.session.add(
+                EventAliasModel(
+                    source_id=obs.source_id,
+                    external_key=obs.external_key,
+                    event_id=locked_event.id,
+                    first_observation_id=obs.id,
+                )
+            )
+
+        next_rev = locked_event.current_revision + 1
+        prev_supporting_ids = list(
+            (
+                await self.session.execute(
+                    select(SupportingObservationModel.observation_id).where(
+                        and_(
+                            SupportingObservationModel.event_id == locked_event.id,
+                            SupportingObservationModel.revision == locked_event.current_revision,
+                        )
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        new_rev_row = self._build_revision_model(
+            event_id=locked_event.id,
+            revision=next_rev,
+            facts=final_facts,
+            ext=final_ext,
+            primary_observation_id=obs.id,
+            published_at=now_utc,
+            decided_by=resolved_by,
+            reason=f"admin review {body.action}: {note}",
+        )
+        self.session.add(new_rev_row)
+        await self.session.flush()
+
+        for sup_obs_id in set(prev_supporting_ids) | {obs.id}:
+            self.session.add(
+                SupportingObservationModel(
+                    event_id=locked_event.id,
+                    revision=next_rev,
+                    observation_id=sup_obs_id,
+                )
+            )
+        for notif in build_notifications_for_revision(
+            event_id=locked_event.id,
+            revision=next_rev,
+            new_rev=new_rev_row,
+            prev_rev=current_rev_row,
+            created_at=now_utc,
+            source_id=obs.source_id,
+        ):
+            self.session.add(notif)
+
+        locked_event.current_revision = next_rev
+        locked_event.parent_event_id = final_facts.parent_event_id
+        task.status = "resolved_linked"
+        task.resolved_event_id = locked_event.id
+        task.resolved_by = resolved_by
+        task.resolved_at = now_utc
+        task.resolution_note = note
+        await self.session.commit()
+        return self._review_models_to_wire(task, obs)
+
+    @staticmethod
+    def _review_models_to_wire(
+        task: ResolutionReviewTaskModel,
+        obs: ObservationModel,
+    ) -> ReviewTaskWire:
+        return ReviewTaskWire(
+            task_id=task.id,
+            observation_id=obs.id,
+            source_id=obs.source_id,
+            external_key=obs.external_key,
+            source_url=obs.source_url,
+            observed_at=format_rfc3339(obs.observed_at),
+            conflict_code=task.conflict_code,
+            status=cast(
+                Literal["open", "resolved_linked", "resolved_created", "resolved_rejected"],
+                task.status,
+            ),
+            candidate_event_ids=list(task.candidate_event_ids or []),
+            resolved_event_id=task.resolved_event_id,
+            resolved_by=task.resolved_by,
+            resolved_at=format_rfc3339(task.resolved_at) if task.resolved_at else None,
+            resolution_note=task.resolution_note,
+            facts=dict(obs.facts or {}),
+            created_at=format_rfc3339(task.created_at),
+        )
+
+    async def bootstrap_default_sources(
+        self,
+        *,
+        sources: Sequence[DefaultSourceSpec] = DEFAULT_BOOTSTRAP_SOURCES,
+        update_existing_hosts: bool = True,
+    ) -> BootstrapSourcesResult:
+        """Idempotently register all 5 Muse Cloud sources + core official web/RSS sources."""
+        created: list[str] = []
+        updated: list[str] = []
+        existing: list[str] = []
+
+        for spec in sources:
+            row = (
+                await self.session.execute(
+                    select(SourceModel).where(SourceModel.id == spec.source_id)
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                # Non-guessable random placeholder digest; issue real tokens via producer_token
+                placeholder_digest = hash_producer_token(secrets.token_urlsafe(32))
+                self.session.add(
+                    SourceModel(
+                        id=spec.source_id,
+                        publisher=spec.publisher,
+                        tier=spec.tier,
+                        source_type=spec.source_type,
+                        recommended_mode=spec.recommended_mode,
+                        allowed_hosts=list(spec.allowed_hosts),
+                        poll_interval_minutes=spec.poll_interval_minutes,
+                        authority_scope=spec.authority_scope,
+                        token_sha256=placeholder_digest,
+                        enabled=spec.enabled,
+                    )
+                )
+                created.append(spec.source_id)
+            else:
+                if update_existing_hosts:
+                    merged_hosts = sorted(set(row.allowed_hosts or []) | set(spec.allowed_hosts))
+                    if merged_hosts != list(row.allowed_hosts or []):
+                        row.allowed_hosts = merged_hosts
+                        updated.append(spec.source_id)
+                    else:
+                        existing.append(spec.source_id)
+                else:
+                    existing.append(spec.source_id)
+
+        await self.session.commit()
+        return BootstrapSourcesResult(
+            created=tuple(created),
+            updated=tuple(updated),
+            existing=tuple(existing),
         )

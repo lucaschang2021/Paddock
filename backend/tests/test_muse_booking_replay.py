@@ -98,8 +98,8 @@ async def test_muse_booking_replay(
             print("REPLAY_START_MS", time.time_ns() // 1_000_000, n, flush=True)
             if n == 1:
                 inbox = tmp_path / "replay.json"
-                digest = await simulate_sender(inbox)
-                await asyncio.to_thread(deliver, h, inbox, digest)
+                digest = await simulate_sender(inbox, replay=True)
+                await asyncio.to_thread(deliver, h, inbox, digest, replay=True)
             else:
                 await asyncio.to_thread(inject_update, h, n, "postponed" if n == 2 else "cancelled")
             (item,) = (await asyncio.to_thread(h.remote.request, "/v1/events"))["items"]

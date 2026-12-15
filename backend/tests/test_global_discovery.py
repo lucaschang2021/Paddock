@@ -47,26 +47,41 @@ REQUIRED_NON_RACE_CATEGORIES = frozenset(
 )
 
 
-def test_hard_denylist_blocks_xiaohongshu_and_wechat_in_growth_and_verifier() -> None:
+def test_hard_denylist_blocks_wechat_and_fail_closes_invalid_social_urls() -> None:
     assert BROWSER_DYNAMIC_ENABLED is False
-    bad_urls = [
-        "https://www.xiaohongshu.com/explore/123456",
-        "https://xiaohongshu.com/user/profile/abc",
-        "http://xhslink.com/a/xyz",
+    # WeChat Official Accounts remain hard-denylisted
+    wechat_urls = [
         "https://mp.weixin.qq.com/s/abcdef",
         "https://weixin.qq.com/r/12345",
         "https://wechat.com/official",
     ]
-    for url in bad_urls:
+    for url in wechat_urls:
         prohibited, reason = is_prohibited_source(url=url)
         assert prohibited is True, f"Expected denylist block for {url}"
         assert reason is not None
         with pytest.raises(SourcePolicyError):
             validate_ssrf_url(url)
 
-    for bad_handle in ("@xiaohongshu", "小红书官方", "微信公众号_f1"):
+    for bad_handle in ("微信公众号_f1", "微信公众平台"):
         prohibited, _ = is_prohibited_source(handle=bad_handle)
         assert prohibited is True
+
+    # Invalid/shortlink Xiaohongshu URLs still fail closed via social_sources
+    invalid_xhs_urls = [
+        "https://www.xiaohongshu.com/explore/123456",
+        "https://xiaohongshu.com/user/profile/abc",
+        "http://xhslink.com/a/xyz",
+    ]
+    for url in invalid_xhs_urls:
+        with pytest.raises(SourcePolicyError):
+            validate_ssrf_url(url)
+
+    # Canonical 24-hex Xiaohongshu direct post URL is admitted & canonicalized
+    valid_xhs = "https://xiaohongshu.com/discovery/item/65a1b2c3d4e5f60718293a4b/"
+    assert (
+        validate_ssrf_url(valid_xhs)
+        == "https://www.xiaohongshu.com/explore/65a1b2c3d4e5f60718293a4b"
+    )
 
 
 @pytest.mark.parametrize(
@@ -224,7 +239,9 @@ def test_rss_ical_sitemap_and_outbound_discovery_parsers() -> None:
     outbound = extract_outbound_organizer_links(html, "https://partner.example.org/home")
     urls = [item.url for item in outbound]
     assert "https://tickets.example.org/f1-london-fanzone" in urls
-    assert all("xiaohongshu" not in u and "weixin.qq.com" not in u for u in urls)
+    assert all("weixin.qq.com" not in u for u in urls)
+    # Invalid non-24-hex xiaohongshu URL is rejected fail-closed
+    assert all("xiaohongshu.com/explore/blocked" not in u for u in urls)
 
     rss_xml = """<?xml version="1.0"?>
     <rss version="2.0"><channel><title>Paddock Feed</title>
@@ -307,7 +324,7 @@ async def test_self_growth_closed_loop_with_mock_http() -> None:
         title="British GP Fan Festival",
         organizer="Silverstone Partner",
         source_url="https://seed.example.org/news",
-        caption_text="Hosted with @partner_live and @xiaohongshu_official",
+        caption_text="Hosted with @partner_live",
         outbound_urls=(
             "https://organizer.example.org/f1-weekend",
             "https://organizer.example.org/events/feed.xml",
@@ -322,7 +339,7 @@ async def test_self_growth_closed_loop_with_mock_http() -> None:
 
     result = await engine.run_growth_cycle([signal], verifier)
     assert result.events_processed == 1
-    # 3 policy rejections (xiaohongshu.com, mp.weixin.qq.com, 127.0.0.1, plus @xiaohongshu_official)
+    # 3 policy rejections (invalid XHS /explore/999, mp.weixin.qq.com, 127.0.0.1)
     assert result.candidates_rejected_policy >= 3
     # Only the 2 genuinely verified HTTP 200 robots-allowed sources are promoted!
     assert result.candidates_verified == 2

@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     browser_dynamic_enabled: bool = Field(default=False)
     # Only the independent reviewer and receiver know this key, never Muse.
     muse_review_key: SecretStr | None = None
+    # Optional dedicated Bearer token for /v1/admin/* review & bootstrap endpoints.
+    admin_token: SecretStr | None = None
 
     # WP-1 Continuous Scheduler runtime knobs
     scheduler_max_concurrency: int = Field(default=16, ge=1, le=128)

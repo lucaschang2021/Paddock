@@ -4,24 +4,34 @@ Line C (Open Web Search, Sponsors, Ticketing, RSS/iCal/Sitemaps) & Candidate Reg
 
 from __future__ import annotations
 
+import asyncio
 import json
-from dataclasses import dataclass
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, quote_plus, urljoin, urlsplit, urlunsplit
+from urllib.robotparser import RobotFileParser
 
+import httpx
 from scrapling.parser import Selector
 
 from acquirers.discovery.growth_engine import (
     BROWSER_DYNAMIC_ENABLED,
     CandidateSourceRecord,
     SourcePolicyError,
+    check_dns_ssrf,
     is_prohibited_source,
     make_source_id,
     validate_ssrf_url,
 )
-from acquirers.discovery.rss_ical_discovery import is_f1_relevant_text
+from acquirers.discovery.non_race_filter import NonRaceFilterResult, NonRacePrecisionFilter
+from acquirers.discovery.rss_ical_discovery import (
+    is_f1_relevant_text,
+    parse_rss_atom_feed,
+)
 
 _SEARCH_OUTBOUND_SKIP_HOSTS: frozenset[str] = frozenset(
     {
@@ -120,7 +130,474 @@ def build_global_search_queries() -> tuple[OpenWebSearchQuery, ...]:
             region="global",
             target_categories=("themed_exhibition_collab",),
         ),
+        OpenWebSearchQuery(
+            query_id="q-f1-showrun-global",
+            query='"Formula 1" ("Showrun" OR "Show Run" OR "Fan Festival" OR "Pop-Up")',
+            region="global",
+            target_categories=("team_fan_event", "popup_store"),
+        ),
+        OpenWebSearchQuery(
+            query_id="q-zh-f1-popup-carnival",
+            query='F1 (快闪 OR 快闪店 OR 车迷嘉年华 OR 车迷活动 OR 联名首发)',
+            region="zh",
+            target_categories=("popup_store", "team_fan_event"),
+        ),
+        OpenWebSearchQuery(
+            query_id="q-zh-f1-exhibition-watchparty",
+            query='F1 (展览 OR 主题展 OR 观赛派对 OR 车手见面会)',
+            region="zh",
+            target_categories=("f1_exhibition", "driver_appearance"),
+        ),
     )
+
+
+_ACTIVE_SEARCH_UA = "PaddockRadarDiscoveryBot/2.0 (+https://github.com/lucaschang2021/Paddock)"
+
+_ALLOWLISTED_ENRICH_HOST_SUFFIXES: tuple[str, ...] = (
+    "formula1.com",
+    "fia.com",
+    "f1exhibition.com",
+    "f1arcade.com",
+    "f1experiences.com",
+    "williamsf1.com",
+    "mclaren.com",
+    "mercedesamgf1.com",
+    "redbullracing.com",
+    "redbull.com",
+    "ferrari.com",
+    "astonmartinf1.com",
+    "alpinef1.com",
+    "haasf1team.com",
+    "silverstonemuseum.co.uk",
+    "silverstone.co.uk",
+    "yasmarinacircuit.com",
+    "singaporegp.sg",
+    "f1lasvegasgp.com",
+    "grandprix.com.au",
+    "suzukacircuit.jp",
+    "petersen.org",
+    "goodwood.com",
+    "eventbrite.com",
+    "eventbrite.co.uk",
+    "feverup.com",
+    "universe.com",
+    "dice.fm",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveDiscoveredEvent:
+    """Verified non-race F1 activity discovered via live active open-web RSS search."""
+
+    title: str
+    source_url: str
+    publisher: str
+    query_id: str
+    search_provider: str  # "google_news_rss" | "bing_news_rss"
+    published_at: str | None
+    summary: str | None
+    filter_result: NonRaceFilterResult
+    venue: str | None = None
+    booking_url: str | None = None
+    json_ld_enriched: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "title": self.title,
+            "source_url": self.source_url,
+            "publisher": self.publisher,
+            "query_id": self.query_id,
+            "search_provider": self.search_provider,
+            "published_at": self.published_at,
+            "summary": self.summary,
+            "venue": self.venue,
+            "booking_url": self.booking_url or self.filter_result.booking_url,
+            "json_ld_enriched": self.json_ld_enriched,
+            "filter": self.filter_result.to_dict(),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveSearchRunSummary:
+    """Telemetry summary for one live active open-web RSS search cycle."""
+
+    started_at: str
+    finished_at: str
+    elapsed_seconds: float
+    queries_executed: int
+    feeds_succeeded: int
+    feeds_failed: int
+    raw_items_fetched: int
+    filtered_noise_count: int
+    duplicates_dropped: int
+    accepted_count: int
+    json_ld_enriched_count: int
+    rejection_breakdown: dict[str, int] = field(default_factory=dict)
+    feed_errors: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "elapsed_seconds": round(self.elapsed_seconds, 3),
+            "queries_executed": self.queries_executed,
+            "feeds_succeeded": self.feeds_succeeded,
+            "feeds_failed": self.feeds_failed,
+            "raw_items_fetched": self.raw_items_fetched,
+            "filtered_noise_count": self.filtered_noise_count,
+            "duplicates_dropped": self.duplicates_dropped,
+            "accepted_count": self.accepted_count,
+            "json_ld_enriched_count": self.json_ld_enriched_count,
+            "rejection_breakdown": dict(self.rejection_breakdown),
+            "feed_errors": list(self.feed_errors),
+        }
+
+
+def build_google_news_rss_url(query: str, *, region: str = "global") -> str:
+    """Construct a $0 public Google News RSS search URL for EN or ZH queries."""
+    encoded = quote_plus(query.strip())
+    if region == "zh":
+        return f"https://news.google.com/rss/search?q={encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+    return f"https://news.google.com/rss/search?q={encoded}&hl=en-US&gl=US&ceid=US:en"
+
+
+def build_bing_news_rss_url(query: str, *, region: str = "global") -> str:
+    """Construct a $0 public Bing News RSS search URL for EN or ZH queries."""
+    encoded = quote_plus(query.strip())
+    if region == "zh":
+        return f"https://www.bing.com/news/search?q={encoded}&format=rss&setlang=zh-CN&cc=CN"
+    return f"https://www.bing.com/news/search?q={encoded}&format=rss&setlang=en-US"
+
+
+def _unwrap_search_redirect_url(raw_url: str) -> str:
+    """Extract real target HTTPS URL from Bing News apiclick wrappers when present."""
+    cleaned = raw_url.strip()
+    parsed = urlsplit(cleaned)
+    host = (parsed.hostname or "").lower()
+    if host.endswith("bing.com") and "apiclick" in parsed.path.lower():
+        qs = parse_qs(parsed.query)
+        target = (qs.get("url") or qs.get("r") or [""])[0].strip()
+        if target.startswith("https://"):
+            return target
+    return cleaned
+
+
+def _split_google_news_title(raw_title: str) -> tuple[str, str | None]:
+    """Split Google News RSS 'Headline - Publisher' into (clean_title, publisher)."""
+    if " - " in raw_title:
+        head, tail = raw_title.rsplit(" - ", 1)
+        if len(head.strip()) >= 8 and 1 <= len(tail.strip()) <= 80:
+            return head.strip(), tail.strip()
+    return raw_title.strip(), None
+
+
+def _is_allowlisted_enrich_host(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    if not host:
+        return False
+    return any(host == s or host.endswith(f".{s}") for s in _ALLOWLISTED_ENRICH_HOST_SUFFIXES)
+
+
+def _extract_json_ld_event_enrichment(html: str, url: str) -> tuple[str | None, str | None]:
+    """Extract (venue, booking_url) from schema.org/Event JSON-LD on allowlisted official pages."""
+    sel = Selector(html, url=url)
+    for script in sel.css('script[type="application/ld+json"]'):
+        raw_json = "".join(str(t) for t in script.css("::text").getall()).strip()
+        if not raw_json:
+            continue
+        try:
+            loaded = json.loads(raw_json)
+        except json.JSONDecodeError:
+            continue
+        queue: list[Any] = loaded if isinstance(loaded, list) else [loaded]
+        while queue:
+            node = queue.pop(0)
+            if isinstance(node, list):
+                queue.extend(node)
+                continue
+            if not isinstance(node, dict):
+                continue
+            graph = node.get("@graph")
+            if isinstance(graph, list):
+                queue.extend(graph)
+            raw_type = node.get("@type")
+            types = raw_type if isinstance(raw_type, list) else [raw_type]
+            if not any(isinstance(t, str) and "event" in t.lower() for t in types):
+                continue
+            venue: str | None = None
+            loc = node.get("location")
+            if isinstance(loc, dict) and loc.get("name"):
+                venue = " ".join(str(loc["name"]).split())[:200]
+            elif isinstance(loc, str) and loc.strip():
+                venue = " ".join(loc.split())[:200]
+            booking_url: str | None = None
+            offers = node.get("offers")
+            offer = offers[0] if isinstance(offers, list) and offers else offers
+            if isinstance(offer, dict) and offer.get("url"):
+                cand_b = urljoin(url, str(offer["url"]).strip())
+                if cand_b.startswith("https://") and len(cand_b) <= 2048:
+                    booking_url = cand_b
+            if venue or booking_url:
+                return venue, booking_url
+    return None, None
+
+
+class ActiveNewsRssCollector:
+    """Live $0 active unknown-event search over Google News RSS & Bing News RSS."""
+
+    def __init__(
+        self,
+        *,
+        precision_filter: NonRacePrecisionFilter | None = None,
+        providers: tuple[str, ...] = ("google_news_rss", "bing_news_rss"),
+        max_concurrency: int = 8,
+        request_timeout_seconds: float = 12.0,
+        enrich_allowlisted_json_ld: bool = True,
+        max_json_ld_fetches: int = 8,
+        allow_fake_ip_tun: bool = True,
+        enable_llm: bool = False,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._filter = precision_filter or NonRacePrecisionFilter()
+        self._providers = providers
+        self._max_concurrency = max_concurrency
+        self._timeout = request_timeout_seconds
+        self._enrich_json_ld = enrich_allowlisted_json_ld
+        self._max_json_ld_fetches = max_json_ld_fetches
+        self._allow_fake_ip_tun = allow_fake_ip_tun
+        self._enable_llm = enable_llm
+        self._transport = transport
+        self._robots_cache: dict[str, RobotFileParser | None] = {}
+
+    async def _robots_allows(self, client: httpx.AsyncClient, url: str) -> bool:
+        parsed = urlsplit(url)
+        origin = urlunsplit((parsed.scheme.lower(), parsed.netloc.lower(), "", "", ""))
+        if origin not in self._robots_cache:
+            robots_url = f"{origin}/robots.txt"
+            try:
+                resp = await client.get(
+                    robots_url,
+                    headers={"User-Agent": _ACTIVE_SEARCH_UA, "Accept": "text/plain,*/*"},
+                )
+                if resp.status_code in {401, 403, 429} or resp.status_code >= 500:
+                    self._robots_cache[origin] = None
+                    return False
+                if resp.status_code in {404, 410}:
+                    rp = RobotFileParser()
+                    rp.parse(["User-agent: *", "Allow: /"])
+                    self._robots_cache[origin] = rp
+                else:
+                    rp = RobotFileParser()
+                    rp.set_url(robots_url)
+                    rp.parse(resp.text.splitlines())
+                    self._robots_cache[origin] = rp
+            except httpx.HTTPError:
+                self._robots_cache[origin] = None
+                return False
+        cached = self._robots_cache[origin]
+        return cached is not None and cached.can_fetch(_ACTIVE_SEARCH_UA, url)
+
+    async def _try_enrich_json_ld(
+        self, client: httpx.AsyncClient, url: str
+    ) -> tuple[str | None, str | None]:
+        if not _is_allowlisted_enrich_host(url):
+            return None, None
+        try:
+            norm = validate_ssrf_url(url, require_https=True)
+        except SourcePolicyError:
+            return None, None
+        host = (urlsplit(norm).hostname or "").lower()
+        dns_ok, _ = await asyncio.to_thread(
+            check_dns_ssrf, host, allow_fake_ip_tun=self._allow_fake_ip_tun
+        )
+        if not dns_ok:
+            return None, None
+        if not await self._robots_allows(client, norm):
+            return None, None
+        try:
+            resp = await client.get(
+                norm,
+                headers={"User-Agent": _ACTIVE_SEARCH_UA, "Accept": "text/html,*/*;q=0.8"},
+            )
+            if resp.status_code != 200:
+                return None, None
+            return _extract_json_ld_event_enrichment(resp.text, str(resp.url))
+        except httpx.HTTPError:
+            return None, None
+
+    async def collect(
+        self,
+        queries: Sequence[OpenWebSearchQuery] | None = None,
+        *,
+        max_items_per_feed: int = 20,
+    ) -> tuple[list[ActiveDiscoveredEvent], ActiveSearchRunSummary]:
+        """Fetch live search RSS feeds, apply 2-stage NonRacePrecisionFilter, deduplicate."""
+        active_queries = tuple(queries) if queries is not None else build_global_search_queries()
+        started_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        t0 = time.perf_counter()
+
+        tasks_spec: list[tuple[OpenWebSearchQuery, str, str]] = []
+        for q in active_queries:
+            if "google_news_rss" in self._providers:
+                tasks_spec.append(
+                    (q, "google_news_rss", build_google_news_rss_url(q.query, region=q.region))
+                )
+            if "bing_news_rss" in self._providers:
+                tasks_spec.append(
+                    (q, "bing_news_rss", build_bing_news_rss_url(q.query, region=q.region))
+                )
+
+        sem = asyncio.Semaphore(self._max_concurrency)
+        host_sems: dict[str, asyncio.Semaphore] = {}
+
+        def _host_sem(url: str) -> asyncio.Semaphore:
+            h = (urlsplit(url).hostname or "_").lower()
+            s = host_sems.get(h)
+            if s is None:
+                s = asyncio.Semaphore(2)
+                host_sems[h] = s
+            return s
+
+        async def _fetch_feed(
+            client: httpx.AsyncClient,
+            q: OpenWebSearchQuery,
+            provider: str,
+            feed_url: str,
+        ) -> tuple[OpenWebSearchQuery, str, list[Any], str | None]:
+            async with sem, _host_sem(feed_url):
+                try:
+                    resp = await client.get(
+                        feed_url,
+                        headers={
+                            "User-Agent": _ACTIVE_SEARCH_UA,
+                            "Accept": "application/rss+xml,application/xml,text/xml;q=0.9,*/*;q=0.8",
+                        },
+                    )
+                    if resp.status_code != 200:
+                        return q, provider, [], f"{provider}:{q.query_id}:http_{resp.status_code}"
+                    parsed = parse_rss_atom_feed(resp.text, str(resp.url))
+                    return q, provider, list(parsed.items[:max_items_per_feed]), None
+                except (httpx.HTTPError, ValueError) as exc:
+                    return q, provider, [], f"{provider}:{q.query_id}:{type(exc).__name__}"
+
+        timeout = httpx.Timeout(self._timeout, connect=8.0)
+        async with httpx.AsyncClient(
+            timeout=timeout,
+            follow_redirects=True,
+            max_redirects=5,
+            transport=self._transport,
+        ) as client:
+            feed_results = await asyncio.gather(
+                *(_fetch_feed(client, q, prov, url) for q, prov, url in tasks_spec)
+            )
+
+            feeds_succeeded = 0
+            feeds_failed = 0
+            feed_errors: list[str] = []
+            raw_items_fetched = 0
+            filtered_noise_count = 0
+            duplicates_dropped = 0
+            rejection_breakdown: dict[str, int] = {}
+            seen_keys: set[str] = set()
+            accepted: list[ActiveDiscoveredEvent] = []
+            json_ld_fetches = 0
+            json_ld_enriched_count = 0
+
+            for q, provider, items, err in feed_results:
+                if err is not None:
+                    feeds_failed += 1
+                    feed_errors.append(err)
+                    continue
+                feeds_succeeded += 1
+                for item in items:
+                    raw_items_fetched += 1
+                    unwrapped = _unwrap_search_redirect_url(item.url)
+                    prohibited, _ = is_prohibited_source(url=unwrapped)
+                    if prohibited:
+                        filtered_noise_count += 1
+                        rejection_breakdown["prohibited_domain"] = (
+                            rejection_breakdown.get("prohibited_domain", 0) + 1
+                        )
+                        continue
+                    try:
+                        norm_url = validate_ssrf_url(unwrapped, require_https=False)
+                    except SourcePolicyError as exc:
+                        filtered_noise_count += 1
+                        rejection_breakdown[exc.code] = rejection_breakdown.get(exc.code, 0) + 1
+                        continue
+
+                    clean_title, inferred_pub = _split_google_news_title(item.title)
+                    dedup_key = f"{clean_title.lower()[:120]}|{urlsplit(norm_url).netloc.lower()}"
+                    if dedup_key in seen_keys or norm_url in seen_keys:
+                        duplicates_dropped += 1
+                        continue
+
+                    flt = await self._filter.evaluate(
+                        clean_title,
+                        item.summary or "",
+                        url=norm_url,
+                        organizer=inferred_pub or "",
+                        enable_llm=self._enable_llm,
+                        http_client=client,
+                    )
+                    if not flt.accepted:
+                        filtered_noise_count += 1
+                        for r in flt.filter_reasons:
+                            rejection_breakdown[r] = rejection_breakdown.get(r, 0) + 1
+                        continue
+
+                    seen_keys.add(dedup_key)
+                    seen_keys.add(norm_url)
+
+                    venue: str | None = None
+                    booking_url: str | None = flt.booking_url
+                    enriched = False
+                    if (
+                        self._enrich_json_ld
+                        and json_ld_fetches < self._max_json_ld_fetches
+                        and _is_allowlisted_enrich_host(norm_url)
+                    ):
+                        json_ld_fetches += 1
+                        v_ld, b_ld = await self._try_enrich_json_ld(client, norm_url)
+                        if v_ld or b_ld:
+                            venue = v_ld
+                            booking_url = b_ld or booking_url
+                            enriched = True
+                            json_ld_enriched_count += 1
+
+                    accepted.append(
+                        ActiveDiscoveredEvent(
+                            title=clean_title[:240],
+                            source_url=norm_url,
+                            publisher=inferred_pub or (urlsplit(norm_url).hostname or provider),
+                            query_id=q.query_id,
+                            search_provider=provider,
+                            published_at=item.published_at,
+                            summary=item.summary,
+                            filter_result=flt,
+                            venue=venue,
+                            booking_url=booking_url,
+                            json_ld_enriched=enriched,
+                        )
+                    )
+
+        finished_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        summary = ActiveSearchRunSummary(
+            started_at=started_iso,
+            finished_at=finished_iso,
+            elapsed_seconds=max(0.001, time.perf_counter() - t0),
+            queries_executed=len(tasks_spec),
+            feeds_succeeded=feeds_succeeded,
+            feeds_failed=feeds_failed,
+            raw_items_fetched=raw_items_fetched,
+            filtered_noise_count=filtered_noise_count,
+            duplicates_dropped=duplicates_dropped,
+            accepted_count=len(accepted),
+            json_ld_enriched_count=json_ld_enriched_count,
+            rejection_breakdown=rejection_breakdown,
+            feed_errors=tuple(feed_errors),
+        )
+        return accepted, summary
 
 
 def extract_outbound_organizer_links(html: str, source_url: str) -> list[OutboundCandidateLink]:
@@ -1201,13 +1678,11 @@ def build_candidate_registry_payload(
             "robots_mode": "respect",
             "bypass_prohibited": True,
             "hard_denylist_domains": [
-                "xiaohongshu.com",
-                "xhslink.com",
-                "xhscdn.com",
                 "mp.weixin.qq.com",
                 "weixin.qq.com",
                 "wechat.com",
                 "wx.qq.com",
+                "weixin.sogou.com",
             ],
             "unverified_promotion_blocked": True,
         },

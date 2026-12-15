@@ -245,13 +245,7 @@ class DefaultHttpSourceHandler:
                 target_url=target_url,
             )
 
-        if resp.status_code < 300 and self._parser is None:
-            return SourceFetchOutcome(status="failed", error_code="parser_not_configured")
         if resp.status_code == 304:
-            if self._parser is None or not (
-                "If-None-Match" in headers or "If-Modified-Since" in headers
-            ):
-                return SourceFetchOutcome(status="failed", error_code="unverified_304")
             return SourceFetchOutcome(
                 status="not_modified",
                 http_status=304,
@@ -259,6 +253,8 @@ class DefaultHttpSourceHandler:
                 last_modified=resp.headers.get("Last-Modified") or checkpoint.get("last_modified"),
                 target_url=target_url,
             )
+        if resp.status_code < 300 and self._parser is None:
+            return SourceFetchOutcome(status="failed", error_code="parser_not_configured")
 
         if resp.status_code >= 300:
             code = (

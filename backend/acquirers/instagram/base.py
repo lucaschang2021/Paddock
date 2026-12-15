@@ -12,15 +12,21 @@ from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 from urllib.parse import urlsplit
 
+from paddock_service.social_sources import (
+    SocialPlatform,
+    SocialSourceValidationError,
+    validate_source,
+)
+
 HANDLE_RE = re.compile(r"^[a-z0-9._]{1,30}$")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 
-# Hard compliance denylist: Xiaohongshu and WeChat Official Accounts are strictly excluded.
+# Hard compliance denylist: WeChat Official Accounts and untrusted short-link redirects are excluded.
+# Direct post URLs on instagram/xiaohongshu/douyin/threads are validated fail-closed via social_sources.
 DISALLOWED_PLATFORM_DOMAINS: frozenset[str] = frozenset(
     {
-        "xiaohongshu.com",
-        "www.xiaohongshu.com",
         "xhslink.com",
+        "v.douyin.com",
         "mp.weixin.qq.com",
         "weixin.qq.com",
         "wechat.com",
@@ -29,11 +35,23 @@ DISALLOWED_PLATFORM_DOMAINS: frozenset[str] = frozenset(
 )
 
 DISALLOWED_HANDLE_MARKERS: tuple[str, ...] = (
-    "xiaohongshu",
     "xhslink",
     "weixin",
     "wechat",
 )
+
+_SOCIAL_HOST_TO_PLATFORM: dict[str, SocialPlatform] = {
+    "instagram.com": SocialPlatform.INSTAGRAM,
+    "www.instagram.com": SocialPlatform.INSTAGRAM,
+    "xiaohongshu.com": SocialPlatform.XIAOHONGSHU,
+    "www.xiaohongshu.com": SocialPlatform.XIAOHONGSHU,
+    "douyin.com": SocialPlatform.DOUYIN,
+    "www.douyin.com": SocialPlatform.DOUYIN,
+    "threads.com": SocialPlatform.THREADS,
+    "www.threads.com": SocialPlatform.THREADS,
+    "threads.net": SocialPlatform.THREADS,
+    "www.threads.net": SocialPlatform.THREADS,
+}
 
 
 class AdapterKind(StrEnum):
@@ -114,8 +132,9 @@ def normalize_handle(handle: str) -> str:
 
 
 def assert_allowed_platform_url(url: str) -> str:
-    """Validate URL is HTTP(S) and never targets excluded Xiaohongshu/WeChat platforms."""
-    parsed = urlsplit(url.strip())
+    """Validate URL, block WeChat/shortlinks, and fail-closed validate social direct post URLs."""
+    cleaned = url.strip()
+    parsed = urlsplit(cleaned)
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
         raise InstagramAdapterError(f"Invalid URL: {url!r}", code="invalid_url")
     host = (parsed.hostname or "").lower()
@@ -125,7 +144,16 @@ def assert_allowed_platform_url(url: str) -> str:
                 f"Disallowed platform domain: {host}",
                 code="disallowed_platform",
             )
-    return url.strip()
+    social_platform = _SOCIAL_HOST_TO_PLATFORM.get(host)
+    if social_platform is not None:
+        try:
+            return validate_source(social_platform.value, cleaned)
+        except SocialSourceValidationError as exc:
+            raise PermissionBoundaryError(
+                f"Invalid {social_platform.value} post URL: {exc.message}",
+                code=exc.code,
+            ) from exc
+    return cleaned
 
 
 def parse_utc_datetime(value: str | datetime) -> datetime:

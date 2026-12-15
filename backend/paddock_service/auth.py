@@ -16,6 +16,12 @@ from paddock_service.models import ProducerTokenModel, SourceModel
 DEFAULT_PRODUCER_SCOPES: frozenset[str] = frozenset(
     {"observations:write", "runs:write", "receipts:read"}
 )
+ADMIN_REVIEW_READ_SCOPES: frozenset[str] = frozenset(
+    {"reviews:admin", "reviews:read", "reviews:resolve", "admin"}
+)
+ADMIN_REVIEW_WRITE_SCOPES: frozenset[str] = frozenset(
+    {"reviews:admin", "reviews:resolve", "admin"}
+)
 
 
 class AuthError(Exception):
@@ -81,6 +87,34 @@ class AuthenticatedProducer:
         if source is None or not source.enabled:
             return False
         return required_scope in self._scopes_for(source_id)
+
+    def has_admin_write_scope(self) -> bool:
+        """Return True iff caller holds admin/review-write scope on an active principal."""
+        if self.scopes_by_source is not None and "__admin__" in self.scopes_by_source:
+            if self.scopes_by_source["__admin__"] & ADMIN_REVIEW_WRITE_SCOPES:
+                return True
+        for src_id, src in self.sources_by_id.items():
+            if src.enabled and (self._scopes_for(src_id) & ADMIN_REVIEW_WRITE_SCOPES):
+                return True
+        return False
+
+    def authorize_review_access(self, *, write: bool = False) -> str:
+        """Verify caller holds admin/review scope on an enabled source or admin principal."""
+        allowed = ADMIN_REVIEW_WRITE_SCOPES if write else ADMIN_REVIEW_READ_SCOPES
+        if self.scopes_by_source is not None and "__admin__" in self.scopes_by_source:
+            if self.scopes_by_source["__admin__"] & allowed:
+                return "admin-token"
+        for src_id, src in self.sources_by_id.items():
+            if not src.enabled:
+                continue
+            if self._scopes_for(src_id) & allowed:
+                return f"token:{self.token_id}" if self.token_id else f"source:{src_id}"
+        req = "reviews:resolve" if write else "reviews:read"
+        raise AuthError(
+            403,
+            "insufficient_scope",
+            f"Bearer token lacks required admin review scope ('{req}' or 'reviews:admin')",
+        )
 
 
 def extract_bearer_token(authorization: str | None = Header(default=None)) -> str:

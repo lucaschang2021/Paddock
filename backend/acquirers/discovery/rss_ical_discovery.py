@@ -10,6 +10,8 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from scrapling.parser import Selector
 
+from acquirers.discovery.non_race_filter import is_verified_f1_non_race
+
 _FEED_MIME_TYPES: frozenset[str] = frozenset(
     {
         "application/rss+xml",
@@ -165,9 +167,8 @@ def _normalize_discovered_url(raw_url: str, base_url: str) -> str | None:
 
 
 def is_f1_relevant_text(text: str) -> bool:
-    """Return True if text mentions Formula 1 / motorsport event terms."""
-    lowered = text.lower()
-    return any(kw in lowered for kw in F1_ACTIVITY_KEYWORDS)
+    """Return True if text represents a genuine non-race Formula 1 public activity."""
+    return is_verified_f1_non_race(text)
 
 
 def detect_feed_links(html: str, base_url: str) -> EndpointDiscoveryBundle:

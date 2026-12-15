@@ -611,12 +611,19 @@ class AsyncSourceVerifier:
             candidate.verified_at = now_iso
             return candidate, 0.0
 
-        # 3. Instagram accounts require WP-2 adapters (Muse / Graph Business Discovery / Connector)
-        if candidate.platform == "instagram" and not self.probe_instagram_web:
+        # 3. Social platforms (Instagram/Xiaohongshu/Douyin/Threads) require Muse/social adapters
+        if (
+            candidate.platform in {"instagram", "xiaohongshu", "douyin", "threads"}
+            and not self.probe_instagram_web
+        ):
             candidate.verification_status = "adapter_required"
             candidate.robots_allowed = None
             candidate.stability_checks_passed = False
-            candidate.rejection_reason = "instagram_requires_wp2_adapter"
+            candidate.rejection_reason = (
+                "instagram_requires_wp2_adapter"
+                if candidate.platform == "instagram"
+                else f"{candidate.platform}_requires_muse_adapter"
+            )
             candidate.verified_at = now_iso
             return candidate, 0.0
 

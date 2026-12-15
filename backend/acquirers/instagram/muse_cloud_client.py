@@ -28,23 +28,57 @@ from contextlib import closing
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
+import re
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
+from paddock_service.social_sources import (
+    SocialPlatform,
+    SocialSourceValidationError,
+    validate_source,
+)
+
 DEFAULT_SOURCE_ID = "muse-instagram-cloud"
-DEFAULT_EXTRACTOR_VERSION = "muse-cloud-v1"
+DEFAULT_EXTRACTOR_VERSION = "muse-cloud-v2"
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+# Block WeChat Official Accounts and untrusted short-link redirects; social direct posts
+# on instagram/xiaohongshu/douyin/threads are validated fail-closed via social_sources.
 DISALLOWED_DOMAINS = frozenset(
     {
-        "xiaohongshu.com",
-        "www.xiaohongshu.com",
         "xhslink.com",
+        "v.douyin.com",
         "mp.weixin.qq.com",
         "weixin.qq.com",
         "wechat.com",
         "www.wechat.com",
     }
 )
+PLATFORM_TO_SOURCE_ID: dict[str, str] = {
+    "official": "muse-official-cloud",
+    "instagram": "muse-instagram-cloud",
+    "xiaohongshu": "muse-xiaohongshu-cloud",
+    "douyin": "muse-douyin-cloud",
+    "threads": "muse-threads-cloud",
+}
+_SOCIAL_HOST_TO_PLATFORM: dict[str, SocialPlatform] = {
+    "instagram.com": SocialPlatform.INSTAGRAM,
+    "www.instagram.com": SocialPlatform.INSTAGRAM,
+    "xiaohongshu.com": SocialPlatform.XIAOHONGSHU,
+    "www.xiaohongshu.com": SocialPlatform.XIAOHONGSHU,
+    "douyin.com": SocialPlatform.DOUYIN,
+    "www.douyin.com": SocialPlatform.DOUYIN,
+    "threads.com": SocialPlatform.THREADS,
+    "www.threads.com": SocialPlatform.THREADS,
+    "threads.net": SocialPlatform.THREADS,
+    "www.threads.net": SocialPlatform.THREADS,
+}
+_CONFIDENCE_TO_SCORE: dict[str, float] = {
+    "low": 0.35,
+    "medium": 0.65,
+    "high": 0.90,
+}
+_SHA256_HEX_RE = re.compile(r"^[a-f0-9]{64}$")
+MAX_PERMANENT_4XX_FAILURES = 5
 RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 NON_RETRYABLE_STATUS_CODES = frozenset({400, 401, 403, 409, 422})
 
@@ -167,8 +201,13 @@ def validate_api_base_url(url: str) -> str:
     )
 
 
-def assert_allowed_url(url: str, *, require_https: bool = True) -> str:
-    """Validate URL scheme and strictly block Xiaohongshu / WeChat Official Accounts."""
+def assert_allowed_url(
+    url: str,
+    *,
+    require_https: bool = True,
+    platform: str | None = None,
+) -> str:
+    """Validate URL scheme, block WeChat/shortlinks, and fail-closed validate social post URLs."""
     cleaned = url.strip()
     parsed = urlsplit(cleaned)
     scheme = parsed.scheme.lower()
@@ -183,7 +222,303 @@ def assert_allowed_url(url: str, *, require_https: bool = True) -> str:
                 f"Disallowed platform domain: {host}",
                 code="disallowed_platform",
             )
+    if platform is not None and platform != "official":
+        try:
+            return validate_source(platform, cleaned)
+        except SocialSourceValidationError as exc:
+            raise MuseCloudClientError(exc.message, code=exc.code) from exc
+    social_platform = _SOCIAL_HOST_TO_PLATFORM.get(host)
+    if social_platform is not None and platform != "official":
+        try:
+            return validate_source(social_platform.value, cleaned)
+        except SocialSourceValidationError as exc:
+            raise MuseCloudClientError(exc.message, code=exc.code) from exc
     return cleaned
+
+
+def _infer_kind_and_category(event_type: str | None) -> tuple[str, str]:
+    raw = (event_type or "").strip().lower()
+    if "exhibition" in raw or "展" in raw:
+        return "popup", "f1_exhibition"
+    if "merch" in raw or "collab" in raw or "联名" in raw:
+        return "merch_drop", "themed_exhibition_collab"
+    if "watch" in raw or "arcade" in raw or "观赛" in raw:
+        return "watch_party", "f1_arcade_event"
+    if "driver" in raw or "appearance" in raw or "见面会" in raw:
+        return "popup", "driver_appearance"
+    if "fan" in raw or "showrun" in raw or "车迷" in raw:
+        return "popup", "team_fan_event"
+    if "sponsor" in raw or "activation" in raw:
+        return "popup", "sponsor_activation"
+    if "pop" in raw or "快闪" in raw:
+        return "popup", "popup_store"
+    return "popup", "other"
+
+
+def _normalize_lifecycle(raw: str | None) -> str:
+    val = (raw or "scheduled").strip().lower()
+    if val in {"scheduled", "active", "confirmed", "upcoming"}:
+        return "scheduled"
+    if val in {"postponed", "delayed", "rescheduled"}:
+        return "postponed"
+    if val in {"cancelled", "canceled"}:
+        return "cancelled"
+    if val in {"completed", "ended", "finished"}:
+        return "completed"
+    raise MuseCloudClientError(f"Unsupported event lifecycle: {raw!r}", code="invalid_lifecycle")
+
+
+def _normalize_booking_status(raw: str | None) -> str:
+    val = (raw or "unknown").strip().lower()
+    allowed = {"unknown", "announced", "open", "waitlist", "sold_out", "reopened", "closed"}
+    if val in allowed:
+        return val
+    if val in {"sold-out", "full", "unavailable"}:
+        return "sold_out"
+    if val in {"available", "live", "on_sale"}:
+        return "open"
+    return "unknown"
+
+
+def _parse_confidence_score(raw: Any) -> float | None:
+    if raw is None:
+        return None
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        score = float(raw)
+        if 0.0 <= score <= 1.0:
+            return round(score, 4)
+        raise MuseCloudClientError(
+            f"Numeric confidence must be within [0, 1], got {raw!r}", code="invalid_confidence"
+        )
+    if isinstance(raw, str):
+        key = raw.strip().lower()
+        if key in _CONFIDENCE_TO_SCORE:
+            return _CONFIDENCE_TO_SCORE[key]
+        try:
+            score = float(key)
+            if 0.0 <= score <= 1.0:
+                return round(score, 4)
+        except ValueError:
+            pass
+    raise MuseCloudClientError(f"Unsupported confidence value: {raw!r}", code="invalid_confidence")
+
+
+def _parse_iso_datetime_str(raw: Any) -> str | None:
+    if raw is None:
+        return None
+    if isinstance(raw, datetime):
+        dt = raw if raw.tzinfo is not None else raw.replace(tzinfo=UTC)
+        return dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    text = str(raw).strip()
+    if not text:
+        return None
+    dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def translate_paddock_event_v1(
+    packet: Mapping[str, Any],
+    *,
+    extractor_version: str = DEFAULT_EXTRACTOR_VERSION,
+) -> dict[str, Any]:
+    """Translate Muse's real `paddock-event/1` outbox packet directly into Paddock v1.2 `POST /v1/observations`.
+
+    Accepts both wrapped (`{"schema_version": "paddock-event/1", "event": {...}, ...}`)
+    and flat dicts. Supports all 5 Muse channels (`official`, `instagram`, `xiaohongshu`,
+    `douyin`, `threads`), maps string `revision` (`"fresh"|"revision"`) and `confidence`
+    (`"low"|"medium"|"high"`), strictly validates social URLs via `social_sources`, and
+    preserves `date_unknown` (`start_date=None`) without fabricating dates.
+    """
+    if not isinstance(packet, Mapping):
+        raise MuseCloudClientError("packet must be a mapping", code="invalid_packet")
+
+    schema_ver = packet.get("schema_version")
+    if schema_ver is not None and schema_ver != "paddock-event/1":
+        raise MuseCloudClientError(
+            f"Unsupported schema_version: {schema_ver!r}", code="unsupported_schema"
+        )
+
+    raw_rev = packet.get("revision")
+    if raw_rev is not None and raw_rev not in ("fresh", "revision") and not isinstance(raw_rev, int):
+        raise MuseCloudClientError(
+            f"Unsupported revision marker: {raw_rev!r}", code="invalid_revision"
+        )
+
+    event_obj = packet.get("event")
+    item: dict[str, Any] = dict(event_obj) if isinstance(event_obj, Mapping) else dict(packet)
+    # Propagate envelope-level metadata if missing inside nested event object
+    for env_key in (
+        "event_id",
+        "content_hash",
+        "idempotency_key",
+        "confidence",
+        "observed_at",
+        "platform",
+        "source_platform",
+        "source_url",
+        "official_announcement_url",
+        "official_url_verified",
+    ):
+        if env_key in packet and env_key not in item and packet[env_key] is not None:
+            item[env_key] = packet[env_key]
+
+    platform_raw = str(item.get("platform") or item.get("source_platform") or "instagram").strip().lower()
+    if platform_raw not in PLATFORM_TO_SOURCE_ID:
+        raise MuseCloudClientError(
+            f"Unsupported Muse platform: {platform_raw!r}", code="unsupported_platform"
+        )
+    source_id = PLATFORM_TO_SOURCE_ID[platform_raw]
+
+    raw_source_url = str(
+        item.get("source_url")
+        or item.get("post_url")
+        or item.get("permalink")
+        or (item.get("official_announcement_url") if platform_raw == "official" else "")
+        or (item.get("announcement") if platform_raw == "official" else "")
+        or ""
+    ).strip()
+    if not raw_source_url:
+        raise MuseCloudClientError("source_url is required", code="missing_source_url")
+    canonical_source_url = assert_allowed_url(
+        raw_source_url, require_https=True, platform=platform_raw
+    )
+
+    title = str(item.get("event_name") or item.get("title") or "").strip()
+    if not title:
+        raise MuseCloudClientError("event_name or title is required", code="missing_title")
+
+    external_key = str(
+        item.get("event_id") or item.get("external_key") or item.get("post_id") or ""
+    ).strip()
+    if not external_key:
+        external_key = f"muse-{platform_raw}-{compute_sha256_hex({'url': canonical_source_url, 'title': title})[:24]}"
+    external_key = external_key[:256]
+
+    observed_at = (
+        _parse_iso_datetime_str(item.get("observed_at"))
+        or datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    )
+
+    raw_kind = item.get("kind")
+    raw_cat = item.get("activity_category")
+    inferred_kind, inferred_cat = _infer_kind_and_category(
+        str(item.get("event_type")) if item.get("event_type") else None
+    )
+    kind = str(raw_kind).strip().lower() if raw_kind else inferred_kind
+    activity_category = str(raw_cat).strip().lower() if raw_cat else inferred_cat
+
+    lifecycle = _normalize_lifecycle(
+        str(item.get("event_status") or item.get("lifecycle") or "scheduled")
+    )
+    booking_status = _normalize_booking_status(
+        str(item.get("booking_status")) if item.get("booking_status") is not None else None
+    )
+
+    # Preserve date_unknown (None) without fabricating dates
+    date_unknown = bool(item.get("date_unknown", False))
+    starts_at = None if date_unknown else _parse_iso_datetime_str(
+        item.get("start_datetime") or item.get("starts_at")
+    )
+    ends_at = None if date_unknown else _parse_iso_datetime_str(
+        item.get("end_datetime") or item.get("ends_at")
+    )
+    raw_start_date = None if date_unknown else (item.get("start_date") or item.get("first_day"))
+    raw_end_date = None if date_unknown else (item.get("end_date") or item.get("last_day"))
+    start_date = str(raw_start_date).strip()[:10] if raw_start_date else None
+    end_date = str(raw_end_date).strip()[:10] if raw_end_date else None
+
+    city = str(item.get("city")).strip() if item.get("city") else None
+    country = str(item.get("country")).strip() if item.get("country") else None
+    venue = str(item.get("venue")).strip() if item.get("venue") else None
+    region = str(item.get("region")).strip() if item.get("region") else None
+    if not region and (city or country):
+        region = ", ".join(p for p in (city, country) if p)
+    location = str(item.get("location")).strip() if item.get("location") else None
+    if not location:
+        location = ", ".join(p for p in (venue, city, country) if p) or region
+
+    raw_ann = item.get("official_announcement_url") or item.get("announcement_url") or item.get("announcement")
+    official_announcement_url = (
+        assert_allowed_url(str(raw_ann), require_https=True, platform="official")
+        if raw_ann and str(raw_ann).strip()
+        else (canonical_source_url if platform_raw == "official" else None)
+    )
+    raw_booking_url = item.get("booking_url")
+    booking_url = (
+        assert_allowed_url(str(raw_booking_url), require_https=True, platform="official")
+        if raw_booking_url and str(raw_booking_url).strip()
+        else None
+    )
+    raw_poster_url = item.get("poster_url")
+    poster_url = (
+        assert_allowed_url(str(raw_poster_url), require_https=True, platform="official")
+        if raw_poster_url and str(raw_poster_url).strip()
+        else None
+    )
+
+    raw_drivers = item.get("drivers") or []
+    drivers = (
+        [str(d).strip() for d in raw_drivers if str(d).strip()]
+        if isinstance(raw_drivers, Sequence) and not isinstance(raw_drivers, str)
+        else []
+    )
+
+    facts: dict[str, Any] = {
+        "kind": kind,
+        "activity_category": activity_category,
+        "title": title,
+        "organizer": str(item["organizer"]).strip() if item.get("organizer") else None,
+        "team": str(item["team"]).strip().lower() if item.get("team") else None,
+        "location": location,
+        "region": region,
+        "venue": venue,
+        "start_date": start_date,
+        "end_date": end_date,
+        "starts_at": starts_at,
+        "ends_at": ends_at,
+        "time_zone": str(item.get("timezone") or item.get("time_zone") or "").strip() or None,
+        "booking_at": _parse_iso_datetime_str(item.get("booking_at")),
+        "booking_channel": str(item["booking_channel"]).strip() if item.get("booking_channel") else None,
+        "booking_url": booking_url,
+        "booking_status": booking_status,
+        "drivers": drivers,
+        "official_announcement_url": official_announcement_url,
+        "official_url_verified": bool(item.get("official_url_verified", False)),
+        "summary": str(item["summary"]).strip() if item.get("summary") else None,
+        "poster_url": poster_url,
+        "lifecycle": lifecycle,
+    }
+    clean_facts = {k: v for k, v in facts.items() if v is not None}
+
+    raw_hash = str(item.get("content_hash") or "").strip().lower()
+    body_sha256 = (
+        raw_hash
+        if _SHA256_HEX_RE.fullmatch(raw_hash)
+        else compute_sha256_hex(
+            {
+                "source_id": source_id,
+                "external_key": external_key,
+                "source_url": canonical_source_url,
+                "facts": clean_facts,
+            }
+        )
+    )
+
+    payload: dict[str, Any] = {
+        "source_id": source_id,
+        "external_key": external_key,
+        "source_url": canonical_source_url,
+        "observed_at": observed_at,
+        "body_sha256": body_sha256,
+        "extractor_version": extractor_version,
+        "facts": clean_facts,
+    }
+    quality_score = _parse_confidence_score(item.get("confidence", item.get("quality_score")))
+    if quality_score is not None:
+        payload["quality_score"] = quality_score
+    return payload
 
 
 def canonical_json_bytes(payload: Mapping[str, Any]) -> bytes:
@@ -509,8 +844,172 @@ class MuseCloudStateStore:
                     duration_ms INTEGER NOT NULL,
                     recorded_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS outbox_queue (
+                    outbox_id TEXT PRIMARY KEY,
+                    source_id TEXT NOT NULL,
+                    external_key TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    permanent_failures INTEGER NOT NULL DEFAULT 0,
+                    next_attempt_at REAL NOT NULL DEFAULT 0,
+                    last_error_code TEXT,
+                    last_error_message TEXT,
+                    receipt_json TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
+
+    def enqueue_outbox(
+        self,
+        *,
+        payload: Mapping[str, Any],
+        idempotency_key: str,
+    ) -> str:
+        """Persist a translated v1.2 observation payload in the durable SQLite outbox."""
+        outbox_id = compute_sha256_hex(
+            {"source_id": payload["source_id"], "idempotency_key": idempotency_key}
+        )[:32]
+        now_iso = datetime.now(UTC).isoformat()
+        raw_json = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO outbox_queue (
+                    outbox_id, source_id, external_key, idempotency_key,
+                    payload_json, status, attempts, permanent_failures,
+                    next_attempt_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 'queued', 0, 0, 0, ?, ?)
+                """,
+                (
+                    outbox_id,
+                    str(payload["source_id"]),
+                    str(payload["external_key"]),
+                    idempotency_key,
+                    raw_json,
+                    now_iso,
+                    now_iso,
+                ),
+            )
+        return outbox_id
+
+    def get_outbox_item(self, outbox_id: str) -> dict[str, Any] | None:
+        with closing(self._connect()) as conn, conn:
+            row = conn.execute(
+                "SELECT * FROM outbox_queue WHERE outbox_id = ?", (outbox_id,)
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def list_due_outbox(
+        self, *, now_epoch: float | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        now = time.time() if now_epoch is None else now_epoch
+        with closing(self._connect()) as conn, conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM outbox_queue
+                WHERE status IN ('queued', 'retry') AND next_attempt_at <= ?
+                ORDER BY next_attempt_at ASC, created_at ASC
+                LIMIT ?
+                """,
+                (now, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def list_dead_letters(self, *, limit: int = 100) -> list[dict[str, Any]]:
+        with closing(self._connect()) as conn, conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM outbox_queue
+                WHERE status = 'dead_letter'
+                ORDER BY updated_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def mark_outbox_delivered(
+        self, outbox_id: str, *, receipt: Mapping[str, Any]
+    ) -> None:
+        now_iso = datetime.now(UTC).isoformat()
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                """
+                UPDATE outbox_queue
+                SET status = 'delivered',
+                    attempts = attempts + 1,
+                    last_error_code = NULL,
+                    last_error_message = NULL,
+                    receipt_json = ?,
+                    updated_at = ?
+                WHERE outbox_id = ?
+                """,
+                (json.dumps(dict(receipt), ensure_ascii=False), now_iso, outbox_id),
+            )
+
+    def record_outbox_transient_failure(
+        self,
+        outbox_id: str,
+        *,
+        error_code: str,
+        error_message: str,
+        backoff_seconds: float,
+        now_epoch: float | None = None,
+    ) -> None:
+        now = time.time() if now_epoch is None else now_epoch
+        now_iso = datetime.now(UTC).isoformat()
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                """
+                UPDATE outbox_queue
+                SET status = 'retry',
+                    attempts = attempts + 1,
+                    next_attempt_at = ?,
+                    last_error_code = ?,
+                    last_error_message = ?,
+                    updated_at = ?
+                WHERE outbox_id = ?
+                """,
+                (now + max(0.0, backoff_seconds), error_code, error_message[:500], now_iso, outbox_id),
+            )
+
+    def record_outbox_permanent_failure(
+        self,
+        outbox_id: str,
+        *,
+        error_code: str,
+        error_message: str,
+        max_permanent_failures: int = MAX_PERMANENT_4XX_FAILURES,
+    ) -> str:
+        """Increment permanent 4xx counter and dead-letter once threshold (5) is reached."""
+        now_iso = datetime.now(UTC).isoformat()
+        with closing(self._connect()) as conn, conn:
+            row = conn.execute(
+                "SELECT permanent_failures FROM outbox_queue WHERE outbox_id = ?",
+                (outbox_id,),
+            ).fetchone()
+            if row is None:
+                return "missing"
+            next_perm = int(row["permanent_failures"]) + 1
+            next_status = "dead_letter" if next_perm >= max_permanent_failures else "retry"
+            conn.execute(
+                """
+                UPDATE outbox_queue
+                SET status = ?,
+                    attempts = attempts + 1,
+                    permanent_failures = ?,
+                    last_error_code = ?,
+                    last_error_message = ?,
+                    updated_at = ?
+                WHERE outbox_id = ?
+                """,
+                (next_status, next_perm, error_code, error_message[:500], now_iso, outbox_id),
+            )
+            return next_status
 
     def prepare_observation(
         self, base_key: str, predecessor: str, payload: dict[str, Any]
@@ -903,3 +1402,126 @@ class MuseCloudClient:
             observation_receipts=tuple(receipts),
             heartbeat_receipt=hb_receipt,
         )
+
+    def enqueue_paddock_event_v1(self, packet: Mapping[str, Any]) -> str:
+        """Translate a Muse `paddock-event/1` packet and enqueue it in the durable SQLite outbox."""
+        obs_payload = translate_paddock_event_v1(
+            packet, extractor_version=self._config.extractor_version
+        )
+        idem_key = build_observation_idempotency_key(
+            source_id=str(obs_payload["source_id"]),
+            post_id=str(obs_payload["external_key"]),
+            body_sha256=str(obs_payload["body_sha256"]),
+        )
+        return self._store.enqueue_outbox(payload=obs_payload, idempotency_key=idem_key)
+
+    def submit_paddock_event_v1(self, packet: Mapping[str, Any]) -> dict[str, Any]:
+        """Translate and directly POST a Muse `paddock-event/1` packet to `/v1/observations`."""
+        obs_payload = translate_paddock_event_v1(
+            packet, extractor_version=self._config.extractor_version
+        )
+        idem_key = build_observation_idempotency_key(
+            source_id=str(obs_payload["source_id"]),
+            post_id=str(obs_payload["external_key"]),
+            body_sha256=str(obs_payload["body_sha256"]),
+        )
+        receipt = self._post_with_retry(
+            "/v1/observations",
+            payload=obs_payload,
+            idempotency_key=idem_key,
+        )
+        state = receipt.get("state")
+        if state not in ("applied", "needs_review"):
+            raise MuseCloudClientError("Missing or invalid observation state", code="bad_receipt")
+        return receipt
+
+    def drain_outbox(
+        self,
+        *,
+        now_epoch: float | None = None,
+        max_items: int = 50,
+        emit_heartbeat: bool = True,
+        run_id: str | None = None,
+        max_permanent_failures: int = MAX_PERMANENT_4XX_FAILURES,
+    ) -> dict[str, Any]:
+        """Drain due outbox entries with exponential backoff on 429/5xx, dead-letter after 5x 4xx, and heartbeat."""
+        started_at = datetime.now(UTC)
+        t0 = time.monotonic()
+        effective_run_id = run_id or str(uuid.uuid4())
+        due = self._store.list_due_outbox(now_epoch=now_epoch, limit=max_items)
+
+        delivered = 0
+        retried = 0
+        dead_lettered = 0
+        receipts: list[dict[str, Any]] = []
+
+        for row in due:
+            outbox_id = str(row["outbox_id"])
+            payload = json.loads(str(row["payload_json"]))
+            idem_key = str(row["idempotency_key"])
+            try:
+                receipt = self._post_with_retry(
+                    "/v1/observations",
+                    payload=payload,
+                    idempotency_key=idem_key,
+                )
+                state = receipt.get("state")
+                if state not in ("applied", "needs_review"):
+                    raise MuseCloudClientError("Missing or invalid observation state", code="bad_receipt")
+                self._store.mark_outbox_delivered(outbox_id, receipt=receipt)
+                delivered += 1
+                receipts.append(receipt)
+            except NonRetryableDeliveryError as exc:
+                next_state = self._store.record_outbox_permanent_failure(
+                    outbox_id,
+                    error_code=exc.code,
+                    error_message=exc.message,
+                    max_permanent_failures=max_permanent_failures,
+                )
+                if next_state == "dead_letter":
+                    dead_lettered += 1
+                else:
+                    retried += 1
+            except RetryExhaustedError as exc:
+                backoff = self._compute_retry_delay(int(row["attempts"]), None)
+                self._store.record_outbox_transient_failure(
+                    outbox_id,
+                    error_code=exc.code,
+                    error_message=exc.message,
+                    backoff_seconds=backoff,
+                    now_epoch=now_epoch,
+                )
+                retried += 1
+
+        finished_at = datetime.now(UTC)
+        duration_ms = int(round((time.monotonic() - t0) * 1000))
+        hb_receipt: dict[str, Any] | None = None
+        if emit_heartbeat:
+            run_status = "not_modified" if delivered == 0 and retried == 0 and dead_lettered == 0 else (
+                "success" if delivered > 0 or dead_lettered == 0 and retried == 0 else "failed"
+            )
+            report = MuseRunReport(
+                run_id=effective_run_id,
+                status=run_status,
+                started_at=started_at,
+                finished_at=finished_at,
+                accounts_scanned=0,
+                posts_scanned=len(due),
+                new_events_count=delivered,
+                updated_events_count=0,
+                unchanged_count=0,
+                duration_ms=duration_ms,
+                error_code="outbox_delivery_errors" if run_status == "failed" else None,
+                cursors=self._store.list_all_cursors(),
+            )
+            hb_receipt = self.submit_run_report(report)
+
+        return {
+            "run_id": effective_run_id,
+            "processed": len(due),
+            "delivered": delivered,
+            "retried": retried,
+            "dead_lettered": dead_lettered,
+            "receipts": receipts,
+            "heartbeat_receipt": hb_receipt,
+        }

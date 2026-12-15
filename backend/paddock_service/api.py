@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from paddock_service.auth import (
+    ADMIN_REVIEW_WRITE_SCOPES,
     AuthenticatedProducer,
     authenticate_producer,
     extract_bearer_token,
@@ -43,6 +44,9 @@ from paddock_service.schemas import (
     ProducerRunReceipt,
     ReadinessStatus,
     ReceiptWire,
+    ReviewResolveIn,
+    ReviewTaskListWire,
+    ReviewTaskWire,
     SchedulerHealthWire,
     SourceCandidateListWire,
     SourceListWire,
@@ -72,6 +76,26 @@ async def get_authenticated_producer(
     token: Annotated[str, Depends(extract_bearer_token)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> AuthenticatedProducer:
+    return await authenticate_producer(session, token)
+
+
+async def get_review_admin(
+    request: Request,
+    token: Annotated[str, Depends(extract_bearer_token)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AuthenticatedProducer:
+    """Authenticate either dedicated PADDOCK_ADMIN_TOKEN or a scoped producer token."""
+    settings = get_app_settings(request)
+    if settings.admin_token is not None:
+        expected = settings.admin_token.get_secret_value()
+        if expected and hmac.compare_digest(token, expected):
+            from paddock_service.intelligence import hash_producer_token
+
+            return AuthenticatedProducer(
+                token_sha256=hash_producer_token(token),
+                sources_by_id={},
+                scopes_by_source={"__admin__": ADMIN_REVIEW_WRITE_SCOPES},
+            )
     return await authenticate_producer(session, token)
 
 
@@ -509,3 +533,38 @@ async def get_producer_run_receipt(
         producer=producer,
         run_id=run_id,
     )
+
+
+@router.get(
+    "/v1/admin/reviews",
+    response_model=ReviewTaskListWire,
+    tags=["admin"],
+)
+async def list_admin_reviews(
+    admin: Annotated[AuthenticatedProducer, Depends(get_review_admin)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    status: Annotated[
+        Literal["open", "resolved_linked", "resolved_created", "resolved_rejected", "all"],
+        Query(),
+    ] = "open",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> ReviewTaskListWire:
+    admin.authorize_review_access(write=False)
+    svc = PaddockService(session)
+    return await svc.list_review_tasks(status=status, limit=limit)
+
+
+@router.post(
+    "/v1/admin/reviews/{task_id}/resolve",
+    response_model=ReviewTaskWire,
+    tags=["admin"],
+)
+async def resolve_admin_review(
+    task_id: Annotated[uuid.UUID, Path()],
+    body: ReviewResolveIn,
+    admin: Annotated[AuthenticatedProducer, Depends(get_review_admin)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ReviewTaskWire:
+    admin.authorize_review_access(write=True)
+    svc = PaddockService(session)
+    return await svc.resolve_review_task(task_id=task_id, body=body)

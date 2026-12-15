@@ -122,6 +122,7 @@ class FactsIn(BaseModel):
     booking_status: BookingStatus = BookingStatus.UNKNOWN
     drivers: list[str] = Field(default_factory=list)
     official_announcement_url: str | None = None
+    official_url_verified: bool = False
     conflict_evidence: list[ConflictEvidenceItem] = Field(default_factory=list)
     announced_at: datetime | None = None
     summary: str | None = None
@@ -198,6 +199,7 @@ class EventWire(BaseModel):
     booking_url: str | None = None
     drivers: list[str] = Field(default_factory=list)
     official_announcement_url: str | None = None
+    official_url_verified: bool = False
     conflict_evidence: list[ConflictEvidenceItem] = Field(default_factory=list)
     announced_at: str | None = None
     last_verified_at: str | None = None
@@ -331,6 +333,7 @@ class EventChangesFeedWire(BaseModel):
 
     items: list[EventChangeItemWire]
     next_seq: int = Field(ge=0)
+    head_seq: int = Field(default=0, ge=0)
     has_more: bool = False
 
 
@@ -362,10 +365,11 @@ class SourceHealthItemWire(BaseModel):
 class SchedulerHealthWire(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["healthy", "degraded", "idle"]
+    status: Literal["healthy", "stale", "degraded", "idle"]
     total_sources: int = Field(ge=0)
     enabled_sources: int = Field(ge=0)
     healthy_sources: int = Field(ge=0)
+    stale_sources: int = Field(default=0, ge=0)
     degraded_sources: int = Field(ge=0)
     backoff_sources: int = Field(ge=0)
     circuit_open_sources: int = Field(ge=0)
@@ -439,3 +443,47 @@ class ProducerRunReceipt(BaseModel):
     error_code: str | None = None
     checkpoint: dict[str, Any] = Field(default_factory=dict)
     recorded_at: str
+
+
+class ReviewTaskWire(BaseModel):
+    """Admin review queue entry for quarantined or conflicting observations."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: uuid.UUID
+    observation_id: uuid.UUID
+    source_id: str
+    external_key: str
+    source_url: str
+    observed_at: str
+    conflict_code: str
+    status: Literal["open", "resolved_linked", "resolved_created", "resolved_rejected"]
+    candidate_event_ids: list[uuid.UUID] = Field(default_factory=list)
+    resolved_event_id: uuid.UUID | None = None
+    resolved_by: str | None = None
+    resolved_at: str | None = None
+    resolution_note: str | None = None
+    facts: dict[str, Any] = Field(default_factory=dict)
+    created_at: str
+
+
+class ReviewTaskListWire(BaseModel):
+    """Response for GET /v1/admin/reviews."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[ReviewTaskWire]
+    total: int = Field(ge=0)
+
+
+class ReviewResolveIn(BaseModel):
+    """Request body for POST /v1/admin/reviews/{task_id}/resolve."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["approve_create", "approve_link", "reject", "override"]
+    target_event_id: uuid.UUID | None = None
+    resolved_by: str = Field(min_length=1, max_length=120)
+    note: str = Field(min_length=1, max_length=1000)
+    overrides: dict[str, Any] | None = None
+    allow_terminal_reversal: bool = False

@@ -49,7 +49,7 @@ REVIEW = {
 }
 
 
-def deliver(harness: Harness, inbox: Path, expected: str) -> None:
+def deliver(harness: Harness, inbox: Path, expected: str, *, replay: bool = False) -> None:
     approval = Approval(
         event_id="evt-exhibition-munich-2026",
         event_type="motorsport exhibition",
@@ -70,13 +70,18 @@ def deliver(harness: Harness, inbox: Path, expected: str) -> None:
     assert item["start_date"] == event["first_day"] and item["end_date"] == event["last_day"]
     assert item["sources"][0]["source_id"] == relay.OFFICIAL
     assert item["sources"][0]["source_url"] == event["announcement"]
-    print("MUSE_CONFIRMED_MS", time.time_ns() // 1_000_000, item["id"], flush=True)
+    tag = "REPLAY_CONFIRMED_MS" if replay else "MUSE_CONFIRMED_MS"
+    print(tag, time.time_ns() // 1_000_000, item["id"], flush=True)
 
 
-async def simulate_sender(inbox: Path) -> str:
+async def simulate_sender(inbox: Path, *, replay: bool = True) -> str:
     payload = json.dumps(dict(REVIEW, delivery_id=str(uuid.uuid4()))).encode()
     expected = hashlib.sha256(payload).hexdigest()
-    with listener(inbox, expected) as server:
+    import contextlib
+    import io
+
+    capture = io.StringIO()
+    with contextlib.redirect_stdout(capture), listener(inbox, expected) as server:
         worker = asyncio.create_task(asyncio.to_thread(server.serve_forever, 0.05))
         try:
             async with httpx.AsyncClient(
@@ -94,6 +99,11 @@ async def simulate_sender(inbox: Path) -> str:
         finally:
             await asyncio.to_thread(server.shutdown)
             await worker
+    for line in capture.getvalue().splitlines():
+        if replay and line.startswith("MUSE_ARRIVAL_MS"):
+            print(line.replace("MUSE_ARRIVAL_MS", "REPLAY_ARRIVAL_MS", 1), flush=True)
+        elif line:
+            print(line, flush=True)
     return expected
 
 

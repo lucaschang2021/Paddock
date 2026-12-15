@@ -26,6 +26,13 @@ from scrapling.parser import Selector
 
 from acquirers.discovery.rss_ical_discovery import detect_feed_links
 
+try:
+    from paddock_service.social_sources import SocialSourceValidationError  # type: ignore[import-not-found]
+    from paddock_service.social_sources import validate_source as validate_social_source
+except ImportError:
+    from scripts.social_sources import SocialSourceValidationError
+    from scripts.social_sources import validate_source as validate_social_source
+
 BROWSER_DYNAMIC_ENABLED = False
 
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
@@ -35,10 +42,6 @@ URL_RE = re.compile(r"https?://[^\s<>\"'\]\)]+", re.IGNORECASE)
 
 PROHIBITED_DOMAINS: frozenset[str] = frozenset(
     {
-        "xiaohongshu.com",
-        "xhslink.com",
-        "xhscdn.com",
-        "xiaohongshu.cn",
         "mp.weixin.qq.com",
         "weixin.qq.com",
         "wechat.com",
@@ -48,14 +51,37 @@ PROHIBITED_DOMAINS: frozenset[str] = frozenset(
 )
 
 PROHIBITED_KEYWORDS: tuple[str, ...] = (
-    "xiaohongshu",
-    "xhslink",
-    "小红书",
     "mp.weixin.qq.com",
     "weixin.qq.com",
     "微信公众号",
     "微信公众平台",
 )
+
+SOCIAL_SHORTLINK_HOSTS: frozenset[str] = frozenset(
+    {
+        "xhslink.com",
+        "xhscdn.com",
+        "xiaohongshu.cn",
+        "v.douyin.com",
+        "iesdouyin.com",
+        "instagr.am",
+        "l.instagram.com",
+        "link.xiaohongshu.com",
+        "open.douyin.com",
+        "l.threads.net",
+    }
+)
+
+_SOCIAL_HOST_PLATFORM: dict[str, str] = {
+    "xiaohongshu.com": "xiaohongshu",
+    "www.xiaohongshu.com": "xiaohongshu",
+    "douyin.com": "douyin",
+    "www.douyin.com": "douyin",
+    "threads.com": "threads",
+    "www.threads.com": "threads",
+    "threads.net": "threads",
+    "www.threads.net": "threads",
+}
 
 _METADATA_HOSTS: frozenset[str] = frozenset(
     {
@@ -202,6 +228,34 @@ def validate_ssrf_url(url: str, *, require_https: bool = False) -> str:
         raise SourcePolicyError(
             reason or "Prohibited platform", code="denylist_prohibited_platform"
         )
+
+    # Strict fail-closed validation for social platform URLs & shortlinks
+    if host in SOCIAL_SHORTLINK_HOSTS or any(
+        host.endswith(f".{sh}") for sh in SOCIAL_SHORTLINK_HOSTS
+    ):
+        raise SourcePolicyError(
+            f"Social shortlink/redirect host disallowed: {host!r}",
+            code="social_shortlink_disallowed",
+        )
+    social_platform = _SOCIAL_HOST_PLATFORM.get(host)
+    if social_platform is not None:
+        try:
+            return validate_social_source(social_platform, raw)
+        except SocialSourceValidationError as exc:
+            raise SourcePolicyError(
+                f"Invalid {social_platform} URL: {exc.message}",
+                code=f"invalid_social_url:{exc.code}",
+            ) from exc
+    if host in {"instagram.com", "www.instagram.com"}:
+        segs = [p for p in parsed.path.split("/") if p]
+        if segs and segs[0] in {"p", "reel", "reels", "tv"}:
+            try:
+                return validate_social_source("instagram", raw)
+            except SocialSourceValidationError as exc:
+                raise SourcePolicyError(
+                    f"Invalid instagram URL: {exc.message}",
+                    code=f"invalid_social_url:{exc.code}",
+                ) from exc
 
     return urlunsplit((scheme, parsed.netloc.lower(), parsed.path or "/", parsed.query, ""))
 
@@ -683,6 +737,26 @@ class SourceGrowthEngine:
             parsed = urlsplit(norm_url)
             host = (parsed.hostname or "").lower()
             if host in _NOISE_OUTBOUND_HOSTS:
+                continue
+
+            if host in _SOCIAL_HOST_PLATFORM:
+                social_plat = _SOCIAL_HOST_PLATFORM[host]
+                dkey = self._dedup_key(norm_url, social_plat, None)
+                if dkey not in self._candidates_by_key and dkey not in seen_local:
+                    seen_local.add(dkey)
+                    cand = CandidateSourceRecord(
+                        candidate_id=make_source_id(f"{social_plat}-{host}", prefix="soc"),
+                        url=norm_url,
+                        platform=social_plat,
+                        discovery_line="line_a_instagram",
+                        publisher=f"{event.organizer} ({social_plat})",
+                        tier=5,
+                        activity_categories=list(event.activity_categories),
+                        discovered_from_event_id=event.event_id,
+                        discovered_organizer=event.organizer,
+                    )
+                    self._candidates_by_key[dkey] = cand
+                    accepted.append(cand)
                 continue
 
             if host in {"instagram.com", "www.instagram.com"}:

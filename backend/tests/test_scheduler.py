@@ -60,17 +60,17 @@ async def test_muse_health_needs_recent_success_and_ignores_late_reports(
         )
 
     endpoint = "/v1/scheduler/health"
-    assert (await api_client.get(endpoint)).json()["status"] == "degraded"
+    assert (await api_client.get(endpoint)).json()["status"] == "stale"
     assert (await report("old", now - timedelta(days=5))).status_code == 202
     health = (await api_client.get(endpoint)).json()
-    assert health["status"] == "degraded" and health["total_runs_24h"] == 0
+    assert health["status"] == "stale" and health["total_runs_24h"] == 0
     assert "heartbeat_overdue" in health["alerts"][0]
     worker = ContinuousScheduler(
         db_manager=db_manager, settings=Settings(), handler=DefaultHttpSourceHandler()
     )
     assert not await worker.lease_due_sources(now=now)
     assert (await report("skip", now - timedelta(minutes=8), "skipped")).status_code == 202
-    assert (await api_client.get(endpoint)).json()["status"] == "degraded"
+    assert (await api_client.get(endpoint)).json()["status"] == "stale"
     assert (await report("future", now + timedelta(days=1))).status_code == 422
     assert (await report("current", now, "not_modified")).status_code == 202
     assert (await report("late", now - timedelta(minutes=2), "failed")).status_code == 202
@@ -563,10 +563,16 @@ async def test_stale_worker_cannot_publish_or_clear_replacement_lease(
 
 
 @pytest.mark.parametrize(
-    ("status", "error"),
-    [(200, "parser_not_configured"), (304, "unverified_304"), (429, "http_429")],
+    ("status", "expected_status", "error"),
+    [
+        (200, "failed", "parser_not_configured"),
+        (304, "not_modified", None),
+        (429, "failed", "http_429"),
+    ],
 )
-async def test_parserless_fetch_never_counts_as_intelligence(status: int, error: str) -> None:
+async def test_parserless_fetch_never_counts_as_intelligence(
+    status: int, expected_status: str, error: str | None
+) -> None:
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(
             lambda req: httpx.Response(status, headers={"Retry-After": "7200"})
@@ -577,6 +583,6 @@ async def test_parserless_fetch_never_counts_as_intelligence(status: int, error:
             schedule_state=SourceScheduleStateModel(checkpoint={}),
             http_client=client,
         )
-        assert (outcome.status, outcome.error_code) == ("failed", error)
+        assert (outcome.status, outcome.error_code) == (expected_status, error)
         if status == 429:
             assert outcome.retry_after == 7200

@@ -1,0 +1,1166 @@
+"""Unattended live F1 non-race intelligence cycle CLI ($0 GitHub Actions / local runner).
+
+Executes a single bounded, polite, fail-closed intelligence cycle:
+  (a) Active unknown-event search over live Google News RSS + Bing News RSS (EN + ZH)
+      filtered through the 2-stage NonRacePrecisionFilter,
+  (b) Official verified RSS/iCal/HTML JSON-LD source polling with conditional GET
+      (`If-None-Match` / `If-Modified-Since` -> 304 Not Modified),
+  (c) Imminent-event watchlist refresh (when `--target-url` is provided),
+  (d) Idempotent observation delivery (`POST /v1/observations`) and zero-event
+      heartbeat emission (`POST /v1/producer-runs`) when pushing to a target API.
+
+Zero paid services, zero CAPTCHA/anti-bot bypasses, zero secrets in logs or reports.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import uuid
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+import httpx
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = BACKEND_DIR.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from acquirers.discovery.growth_engine import (  # noqa: E402
+    SourcePolicyError,
+    is_prohibited_source,
+    validate_ssrf_url,
+)
+from acquirers.discovery.non_race_filter import (  # noqa: E402
+    NonRacePrecisionFilter,
+)
+from acquirers.discovery.web_search_discovery import (  # noqa: E402
+    ActiveDiscoveredEvent,
+    ActiveNewsRssCollector,
+    ActiveSearchRunSummary,
+)
+from acquirers.multimodal.web_event_parser import WebEventParser  # noqa: E402
+
+USER_AGENT = "PaddockLiveRadar/2.0 (+https://github.com/lucaschang2021/Paddock)"
+EXTRACTOR_VERSION = "live-radar-cycle-v2"
+DEFAULT_PRODUCER_SOURCE_ID = "paddock-news-rss-radar"
+DEFAULT_OFFICIAL_SOURCE_ID = "paddock-official-web-radar"
+DEFAULT_VERIFIED_SOURCES = REPO_ROOT / "docs" / "backend" / "sources" / "verified-active-sources.json"
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+RETRYABLE_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+AGGREGATOR_HOSTS: frozenset[str] = frozenset(
+    {
+        "news.google.com",
+        "google.com",
+        "www.google.com",
+        "bing.com",
+        "www.bing.com",
+        "msn.com",
+        "www.msn.com",
+        "news.yahoo.com",
+        "apple.news",
+        "smartnews.com",
+        "flipboard.com",
+    }
+)
+
+OFFICIAL_ANNOUNCEMENT_HOST_SUFFIXES: tuple[str, ...] = (
+    "formula1.com",
+    "fia.com",
+    "f1exhibition.com",
+    "f1arcade.com",
+    "f1experiences.com",
+    "f1academy.com",
+    "f1authentics.com",
+    "williamsf1.com",
+    "mclaren.com",
+    "mclarenstore.com",
+    "mercedesamgf1.com",
+    "redbullracing.com",
+    "redbull.com",
+    "ferrari.com",
+    "astonmartinf1.com",
+    "alpinef1.com",
+    "haasf1team.com",
+    "sauber-group.com",
+    "visacashapprb.com",
+    "cadillacf1team.com",
+    "silverstonemuseum.co.uk",
+    "silverstone.co.uk",
+    "yasmarinacircuit.com",
+    "yasalam.ae",
+    "singaporegp.sg",
+    "f1lasvegasgp.com",
+    "grandprix.com.au",
+    "suzukacircuit.jp",
+    "bahraingp.com",
+    "saudiarabiangp.com",
+    "f1miamigp.com",
+    "autodromoimola.it",
+    "acm.mc",
+    "circuitcat.com",
+    "gpcanada.ca",
+    "redbullring.com",
+    "spagrandprix.com",
+    "hungaroring.hu",
+    "dutchgp.com",
+    "monzanet.it",
+    "bakucitycircuit.com",
+    "circuitoftheamericas.com",
+    "mexicogp.mx",
+    "f1saopaulo.com.br",
+    "lcsc.qa",
+    "petersen.org",
+    "goodwood.com",
+    "eventbrite.com",
+    "eventbrite.co.uk",
+    "feverup.com",
+    "universe.com",
+    "dice.fm",
+    "ticketmaster.com",
+    "ticketmaster.co.uk",
+)
+
+
+def is_official_non_aggregator_url(url: str | None) -> bool:
+    """Return True ONLY for verified non-aggregator official/team/circuit/brand/ticketing URLs."""
+    if not url or not url.startswith("https://"):
+        return False
+    host = (urlsplit(url).hostname or "").rstrip(".").lower()
+    if not host:
+        return False
+    if host in AGGREGATOR_HOSTS or any(host.endswith(f".{agg}") for agg in AGGREGATOR_HOSTS):
+        return False
+    return any(
+        host == suffix or host.endswith(f".{suffix}")
+        for suffix in OFFICIAL_ANNOUNCEMENT_HOST_SUFFIXES
+    )
+
+
+def sanitize_official_announcement_url(url: str | None) -> str | None:
+    """Strip aggregator/redirect URLs so official_announcement_url only holds verified hosts."""
+    if not url:
+        return None
+    cleaned = url.strip()
+    return cleaned if is_official_non_aggregator_url(cleaned) else None
+
+
+def resolve_default_source_id(
+    env_var: str = "PADDOCK_OPEN_WEB_SOURCE_ID",
+    fallback: str = DEFAULT_PRODUCER_SOURCE_ID,
+) -> str:
+    """Resolve non-blank producer source_id from env var, falling back cleanly when unset/empty."""
+    raw = os.environ.get(env_var, "")
+    cleaned = raw.strip() if isinstance(raw, str) else ""
+    return cleaned or fallback
+
+
+@dataclass(frozen=True, slots=True)
+class OfficialSourceEntry:
+    source_id: str
+    url: str
+    publisher: str
+    platform: str
+    priority: int
+    tier: int
+
+
+@dataclass(frozen=True, slots=True)
+class LiveDiscoveredEvent:
+    """Normalized non-race F1 event discovered during a live radar cycle."""
+
+    origin: str  # "active_search" | "official_poll" | "watchlist_refresh"
+    source_id: str
+    publisher: str
+    title: str
+    source_url: str
+    official_announcement_url: str | None
+    booking_url: str | None
+    event_kind: str
+    activity_category: str
+    city: str | None
+    venue: str | None
+    start_date: str | None
+    end_date: str | None
+    booking_status: str
+    lifecycle: str
+    confidence: float
+    summary: str | None
+    published_at: str | None
+    filter_reasons: tuple[str, ...]
+    matched_f1_signals: tuple[str, ...] = ()
+    matched_activity_signals: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "origin": self.origin,
+            "source_id": self.source_id,
+            "publisher": self.publisher,
+            "title": self.title,
+            "source_url": self.source_url,
+            "official_announcement_url": self.official_announcement_url,
+            "booking_url": self.booking_url,
+            "event_kind": self.event_kind,
+            "activity_category": self.activity_category,
+            "city": self.city,
+            "venue": self.venue,
+            "start_date": self.start_date,
+            "end_date": self.end_date,
+            "booking_status": self.booking_status,
+            "lifecycle": self.lifecycle,
+            "confidence": round(self.confidence, 4),
+            "summary": self.summary,
+            "published_at": self.published_at,
+            "filter_reasons": list(self.filter_reasons),
+            "matched_f1_signals": list(self.matched_f1_signals),
+            "matched_activity_signals": list(self.matched_activity_signals),
+        }
+
+    def to_observation_payload(self, *, producer_source_id: str, observed_at: datetime) -> tuple[dict[str, Any], str]:
+        slug = _SLUG_RE.sub("-", self.title.lower()).strip("-")[:48] or "event"
+        yr = self.start_date[:4] if self.start_date and len(self.start_date) >= 4 else "undated"
+        key_hash = hashlib.sha256(
+            f"{self.source_url}:{self.title.lower()}".encode()
+        ).hexdigest()[:12]
+        external_key = f"radar-{yr}-{slug}-{key_hash}"[:256]
+
+        safe_official_url = sanitize_official_announcement_url(self.official_announcement_url)
+        facts: dict[str, Any] = {
+            "kind": self.event_kind,
+            "activity_category": self.activity_category,
+            "title": self.title[:300],
+            "organizer": self.publisher[:300] if self.publisher else None,
+            "region": self.city[:200] if self.city else None,
+            "venue": self.venue[:300] if self.venue else None,
+            "location": (
+                f"{self.venue}, {self.city}"
+                if self.venue and self.city and self.city.lower() not in self.venue.lower()
+                else (self.venue or self.city)
+            ),
+            "start_date": self.start_date,
+            "end_date": self.end_date if self.start_date else None,
+            "booking_url": self.booking_url if self.booking_url and self.booking_url.startswith("https://") else None,
+            "booking_status": self.booking_status,
+            "official_announcement_url": safe_official_url,
+            "summary": self.summary[:1000] if self.summary else None,
+            "lifecycle": self.lifecycle,
+        }
+        facts_clean = {k: v for k, v in facts.items() if v is not None}
+        body_sha = hashlib.sha256(
+            json.dumps(
+                {"external_key": external_key, "source_url": self.source_url, "facts": facts_clean},
+                sort_keys=True,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        payload: dict[str, Any] = {
+            "source_id": producer_source_id,
+            "external_key": external_key,
+            "source_url": self.source_url,
+            "observed_at": observed_at.astimezone(UTC).isoformat(),
+            "body_sha256": body_sha,
+            "extractor_version": EXTRACTOR_VERSION,
+            "quality_score": round(self.confidence, 4),
+            "facts": facts_clean,
+        }
+        idem_key = f"radar-{hashlib.sha256(f'{producer_source_id}:{external_key}:{body_sha}'.encode()).hexdigest()[:32]}"
+        return payload, idem_key
+
+
+@dataclass(slots=True)
+class OfficialPollSummary:
+    sources_attempted: int = 0
+    sources_200: int = 0
+    sources_304: int = 0
+    sources_failed: int = 0
+    raw_items_fetched: int = 0
+    filtered_noise_count: int = 0
+    accepted_count: int = 0
+    rejection_breakdown: dict[str, int] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "sources_attempted": self.sources_attempted,
+            "sources_200": self.sources_200,
+            "sources_304": self.sources_304,
+            "sources_failed": self.sources_failed,
+            "raw_items_fetched": self.raw_items_fetched,
+            "filtered_noise_count": self.filtered_noise_count,
+            "accepted_count": self.accepted_count,
+            "rejection_breakdown": dict(self.rejection_breakdown),
+            "errors": list(self.errors[:25]),
+        }
+
+
+def validate_target_api_url(url: str) -> str:
+    cleaned = url.strip().rstrip("/")
+    parsed = urlsplit(cleaned)
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower()
+    if not host or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+        raise ValueError(f"Invalid --target-url: {url!r}")
+    if scheme == "https" or (scheme == "http" and host in LOOPBACK_HOSTS):
+        return cleaned
+    raise ValueError("--target-url must use https:// (or http:// on loopback only)")
+
+
+def load_verified_official_sources(
+    verified_path: Path = DEFAULT_VERIFIED_SOURCES,
+    *,
+    max_sources: int = 20,
+) -> list[OfficialSourceEntry]:
+    """Select top verified official RSS/iCal/HTML sources prioritizing RSS/high-signal venues."""
+    if not verified_path.is_file() or max_sources <= 0:
+        return []
+    raw = json.loads(verified_path.read_text(encoding="utf-8"))
+    entries: list[OfficialSourceEntry] = []
+    seen_urls: set[str] = set()
+    for src in raw.get("sources") or ():
+        if not isinstance(src, dict):
+            continue
+        url = str(src.get("final_url") or src.get("seed_url") or "").strip()
+        if not url.startswith("https://") or url in seen_urls:
+            continue
+        prohibited, _ = is_prohibited_source(url=url)
+        if prohibited:
+            continue
+        try:
+            norm = validate_ssrf_url(url, require_https=True)
+        except SourcePolicyError:
+            continue
+        seen_urls.add(norm)
+        entries.append(
+            OfficialSourceEntry(
+                source_id=str(src.get("source_id") or "verified-source"),
+                url=norm,
+                publisher=str(src.get("publisher") or (urlsplit(norm).hostname or "official")),
+                platform=str(src.get("platform") or "web"),
+                priority=int(src.get("priority") or 60),
+                tier=int(src.get("tier") or 4),
+            )
+        )
+
+    # Prioritize RSS/iCal feeds first, then highest-priority museum/exhibition/venue pages
+    def _sort_key(e: OfficialSourceEntry) -> tuple[int, int, int, str]:
+        is_feed = 0 if e.platform in {"rss", "ical"} else 1
+        return (is_feed, -e.priority, e.tier, e.source_id)
+
+    entries.sort(key=_sort_key)
+    return entries[:max_sources]
+
+
+def _load_http_state(state_file: Path | None) -> dict[str, dict[str, str]]:
+    if state_file is None or not state_file.is_file():
+        return {}
+    try:
+        loaded = json.loads(state_file.read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_http_state(state_file: Path | None, state: dict[str, dict[str, str]]) -> None:
+    if state_file is None:
+        return
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+async def poll_official_sources(
+    sources: Sequence[OfficialSourceEntry],
+    *,
+    http_state: dict[str, dict[str, str]],
+    precision_filter: NonRacePrecisionFilter,
+    web_parser: WebEventParser,
+    enable_llm: bool = False,
+    max_concurrency: int = 12,
+    timeout_seconds: float = 12.0,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[list[LiveDiscoveredEvent], OfficialPollSummary]:
+    """Poll verified official RSS/iCal/HTML sources concurrently with conditional GET."""
+    summary = OfficialPollSummary(sources_attempted=len(sources))
+    if not sources:
+        return [], summary
+
+    sem = asyncio.Semaphore(max_concurrency)
+    host_sems: dict[str, asyncio.Semaphore] = {}
+
+    def _host_sem(url: str) -> asyncio.Semaphore:
+        h = (urlsplit(url).hostname or "_").lower()
+        s = host_sems.get(h)
+        if s is None:
+            s = asyncio.Semaphore(1)
+            host_sems[h] = s
+        return s
+
+    async def _poll_one(
+        client: httpx.AsyncClient, src: OfficialSourceEntry
+    ) -> tuple[OfficialSourceEntry, int | None, str | None, str | None, dict[str, str], str | None]:
+        async with sem, _host_sem(src.url):
+            headers: dict[str, str] = {
+                "User-Agent": USER_AGENT,
+                "Accept": "application/rss+xml,application/atom+xml,text/calendar,text/html;q=0.9,*/*;q=0.8",
+            }
+            prev = http_state.get(src.url) or {}
+            if prev.get("etag"):
+                headers["If-None-Match"] = prev["etag"]
+            if prev.get("last_modified"):
+                headers["If-Modified-Since"] = prev["last_modified"]
+            try:
+                resp = await client.get(src.url, headers=headers)
+            except httpx.HTTPError as exc:
+                return src, None, None, None, {}, f"{src.source_id}:{type(exc).__name__}"
+
+            cache_hdrs: dict[str, str] = {}
+            if resp.headers.get("etag"):
+                cache_hdrs["etag"] = resp.headers["etag"]
+            if resp.headers.get("last-modified"):
+                cache_hdrs["last_modified"] = resp.headers["last-modified"]
+            if resp.status_code == 304:
+                return src, 304, None, None, cache_hdrs, None
+            if resp.status_code != 200:
+                return src, resp.status_code, None, None, cache_hdrs, f"{src.source_id}:http_{resp.status_code}"
+            return (
+                src,
+                200,
+                resp.text,
+                resp.headers.get("content-type", ""),
+                cache_hdrs,
+                None,
+            )
+
+    discovered: list[LiveDiscoveredEvent] = []
+    seen_urls: set[str] = set()
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(timeout_seconds, connect=8.0),
+        follow_redirects=True,
+        max_redirects=5,
+        transport=transport,
+    ) as client:
+        results = await asyncio.gather(*(_poll_one(client, s) for s in sources))
+        for src, status, body, ctype, cache_hdrs, err in results:
+            if cache_hdrs:
+                http_state.setdefault(src.url, {}).update(cache_hdrs)
+            if status == 304:
+                summary.sources_304 += 1
+                continue
+            if err is not None or status != 200 or body is None:
+                summary.sources_failed += 1
+                if err:
+                    summary.errors.append(err)
+                continue
+            summary.sources_200 += 1
+            try:
+                parsed_events = web_parser.parse(body, src.url, content_type=ctype)
+            except Exception as exc:  # noqa: BLE001
+                summary.errors.append(f"{src.source_id}:parse_{type(exc).__name__}")
+                continue
+
+            for pev in parsed_events:
+                summary.raw_items_fetched += 1
+                title = (pev.title or "").strip()
+                if not title:
+                    summary.filtered_noise_count += 1
+                    summary.rejection_breakdown["empty_title"] = (
+                        summary.rejection_breakdown.get("empty_title", 0) + 1
+                    )
+                    continue
+
+                item_url = pev.official_announcement_url or pev.source_url or src.url
+                flt = await precision_filter.evaluate(
+                    title,
+                    pev.summary or "",
+                    url=item_url,
+                    organizer=pev.organizer or src.publisher,
+                    enable_llm=enable_llm,
+                    http_client=client,
+                )
+                if not flt.accepted:
+                    summary.filtered_noise_count += 1
+                    for r in flt.filter_reasons:
+                        summary.rejection_breakdown[r] = summary.rejection_breakdown.get(r, 0) + 1
+                    continue
+
+                dedup_key = f"{item_url}|{title.lower()[:100]}"
+                if dedup_key in seen_urls:
+                    continue
+                seen_urls.add(dedup_key)
+
+                start_d = pev.start_date or flt.start_date
+                end_d = pev.end_date or flt.end_date
+                if end_d is not None and start_d is not None and end_d < start_d:
+                    end_d = start_d
+
+                discovered.append(
+                    LiveDiscoveredEvent(
+                        origin="official_poll",
+                        source_id=src.source_id,
+                        publisher=pev.organizer or src.publisher,
+                        title=title[:240],
+                        source_url=item_url if item_url.startswith("https://") else src.url,
+                        official_announcement_url=sanitize_official_announcement_url(
+                            item_url if item_url.startswith("https://") else src.url
+                        ),
+                        booking_url=pev.booking_url or flt.booking_url,
+                        event_kind=flt.event_kind,
+                        activity_category=flt.activity_category,
+                        city=flt.city or pev.region,
+                        venue=pev.venue,
+                        start_date=start_d.isoformat() if start_d else None,
+                        end_date=end_d.isoformat() if end_d else None,
+                        booking_status=pev.booking_status.value,
+                        lifecycle=pev.lifecycle.value,
+                        confidence=flt.confidence,
+                        summary=pev.summary,
+                        published_at=pev.announced_at.isoformat() if pev.announced_at else None,
+                        filter_reasons=flt.filter_reasons,
+                        matched_f1_signals=flt.matched_f1_signals,
+                        matched_activity_signals=flt.matched_activity_signals,
+                    )
+                )
+
+    summary.accepted_count = len(discovered)
+    return discovered, summary
+
+
+async def refresh_imminent_watchlist(
+    target_url: str,
+    *,
+    http_state: dict[str, dict[str, str]],
+    precision_filter: NonRacePrecisionFilter,
+    web_parser: WebEventParser,
+    max_watchlist: int = 10,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[list[LiveDiscoveredEvent], dict[str, Any]]:
+    """Query target Paddock API for imminent/undated/active-booking events and re-check URLs."""
+    today = datetime.now(UTC).date()
+    horizon = today + timedelta(days=30)
+    stats: dict[str, Any] = {
+        "watchlist_candidates": 0,
+        "refreshed_200": 0,
+        "refreshed_304": 0,
+        "refreshed_failed": 0,
+        "updates_extracted": 0,
+    }
+    updates: list[LiveDiscoveredEvent] = []
+
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(12.0, connect=8.0),
+        follow_redirects=True,
+        max_redirects=5,
+        transport=transport,
+    ) as client:
+        try:
+            resp = await client.get(f"{target_url}/v1/events", params={"limit": 50})
+            if resp.status_code != 200:
+                stats["api_error"] = f"http_{resp.status_code}"
+                return [], stats
+            items = resp.json().get("items") or []
+        except (httpx.HTTPError, ValueError) as exc:
+            stats["api_error"] = type(exc).__name__
+            return [], stats
+
+        watch_urls: list[tuple[str, str, str]] = []
+        for ev in items:
+            if not isinstance(ev, dict) or ev.get("kind") == "race_weekend":
+                continue
+            lifecycle = str(ev.get("lifecycle") or "scheduled")
+            if lifecycle in {"cancelled", "completed"}:
+                continue
+            raw_sd = ev.get("start_date")
+            is_imminent = raw_sd is None
+            if isinstance(raw_sd, str):
+                try:
+                    sd = date.fromisoformat(raw_sd)
+                    is_imminent = today - timedelta(days=1) <= sd <= horizon
+                except ValueError:
+                    is_imminent = True
+            b_status = str(ev.get("booking_status") or "unknown")
+            if not (is_imminent or b_status in {"announced", "open", "waitlist"}):
+                continue
+            ann = ev.get("official_announcement_url") or ev.get("booking_url")
+            if not isinstance(ann, str) or not ann.startswith("https://"):
+                continue
+            try:
+                norm = validate_ssrf_url(ann, require_https=True)
+            except SourcePolicyError:
+                continue
+            watch_urls.append((str(ev.get("id") or ""), str(ev.get("title") or ""), norm))
+            if len(watch_urls) >= max_watchlist:
+                break
+
+        stats["watchlist_candidates"] = len(watch_urls)
+        for ev_id, ev_title, url in watch_urls:
+            headers = {"User-Agent": USER_AGENT, "Accept": "text/html,*/*;q=0.8"}
+            prev = http_state.get(url) or {}
+            if prev.get("etag"):
+                headers["If-None-Match"] = prev["etag"]
+            if prev.get("last_modified"):
+                headers["If-Modified-Since"] = prev["last_modified"]
+            try:
+                page = await client.get(url, headers=headers)
+            except httpx.HTTPError:
+                stats["refreshed_failed"] += 1
+                continue
+            if page.headers.get("etag"):
+                http_state.setdefault(url, {})["etag"] = page.headers["etag"]
+            if page.headers.get("last-modified"):
+                http_state.setdefault(url, {})["last_modified"] = page.headers["last-modified"]
+            if page.status_code == 304:
+                stats["refreshed_304"] += 1
+                continue
+            if page.status_code != 200:
+                stats["refreshed_failed"] += 1
+                continue
+            stats["refreshed_200"] += 1
+            try:
+                parsed = web_parser.parse(page.text, url, content_type=page.headers.get("content-type", ""))
+            except Exception:  # noqa: BLE001
+                continue
+            for pev in parsed[:1]:
+                title = (pev.title or ev_title).strip()
+                flt = precision_filter.evaluate_stage1(title, pev.summary or "", url=url)
+                if not flt.accepted:
+                    continue
+                updates.append(
+                    LiveDiscoveredEvent(
+                        origin="watchlist_refresh",
+                        source_id=f"watchlist-{ev_id[:12]}",
+                        publisher=pev.organizer or (urlsplit(url).hostname or "official"),
+                        title=title[:240],
+                        source_url=url,
+                        official_announcement_url=sanitize_official_announcement_url(url),
+                        booking_url=pev.booking_url or flt.booking_url,
+                        event_kind=flt.event_kind,
+                        activity_category=flt.activity_category,
+                        city=flt.city or pev.region,
+                        venue=pev.venue,
+                        start_date=(pev.start_date or flt.start_date).isoformat()
+                        if (pev.start_date or flt.start_date)
+                        else None,
+                        end_date=(pev.end_date or flt.end_date).isoformat()
+                        if (pev.end_date or flt.end_date)
+                        else None,
+                        booking_status=pev.booking_status.value,
+                        lifecycle=pev.lifecycle.value,
+                        confidence=flt.confidence,
+                        summary=pev.summary,
+                        published_at=None,
+                        filter_reasons=flt.filter_reasons,
+                    )
+                )
+        stats["updates_extracted"] = len(updates)
+    return updates, stats
+
+
+def _parse_retry_after_seconds(header_val: str | None, *, max_delay: float = 5.0) -> float | None:
+    if not header_val:
+        return None
+    raw = header_val.strip()
+    if not raw:
+        return None
+    try:
+        secs = float(raw)
+        if secs >= 0:
+            return min(max_delay, secs)
+    except ValueError:
+        pass
+    try:
+        dt = parsedate_to_datetime(raw)
+        delta = (dt.astimezone(UTC) - datetime.now(UTC)).total_seconds()
+        return min(max_delay, max(0.0, delta))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+async def _post_json_with_retry(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    payload: dict[str, Any],
+    headers: dict[str, str],
+    max_attempts: int = 3,
+    base_backoff_seconds: float = 0.5,
+    max_backoff_seconds: float = 5.0,
+    sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> tuple[httpx.Response | None, str | None, int]:
+    """POST JSON with bounded exponential backoff on 429/5xx/transient timeouts."""
+    attempts_used = 0
+    last_error: str | None = None
+    last_response: httpx.Response | None = None
+
+    for attempt in range(max(1, max_attempts)):
+        attempts_used = attempt + 1
+        try:
+            resp = await client.post(url, json=payload, headers=headers)
+            last_response = resp
+        except (httpx.TimeoutException, httpx.ConnectError, httpx.RemoteProtocolError) as exc:
+            last_error = type(exc).__name__
+            if attempt + 1 < max_attempts:
+                delay = min(max_backoff_seconds, base_backoff_seconds * (2**attempt))
+                await sleep_fn(delay)
+                continue
+            return None, last_error, attempts_used
+        except httpx.HTTPError as exc:
+            return None, type(exc).__name__, attempts_used
+
+        if resp.status_code in RETRYABLE_HTTP_STATUSES and attempt + 1 < max_attempts:
+            retry_after = _parse_retry_after_seconds(
+                resp.headers.get("retry-after"), max_delay=max_backoff_seconds
+            )
+            delay = (
+                retry_after
+                if retry_after is not None
+                else min(max_backoff_seconds, base_backoff_seconds * (2**attempt))
+            )
+            await sleep_fn(delay)
+            continue
+
+        return resp, None, attempts_used
+
+    return last_response, last_error, attempts_used
+
+
+async def push_to_paddock_api(
+    *,
+    target_url: str,
+    bearer_token: str,
+    producer_source_id: str,
+    events: Sequence[LiveDiscoveredEvent],
+    started_at: datetime,
+    finished_at: datetime,
+    total_raw_fetched: int,
+    max_retries: int = 3,
+    sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> dict[str, Any]:
+    """Submit observations with 429/5xx retries and emit a zero-event-capable heartbeat."""
+    new_count = 0
+    updated_count = 0
+    needs_review_count = 0
+    unchanged_count = 0
+    retry_count = 0
+    obs_errors: list[str] = []
+    receipts: list[dict[str, Any]] = []
+
+    headers_base = {
+        "Authorization": f"Bearer {bearer_token}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(20.0, connect=8.0),
+        follow_redirects=False,
+        transport=transport,
+    ) as client:
+        for ev in events:
+            payload, idem_key = ev.to_observation_payload(
+                producer_source_id=producer_source_id,
+                observed_at=finished_at,
+            )
+            resp, err, attempts = await _post_json_with_retry(
+                client,
+                f"{target_url}/v1/observations",
+                payload=payload,
+                headers={**headers_base, "Idempotency-Key": idem_key},
+                max_attempts=max_retries,
+                sleep_fn=sleep_fn,
+            )
+            retry_count += max(0, attempts - 1)
+            if err is not None or resp is None:
+                obs_errors.append(f"{payload['external_key']}:{err or 'transport_error'}")
+                continue
+            if resp.status_code in {200, 201, 202}:
+                body = resp.json()
+                state = str(body.get("state") or "")
+                if state == "applied":
+                    new_count += 1
+                elif state == "needs_review":
+                    needs_review_count += 1
+                else:
+                    unchanged_count += 1
+                receipts.append(
+                    {
+                        "external_key": payload["external_key"],
+                        "observation_id": body.get("observation_id"),
+                        "state": state,
+                        "event_id": body.get("event_id"),
+                    }
+                )
+            else:
+                obs_errors.append(f"{payload['external_key']}:http_{resp.status_code}")
+
+        run_id = f"radar-{uuid.uuid4().hex[:16]}"
+        duration_ms = max(0, int((finished_at - started_at).total_seconds() * 1000))
+        run_status = "success" if not obs_errors else "failed"
+        if not events and not obs_errors:
+            run_status = "not_modified"
+        run_payload = {
+            "source_id": producer_source_id,
+            "status": run_status,
+            "started_at": started_at.astimezone(UTC).isoformat(),
+            "finished_at": finished_at.astimezone(UTC).isoformat(),
+            "fetched_count": total_raw_fetched,
+            "new_events_count": new_count,
+            "updated_events_count": updated_count,
+            "unchanged_count": unchanged_count,
+            "duration_ms": duration_ms,
+            "checkpoint": {
+                "run_id": run_id,
+                "submitted": len(receipts),
+                "needs_review_count": needs_review_count,
+                "retries": retry_count,
+                "errors": len(obs_errors),
+            },
+        }
+        run_idem = f"radar-run-{run_id}"
+        heartbeat: dict[str, Any] = {"run_id": run_id, "status": "not_sent"}
+        hb_resp, hb_err, hb_attempts = await _post_json_with_retry(
+            client,
+            f"{target_url}/v1/producer-runs",
+            payload=run_payload,
+            headers={**headers_base, "Idempotency-Key": run_idem},
+            max_attempts=max_retries,
+            sleep_fn=sleep_fn,
+        )
+        retry_count += max(0, hb_attempts - 1)
+        if hb_err is not None or hb_resp is None:
+            heartbeat["status"] = f"error:{hb_err or 'transport_error'}"
+        else:
+            heartbeat["http_status"] = hb_resp.status_code
+            if hb_resp.status_code in {200, 201, 202}:
+                heartbeat["status"] = "accepted"
+                heartbeat["receipt"] = hb_resp.json()
+            else:
+                heartbeat["status"] = "rejected"
+
+    return {
+        "source_id": producer_source_id,
+        "submitted_count": len(receipts),
+        "new_events_count": new_count,
+        "updated_events_count": updated_count,
+        "needs_review_count": needs_review_count,
+        "unchanged_count": unchanged_count,
+        "retry_count": retry_count,
+        "observation_errors": obs_errors[:25],
+        "receipts": receipts,
+        "heartbeat": heartbeat,
+    }
+
+
+def _from_active_event(ev: ActiveDiscoveredEvent) -> LiveDiscoveredEvent:
+    flt = ev.filter_result
+    return LiveDiscoveredEvent(
+        origin="active_search",
+        source_id=f"active-{ev.search_provider}-{ev.query_id}",
+        publisher=ev.publisher,
+        title=ev.title,
+        source_url=ev.source_url,
+        official_announcement_url=sanitize_official_announcement_url(ev.source_url),
+        booking_url=ev.booking_url or flt.booking_url,
+        event_kind=flt.event_kind,
+        activity_category=flt.activity_category,
+        city=flt.city,
+        venue=ev.venue,
+        start_date=flt.start_date.isoformat() if flt.start_date else None,
+        end_date=flt.end_date.isoformat() if flt.end_date else None,
+        booking_status="unknown",
+        lifecycle="scheduled",
+        confidence=flt.confidence,
+        summary=ev.summary,
+        published_at=ev.published_at,
+        filter_reasons=flt.filter_reasons,
+        matched_f1_signals=flt.matched_f1_signals,
+        matched_activity_signals=flt.matched_activity_signals,
+    )
+
+
+async def run_live_radar_cycle(
+    *,
+    dry_run: bool = True,
+    max_sources: int = 16,
+    include_active_search: bool = True,
+    target_url: str | None = None,
+    bearer_token: str | None = None,
+    producer_source_id: str = DEFAULT_PRODUCER_SOURCE_ID,
+    official_source_id: str = DEFAULT_OFFICIAL_SOURCE_ID,
+    verified_sources_path: Path = DEFAULT_VERIFIED_SOURCES,
+    state_file: Path | None = None,
+    enable_llm: bool = False,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> dict[str, Any]:
+    """Execute one full live radar cycle and return a structured evidence report dict."""
+    started_at = datetime.now(UTC)
+    t0 = time.perf_counter()
+
+    resolved_news_sid = producer_source_id.strip() or DEFAULT_PRODUCER_SOURCE_ID
+    resolved_official_sid = official_source_id.strip() or DEFAULT_OFFICIAL_SOURCE_ID
+
+    validated_target: str | None = None
+    if target_url:
+        validated_target = validate_target_api_url(target_url)
+
+    http_state = _load_http_state(state_file)
+    precision_filter = NonRacePrecisionFilter()
+    web_parser = WebEventParser()
+
+    all_events: list[LiveDiscoveredEvent] = []
+    seen_global: set[str] = set()
+
+    def _append_unique(items: Sequence[LiveDiscoveredEvent]) -> None:
+        for ev in items:
+            key = f"{ev.title.lower()[:100]}|{urlsplit(ev.source_url).netloc.lower()}"
+            if key in seen_global or ev.source_url in seen_global:
+                continue
+            seen_global.add(key)
+            seen_global.add(ev.source_url)
+            all_events.append(ev)
+
+    # (a) Active News-RSS unknown-event search
+    active_summary: ActiveSearchRunSummary | None = None
+    if include_active_search:
+        collector = ActiveNewsRssCollector(
+            precision_filter=precision_filter,
+            enable_llm=enable_llm,
+            transport=transport,
+        )
+        active_items, active_summary = await collector.collect()
+        _append_unique([_from_active_event(it) for it in active_items])
+
+    # (b) Official verified RSS/JSON-LD/HTML source polling
+    official_sources = load_verified_official_sources(
+        verified_sources_path, max_sources=max_sources
+    )
+    official_items, official_summary = await poll_official_sources(
+        official_sources,
+        http_state=http_state,
+        precision_filter=precision_filter,
+        web_parser=web_parser,
+        enable_llm=enable_llm,
+        transport=transport,
+    )
+    _append_unique(official_items)
+
+    # (c) Imminent-event watchlist refresh
+    watchlist_stats: dict[str, Any] = {"skipped": True}
+    if validated_target:
+        watch_items, watchlist_stats = await refresh_imminent_watchlist(
+            validated_target,
+            http_state=http_state,
+            precision_filter=precision_filter,
+            web_parser=web_parser,
+            transport=transport,
+        )
+        _append_unique(watch_items)
+
+    _save_http_state(state_file, http_state)
+
+    finished_at = datetime.now(UTC)
+    active_raw = active_summary.raw_items_fetched if active_summary else 0
+    official_raw = official_summary.raw_items_fetched
+    total_raw = active_raw + official_raw
+    total_noise = (active_summary.filtered_noise_count if active_summary else 0) + official_summary.filtered_noise_count
+
+    # (d) Lane-routed delivery & per-lane heartbeats when pushing live
+    delivery: dict[str, Any] = {"mode": "dry_run", "pushed": False}
+    if validated_target and not dry_run:
+        if not bearer_token or not bearer_token.strip():
+            raise RuntimeError("Missing producer bearer token for live push (set --token-env secret)")
+        token_clean = bearer_token.strip()
+        official_lane_events = [
+            ev
+            for ev in all_events
+            if ev.origin in {"official_poll", "watchlist_refresh"}
+            and is_official_non_aggregator_url(ev.source_url)
+        ]
+        news_lane_events = [ev for ev in all_events if ev not in official_lane_events]
+
+        lanes: list[tuple[str, list[LiveDiscoveredEvent], int]] = []
+        if include_active_search or news_lane_events or resolved_news_sid == resolved_official_sid:
+            lanes.append((resolved_news_sid, news_lane_events, active_raw))
+        if (official_sources or official_lane_events) and resolved_official_sid != resolved_news_sid:
+            lanes.append((resolved_official_sid, official_lane_events, official_raw))
+        if not lanes:
+            lanes.append((resolved_news_sid, [], total_raw))
+
+        lane_results: dict[str, dict[str, Any]] = {}
+        for lane_sid, lane_events, lane_raw in lanes:
+            lane_results[lane_sid] = await push_to_paddock_api(
+                target_url=validated_target,
+                bearer_token=token_clean,
+                producer_source_id=lane_sid,
+                events=lane_events,
+                started_at=started_at,
+                finished_at=finished_at,
+                total_raw_fetched=lane_raw,
+                transport=transport,
+            )
+
+        primary = next(iter(lane_results.values()))
+        delivery = {
+            "mode": "live_push",
+            "pushed": True,
+            "submitted_count": sum(r["submitted_count"] for r in lane_results.values()),
+            "new_events_count": sum(r["new_events_count"] for r in lane_results.values()),
+            "updated_events_count": sum(r["updated_events_count"] for r in lane_results.values()),
+            "needs_review_count": sum(r["needs_review_count"] for r in lane_results.values()),
+            "unchanged_count": sum(r["unchanged_count"] for r in lane_results.values()),
+            "retry_count": sum(r["retry_count"] for r in lane_results.values()),
+            "observation_errors": [
+                err for r in lane_results.values() for err in r["observation_errors"]
+            ][:25],
+            "heartbeat": primary["heartbeat"],
+            "lanes": lane_results,
+        }
+
+    elapsed = max(0.001, time.perf_counter() - t0)
+    return {
+        "schema_version": "paddock-live-radar-cycle-v2",
+        "dry_run": dry_run,
+        "started_at": started_at.isoformat().replace("+00:00", "Z"),
+        "finished_at": finished_at.isoformat().replace("+00:00", "Z"),
+        "elapsed_seconds": round(elapsed, 3),
+        "totals": {
+            "raw_items_fetched": total_raw,
+            "filtered_noise_rejected": total_noise,
+            "unique_verified_non_race_events": len(all_events),
+        },
+        "active_search": active_summary.to_dict() if active_summary else {"enabled": False},
+        "official_poll": official_summary.to_dict(),
+        "watchlist_refresh": watchlist_stats,
+        "delivery": delivery,
+        "discovered_events": [ev.to_dict() for ev in all_events],
+    }
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run one Paddock v2 live non-race intelligence cycle.")
+    parser.add_argument("--dry-run", action="store_true", help="Read-only public GETs; zero POST writes.")
+    parser.add_argument("--max-sources", type=int, default=16, help="Max verified official sources to poll.")
+    parser.add_argument(
+        "--include-active-search",
+        action="store_true",
+        help="Run live Google News RSS + Bing News RSS active unknown-event search.",
+    )
+    parser.add_argument(
+        "--target-url",
+        default=os.environ.get("PADDOCK_API_BASE_URL", "").strip() or None,
+        help="Optional Paddock API base URL for watchlist refresh and live push.",
+    )
+    parser.add_argument(
+        "--token-env",
+        default="PADDOCK_PRODUCER_TOKEN",
+        help="Environment variable name holding Bearer token for live push (never logged).",
+    )
+    parser.add_argument(
+        "--source-id",
+        default=resolve_default_source_id(
+            "PADDOCK_OPEN_WEB_SOURCE_ID", DEFAULT_PRODUCER_SOURCE_ID
+        ),
+        help="Producer source_id used for active news-RSS search observations/heartbeats.",
+    )
+    parser.add_argument(
+        "--official-source-id",
+        default=resolve_default_source_id(
+            "PADDOCK_OFFICIAL_WEB_SOURCE_ID", DEFAULT_OFFICIAL_SOURCE_ID
+        ),
+        help="Producer source_id used for verified first-party official-host polls/heartbeats.",
+    )
+    parser.add_argument(
+        "--verified-sources",
+        type=Path,
+        default=DEFAULT_VERIFIED_SOURCES,
+        help="Path to verified-active-sources.json.",
+    )
+    parser.add_argument(
+        "--state-file",
+        type=Path,
+        default=None,
+        help="Optional JSON file persisting ETag/Last-Modified conditional-GET cache.",
+    )
+    parser.add_argument(
+        "--report-json",
+        type=Path,
+        default=None,
+        help="Optional output path for structured JSON run report.",
+    )
+    parser.add_argument(
+        "--enable-llm",
+        action="store_true",
+        default=os.environ.get("PADDOCK_ENABLE_LLM_FILTER", "").strip().lower() in {"1", "true"},
+        help="Enable optional Stage 2 LLM filter when API key env var is set.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parse_args(argv)
+    token = os.environ.get(args.token_env, "").strip() or None
+
+    if not args.dry_run and args.target_url and not token:
+        print(
+            json.dumps(
+                {
+                    "error": "missing_producer_token",
+                    "message": (
+                        f"Environment variable {args.token_env!r} is not configured for live push. "
+                        "Configure repository secret or pass --dry-run."
+                    ),
+                },
+                indent=2,
+            ),
+            file=sys.stderr,
+        )
+        return 2
+
+    report = asyncio.run(
+        run_live_radar_cycle(
+            dry_run=bool(args.dry_run),
+            max_sources=max(0, int(args.max_sources)),
+            include_active_search=bool(args.include_active_search),
+            target_url=args.target_url,
+            bearer_token=token,
+            producer_source_id=str(args.source_id or "").strip() or DEFAULT_PRODUCER_SOURCE_ID,
+            official_source_id=str(args.official_source_id or "").strip()
+            or DEFAULT_OFFICIAL_SOURCE_ID,
+            verified_sources_path=args.verified_sources,
+            state_file=args.state_file,
+            enable_llm=bool(args.enable_llm),
+        )
+    )
+    rendered = json.dumps(report, indent=2, ensure_ascii=False)
+    if args.report_json is not None:
+        args.report_json.parent.mkdir(parents=True, exist_ok=True)
+        args.report_json.write_text(rendered + "\n", encoding="utf-8")
+
+    summary_out = {
+        "dry_run": report["dry_run"],
+        "elapsed_seconds": report["elapsed_seconds"],
+        "totals": report["totals"],
+        "active_search": report["active_search"],
+        "official_poll": report["official_poll"],
+        "delivery": report["delivery"],
+    }
+    print(json.dumps(summary_out, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
