@@ -857,7 +857,9 @@ async def push_to_paddock_api(
 
     return {
         "source_id": producer_source_id,
+        "attempted_count": len(events),
         "submitted_count": len(receipts),
+        "failed_count": len(obs_errors),
         "new_events_count": new_count,
         "updated_events_count": updated_count,
         "needs_review_count": needs_review_count,
@@ -1023,7 +1025,9 @@ async def run_live_radar_cycle(
         delivery = {
             "mode": "live_push",
             "pushed": True,
+            "attempted_count": sum(r["attempted_count"] for r in lane_results.values()),
             "submitted_count": sum(r["submitted_count"] for r in lane_results.values()),
+            "failed_count": sum(r["failed_count"] for r in lane_results.values()),
             "new_events_count": sum(r["new_events_count"] for r in lane_results.values()),
             "updated_events_count": sum(r["updated_events_count"] for r in lane_results.values()),
             "needs_review_count": sum(r["needs_review_count"] for r in lane_results.values()),
@@ -1116,6 +1120,57 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+_FATAL_DELIVERY_STATUSES = frozenset({401, 403, 404})
+_FATAL_ERROR_SUFFIXES = (":http_401", ":http_403", ":http_404")
+
+
+def evaluate_delivery_exit_code(report: dict[str, Any]) -> tuple[int, list[str]]:
+    """Return (exit_code, failure_reasons) for a completed live radar cycle report.
+
+    In non-dry-run live-push mode, returns exit code 1 if:
+      - any lane's POST /v1/producer-runs heartbeat fails (non-2xx / not accepted), OR
+      - observations were attempted (>0) and all failed, OR
+      - any 401/403/404 auth or routing error occurred.
+    """
+    if report.get("dry_run"):
+        return 0, []
+    delivery = report.get("delivery") or {}
+    if delivery.get("mode") != "live_push":
+        return 0, []
+
+    lanes_raw = delivery.get("lanes")
+    lanes: dict[str, dict[str, Any]] = (
+        lanes_raw
+        if isinstance(lanes_raw, dict) and lanes_raw
+        else {"default": delivery}
+    )
+
+    reasons: list[str] = []
+    for lane_id, lane in lanes.items():
+        hb = lane.get("heartbeat") or {}
+        hb_status = hb.get("status")
+        hb_http = hb.get("http_status")
+        if hb_http in _FATAL_DELIVERY_STATUSES:
+            reasons.append(f"auth_or_routing_error:{lane_id}:heartbeat_http_{hb_http}")
+        if hb_status != "accepted" or hb_http not in {200, 201, 202}:
+            reasons.append(f"heartbeat_failed:{lane_id}:{hb_status or hb_http}")
+
+        obs_errors = [str(e) for e in (lane.get("observation_errors") or ())]
+        for err in obs_errors:
+            if any(err.endswith(suf) for suf in _FATAL_ERROR_SUFFIXES):
+                reasons.append(f"auth_or_routing_error:{lane_id}:{err}")
+                break
+
+        attempted = int(
+            lane.get("attempted_count", int(lane.get("submitted_count", 0)) + len(obs_errors))
+        )
+        failed = int(lane.get("failed_count", len(obs_errors)))
+        if attempted > 0 and failed >= attempted:
+            reasons.append(f"all_observations_failed:{lane_id}:{failed}/{attempted}")
+
+    return (1 if reasons else 0), reasons
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     token = os.environ.get(args.token_env, "").strip() or None
@@ -1156,6 +1211,7 @@ def main(argv: list[str] | None = None) -> int:
         args.report_json.parent.mkdir(parents=True, exist_ok=True)
         args.report_json.write_text(rendered + "\n", encoding="utf-8")
 
+    exit_code, failure_reasons = evaluate_delivery_exit_code(report)
     summary_out = {
         "dry_run": report["dry_run"],
         "elapsed_seconds": report["elapsed_seconds"],
@@ -1163,9 +1219,15 @@ def main(argv: list[str] | None = None) -> int:
         "active_search": report["active_search"],
         "official_poll": report["official_poll"],
         "delivery": report["delivery"],
+        "delivery_failures": failure_reasons,
     }
     print(json.dumps(summary_out, indent=2, ensure_ascii=False))
-    return 0
+    if exit_code != 0:
+        print(
+            json.dumps({"error": "delivery_failed", "reasons": failure_reasons}, indent=2),
+            file=sys.stderr,
+        )
+    return exit_code
 
 
 if __name__ == "__main__":

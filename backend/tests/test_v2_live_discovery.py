@@ -32,6 +32,7 @@ from scripts.live_radar_cycle import (
     DEFAULT_PRODUCER_SOURCE_ID,
     LiveDiscoveredEvent,
     _parse_args,
+    evaluate_delivery_exit_code,
     push_to_paddock_api,
     resolve_default_source_id,
     run_live_radar_cycle,
@@ -847,3 +848,111 @@ def test_recency_past_event_b2b_pr_and_semantic_dedup_quality_upgrades() -> None
     assert merged[0].source_url == "https://www.formula1.com/en/latest/munich-exhibition"
     assert merged[0].article_count == 2
     assert merged[0].corroborating_urls == ("https://news.google.com/rss/articles/CBMiDuplicate",)
+
+
+def test_live_radar_cycle_exits_nonzero_on_404_401_or_failed_heartbeat(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 1. All observations + heartbeat 404 -> exit 1
+    report_404 = {
+        "dry_run": False,
+        "delivery": {
+            "mode": "live_push",
+            "lanes": {
+                "paddock-news-rss-radar": {
+                    "attempted_count": 2,
+                    "submitted_count": 0,
+                    "failed_count": 2,
+                    "observation_errors": ["k1:http_404", "k2:http_404"],
+                    "heartbeat": {"status": "rejected", "http_status": 404},
+                }
+            },
+        },
+    }
+    rc_404, reasons_404 = evaluate_delivery_exit_code(report_404)
+    assert rc_404 == 1
+    assert any("heartbeat_failed" in r for r in reasons_404)
+    assert any("auth_or_routing_error" in r for r in reasons_404)
+    assert any("all_observations_failed" in r for r in reasons_404)
+
+    # 2. Single 401 auth error even if heartbeat accepted -> exit 1
+    report_401 = {
+        "dry_run": False,
+        "delivery": {
+            "mode": "live_push",
+            "lanes": {
+                "paddock-news-rss-radar": {
+                    "attempted_count": 2,
+                    "submitted_count": 1,
+                    "failed_count": 1,
+                    "observation_errors": ["k1:http_401"],
+                    "heartbeat": {"status": "accepted", "http_status": 202},
+                }
+            },
+        },
+    }
+    rc_401, reasons_401 = evaluate_delivery_exit_code(report_401)
+    assert rc_401 == 1
+    assert any("auth_or_routing_error" in r for r in reasons_401)
+
+    # 3. Failed heartbeat (500) even with 0 observations -> exit 1
+    report_hb = {
+        "dry_run": False,
+        "delivery": {
+            "mode": "live_push",
+            "lanes": {
+                "paddock-official-web-radar": {
+                    "attempted_count": 0,
+                    "submitted_count": 0,
+                    "failed_count": 0,
+                    "observation_errors": [],
+                    "heartbeat": {"status": "rejected", "http_status": 500},
+                }
+            },
+        },
+    }
+    rc_hb, reasons_hb = evaluate_delivery_exit_code(report_hb)
+    assert rc_hb == 1
+    assert any("heartbeat_failed" in r for r in reasons_hb)
+
+    # 4. Healthy live push -> exit 0
+    report_ok = {
+        "dry_run": False,
+        "delivery": {
+            "mode": "live_push",
+            "lanes": {
+                "paddock-news-rss-radar": {
+                    "attempted_count": 1,
+                    "submitted_count": 1,
+                    "failed_count": 0,
+                    "observation_errors": [],
+                    "heartbeat": {"status": "accepted", "http_status": 202},
+                }
+            },
+        },
+    }
+    assert evaluate_delivery_exit_code(report_ok) == (0, [])
+
+    # 5. CLI main() propagates exit code 1 when run_live_radar_cycle returns failed delivery
+    import scripts.live_radar_cycle as lrc
+
+    async def _fake_run(**_kwargs: object) -> dict[str, object]:
+        return {
+            **report_404,
+            "elapsed_seconds": 0.1,
+            "totals": {},
+            "active_search": {},
+            "official_poll": {},
+        }
+
+    monkeypatch.setenv("TEST_RADAR_TOKEN", "dummy-token")
+    monkeypatch.setattr(lrc, "run_live_radar_cycle", _fake_run)
+    rc_cli = radar_cli_main(
+        [
+            "--target-url",
+            "https://paddock-api.example.test",
+            "--token-env",
+            "TEST_RADAR_TOKEN",
+        ]
+    )
+    assert rc_cli == 1
