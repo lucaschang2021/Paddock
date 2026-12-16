@@ -294,17 +294,20 @@ class LiveDiscoveredEvent:
                 separators=(",", ":"),
             ).encode("utf-8")
         ).hexdigest()
+        observed_iso = observed_at.astimezone(UTC).isoformat()
         payload: dict[str, Any] = {
             "source_id": producer_source_id,
             "external_key": external_key,
             "source_url": self.source_url,
-            "observed_at": observed_at.astimezone(UTC).isoformat(),
+            "observed_at": observed_iso,
             "body_sha256": body_sha,
             "extractor_version": EXTRACTOR_VERSION,
             "quality_score": round(self.confidence, 4),
             "facts": facts_clean,
         }
-        idem_key = f"radar-{hashlib.sha256(f'{producer_source_id}:{external_key}:{body_sha}'.encode()).hexdigest()[:32]}"
+        # Include observed_at in Idempotency-Key so retries within a cycle are idempotent
+        # while subsequent scheduled cycles (with a newer observed_at) do not trigger 409.
+        idem_key = f"radar-{hashlib.sha256(f'{producer_source_id}:{external_key}:{body_sha}:{observed_iso}'.encode()).hexdigest()[:32]}"
         return payload, idem_key
 
 

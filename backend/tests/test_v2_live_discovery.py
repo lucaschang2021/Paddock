@@ -1078,3 +1078,18 @@ async def test_official_event_page_extractor_direct_hub_and_conditional_get() ->
     )
     assert events2 == []
     assert summary2.sources_304 == 2
+
+    # Idempotency-Key is stable within the same cycle (same observed_at) and distinct across cycles
+    t1 = datetime(2026, 12, 16, 7, 30, tzinfo=UTC)
+    t2 = datetime(2026, 12, 16, 8, 0, tzinfo=UTC)
+    _, idem_a = arcade_ev.to_observation_payload(
+        producer_source_id="paddock-official-web-radar", observed_at=t1
+    )
+    _, idem_a_retry = arcade_ev.to_observation_payload(
+        producer_source_id="paddock-official-web-radar", observed_at=t1
+    )
+    _, idem_b = arcade_ev.to_observation_payload(
+        producer_source_id="paddock-official-web-radar", observed_at=t2
+    )
+    assert idem_a == idem_a_retry
+    assert idem_a != idem_b
