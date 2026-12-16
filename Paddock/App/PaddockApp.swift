@@ -4,10 +4,24 @@ import Network
 
 @main
 struct PaddockApp: App {
+    private let container: ModelContainer
+
+    init() {
+        let ephemeral = ProcessInfo.processInfo.arguments.contains("-ephemeral-edition")
+            || ProcessInfo.processInfo.arguments.contains("-ephemeral-radar")
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: ephemeral)
+        let container = try! ModelContainer(for: Garage.self, MemoryPhoto.self, configurations: configuration)
+        self.container = container
+        #if canImport(UIKit) && os(iOS)
+        if !ephemeral {
+            BackgroundRadarRefresh.register(container: container)
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup { LibraryView() }
-            .modelContainer(for: [Garage.self, MemoryPhoto.self], inMemory: ProcessInfo.processInfo.arguments.contains("-ephemeral-edition")
-                             || ProcessInfo.processInfo.arguments.contains("-ephemeral-radar"))
+            .modelContainer(container)
     }
 }
 
@@ -172,7 +186,12 @@ private struct EditionReader: View {
             }
         }
         .onChange(of: phase) { _, next in
-            if next == .background { returningFromBackground = true }
+            if next == .background {
+                returningFromBackground = true
+                #if canImport(UIKit) && os(iOS)
+                if endpoint != nil { BackgroundRadarRefresh.scheduleNext() }
+                #endif
+            }
             if next == .active && returningFromBackground {
                 returningFromBackground = false
                 if endpoint != nil { Task { await load() } }

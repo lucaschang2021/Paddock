@@ -770,4 +770,103 @@ final class RadarTests: XCTestCase {
         XCTAssertTrue(archived.isUnpublished)
         XCTAssertNil(archived.bookingURL)
     }
+
+    func testIntelligenceAlertPlannerHighSignalAndDeduplication() async throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-16T00:00:00Z"))
+        let officialSource = EventSource(
+            sourceID: "paddock-official-web-radar",
+            sourceURL: try XCTUnwrap(URL(string: "https://www.formula1.com/en/latest")),
+            observedAt: now
+        )
+        let socialSource = EventSource(
+            sourceID: "muse-instagram-cloud",
+            sourceURL: try XCTUnwrap(URL(string: "https://www.instagram.com/p/ABC123/")),
+            observedAt: now
+        )
+
+        func liveEvent(
+            id: UUID,
+            revision: Int = 1,
+            lifecycle: EventLifecycle = .scheduled,
+            startDate: String? = "2027-02-08",
+            venue: String? = "Silverstone",
+            bookingStatus: String? = "announced",
+            bookingURL: String? = nil,
+            sources: [EventSource] = [officialSource]
+        ) -> DropEvent {
+            DropEvent(
+                id: id, title: "Williams 2027 Launch", team: .williams, category: .popup,
+                location: "London", bookingStartTime: nil, bookingChannel: "", posterURL: "",
+                accentHex: "005AFF", summary: "", coverTitle: "Williams", edition: "",
+                timeZoneID: "Europe/London", announcedAt: now, revision: revision,
+                publishedLifecycle: lifecycle, startDate: startDate, endDate: startDate,
+                attributions: sources, venue: venue, officialBooking: bookingURL,
+                bookingStatus: bookingStatus
+            )
+        }
+
+        let id1 = UUID(uuidString: "C0000000-0000-4000-8000-000000000001")!
+        let id2 = UUID(uuidString: "C0000000-0000-4000-8000-000000000002")!
+        let id3 = UUID(uuidString: "C0000000-0000-4000-8000-000000000003")!
+        let sample = try await MockFlowTracerClient(anchor: now).events()[0]
+
+        // 1. New official upcoming event alerts; sample, cancelled, and unverified social events do NOT alert.
+        let v1 = liveEvent(id: id1)
+        let cancelledNew = liveEvent(id: id2, lifecycle: .cancelled)
+        let unverifiedSocialNew = liveEvent(id: id3, sources: [socialSource])
+        let firstBatch = IntelligenceAlertPlanner.plan(
+            previous: [],
+            current: [v1, cancelledNew, unverifiedSocialNew, sample],
+            plannedIDs: [],
+            now: now
+        )
+        XCTAssertEqual(firstBatch.map(\.kind), [.newEvent])
+        XCTAssertEqual(firstBatch.first?.eventID, id1)
+
+        // 2. Repeat poll with same revision or deliveredKeys produces ZERO duplicates.
+        let repeatSame = IntelligenceAlertPlanner.plan(
+            previous: [v1], current: [v1], plannedIDs: [id1], now: now
+        )
+        XCTAssertTrue(repeatSame.isEmpty)
+        let repeatDelivered = IntelligenceAlertPlanner.plan(
+            previous: [], current: [v1], plannedIDs: [], deliveredKeys: Set(firstBatch.map(\.alertKey)), now: now
+        )
+        XCTAssertTrue(repeatDelivered.isEmpty)
+
+        // 3. Booking opened (with valid HTTPS bookingURL) + schedule revised on planned event.
+        let v2 = liveEvent(
+            id: id1, revision: 2, startDate: "2027-02-10", venue: "O2 Arena",
+            bookingStatus: "open", bookingURL: "https://tickets.formula1.com/launch"
+        )
+        let rev2Alerts = IntelligenceAlertPlanner.plan(
+            previous: [v1], current: [v2], plannedIDs: [id1], now: now
+        )
+        XCTAssertEqual(Set(rev2Alerts.map(\.kind)), Set([.bookingOpened, .scheduleChanged]))
+
+        // 4. Postponed on planned event emits .eventPostponed and NOT .bookingOpened.
+        let v3 = liveEvent(
+            id: id1, revision: 3, lifecycle: .postponed, startDate: "2027-02-10",
+            bookingStatus: "open", bookingURL: "https://tickets.formula1.com/launch"
+        )
+        let rev3Alerts = IntelligenceAlertPlanner.plan(
+            previous: [v2], current: [v3], plannedIDs: [id1], now: now
+        )
+        XCTAssertEqual(rev3Alerts.map(\.kind), [.eventPostponed])
+
+        // 5. Cancelled on planned event emits ONLY .eventCancelled (never .bookingOpened).
+        let v4 = liveEvent(
+            id: id1, revision: 4, lifecycle: .cancelled,
+            bookingStatus: "open", bookingURL: "https://tickets.formula1.com/launch"
+        )
+        let rev4Alerts = IntelligenceAlertPlanner.plan(
+            previous: [v3], current: [v4], plannedIDs: [id1], now: now
+        )
+        XCTAssertEqual(rev4Alerts.map(\.kind), [.eventCancelled])
+
+        // 6. Unplanned event cancellation does not spam alerts.
+        let unplannedCancel = IntelligenceAlertPlanner.plan(
+            previous: [v3], current: [v4], plannedIDs: [], now: now
+        )
+        XCTAssertTrue(unplannedCancel.isEmpty)
+    }
 }

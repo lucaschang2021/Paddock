@@ -16,6 +16,10 @@
 		000000000000000000000087 = {isa = PBXBuildFile; fileRef = 000000000000000000000086; };
 		000000000000000000000088 = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/Atelier.json; sourceTree = "<group>"; };
 		000000000000000000000089 = {isa = PBXBuildFile; fileRef = 000000000000000000000088; };
+		00000000000000000000008A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/IntelligenceAlerts.swift; sourceTree = "<group>"; };
+		00000000000000000000008B = {isa = PBXBuildFile; fileRef = 00000000000000000000008A; };
+		00000000000000000000008C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BackgroundRadarRefresh.swift; sourceTree = "<group>"; };
+		00000000000000000000008D = {isa = PBXBuildFile; fileRef = 00000000000000000000008C; };
 		000000000000000000000059 = {isa = PBXVariantGroup; name = InfoPlist.strings; children = (00000000000000000000005B, 00000000000000000000005C, 00000000000000000000005D,); sourceTree = "<group>"; };
 		00000000000000000000005A = {isa = PBXBuildFile; fileRef = 000000000000000000000059; };
 		00000000000000000000005B = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
@@ -190,6 +194,8 @@
 				000000000000000000000084,
 				000000000000000000000082,
 				000000000000000000000080,
+				00000000000000000000008A,
+				00000000000000000000008C,
 				000000000000000000000062,
 				000000000000000000000052,
 				000000000000000000000054,
@@ -437,6 +443,8 @@
 				000000000000000000000049,
 				000000000000000000000043,
 				00000000000000000000003D,
+				00000000000000000000008B,
+				00000000000000000000008D,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
