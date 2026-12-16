@@ -23,6 +23,7 @@ from acquirers.discovery import (
     extract_explicit_dates,
     is_f1_relevant_text,
 )
+from acquirers.discovery.non_race_filter import extract_url_publication_date
 from acquirers.discovery.web_search_discovery import (
     ActiveDiscoveredEvent,
     deduplicate_semantic_events,
@@ -1093,3 +1094,68 @@ async def test_official_event_page_extractor_direct_hub_and_conditional_get() ->
     )
     assert idem_a == idem_a_retry
     assert idem_a != idem_b
+
+
+def test_url_pub_date_b2b_partnership_and_past_gp_weekend_rejection() -> None:
+    """Reject Barilla B2B Forbes PR and past Nov-2026 Las Vegas GP watch parties seen in Dec 2026."""
+    forbes_url = (
+        "https://www.forbes.com/sites/jacquelinejevtich/2026/11/21/"
+        "barilla-partners-with-f1-arcade-for-formula-1-las-vegas-grand-prix/"
+    )
+    assert extract_url_publication_date(forbes_url) == date(2026, 11, 21)
+    assert extract_url_publication_date("https://f1arcade.com/uk/london") is None
+
+    flt = NonRacePrecisionFilter()
+    as_of = date(2026, 12, 16)
+
+    # 1. Barilla B2B partnership PR (even if body mentions watch parties & RSS pubDate is newer/missing)
+    res_barilla = flt.evaluate_stage1(
+        "Barilla Partners With F1 Arcade For Formula 1 Las Vegas Grand Prix",
+        "Fans can enjoy pasta and watch party viewing screens at F1 Arcade Las Vegas.",
+        url=forbes_url,
+        organizer="Forbes",
+        published_date=date(2026, 12, 10),  # newer RSS pubDate must be tightened by URL 2026/11/21
+        as_of_date=as_of,
+        max_article_age_days=30,
+    )
+    assert not res_barilla.accepted
+    assert "generic_b2b_pr_or_lookbook" in res_barilla.rejected_signals
+    assert "past_gp_weekend_event" in res_barilla.rejected_signals
+
+    # 2. Past Nov-2026 Las Vegas GP watch party seen in Dec 2026 (with Nov pubDate)
+    res_vegas_dated = flt.evaluate_stage1(
+        "F1 ARCADE BRINGS LAS VEGAS GRAND PRIX WATCH PARTY TO LONDON AND BIRMINGHAM WITH 3AM OPENING!",
+        "Watch the Las Vegas Grand Prix live at F1 Arcade London and Birmingham.",
+        url="https://news.google.com/rss/articles/CBMiTest",
+        organizer="News",
+        published_date=date(2026, 11, 20),
+        as_of_date=as_of,
+        max_article_age_days=30,
+    )
+    assert not res_vegas_dated.accepted
+    assert "past_gp_weekend_event" in res_vegas_dated.rejected_signals
+
+    # 3. Past Nov-2026 Las Vegas GP watch party seen in Dec 2026 (even with missing pubDate)
+    res_vegas_undated = flt.evaluate_stage1(
+        "F1 ARCADE BRINGS LAS VEGAS GRAND PRIX WATCH PARTY TO LONDON AND BIRMINGHAM WITH 3AM OPENING!",
+        "Watch the Las Vegas Grand Prix live at F1 Arcade London.",
+        url="https://news.google.com/rss/articles/CBMiTest2",
+        organizer="News",
+        published_date=None,
+        as_of_date=as_of,
+        max_article_age_days=30,
+    )
+    assert not res_vegas_undated.accepted
+    assert "past_gp_weekend_event" in res_vegas_undated.rejected_signals
+
+    # 4. Control: fresh upcoming 2027 GP watch party still passes
+    res_upcoming = flt.evaluate_stage1(
+        "F1 Arcade London hosts 2027 Bahrain Grand Prix Watch Party",
+        "Join fans at F1 Arcade London for the 2027 season opener watch party.",
+        url="https://f1arcade.com/uk/london",
+        organizer="F1 Arcade",
+        published_date=date(2026, 12, 15),
+        as_of_date=as_of,
+        max_article_age_days=30,
+    )
+    assert res_upcoming.accepted

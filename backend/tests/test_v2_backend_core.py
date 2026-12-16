@@ -1535,3 +1535,146 @@ async def test_admin_bootstrap_mint_authenticate_and_revoke_happy_path() -> None
         assert exc_rev.value.code == "token_revoked"
 
 
+# ---------------------------------------------------------------------------
+# 12. P0 Trust-Gate Passport-Bypass Guard (corroborated_by_official !-> create_event)
+# ---------------------------------------------------------------------------
+
+
+def test_p0_passport_bypass_guard_blocks_standalone_create_from_loose_corroboration() -> None:
+    """Reproduces live prod audit (#88): loose corroboration match against an existing
+    F1 Arcade official event MUST NOT act as a passport for a discovery/social feed to
+    `create_event` a brand-new standalone public event.
+    """
+    from paddock_service.intelligence import (
+        CandidateEventRecord,
+        check_corroboration_match,
+    )
+    from paddock_service.service import enforce_gated_create_guard
+
+    official_arcade = CandidateEventRecord(
+        event_id=uuid.uuid4(),
+        revision=1,
+        primary_source_id="paddock-official-web-radar",
+        primary_tier=AuthorityTier(2),
+        primary_observed_at=datetime(2026, 12, 16, 7, 30, tzinfo=UTC),
+        aliases=(("paddock-official-web-radar", "f1arcade-us-watch-parties"),),
+        facts=EventFacts(
+            title="Official F1 Watch Parties | Watch F1 Live",
+            kind=EventKind.WATCH_PARTY,
+            organizer="F1 Arcade",
+            location="Las Vegas, USA",
+            start_date=None,
+            end_date=None,
+            lifecycle=EventLifecycle.SCHEDULED,
+        ),
+    )
+
+    news_article = EventFacts(
+        title="Barilla Partners With F1 Arcade For Formula 1 Las Vegas Grand Prix",
+        kind=EventKind.WATCH_PARTY,
+        organizer="Forbes",
+        location="Las Vegas, USA",
+        start_date=None,
+        end_date=None,
+        lifecycle=EventLifecycle.SCHEDULED,
+    )
+
+    # Confirm the loose corroboration match fires (exact live prod scenario!)
+    assert check_corroboration_match(news_article, official_arcade.facts) is True
+
+    # 1. Discovery-gated feed (`paddock-news-rss-radar`): trust gate passes via corroborated_by_official
+    #    but resolve_observation chooses create_event -> MUST be forced back to NEEDS_REVIEW!
+    trust_disc = evaluate_automated_trust_gate(
+        source_id="paddock-news-rss-radar",
+        source_url="https://www.forbes.com/sites/test/2026/11/21/barilla-f1-arcade/",
+        corroborated_by_official=True,
+    )
+    assert trust_disc.trusted is True
+    assert trust_disc.reason == "discovery_corroborated_by_official"
+
+    raw_decision = resolve_observation(
+        source_id="paddock-news-rss-radar",
+        source_tier=AuthorityTier(3),
+        external_key="radar-undated-barilla-partners-f1-arcade",
+        observed_at=datetime(2026, 12, 16, 7, 45, tzinfo=UTC),
+        facts=news_article,
+        existing_events=[official_arcade],
+        authoritative_first_party=trust_disc.trusted,
+    )
+    assert raw_decision.action == "create_event"
+
+    guarded_disc = enforce_gated_create_guard(
+        source_id="paddock-news-rss-radar",
+        decision=raw_decision,
+        editorial_approval=False,
+        effective_official_url_verified=False,
+        has_corroborating_quarantined=False,
+        trust_reason=trust_disc.reason,
+    )
+    assert guarded_disc.state is ResolutionState.NEEDS_REVIEW
+    assert guarded_disc.action == "review"
+    assert guarded_disc.conflict_code == "unverified_discovery_source"
+
+    # 2. Social feed (`muse-instagram-cloud`): same loose match -> forced back to NEEDS_REVIEW!
+    guarded_social = enforce_gated_create_guard(
+        source_id="muse-instagram-cloud",
+        decision=raw_decision,
+        editorial_approval=False,
+        effective_official_url_verified=False,
+        has_corroborating_quarantined=False,
+        trust_reason="social_corroborated_by_official",
+    )
+    assert guarded_social.state is ResolutionState.NEEDS_REVIEW
+    assert guarded_social.conflict_code == "unverified_secondary_source"
+
+    # 3. Genuine standalone authorizations STILL allow create_event:
+    #    (a) multi-source quarantined corroboration
+    allowed_corrob = enforce_gated_create_guard(
+        source_id="muse-instagram-cloud",
+        decision=raw_decision,
+        editorial_approval=False,
+        effective_official_url_verified=False,
+        has_corroborating_quarantined=True,
+        trust_reason="social_multi_source_corroborated",
+    )
+    assert allowed_corrob.state is ResolutionState.APPLIED
+    assert allowed_corrob.action == "create_event"
+
+    #    (b) server-verified allowlisted official URL
+    allowed_url = enforce_gated_create_guard(
+        source_id="muse-instagram-cloud",
+        decision=raw_decision,
+        editorial_approval=False,
+        effective_official_url_verified=True,
+        has_corroborating_quarantined=False,
+        trust_reason="social_verified_official_url",
+    )
+    assert allowed_url.state is ResolutionState.APPLIED
+    assert allowed_url.action == "create_event"
+
+    #    (c) editorial HMAC approval
+    allowed_hmac = enforce_gated_create_guard(
+        source_id="paddock-news-rss-radar",
+        decision=raw_decision,
+        editorial_approval=True,
+        effective_official_url_verified=False,
+        has_corroborating_quarantined=False,
+        trust_reason="editorial_hmac_approved",
+    )
+    assert allowed_hmac.state is ResolutionState.APPLIED
+    assert allowed_hmac.action == "create_event"
+
+    # 4. Official first-party feed (`paddock-official-web-radar`) is NEVER blocked
+    allowed_official = enforce_gated_create_guard(
+        source_id="paddock-official-web-radar",
+        decision=raw_decision,
+        editorial_approval=False,
+        effective_official_url_verified=False,
+        has_corroborating_quarantined=False,
+        trust_reason="official_first_party_feed",
+    )
+    assert allowed_official.state is ResolutionState.APPLIED
+    assert allowed_official.action == "create_event"
+
+
+

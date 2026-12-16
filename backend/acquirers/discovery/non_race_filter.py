@@ -241,10 +241,26 @@ _HARD_NEGATIVE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 _B2B_PR_OR_LOOKBOOK_RE = re.compile(
     r"\b(?:announces?\s+long-?term\s+partnership|named\s+official\s+partner|"
-    r"extends?\s+partnership|partners?\s+with\s+f1|taps?\s+.*?\s+for\s+capsule\s+collection|"
+    r"extends?\s+partnership|partners?\s+with\s+f1(?:\s+arcade)?|"
+    r"signs?\s+(?:multi-?year\s+)?(?:sponsorship|partnership)|"
+    r"taps?\s+.*?\s+for\s+capsule\s+collection|"
     r"unveils?\s+.*?\s+capsule\s+collection|launches?\s+[‘'\"][^’'\"]+[’'\"]\s+collection)\b",
     re.IGNORECASE,
 )
+
+_B2B_PARTNERSHIP_TITLE_RE = re.compile(
+    r"\b(?:partners?\s+with\s+(?:f1(?:\s+arcade)?|formula\s+1|[a-z0-9-]+\s+f1)|"
+    r"named\s+official\s+partner|announces?\s+long-?term\s+partnership|"
+    r"extends?\s+partnership|signs?\s+(?:multi-?year\s+)?(?:sponsorship|partnership))\b",
+    re.IGNORECASE,
+)
+
+_GP_WEEKEND_EVENT_RE = re.compile(
+    r"\b(?:grand\s+prix|race\s+weekend|race\s+week|gp\s+weekend)\b",
+    re.IGNORECASE,
+)
+
+_URL_DATE_RE = re.compile(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})(?:/|$|[?#_-])")
 
 _PHYSICAL_PUBLIC_EVENT_RE = re.compile(
     r"(?:\b(?:pop-?up\s+(?:store|shop|boutique|space|event)|fan\s*zone|fanzone|"
@@ -640,6 +656,22 @@ def _clean_https_url(url: str | None) -> str | None:
     return None
 
 
+def extract_url_publication_date(url: str | None) -> date | None:
+    """Extract an explicit /YYYY/MM/DD/ or /YYYY-MM-DD/ publication date from a URL path."""
+    if not url:
+        return None
+    m = _URL_DATE_RE.search(url)
+    if not m:
+        return None
+    yr, mo, dy = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if not (2015 <= yr <= 2035):
+        return None
+    try:
+        return date(yr, mo, dy)
+    except ValueError:
+        return None
+
+
 class NonRacePrecisionFilter:
     """2-stage F1 non-race activity filter (Stage 1 deterministic + Stage 2 optional LLM)."""
 
@@ -664,7 +696,17 @@ class NonRacePrecisionFilter:
         official_url = _clean_https_url(url)
         booking_url = _extract_booking_url(content_blob, url)
         city = extract_city_canonical(full_blob)
-        start_d, end_d = extract_explicit_dates(content_blob, reference_date=published_date)
+
+        # Fallback / tighten published_date using explicit /YYYY/MM/DD/ in article URL
+        url_pub_date = extract_url_publication_date(url)
+        effective_published_date: date | None = published_date
+        if url_pub_date is not None:
+            if effective_published_date is None or url_pub_date < effective_published_date:
+                effective_published_date = url_pub_date
+
+        start_d, end_d = extract_explicit_dates(
+            content_blob, reference_date=effective_published_date
+        )
 
         if not title_clean:
             return NonRaceFilterResult(
@@ -702,23 +744,39 @@ class NonRacePrecisionFilter:
                 rejected.append(neg_name)
 
         # 3b. Reject generic B2B sponsorship PR / online-only lookbooks lacking a physical public event
-        if _B2B_PR_OR_LOOKBOOK_RE.search(content_blob) and not _PHYSICAL_PUBLIC_EVENT_RE.search(
-            content_blob
+        if (
+            _B2B_PARTNERSHIP_TITLE_RE.search(title_clean)
+            and not _PHYSICAL_PUBLIC_EVENT_RE.search(title_clean)
+        ) or (
+            _B2B_PR_OR_LOOKBOOK_RE.search(content_blob)
+            and not _PHYSICAL_PUBLIC_EVENT_RE.search(content_blob)
         ):
             rejected.append("generic_b2b_pr_or_lookbook")
 
-        # 3c. Recency & expired-event checks when temporal context is provided
+        # 3c. Recency, past-GP weekend & expired-event checks when temporal context is provided
         if as_of_date is not None:
             effective_end = end_d or start_d
             if effective_end is not None and effective_end < as_of_date - timedelta(days=1):
                 rejected.append("event_already_ended")
-            elif (
-                effective_end is None
-                and published_date is not None
-                and max_article_age_days is not None
-                and (as_of_date - published_date).days > max_article_age_days
-            ):
-                rejected.append("stale_article_age")
+            elif effective_end is None:
+                if (
+                    effective_published_date is not None
+                    and max_article_age_days is not None
+                    and (as_of_date - effective_published_date).days > max_article_age_days
+                ):
+                    rejected.append("stale_article_age")
+                elif (
+                    _GP_WEEKEND_EVENT_RE.search(content_blob)
+                    and effective_published_date is not None
+                    and (as_of_date - effective_published_date).days > 10
+                ):
+                    rejected.append("past_gp_weekend_event")
+                elif (
+                    as_of_date.month == 12
+                    and re.search(r"\blas\s+vegas\s+(?:grand\s+prix|gp)\b", content_blob, re.I)
+                    and str(as_of_date.year + 1) not in content_blob
+                ):
+                    rejected.append("past_gp_weekend_event")
 
         # 4. Detect genuine non-race public activity signals (strictly in content, not organizer!)
         activity_signals: list[str] = []

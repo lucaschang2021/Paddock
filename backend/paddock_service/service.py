@@ -35,6 +35,7 @@ from paddock_service.intelligence import (
     EventLifecycle,
     PaddockDomainError,
     Pricing,
+    ResolutionDecision,
     ResolutionState,
     TeamLivery,
     check_corroboration_match,
@@ -1049,6 +1050,52 @@ def _apply_review_overrides(
         code = exc.code if isinstance(exc, PaddockDomainError) else "invalid_override_value"
         msg = exc.message if isinstance(exc, PaddockDomainError) else str(exc)
         raise ServiceError(422, code, msg) from exc
+
+
+def enforce_gated_create_guard(
+    *,
+    source_id: str,
+    decision: ResolutionDecision,
+    editorial_approval: bool,
+    effective_official_url_verified: bool,
+    has_corroborating_quarantined: bool,
+    trust_reason: str = "",
+) -> ResolutionDecision:
+    """Prevent existing published events from acting as a passport to `create_event`."""
+    requires_gate = is_social_feed(source_id) or is_discovery_gated_feed(source_id)
+    verified_url_authorized = effective_official_url_verified and (
+        not trust_reason or trust_reason.endswith("_verified_official_url")
+    )
+    standalone_authorized = bool(
+        editorial_approval or verified_url_authorized or has_corroborating_quarantined
+    )
+    if (
+        requires_gate
+        and decision.state is ResolutionState.APPLIED
+        and decision.action == "create_event"
+        and not standalone_authorized
+    ):
+        conflict_code = (
+            "unverified_discovery_source"
+            if is_discovery_gated_feed(source_id)
+            else "unverified_secondary_source"
+        )
+        return ResolutionDecision(
+            state=ResolutionState.NEEDS_REVIEW,
+            action="review",
+            matched_event_id=None,
+            next_revision=None,
+            merged_facts=None,
+            link_new_alias=False,
+            candidate_event_ids=decision.candidate_event_ids,
+            conflict_code=conflict_code,
+            reason=(
+                "Gated observation matched an existing event loosely for corroboration "
+                "but did not merge into it; standalone event creation requires official "
+                "verification, multi-source quarantined corroboration, or editorial approval"
+            ),
+        )
+    return decision
 
 
 class PaddockService:
@@ -2093,6 +2140,14 @@ class PaddockService:
             facts=facts,
             existing_events=candidates,
             authoritative_first_party=trust.trusted,
+        )
+        decision = enforce_gated_create_guard(
+            source_id=source.id,
+            decision=decision,
+            editorial_approval=editorial_approval,
+            effective_official_url_verified=effective_official_url_verified,
+            has_corroborating_quarantined=bool(corroborating_quarantined),
+            trust_reason=trust.reason,
         )
         now_utc = datetime.now(UTC)
 
