@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    if: github.ref == 'refs/heads/codex/atelier-3d'
+    if: github.ref == 'refs/heads/neon/ios-live-v2' || github.ref == 'refs/heads/codex/atelier-3d'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -36,19 +36,21 @@ jobs:
             xcrun --sdk iphoneos metal --version
           fi
       - name: Check native reader and persistence offline
-        run: swift test
+        run: swift test --verbose
       - name: Compile simulator only
         run: |
           xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
             build-for-testing
-      - name: Inspect the offline Metal car on the simulator
+      - name: Run native iOS 26 simulator UI tests
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           xcrun simctl bootstatus "$UDID" -b
           xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
-            -parallel-testing-enabled NO -only-testing:PaddockUITests/DiscoverFlowTests/testAtelier \
+            -parallel-testing-enabled NO \
+            -only-testing:PaddockUITests/DiscoverFlowTests/testAtelier \
+            -only-testing:PaddockUITests/RadarFlowTests/testPublishedDiscoverCompletesWithoutSampleFallback \
             -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
       - name: Collect native screenshots
         if: always()
