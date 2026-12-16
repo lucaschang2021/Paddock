@@ -193,7 +193,8 @@ async def test_events_pagination_filters_etag_and_sources_view(
     assert len(page2_data["items"]) == 1
     assert page2_data["next_cursor"] is None
     emitted_ids = [page1_data["items"][0]["id"], page2_data["items"][0]["id"]]
-    assert emitted_ids == sorted([london_id, merc_id])
+    # v2 smart ordering: upcoming scheduled events sorted soonest start_date first (2026-03-13 before 2026-08-23)
+    assert emitted_ids == [merc_id, london_id]
 
     # Malformed cursor -> 400
     bad_cur = await api_client.get("/v1/events", params={"cursor": "not-a-valid-cursor!!!"})

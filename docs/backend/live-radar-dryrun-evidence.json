@@ -1,31 +1,35 @@
 {
   "schema_version": "paddock-live-radar-cycle-v2",
   "dry_run": true,
-  "started_at": "2026-12-15T13:49:22.561935Z",
-  "finished_at": "2026-12-15T13:49:47.124340Z",
-  "elapsed_seconds": 24.562,
+  "started_at": "2026-12-16T07:10:48.301760Z",
+  "finished_at": "2026-12-16T07:11:01.777091Z",
+  "elapsed_seconds": 13.475,
   "totals": {
-    "raw_items_fetched": 443,
-    "filtered_noise_rejected": 360,
-    "unique_verified_non_race_events": 81
+    "raw_items_fetched": 358,
+    "filtered_noise_rejected": 343,
+    "unique_verified_non_race_events": 10
   },
   "active_search": {
-    "started_at": "2026-12-15T13:49:22.561976Z",
-    "finished_at": "2026-12-15T13:49:34.040775Z",
-    "elapsed_seconds": 11.479,
+    "started_at": "2026-12-16T07:10:48.301806Z",
+    "finished_at": "2026-12-16T07:10:57.305396Z",
+    "elapsed_seconds": 9.004,
     "queries_executed": 20,
     "feeds_succeeded": 18,
     "feeds_failed": 2,
-    "raw_items_fetched": 227,
-    "filtered_noise_count": 144,
-    "duplicates_dropped": 2,
-    "accepted_count": 81,
+    "raw_items_fetched": 141,
+    "filtered_noise_count": 128,
+    "duplicates_dropped": 5,
+    "accepted_count": 8,
     "json_ld_enriched_count": 0,
     "rejection_breakdown": {
-      "missing_non_race_activity_signal": 122,
-      "missing_f1_entity_signal": 41,
-      "rejected:corporate_hotel_pr_or_unrelated": 5,
-      "rejected:on_track_session_report": 1
+      "missing_non_race_activity_signal": 103,
+      "rejected:tv_broadcast_or_betting_guide": 1,
+      "missing_f1_entity_signal": 34,
+      "rejected:past_recap_or_review_or_non_event": 2,
+      "rejected:corporate_hotel_pr_or_unrelated": 1,
+      "rejected:stale_article_age": 15,
+      "rejected:event_already_ended": 7,
+      "rejected:generic_b2b_pr_or_lookbook": 5
     },
     "feed_errors": [
       "bing_news_rss:q-zh-f1-popup-carnival:ValueError",
@@ -37,16 +41,17 @@
     "sources_200": 19,
     "sources_304": 0,
     "sources_failed": 1,
-    "raw_items_fetched": 216,
-    "filtered_noise_count": 216,
-    "accepted_count": 0,
+    "raw_items_fetched": 217,
+    "filtered_noise_count": 215,
+    "accepted_count": 2,
     "rejection_breakdown": {
-      "missing_non_race_activity_signal": 212,
-      "rejected:non_f1_motorsport_series": 13,
+      "missing_non_race_activity_signal": 211,
+      "rejected:on_track_session_report": 7,
+      "rejected:non_f1_motorsport_series": 12,
       "missing_f1_entity_signal": 38,
+      "rejected:past_recap_or_review_or_non_event": 6,
       "rejected:transfer_or_gossip": 4,
-      "rejected:corporate_hotel_pr_or_unrelated": 3,
-      "rejected:on_track_session_report": 6,
+      "rejected:corporate_hotel_pr_or_unrelated": 4,
       "empty_title": 3
     },
     "errors": [
@@ -63,23 +68,23 @@
   "discovered_events": [
     {
       "origin": "active_search",
-      "source_id": "active-google_news_rss-q-driver-appearances-global",
-      "publisher": "Formula 1",
-      "title": "Fan Forum: The drivers hit the stage and meet the fans in Barcelona",
-      "source_url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxOSmVZS1FEQTdnWk1jbjBEUExyd0EzNlZFbmw2QmxidXFvU0s0aG1FN2hPR0lKejdIM2FleDdfM0lQeEZUMnVQNUtmeGVGd1hwa1M1VWxRY2FwS1hUME9OQlpydEx1cXFOeTUxZ19HQkM1V0ZMeTVHcVdYcHdWUG9zRExlUWJaLVJNTndlYnVoMVJrbDlpSGt0aU5RN1hFN0IzUHNkUDJOR3FveTdMUkRtb3R0NHJlcHo3dksyVQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxOSmVZS1FEQTdnWk1jbjBEUExyd0EzNlZFbmw2QmxidXFvU0s0aG1FN2hPR0lKejdIM2FleDdfM0lQeEZUMnVQNUtmeGVGd1hwa1M1VWxRY2FwS1hUME9OQlpydEx1cXFOeTUxZ19HQkM1V0ZMeTVHcVdYcHdWUG9zRExlUWJaLVJNTndlYnVoMVJrbDlpSGt0aU5RN1hFN0IzUHNkUDJOR3FveTdMUkRtb3R0NHJlcHo3dksyVQ?oc=5",
+      "source_id": "active-google_news_rss-q-team-fanzones-gp",
+      "publisher": "Men's Journal",
+      "title": "Formula 1 Is Bringing All 22 Drivers Together for a Massive Fan Festival in Milan",
+      "source_url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPNmlSLXNQMHA2V044MnFiajMxM2IySkRKbVZSTU8wLWJnWXdLRTRudVZHRDR1ZWJJbkpYTWxxT2ZKNDBaaW9uTUxhZHhnZURla3NiUjFDcGN4NzJyTHU4TTJuSlBfY0ZvRHVUR1ZGVE5pN0pzbU5ZeXMzMEpOVUxpMEtwSlZYdFFVcmJqNGZxZ0ZkemNkVUJpWk5hWWlONXk1c3lyZXRYQkJLNUZoV2x2aUQxa01FUDA?oc=5",
+      "official_announcement_url": null,
       "booking_url": null,
       "event_kind": "popup",
       "activity_category": "team_fan_event",
-      "city": "Barcelona",
+      "city": "Milan",
       "venue": null,
       "start_date": null,
       "end_date": null,
       "booking_status": "unknown",
       "lifecycle": "scheduled",
       "confidence": 0.78,
-      "summary": "Fan Forum: The drivers hit the stage and meet the fans in Barcelona &nbsp;&nbsp; Formula 1",
-      "published_at": "Sat, 13 Jun 2026 07:00:00 GMT",
+      "summary": "Formula 1 Is Bringing All 22 Drivers Together for a Massive Fan Festival in Milan &nbsp;&nbsp; Men's Journal",
+      "published_at": "Mon, 14 Dec 2026 04:29:00 GMT",
       "filter_reasons": [
         "stage1_accepted"
       ],
@@ -88,307 +93,9 @@
       ],
       "matched_activity_signals": [
         "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-driver-appearances-global",
-      "publisher": "williamsf1",
-      "title": "Atlassian Williams F1 Team Fan Zone presented by Kraken kicks off the season in Melbourne",
-      "source_url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxQMnVoOV9LUDVlNEIxR2JyVE1TVUdIbWlqTXptMDF2SGhSYWVZY09TeERWNExJZFMxdF9tekpWNkZfMFhJN3pZTkJiS2tTS2VXWFJIOEJqYmM3T3F1WC1QN3FNRi1WV0tuNXlGNjBZUTdaZnU4d0xieVliSF9zLUw1dW9SWnREMW9KRk5Ua0otVC1hS3Q4MURua2EybmpEOUpEZ0hxNTlvWGlLVGtpTWNDTjZnWndhMkdhcTNuQ1ZNQ0ZuMVpreS1yZ0ZmZk54U1Z0?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxQMnVoOV9LUDVlNEIxR2JyVE1TVUdIbWlqTXptMDF2SGhSYWVZY09TeERWNExJZFMxdF9tekpWNkZfMFhJN3pZTkJiS2tTS2VXWFJIOEJqYmM3T3F1WC1QN3FNRi1WV0tuNXlGNjBZUTdaZnU4d0xieVliSF9zLUw1dW9SWnREMW9KRk5Ua0otVC1hS3Q4MURua2EybmpEOUpEZ0hxNTlvWGlLVGtpTWNDTjZnWndhMkdhcTNuQ1ZNQ0ZuMVpreS1yZ0ZmZk54U1Z0?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Melbourne",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Atlassian Williams F1 Team Fan Zone presented by Kraken kicks off the season in Melbourne &nbsp;&nbsp; williamsf1",
-      "published_at": "Thu, 26 Feb 2026 09:05:30 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
       ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_team"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-team-fanzones-gp",
-      "publisher": "FOX5 Vegas",
-      "title": "Las Vegas Grand Prix F1 Fan Zone FILLED with Formula 1 Fans",
-      "source_url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxOVC1GT0dXUWVuOVJOX3B0WFFXNjJQa05Gek1xZWszNWZuLUVoWUd5NDRrTmhOVlI0VkdSd3pCVGZyMGhFSldTQmg3bktRNGl4d1g1XzY2T0F6NjRmUkJVM3ZWdFZ2UDQyaWdEYkZYRUw0eWFiQUZ2ZENxbWtFcGVQYUJsUlJLNXFwRkJfTTM0TG0yTDhzTy11X2swUS04c0ZCTF83M01B?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxOVC1GT0dXUWVuOVJOX3B0WFFXNjJQa05Gek1xZWszNWZuLUVoWUd5NDRrTmhOVlI0VkdSd3pCVGZyMGhFSldTQmg3bktRNGl4d1g1XzY2T0F6NjRmUkJVM3ZWdFZ2UDQyaWdEYkZYRUw0eWFiQUZ2ZENxbWtFcGVQYUJsUlJLNXFwRkJfTTM0TG0yTDhzTy11X2swUS04c0ZCTF83M01B?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Las Vegas",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Las Vegas Grand Prix F1 Fan Zone FILLED with Formula 1 Fans &nbsp;&nbsp; FOX5 Vegas",
-      "published_at": "Thu, 19 Nov 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word",
-        "grand_prix"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-team-fanzones-gp",
-      "publisher": "Department of Jobs, Skills, Industry and Regions",
-      "title": "F1 Melbourne Fan Festival is bringing the Grand Prix spirit to Federation Square",
-      "source_url": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxQMzF4V1NRa1hMcVlkaE9xS2xMWVBUSmJQQ0x6TDBoVUhLV1ZyVDUtbnhfT0dMRHdidFROWkFGblF5THp5M1Q0cy15SGxFeTFMOWJnN0lRVjVoMG5feko1ZXNWSVduRXg5T3BocmhJQ3JGckpLZXFGcTBjQmNDbG0xR0hMa2RuYXhZbUxhclJMbVhFekx2dVdZQmlzWEx3SEtPb2lEVDk3Zko5b3NSOGpPTkNZMmxaSW5Ba2IyemtKQmw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxQMzF4V1NRa1hMcVlkaE9xS2xMWVBUSmJQQ0x6TDBoVUhLV1ZyVDUtbnhfT0dMRHdidFROWkFGblF5THp5M1Q0cy15SGxFeTFMOWJnN0lRVjVoMG5feko1ZXNWSVduRXg5T3BocmhJQ3JGckpLZXFGcTBjQmNDbG0xR0hMa2RuYXhZbUxhclJMbVhFekx2dVdZQmlzWEx3SEtPb2lEVDk3Zko5b3NSOGpPTkNZMmxaSW5Ba2IyemtKQmw?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Melbourne",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1 Melbourne Fan Festival is bringing the Grand Prix spirit to Federation Square &nbsp;&nbsp; Department of Jobs, Skills, Industry and Regions",
-      "published_at": "Fri, 06 Mar 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "grand_prix"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-team-fanzones-gp",
-      "publisher": "CNA",
-      "title": "Twice’s Tzuyu at Williams F1 fan zone in Singapore",
-      "source_url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxQb0RpbGIxcS0yVk5kMm1BM2tHNkkwSDBFb1N2NTdveVYyY0w0OHRLUlh2VmoyTGRVM2hSa0lCelMzQnhDb1hlVGxaWEtwd0lUVmJSWkp6MkZuaHVCWW1NOGRJbDRXRGJZQmZDNDFzZWRZT1V4dE9ocUVGV1JsblU4c092NThROVNwY1QwbnVCRDRhUVdXdlZYVg?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxQb0RpbGIxcS0yVk5kMm1BM2tHNkkwSDBFb1N2NTdveVYyY0w0OHRLUlh2VmoyTGRVM2hSa0lCelMzQnhDb1hlVGxaWEtwd0lUVmJSWkp6MkZuaHVCWW1NOGRJbDRXRGJZQmZDNDFzZWRZT1V4dE9ocUVGV1JsblU4c092NThROVNwY1QwbnVCRDRhUVdXdlZYVg?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Singapore",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Twice’s Tzuyu at Williams F1 fan zone in Singapore &nbsp;&nbsp; CNA",
-      "published_at": "Thu, 08 Oct 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_team"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-team-fanzones-gp",
-      "publisher": "Secret Melbourne",
-      "title": "If You Missed Out On Grand Prix Tickets, This 3-Day Fan Festival Is Bringing The F1 To Fed Square For Free",
-      "source_url": "https://news.google.com/rss/articles/CBMic0FVX3lxTE1SM2d3WGpURktrOFh4bWtuTnFOanVadkQzWkhOVEh4YTJrVUs3V1VhZW5scm50NW5ybTc1anM2SDBsckZOWmZmaGM5YWJuNlk0RVVoM1JCWjFDeFZiRjYtZk1SNXRoMzN5YVZHdEtrOFhGRkU?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMic0FVX3lxTE1SM2d3WGpURktrOFh4bWtuTnFOanVadkQzWkhOVEh4YTJrVUs3V1VhZW5scm50NW5ybTc1anM2SDBsckZOWmZmaGM5YWJuNlk0RVVoM1JCWjFDeFZiRjYtZk1SNXRoMzN5YVZHdEtrOFhGRkU?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Melbourne",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "If You Missed Out On Grand Prix Tickets, This 3-Day Fan Festival Is Bringing The F1 To Fed Square For Free &nbsp;&nbsp; Secret Melbourne",
-      "published_at": "Mon, 23 Feb 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "grand_prix"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-team-fanzones-gp",
-      "publisher": "AutoRacing1.com",
-      "title": "F1 News: Las Vegas Grand Prix adds free fan festival to weekend",
-      "source_url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPbC10OUNwaTdTWDBJQTFXWEFkak1JWFRYai15UlhoTVBQWGQydW41OXF3eGtZTlV0alh2c0RRQjVKNjY1cE51ZmhzRWdoc3ZwaHBZQ3pQOTNxQmRoRXB4ejY1S0ZrbHFjZ1lta1VFTUlGNE5FM0s3WXpMbEVNdEhwaFJETDBBcDlSdUg5UzVlNFB0bV9lcDF5Qm9RTUtJLWRRRUgw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPbC10OUNwaTdTWDBJQTFXWEFkak1JWFRYai15UlhoTVBQWGQydW41OXF3eGtZTlV0alh2c0RRQjVKNjY1cE51ZmhzRWdoc3ZwaHBZQ3pQOTNxQmRoRXB4ejY1S0ZrbHFjZ1lta1VFTUlGNE5FM0s3WXpMbEVNdEhwaFJETDBBcDlSdUg5UzVlNFB0bV9lcDF5Qm9RTUtJLWRRRUgw?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Las Vegas",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1 News: Las Vegas Grand Prix adds free fan festival to weekend &nbsp;&nbsp; AutoRacing1.com",
-      "published_at": "Thu, 15 Aug 2024 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "grand_prix"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-team-fanzones-gp",
-      "publisher": "Time Out Worldwide",
-      "title": "A free, family-friendly F1 Fan Festival has popped up at Fed Square",
-      "source_url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxOc1Z3NnlKVWctQmY4N3N5ZWNCcmdkZl9mS3Nvc205NmFmQ1NrS0o5NXNJTHNiUnA5MHJpdGZxWDJHTjNEb2c3dURSYkRuSmgxYXJpTDJfU01pdlhmOUIzUXJNXy1ldmZWbEY5ODN5dTFnbmdFMjBleDFXM04xYS1jc1pwTUloZTE5U2dkXzZrTVRILU94aVctTW1mcHdRTjRZb19QN3dIN0xRV0hUNzZjLVV3?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxOc1Z3NnlKVWctQmY4N3N5ZWNCcmdkZl9mS3Nvc205NmFmQ1NrS0o5NXNJTHNiUnA5MHJpdGZxWDJHTjNEb2c3dURSYkRuSmgxYXJpTDJfU01pdlhmOUIzUXJNXy1ldmZWbEY5ODN5dTFnbmdFMjBleDFXM04xYS1jc1pwTUloZTE5U2dkXzZrTVRILU94aVctTW1mcHdRTjRZb19QN3dIN0xRV0hUNzZjLVV3?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "A free, family-friendly F1 Fan Festival has popped up at Fed Square &nbsp;&nbsp; Time Out Worldwide",
-      "published_at": "Thu, 05 Mar 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-sponsor-activations",
-      "publisher": "Formula 1",
-      "title": "The top finds from the exclusive F1 Hub and F1 Flagship pop-up stores",
-      "source_url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxOTjN6YXdXcmdvYXVCYnlpUGlpc2wzbVZHSmpfdG1FNVB3QXJTTXpuUGluTVF1blhObFFWTUZ0NGowd21ydks1cDd6YjQySUhsWDVVUklXRlF4SVVBZERjdUgyaENiWFFxRGNMejJLaF9wSzdXbmdNaTJZYXpkTlhGMGhaUjBERUhlQXBjTFZHVXdHMHZEb2dyaVRIZXk3bUZha2FvLWEzZFJvT0s3OElWR1g5NXNfX3dNWFdRb2pXeHhoeW12LUxFQ2JucmNCMmp6?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxOTjN6YXdXcmdvYXVCYnlpUGlpc2wzbVZHSmpfdG1FNVB3QXJTTXpuUGluTVF1blhObFFWTUZ0NGowd21ydks1cDd6YjQySUhsWDVVUklXRlF4SVVBZERjdUgyaENiWFFxRGNMejJLaF9wSzdXbmdNaTJZYXpkTlhGMGhaUjBERUhlQXBjTFZHVXdHMHZEb2dyaVRIZXk3bUZha2FvLWEzZFJvT0s3OElWR1g5NXNfX3dNWFdRb2pXeHhoeW12LUxFQ2JucmNCMmp6?oc=5",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "The top finds from the exclusive F1 Hub and F1 Flagship pop-up stores &nbsp;&nbsp; Formula 1",
-      "published_at": "Wed, 01 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-sponsor-activations",
-      "publisher": "www.forbes.com",
-      "title": "Nike Announces Long-Term Partnership With Formula 1",
-      "source_url": "https://www.forbes.com/sites/maurybrown/2026/11/20/nike-announces-long-term-partnership-with-formula-1/",
-      "official_announcement_url": "https://www.forbes.com/sites/maurybrown/2026/11/20/nike-announces-long-term-partnership-with-formula-1/",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": "Las Vegas",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Nike and Formula 1 announce a new long term partnership today for apparel and footwear that kicks in fully in 2027, with popup as part of Las Vegas Grand Prix.",
-      "published_at": "Thu, 19 Nov 2026 21:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "grand_prix"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-sponsor-activations",
-      "publisher": "www.forbes.com",
-      "title": "Formula 1 And Pop Superstar LISA Launches ‘Pretty Fast’ Collection",
-      "source_url": "https://www.forbes.com/sites/laurasirikul/2026/11/18/formula-1-and-pop-superstar-lisa-launches-pretty-fast-collection/",
-      "official_announcement_url": "https://www.forbes.com/sites/laurasirikul/2026/11/18/formula-1-and-pop-superstar-lisa-launches-pretty-fast-collection/",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "Formula 1 and pop superstar LISA launches their new collaborated collection: LISA X F1 'Pretty Fast' Capsule Collection of apparel and accessories sold online and at F1.",
-      "published_at": "Tue, 17 Nov 2026 21:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
+      "corroborating_urls": [],
+      "article_count": 1
     },
     {
       "origin": "active_search",
@@ -396,7 +103,7 @@
       "publisher": "Haute Living",
       "title": "Ferrari Las Vegas Capsule Collection: The Grand Prix Drop",
       "source_url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxONHRXcGdramxzRk80WWFDUUxIbmVFS0hjZGF5TGRkUGQ1djNwZTFuUXhaZk1NSmZIWF9kUkhnd1djS1o3VTlrOVA0S3Z4YzRxNkw3cXdsSnQtZ040UVluZjRKcUxWNVA4QktaSTdYTVpqcHI1d0FIbEw3aFBib2hHQUF4MHJFYmU1aURfTVB0V3hBNWJlREQw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxONHRXcGdramxzRk80WWFDUUxIbmVFS0hjZGF5TGRkUGQ1djNwZTFuUXhaZk1NSmZIWF9kUkhnd1djS1o3VTlrOVA0S3Z4YzRxNkw3cXdsSnQtZ040UVluZjRKcUxWNVA4QktaSTdYTVpqcHI1d0FIbEw3aFBib2hHQUF4MHJFYmU1aURfTVB0V3hBNWJlREQw?oc=5",
+      "official_announcement_url": null,
       "booking_url": null,
       "event_kind": "merch_drop",
       "activity_category": "popup_store",
@@ -417,349 +124,20 @@
       ],
       "matched_activity_signals": [
         "popup_store"
-      ]
+      ],
+      "corroborating_urls": [],
+      "article_count": 1
     },
     {
       "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-f1-popup-stores",
-      "publisher": "wwd.com",
-      "title": "EXCLUSIVE: Formula 1 Taps Spanish Sportswear Brand Pompeii for Capsule Collection",
-      "source_url": "https://wwd.com/fashion-news/sportswear/formula-1-collaboration-spanish-sportswear-brand-pompeii-1239200128/",
-      "official_announcement_url": "https://wwd.com/fashion-news/sportswear/formula-1-collaboration-spanish-sportswear-brand-pompeii-1239200128/",
+      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
+      "publisher": "Verge Magazine",
+      "title": "F1 ARCADE BRINGS LAS VEGAS GRAND PRIX WATCH PARTY TO LONDON AND BIRMINGHAM WITH 3AM OPENING!",
+      "source_url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxOcXgxMElzOWgwSmZiZlFCRXp4eHpqMnRPQnRtbGR0V3JpbmVUMHlDUlRMczZ3Ql92amwwNkNLYzFFbkZkZmNVMXdSVzZ5S2lNZ3F2M3NVUjlOUFRDNmFldWFQVWREOWZPeEowejV1UDFQWmZMVlA2WUpibkE4X3FfcTF0UDJlMDFUN3pzVjRoZ0NyQ29JRVdwYnZkb1dsU2ZFaFdCVW5zdDRjdV9sWThmNW8zVlk2c1lCcVlxSw?oc=5",
+      "official_announcement_url": null,
       "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": "Madrid",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "PARIS — Formula 1 is celebrating its return to Madrid with a capsule collection with buzzy Spanish sportswear brand Pompeii, which will launch Tuesday ahead of a weekend of activations, including a ...",
-      "published_at": "Mon, 07 Sep 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-f1-popup-stores",
-      "publisher": "www.msn.com",
-      "title": "Formula 1, Nahmias unveil second capsule collection ahead of US Grand Prix",
-      "source_url": "https://www.msn.com/en-us/news/other/formula-1-nahmias-unveil-second-capsule-collection-ahead-of-us-grand-prix/ar-AA2fKt0f",
-      "official_announcement_url": "https://www.msn.com/en-us/news/other/formula-1-nahmias-unveil-second-capsule-collection-ahead-of-us-grand-prix/ar-AA2fKt0f",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": "Austin",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "AUSTIN, Texas - Formula 1 and Los Angeles-based fashion label NAHMIAS have expanded their growing partnership with the release of a second limited-edition apparel collection timed to coincide with ...",
-      "published_at": "Wed, 21 Oct 2026 07:34:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "grand_prix"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Prestige Online Singapore",
-      "title": "The Formula 1 Exhibition is making its Asia debut in Singapore: Tickets, dates and what to expect",
-      "source_url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxQX1VRa3FvYkVWOUN6aEhndl85Wk1JN2ZoU25WeGVGbXFiQnpQM1RMUnVld2g3ajYzbzc0RTRWejdnYWNiY1VyREkzcHhYQ3AwbXhBRjhudEQzYmxQVDhiakxkNjFwcGZJZlZlalNTWkNQeTJpNGtlcGZNV1YweWl6emJLdG1XZ9IBiwFBVV95cUxNS2ptTjA3czdZa3RHWHFCVFVKTWZiUE4xV1hGMzJ0eDdKMTdYaEhxYTdxM3UtUzQybjNMQkVsS1lod2tiQUl6Z3JZRkdZeVEwa2U2TmhfNkd0S3NobXlmdWQxNjBCMzlFTi1LT2VQdjZqUmtfcDIyY2dGa3FScnlmanRaenI4TXU2aWF3?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxQX1VRa3FvYkVWOUN6aEhndl85Wk1JN2ZoU25WeGVGbXFiQnpQM1RMUnVld2g3ajYzbzc0RTRWejdnYWNiY1VyREkzcHhYQ3AwbXhBRjhudEQzYmxQVDhiakxkNjFwcGZJZlZlalNTWkNQeTJpNGtlcGZNV1YweWl6emJLdG1XZ9IBiwFBVV95cUxNS2ptTjA3czdZa3RHWHFCVFVKTWZiUE4xV1hGMzJ0eDdKMTdYaEhxYTdxM3UtUzQybjNMQkVsS1lod2tiQUl6Z3JZRkdZeVEwa2U2TmhfNkd0S3NobXlmdWQxNjBCMzlFTi1LT2VQdjZqUmtfcDIyY2dGa3FScnlmanRaenI4TXU2aWF3?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Singapore",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "The Formula 1 Exhibition is making its Asia debut in Singapore: Tickets, dates and what to expect &nbsp;&nbsp; Prestige Online Singapore",
-      "published_at": "Fri, 12 Jun 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Formula One World Championship Limited",
-      "title": "Munich becomes tenth Formula 1® Exhibition location",
-      "source_url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxNQktMYlNPdW1JZHhVd2RIVUdCR21CM0JVQWxIZzJlbWVZZW05VXd0MTRqMzVvUmNpd0hWUlBNR3p1cG0zMFB3VjVDZUZBYVd0QkVqZnhFZy10ekVMWjBnN1lSbkRKdmlZaWpBU3ZVM0RIYnhKNk9jMGk0S1RuZV9zamJvaw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxNQktMYlNPdW1JZHhVd2RIVUdCR21CM0JVQWxIZzJlbWVZZW05VXd0MTRqMzVvUmNpd0hWUlBNR3p1cG0zMFB3VjVDZUZBYVd0QkVqZnhFZy10ekVMWjBnN1lSbkRKdmlZaWpBU3ZVM0RIYnhKNk9jMGk0S1RuZV9zamJvaw?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Munich",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Munich becomes tenth Formula 1® Exhibition location &nbsp;&nbsp; Formula One World Championship Limited",
-      "published_at": "Tue, 24 Mar 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "DANAMIC",
-      "title": "Free padel under the Supertrees, plus F1 Exhibition ticket deals",
-      "source_url": "https://news.google.com/rss/articles/CBMimwFBVV95cUxOZVUxVXlqeEpyOVZhV25yYkh1TnVPaDVybEhWbHJ4d3k5Zm51S1pwYjRnMThOTmhyZnR2SkUxMk9SVHFNU2dkTjJCd0l3VGxRQ0pPRTRzZzZ5dlQwWXRjVEJYYVBxdEhyOWRqLWhnX3ZWX1VueVp5cGFNWExkMUYwM09uZ2JBN2xHRV8wbGFZZWNGRDdYSmlQVFA5TQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMimwFBVV95cUxOZVUxVXlqeEpyOVZhV25yYkh1TnVPaDVybEhWbHJ4d3k5Zm51S1pwYjRnMThOTmhyZnR2SkUxMk9SVHFNU2dkTjJCd0l3VGxRQ0pPRTRzZzZ5dlQwWXRjVEJYYVBxdEhyOWRqLWhnX3ZWX1VueVp5cGFNWExkMUYwM09uZ2JBN2xHRV8wbGFZZWNGRDdYSmlQVFA5TQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.8,
-      "summary": "Free padel under the Supertrees, plus F1 Exhibition ticket deals &nbsp;&nbsp; DANAMIC",
-      "published_at": "Fri, 09 Oct 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "ianVisits",
-      "title": "Tickets Alert: Williams F1 50th anniversary exhibition",
-      "source_url": "https://news.google.com/rss/articles/CBMingFBVV95cUxOUUUxWUdpN3lLOW1uNWsxUVgwVF9YTHZaRUJNUV9lR1R1UUxEMkpKOUxYRklYY0g4RmpaWjdnZjczODhPN0lrQ1hHQ25GVmdZc210VEdBVS1HbHViSVdVQ0NPaXJCSGhZY0ZidnVMOUg3djdWRGpJeHl3OGNndDhlZmdqUU1LNjViZzdTdHZPamZZZWdYLUpoam1yZlNjdw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMingFBVV95cUxOUUUxWUdpN3lLOW1uNWsxUVgwVF9YTHZaRUJNUV9lR1R1UUxEMkpKOUxYRklYY0g4RmpaWjdnZjczODhPN0lrQ1hHQ25GVmdZc210VEdBVS1HbHViSVdVQ0NPaXJCSGhZY0ZidnVMOUg3djdWRGpJeHl3OGNndDhlZmdqUU1LNjViZzdTdHZPamZZZWdYLUpoam1yZlNjdw?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "Tickets Alert: Williams F1 50th anniversary exhibition &nbsp;&nbsp; ianVisits",
-      "published_at": "Fri, 23 Oct 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_team"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "TicketNews",
-      "title": "Formula 1 Exhibition Set to Open in Mexico City This March",
-      "source_url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxQUzNXYl9OcW14aEpYcWhDWm1qLTlsaU5mMXNlbTVJWDhHRXE4SFRMTFhPUDdDbXotbWJEVGJ5YzJENWFIaHZaR1dMZVZjN2swTzVJYmtMVlNYQWo5R2ZWUlNjSE4tWUQwdzFqYmNmUXJTNW5jUnVNYzBOUDVnY3ZMZXo1UXdJQ08tY2I4YmI5cXE1UHpIQ0tYeUZ3?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxQUzNXYl9OcW14aEpYcWhDWm1qLTlsaU5mMXNlbTVJWDhHRXE4SFRMTFhPUDdDbXotbWJEVGJ5YzJENWFIaHZaR1dMZVZjN2swTzVJYmtMVlNYQWo5R2ZWUlNjSE4tWUQwdzFqYmNmUXJTNW5jUnVNYzBOUDVnY3ZMZXo1UXdJQ08tY2I4YmI5cXE1UHpIQ0tYeUZ3?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Mexico City",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Formula 1 Exhibition Set to Open in Mexico City This March &nbsp;&nbsp; TicketNews",
-      "published_at": "Fri, 23 Jan 2026 15:31:03 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "SportPlus.sg",
-      "title": "Formula 1 Exhibition Singapore at Gardens by the Bay: Guide",
-      "source_url": "https://news.google.com/rss/articles/CBMiywFBVV95cUxQVjIzT0ZwU09MelRQRnVRSlpDa2VMTW1wSFVqZzJDcTRzNGF5R24yMV9uTnI2QVpURWYyVnM3alZGcDVlSzVtWXVkVFRaUDh5SExuVHBvX1V3d2J4amViVVB6Nms5RkpfRGE3NE4xUXJocWcybTRqMEtSbXFaMUQwckV5RWpXZmc1RjgyaU95SXNob0JWTW40d0hjcWtkTTJ6OTNVQWcweVVvdzVwVEw3MkpmSGxxcFNXWUhlb0VNVktCQWlCNE9NemZHcw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiywFBVV95cUxQVjIzT0ZwU09MelRQRnVRSlpDa2VMTW1wSFVqZzJDcTRzNGF5R24yMV9uTnI2QVpURWYyVnM3alZGcDVlSzVtWXVkVFRaUDh5SExuVHBvX1V3d2J4amViVVB6Nms5RkpfRGE3NE4xUXJocWcybTRqMEtSbXFaMUQwckV5RWpXZmc1RjgyaU95SXNob0JWTW40d0hjcWtkTTJ6OTNVQWcweVVvdzVwVEw3MkpmSGxxcFNXWUhlb0VNVktCQWlCNE9NemZHcw?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Singapore",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Formula 1 Exhibition Singapore at Gardens by the Bay: Guide &nbsp;&nbsp; SportPlus.sg",
-      "published_at": "Wed, 22 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Guyana Chronicle",
-      "title": "GMR&SC targets Formula 1 exhibition after GT Challenge success",
-      "source_url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxQRDNiNDhHTEdEVVFtcnFfc3ZTX1JmRDVBNjlaR2N5V0J0OHlLeXpqdlpvNV9va3prRG9ESWs5ellUbFZRdkxqZi1rTDZhQ2xsTWM4ZWQ0a0VkekhFeXFKbGx6ZlJDVXpUY2t1aTQ2ZEx2TENlSTU2YVFid3ViTG5MdlBQRGhwVW1yellkdWhSSnhqV3ZNWnFsa3ZMaFZUVnRjZU5N?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxQRDNiNDhHTEdEVVFtcnFfc3ZTX1JmRDVBNjlaR2N5V0J0OHlLeXpqdlpvNV9va3prRG9ESWs5ellUbFZRdkxqZi1rTDZhQ2xsTWM4ZWQ0a0VkekhFeXFKbGx6ZlJDVXpUY2t1aTQ2ZEx2TENlSTU2YVFid3ViTG5MdlBQRGhwVW1yellkdWhSSnhqV3ZNWnFsa3ZMaFZUVnRjZU5N?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.8,
-      "summary": "GMR&SC targets Formula 1 exhibition after GT Challenge success &nbsp;&nbsp; Guyana Chronicle",
-      "published_at": "Thu, 16 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "TheSmartLocal",
-      "title": "We Checked Out The F1 Exhibition In SG, Featuring Iconic Race Cars, Interactive Stations & Exclusive Merch",
-      "source_url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE9ybkJvd3U5MEc0TEE1TmZJLUZQVFQ2cnNaWEh0amV1N0JmTGp4aDZRM1hDa0s4OTNHOFN5MnRENVhUR3dIN2drTkpuY3ZXbE93T3dBS2QzQmNvaEdJSGVlQnlkMWVpcDU4LWFKbDhmUdIBdEFVX3lxTE1kSERxYlhqTDdHMnlpX2hpSlBtakFWWXJtbUdyR3NUVndXSzIzOE5IRmRqQ3hGWW1tVDRBSlVpc2RTbkpJdExtT0pUM0ZyQml0U3ZJa3ZhTjJBWTdUaUZrNUFwZTdsSUEwTlphaWhta1V4Y1Bu?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE9ybkJvd3U5MEc0TEE1TmZJLUZQVFQ2cnNaWEh0amV1N0JmTGp4aDZRM1hDa0s4OTNHOFN5MnRENVhUR3dIN2drTkpuY3ZXbE93T3dBS2QzQmNvaEdJSGVlQnlkMWVpcDU4LWFKbDhmUdIBdEFVX3lxTE1kSERxYlhqTDdHMnlpX2hpSlBtakFWWXJtbUdyR3NUVndXSzIzOE5IRmRqQ3hGWW1tVDRBSlVpc2RTbkpJdExtT0pUM0ZyQml0U3ZJa3ZhTjJBWTdUaUZrNUFwZTdsSUEwTlphaWhta1V4Y1Bu?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.8,
-      "summary": "We Checked Out The F1 Exhibition In SG, Featuring Iconic Race Cars, Interactive Stations & Exclusive Merch &nbsp;&nbsp; TheSmartLocal",
-      "published_at": "Fri, 24 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Formula 1",
-      "title": "Formula 1 Exhibition to make Mexico City debut",
-      "source_url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxNMjNxU1N5RHA5Z0JibEM4ZHMybVpVR2RwSUxiLTBKX2dhVW1qcnF3bUZXY3JRSHk2cGdYZFJzUVVVNUxqSEVvRDVpeTFuWjJyamExaUdtRi1ETVdKaXpKU280ckVlb21JRm9pdnB4SHpZck9FRnpOenhGa3o2d3NpUWJYNnA5a1p2QWc3SWZGMTh3aENzM0tIYWJ0MkRuRDBmdTFYdm9YWXByb0RSVWNtUW53?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxNMjNxU1N5RHA5Z0JibEM4ZHMybVpVR2RwSUxiLTBKX2dhVW1qcnF3bUZXY3JRSHk2cGdYZFJzUVVVNUxqSEVvRDVpeTFuWjJyamExaUdtRi1ETVdKaXpKU280ckVlb21JRm9pdnB4SHpZck9FRnpOenhGa3o2d3NpUWJYNnA5a1p2QWc3SWZGMTh3aENzM0tIYWJ0MkRuRDBmdTFYdm9YWXByb0RSVWNtUW53?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Mexico City",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Formula 1 Exhibition to make Mexico City debut &nbsp;&nbsp; Formula 1",
-      "published_at": "Wed, 21 Jan 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Time Out Worldwide",
-      "title": "A massive F1 exhibition is coming to London this summer",
-      "source_url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNbk85ZTZUZlhUQlBmVzZ3aEFHSk5kanhiZW1YdkJLUC1aQ1JrdUZuOUt0aVRMWWZhbDdaVEtQbURjcUN1Z255ZzR2cHY3a09acXJEZ3JfdFl6aGgzd011bkdlOHpfOHQwZ05rMmJERXpveGxBaXlnUllCYmZJcGM1cm5FRVhVV2wwWmdXUlBlSGw5a3c5UzEzcnhCUEthOUU?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNbk85ZTZUZlhUQlBmVzZ3aEFHSk5kanhiZW1YdkJLUC1aQ1JrdUZuOUt0aVRMWWZhbDdaVEtQbURjcUN1Z255ZzR2cHY3a09acXJEZ3JfdFl6aGgzd011bkdlOHpfOHQwZ05rMmJERXpveGxBaXlnUllCYmZJcGM1cm5FRVhVV2wwWmdXUlBlSGw5a3c5UzEzcnhCUEthOUU?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
+      "event_kind": "watch_party",
+      "activity_category": "f1_arcade_event",
       "city": "London",
       "venue": null,
       "start_date": null,
@@ -767,565 +145,25 @@
       "booking_status": "unknown",
       "lifecycle": "scheduled",
       "confidence": 0.88,
-      "summary": "A massive F1 exhibition is coming to London this summer &nbsp;&nbsp; Time Out Worldwide",
-      "published_at": "Thu, 20 Jun 2024 07:00:00 GMT",
+      "summary": "F1 ARCADE BRINGS LAS VEGAS GRAND PRIX WATCH PARTY TO LONDON AND BIRMINGHAM WITH 3AM OPENING! &nbsp;&nbsp; Verge Magazine",
+      "published_at": "Wed, 18 Nov 2026 08:00:00 GMT",
       "filter_reasons": [
         "stage1_accepted"
       ],
       "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Motorist Singapore",
-      "title": "The official Formula 1 Exhibition is coming to Singapore in July",
-      "source_url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPYnRGbFBpZmxORjdObUFMQ1VfUFFPazRqYW9IRDgwV0JnR1NZQWlpN2QzdWNuMTNySU82RUtfRHotZWI5aDA1U1NyaDJiNW1Nd3dqal8yZ25zdFpRMFF1dmxjY1ZQbWZwMDM1NDg4SGVnUWF5ZzhET1pGX0didnJreXppMmNUeWFLTHhLUEhsRlY3Z1h1LVRyazh1d3drWko0NXZN?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPYnRGbFBpZmxORjdObUFMQ1VfUFFPazRqYW9IRDgwV0JnR1NZQWlpN2QzdWNuMTNySU82RUtfRHotZWI5aDA1U1NyaDJiNW1Nd3dqal8yZ25zdFpRMFF1dmxjY1ZQbWZwMDM1NDg4SGVnUWF5ZzhET1pGX0didnJreXppMmNUeWFLTHhLUEhsRlY3Z1h1LVRyazh1d3drWko0NXZN?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Singapore",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "The official Formula 1 Exhibition is coming to Singapore in July &nbsp;&nbsp; Motorist Singapore",
-      "published_at": "Wed, 10 Jun 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "License Global",
-      "title": "Formula 1 Exhibition lands in Amsterdam",
-      "source_url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNREZQXzF5VWNnNnBRaThCQ2RIUzdzblROZ0tsSUwwUUdlejEwRm1EZkdZSnB6QjhyWXdpbU1QaXl3VU5KZmRZa09LR18xWThrTUJuTEtyN0laRWYyQzNhNjZ2RGtfX1lRX1UwVmExRWJvTnVGSkNmTTRKanVNTE1kVkx2VjN1cXhHQVpFNTNZYmJWNmJVMUVCWjdYeVR5d28?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNREZQXzF5VWNnNnBRaThCQ2RIUzdzblROZ0tsSUwwUUdlejEwRm1EZkdZSnB6QjhyWXdpbU1QaXl3VU5KZmRZa09LR18xWThrTUJuTEtyN0laRWYyQzNhNjZ2RGtfX1lRX1UwVmExRWJvTnVGSkNmTTRKanVNTE1kVkx2VjN1cXhHQVpFNTNZYmJWNmJVMUVCWjdYeVR5d28?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Amsterdam",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Formula 1 Exhibition lands in Amsterdam &nbsp;&nbsp; License Global",
-      "published_at": "Thu, 20 Feb 2025 15:14:18 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Formula Live Pulse",
-      "title": "Franco Colapinto exhibition in Buenos Aires: what, when and where",
-      "source_url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxNYjE2Y0ZfNDJBTW1SU0tFcDl0SGFzZHNXSFJBLXlpdU1tUGYzZWM3X1ZlbFN2bXhVOGl3WlJDMWFwQ005b0REa2Z6RkxRSGxNXzBGajZ0SEZCSWdsWlBWeUJfODBKbGpYeE1hMTlVSU1valhZYmx0MVUtVURSaTNadnM4M2NDMkluaU1zTjFZbTZ1azQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxNYjE2Y0ZfNDJBTW1SU0tFcDl0SGFzZHNXSFJBLXlpdU1tUGYzZWM3X1ZlbFN2bXhVOGl3WlJDMWFwQ005b0REa2Z6RkxRSGxNXzBGajZ0SEZCSWdsWlBWeUJfODBKbGpYeE1hMTlVSU1valhZYmx0MVUtVURSaTNadnM4M2NDMkluaU1zTjFZbTZ1azQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": "Buenos Aires",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.63,
-      "summary": "Franco Colapinto exhibition in Buenos Aires: what, when and where &nbsp;&nbsp; Formula Live Pulse",
-      "published_at": "Sun, 26 Apr 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_driver"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Formula 1",
-      "title": "Formula 1 Exhibition to land in Australia for Asia-Pacific debut",
-      "source_url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxPMjBPbGhSRk9wTmFpYnJQME9PaHRkaGhOdWxFQ3lGVlRWU0poT0c3VUo1dnhWbTNkbll0MmhRb1F6X3BHSlFuUmxObW5ZT0dJY05ublN6MUFMdWhLUEZFM1QxbkRXa3dxTzJaT1hoNlRlRUFvYm9YWG54cF9qMVhBQ0didm1sS0RwOFAxeTIxenJkS21fdGRXcG14aTRWbFNfNU5OZ180U1RZSVd3ZE9VYXVfbmtGVFItRHBXZ0FCQTQzMWp3cFE3VXB3?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxPMjBPbGhSRk9wTmFpYnJQME9PaHRkaGhOdWxFQ3lGVlRWU0poT0c3VUo1dnhWbTNkbll0MmhRb1F6X3BHSlFuUmxObW5ZT0dJY05ublN6MUFMdWhLUEZFM1QxbkRXa3dxTzJaT1hoNlRlRUFvYm9YWG54cF9qMVhBQ0didm1sS0RwOFAxeTIxenJkS21fdGRXcG14aTRWbFNfNU5OZ180U1RZSVd3ZE9VYXVfbmtGVFItRHBXZ0FCQTQzMWp3cFE3VXB3?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.8,
-      "summary": "Formula 1 Exhibition to land in Australia for Asia-Pacific debut &nbsp;&nbsp; Formula 1",
-      "published_at": "Mon, 15 Sep 2025 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Little Day Out",
-      "title": "Formula 1 Exhibition: Discover The Past, Present & Future Of F1",
-      "source_url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE16cGJHdmZ5Y0RaeXZ6OGVSTTh5enFzdnh2bWFCLWF2WFEzYUstMFQza2QyTEFLSjZVVUVydEFidFQ4SFhPakxuYlBDRTF5Z2ZiNk5xakZhZXY0d3pHaTR3c1YyYmpmQkdVUnVQYQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE16cGJHdmZ5Y0RaeXZ6OGVSTTh5enFzdnh2bWFCLWF2WFEzYUstMFQza2QyTEFLSjZVVUVydEFidFQ4SFhPakxuYlBDRTF5Z2ZiNk5xakZhZXY0d3pHaTR3c1YyYmpmQkdVUnVQYQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.8,
-      "summary": "Formula 1 Exhibition: Discover The Past, Present & Future Of F1 &nbsp;&nbsp; Little Day Out",
-      "published_at": "Mon, 21 Sep 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Time Out Worldwide",
-      "title": "A Formula 1 Exhibition Has Just Launched in London: Location, Duration and Ticket Prices",
-      "source_url": "https://news.google.com/rss/articles/CBMi9gFBVV95cUxNYVpsSXdxQUUxT3Q4ZGVHOE9FX0lpOVNjUk1hWlpSUXM0MjZseFl1MTR2S2IxV2hIV3RwdlBzbEtfX0lYWGYzYnN5b0t1aUpZaGh3T0xjTXdqYWo2cnd0RXdMRElMRDQ1cHlXbnpMdTdrOGVhNElGTFdONzFmSDE4YU8zNmtMN21nc3h6cHAxZFlYNFJCOGNUQVcxNXFmNEFsV292Q2c4MDdYUWRDVEJWUy1BdXJjSGpDN0R4dVJDbVo0NC15RlctVWtHQURmQ0NBc19UdUVxNUZ0Z01BMVA3enNyaEEtRTlNZ3U2MzQ4QzRLcTEzYUE?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMi9gFBVV95cUxNYVpsSXdxQUUxT3Q4ZGVHOE9FX0lpOVNjUk1hWlpSUXM0MjZseFl1MTR2S2IxV2hIV3RwdlBzbEtfX0lYWGYzYnN5b0t1aUpZaGh3T0xjTXdqYWo2cnd0RXdMRElMRDQ1cHlXbnpMdTdrOGVhNElGTFdONzFmSDE4YU8zNmtMN21nc3h6cHAxZFlYNFJCOGNUQVcxNXFmNEFsV292Q2c4MDdYUWRDVEJWUy1BdXJjSGpDN0R4dVJDbVo0NC15RlctVWtHQURmQ0NBc19UdUVxNUZ0Z01BMVA3enNyaEEtRTlNZ3U2MzQ4QzRLcTEzYUE?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "A Formula 1 Exhibition Has Just Launched in London: Location, Duration and Ticket Prices &nbsp;&nbsp; Time Out Worldwide",
-      "published_at": "Mon, 02 Sep 2024 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Formula 1",
-      "title": "Formula 1 Exhibition to arrive in Germany on European tour",
-      "source_url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxOMWpWTmQtY0FkUEQwbV9JYUxKRUpEM1V5LW5BcEE3ckd6WXJoNVl4TTFLMjY1Ujd2QU1hYjlRWHdNelpvcWY1WUp1di0xYnoycGpsOTQ3NzY1SGdKMVYyU1Z6LUZsb2MySXVxRmpVd0F1X29JZzlwN2tQOWZsMi1NbjdlSGFkQ3pLd2tabTAzUDRPN2tETGE5R1Vkd2x2Z2s0THZZNWthSXJLTV9RcTZWVjFWby1KY0lmbVBLZW5UY054QQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxOMWpWTmQtY0FkUEQwbV9JYUxKRUpEM1V5LW5BcEE3ckd6WXJoNVl4TTFLMjY1Ujd2QU1hYjlRWHdNelpvcWY1WUp1di0xYnoycGpsOTQ3NzY1SGdKMVYyU1Z6LUZsb2MySXVxRmpVd0F1X29JZzlwN2tQOWZsMi1NbjdlSGFkQ3pLd2tabTAzUDRPN2tETGE5R1Vkd2x2Z2s0THZZNWthSXJLTV9RcTZWVjFWby1KY0lmbVBLZW5UY054QQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.8,
-      "summary": "Formula 1 Exhibition to arrive in Germany on European tour &nbsp;&nbsp; Formula 1",
-      "published_at": "Fri, 12 Sep 2025 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-exhibition-tour",
-      "publisher": "Formula 1",
-      "title": "Popular demand sees F1 Exhibition extend Amsterdam stay",
-      "source_url": "https://news.google.com/rss/articles/CBMi0wFBVV95cUxNb0hwa1pZM2laRWJ5YlExZlM1R1I5cEVyTmcya1QxQ2VEN05nWnVEal85eUhIdnNkNmFJOHo3cUVwSUh3d3pxZ3g0VVVMaXVobXg2Qmk1ejlzQWlxcDlHMzY3YTFSNkp6OWpEejJQQ1ZXbFJlSVVJd2VsMjhnczQyR3ZrcC1TVUpNRUVrV2ZraktIbXptYW1ab0tLS0pDc1ZUZkRnNXdEVWlTLTJhVjFLRHBzdjQ5TVFoWDFsR1R4LTRZZ1NSc0ZCWEdGdVAtNEZQNjJV?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMi0wFBVV95cUxNb0hwa1pZM2laRWJ5YlExZlM1R1I5cEVyTmcya1QxQ2VEN05nWnVEal85eUhIdnNkNmFJOHo3cUVwSUh3d3pxZ3g0VVVMaXVobXg2Qmk1ejlzQWlxcDlHMzY3YTFSNkp6OWpEejJQQ1ZXbFJlSVVJd2VsMjhnczQyR3ZrcC1TVUpNRUVrV2ZraktIbXptYW1ab0tLS0pDc1ZUZkRnNXdEVWlTLTJhVjFLRHBzdjQ5TVFoWDFsR1R4LTRZZ1NSc0ZCWEdGdVAtNEZQNjJV?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Amsterdam",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Popular demand sees F1 Exhibition extend Amsterdam stay &nbsp;&nbsp; Formula 1",
-      "published_at": "Wed, 02 Jul 2025 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Specialty Equipment Market Association (SEMA)",
-      "title": "F1 Arcade Brings Immersive Racing, Hospitality to SEMA Show Week",
-      "source_url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxPSTdPMkM2R1hRaTlqbXkybVk5RHNGVDhScDVzdDBMVnVUNEFibWJNTm9leXg4ZnhhcjlqcWhrSXBnc1pfSnQ4VFhzbXc4Y1lGSzZ6VmNER2xJamI1UzBkN01kMTdxSERneWoyZ0E3ZDBhdGZTaTNwMVY2UHB2bkp4S2tHMmp6UEQ3Mzg3UW5FQl9RN2Zfd1o5MXJObXFMNGxZaktFM0ZBaFphUQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxPSTdPMkM2R1hRaTlqbXkybVk5RHNGVDhScDVzdDBMVnVUNEFibWJNTm9leXg4ZnhhcjlqcWhrSXBnc1pfSnQ4VFhzbXc4Y1lGSzZ6VmNER2xJamI1UzBkN01kMTdxSERneWoyZ0E3ZDBhdGZTaTNwMVY2UHB2bkp4S2tHMmp6UEQ3Mzg3UW5FQl9RN2Zfd1o5MXJObXFMNGxZaktFM0ZBaFphUQ?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "F1 Arcade Brings Immersive Racing, Hospitality to SEMA Show Week &nbsp;&nbsp; Specialty Equipment Market Association (SEMA)",
-      "published_at": "Thu, 08 Oct 2026 18:10:41 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Forbes",
-      "title": "Barilla Partners With F1 Arcade For Formula 1 Las Vegas Grand Prix",
-      "source_url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxNdEt4Z3FKcVFESXdGSWFKeGpVNTZ6VFFSYTh1d1dMQUQtUnpJYUdhb3huT2hsZ0FaSnZqUUNlMDVmZWllQTM4TnFRQmd5dnN1MzdTSlMybkQ2Rnp3c29FSkN3RkJNeXJWaXdLZGhmVXd1dzJGbV9FNko3R0FSUkNnNV9fc2RxdlBual9vVHA4YjlhR1pDRjFWeXdXeF9IQWJiM0NVWEhNVW0zeFZwVkZkZ1IwRk9KUGlwTWJ3Ykx4akxKdk0?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxNdEt4Z3FKcVFESXdGSWFKeGpVNTZ6VFFSYTh1d1dMQUQtUnpJYUdhb3huT2hsZ0FaSnZqUUNlMDVmZWllQTM4TnFRQmd5dnN1MzdTSlMybkQ2Rnp3c29FSkN3RkJNeXJWaXdLZGhmVXd1dzJGbV9FNko3R0FSUkNnNV9fc2RxdlBual9vVHA4YjlhR1pDRjFWeXdXeF9IQWJiM0NVWEhNVW0zeFZwVkZkZ1IwRk9KUGlwTWJ3Ykx4akxKdk0?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": "Las Vegas",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Barilla Partners With F1 Arcade For Formula 1 Las Vegas Grand Prix &nbsp;&nbsp; Forbes",
-      "published_at": "Sat, 21 Nov 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
         "f1_word",
         "f1_brand",
         "grand_prix"
       ],
       "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Block Club Chicago",
-      "title": "F1 Arcade Brings Formula 1 Glam To River North",
-      "source_url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxNZm82TDhrbkh0aGd6SFpmMHhNdTd5MzJNcjFUUjBPTE04OHBBNlJ5NEgtZHJRNHlMektTTXNKSnRBdW5Hc3c5N3Q0dnEwTGlSekR5eWtHV2N2VUNmTXBKYjFDVmdsN2dnMU9JejdRQVRyT0h1bGtITTFNelhzX2xFZGJHclY1M1F5Qlo4U0hzeXhBQ2lEWmc?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxNZm82TDhrbkh0aGd6SFpmMHhNdTd5MzJNcjFUUjBPTE04OHBBNlJ5NEgtZHJRNHlMektTTXNKSnRBdW5Hc3c5N3Q0dnEwTGlSekR5eWtHV2N2VUNmTXBKYjFDVmdsN2dnMU9JejdRQVRyT0h1bGtITTFNelhzX2xFZGJHclY1M1F5Qlo4U0hzeXhBQ2lEWmc?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": "Chicago",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1 Arcade Brings Formula 1 Glam To River North &nbsp;&nbsp; Block Club Chicago",
-      "published_at": "Fri, 14 Aug 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
+        "f1_arcade",
+        "watch_party"
       ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word",
-        "f1_brand"
+      "corroborating_urls": [
+        "https://news.google.com/rss/articles/CBMi2wFBVV95cUxPZjQ2TVAyNE5KTGtzY2p0NDh6YjhsWTlKTFFNcE53clhsMnh2QnIxV0txMmhzb2Y3bW1Zc2J3X0VKNHBEQTVJZWhxVjZ3S3h1azlnTWhjWjg4cXVBR2MtS18ySkd6RG5OaUxnaGZuSlhNdTRxdEZGSUx2dWZwd2pmN1NoNlNUZGJoRS1vcnVlOWZwSUZxSjdWdExNX3VZNXA3OVBteUxMbnd5TnpjX0U0Y2xNTWJmVWFpRFk1XzB5ZVRWdzRSNnhON3IxQXFYSElnMEoxSC1SVDFQT2s?oc=5",
+        "https://news.google.com/rss/articles/CBMiogFBVV95cUxOYUxNVjE3ODkxXy1vckpjd1VhZzh1Z1V2R0lXUUNfc2dQdGJYYWd0dHJnOU9SVE5xNFNDa2tkdnlrSzdJQllPSUxHNWQtRW95eFNKOGFOUUl6bWJnTUQtb2FkeDdsQWZRM3pISU8yRkh1ckZOaWpBM2pJOTRtM0pzbHZBclZ5U0pEaFRWUHVkdVlKUDFkRjFBLWpwTTZyOFNJdXc?oc=5"
       ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Time Out Worldwide",
-      "title": "First look: F1 Arcade is coming to River North in August with 61 racing simulators",
-      "source_url": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxOUnZHcFpILW9xZ3ZVTkZGZTI3QU9XWDl5cktZU1VXMXZGX1JvaGJOUjREN3RsenpqcVVvc1VjNDROeFlpQlpucnFJaVcxaDlScjJSMERyc25DaHRFeW9JYXhhb01WaHJHSnlNa1dzT2tVZlNqZHRxSTlTOEhGOW9LbnVBNWo5MHVaRjlIX1ktNmxQSFZpeXZBMlRMV1ZVaXhJNEc1VzhydERKMmxnUWEtanZobldwZ01abVpRa2hiWEd6dkJ1TkV6VGZBYV9pclY5N2lKV2t3ZjF5N2RPb1ZUMVNCaFVnOGQyY0dNQjlwZms?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxOUnZHcFpILW9xZ3ZVTkZGZTI3QU9XWDl5cktZU1VXMXZGX1JvaGJOUjREN3RsenpqcVVvc1VjNDROeFlpQlpucnFJaVcxaDlScjJSMERyc25DaHRFeW9JYXhhb01WaHJHSnlNa1dzT2tVZlNqZHRxSTlTOEhGOW9LbnVBNWo5MHVaRjlIX1ktNmxQSFZpeXZBMlRMV1ZVaXhJNEc1VzhydERKMmxnUWEtanZobldwZ01abVpRa2hiWEd6dkJ1TkV6VGZBYV9pclY5N2lKV2t3ZjF5N2RPb1ZUMVNCaFVnOGQyY0dNQjlwZms?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "First look: F1 Arcade is coming to River North in August with 61 racing simulators &nbsp;&nbsp; Time Out Worldwide",
-      "published_at": "Tue, 23 Jun 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "FOX5 Vegas",
-      "title": "Formula 1 takes over Las Vegas, F1 Arcade brings food, watch parties, race simulators to Caesars",
-      "source_url": "https://news.google.com/rss/articles/CBMizwFBVV95cUxNN2ZjdGJtRVVseUNRZElYZU9Wd3VXZ0pveFU2ZFo0a1Q1Uzd4VG9mN2RBN3RXejhzU05GSEllb21FQ0xHbjNneDFUaVJuYjR1a3BjVG9HSTNYN3dHcFJMbEZvTVpTVF8wZ1FvbVFLZEpuV2pyLVlmMER0bHo0eUEyRDU5YUEtZmhPZEUzcHktRi03TGJaVXN1YnIwRG82dkhrVy1IbVp2cm9reENRdzVxVXdtc3UzOU1SUDhwcS00VE9oWTMyTlRZa2VzX0I2akE?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMizwFBVV95cUxNN2ZjdGJtRVVseUNRZElYZU9Wd3VXZ0pveFU2ZFo0a1Q1Uzd4VG9mN2RBN3RXejhzU05GSEllb21FQ0xHbjNneDFUaVJuYjR1a3BjVG9HSTNYN3dHcFJMbEZvTVpTVF8wZ1FvbVFLZEpuV2pyLVlmMER0bHo0eUEyRDU5YUEtZmhPZEUzcHktRi03TGJaVXN1YnIwRG82dkhrVy1IbVp2cm9reENRdzVxVXdtc3UzOU1SUDhwcS00VE9oWTMyTlRZa2VzX0I2akE?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": "Las Vegas",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Formula 1 takes over Las Vegas, F1 Arcade brings food, watch parties, race simulators to Caesars &nbsp;&nbsp; FOX5 Vegas",
-      "published_at": "Tue, 17 Nov 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Amusement Today",
-      "title": "F1 Arcade Las Vegas launches three new summer experience packages for every type of racer",
-      "source_url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxQS3pvdFFTdVl2cWlVcUo1WjNodmRaYlNCYXJDdW10WEhQT1ZQQVdZTVBTNkRmaDFJbjliSTkzS2VfZ0E1Mlc1b2U1SVlEc3FGdTRqaWl4ZjBrOW5yRmdjUW1oODNWTWhXMVlwM3RsQjdWbUlwOWRQY01qbWhOX2RrWXRETWUzQ3FTa09vX2NwVVk3VVRncU90TmpEWlA3MEpkdm9DaFNDOXE1ZmZoQnA3M1dQc19ZeEIwNVo5SThaYWp3dFE?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxQS3pvdFFTdVl2cWlVcUo1WjNodmRaYlNCYXJDdW10WEhQT1ZQQVdZTVBTNkRmaDFJbjliSTkzS2VfZ0E1Mlc1b2U1SVlEc3FGdTRqaWl4ZjBrOW5yRmdjUW1oODNWTWhXMVlwM3RsQjdWbUlwOWRQY01qbWhOX2RrWXRETWUzQ3FTa09vX2NwVVk3VVRncU90TmpEWlA3MEpkdm9DaFNDOXE1ZmZoQnA3M1dQc19ZeEIwNVo5SThaYWp3dFE?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": "Las Vegas",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1 Arcade Las Vegas launches three new summer experience packages for every type of racer &nbsp;&nbsp; Amusement Today",
-      "published_at": "Wed, 05 Aug 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Las Vegas Magazine",
-      "title": "F1 Arcade introduces three new ways to have fun",
-      "source_url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxNVHpIZ2NQM3dneDBQVkFNeTBKNjFJbU9hRWVhLW5LOERQVUotY2VNR205alFFVlJYQlpENExuLXpYc3BMT3lsWlZabUt6ZGZCTDlFRVlDRk9hVXhQemlqU1BVdXEwbzRDV2liYV9GdFhDRFBKOEhBNzBuX21TOGs1akNRVW0xQW1Jb2pWVWFQTDVWN0tyVF9uWm9UaWxDczhJTU9oLQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxNVHpIZ2NQM3dneDBQVkFNeTBKNjFJbU9hRWVhLW5LOERQVUotY2VNR205alFFVlJYQlpENExuLXpYc3BMT3lsWlZabUt6ZGZCTDlFRVlDRk9hVXhQemlqU1BVdXEwbzRDV2liYV9GdFhDRFBKOEhBNzBuX21TOGs1akNRVW0xQW1Jb2pWVWFQTDVWN0tyVF9uWm9UaWxDczhJTU9oLQ?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": "Las Vegas",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1 Arcade introduces three new ways to have fun &nbsp;&nbsp; Las Vegas Magazine",
-      "published_at": "Fri, 28 Aug 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Eater Chicago",
-      "title": "F1 Arcade Zooms Into Chicago in August With Cocktails From a Beloved Bartender",
-      "source_url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxOSWI5c3FkYXdoT0FjMnJCUUFzR01jcVRyQnh6TEtsUmc2VmlLTXVBZlBfc2dEcDVGQkEwd2F5M2ZoLW9mVlhFSVljSktmTjNmZDRRLWlCRFUzRGdieHFzUDFBcnJYM2hSazd2bTVRVVVLcnlydmx0UEZ2ZmxZcEstRXljSlkza0xDeHktOEkxa3pwemtrVEsyWVlQT2FUNVl5VXVXblZpNVhmN0dqT1hyZQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxOSWI5c3FkYXdoT0FjMnJCUUFzR01jcVRyQnh6TEtsUmc2VmlLTXVBZlBfc2dEcDVGQkEwd2F5M2ZoLW9mVlhFSVljSktmTjNmZDRRLWlCRFUzRGdieHFzUDFBcnJYM2hSazd2bTVRVVVLcnlydmx0UEZ2ZmxZcEstRXljSlkza0xDeHktOEkxa3pwemtrVEsyWVlQT2FUNVl5VXVXblZpNVhmN0dqT1hyZQ?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": "Chicago",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1 Arcade Zooms Into Chicago in August With Cocktails From a Beloved Bartender &nbsp;&nbsp; Eater Chicago",
-      "published_at": "Wed, 29 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Indy100",
-      "title": "I've tried F1 Arcade - this is what it's really like",
-      "source_url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5BaHR3WWRHckE2SUgwZVdqQU04QWh2X2JwWmlfaDZSWE5wLTZCeVhfdHgtd3lUbmoxeUUyUm80VU9uV2V1RllZLXlVREVVVUZ0R0ZrU0VKZkZQeEQ3Mnd3RXREeHU?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5BaHR3WWRHckE2SUgwZVdqQU04QWh2X2JwWmlfaDZSWE5wLTZCeVhfdHgtd3lUbmoxeUUyUm80VU9uV2V1RllZLXlVREVVVUZ0R0ZrU0VKZkZQeEQ3Mnd3RXREeHU?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "I've tried F1 Arcade - this is what it's really like &nbsp;&nbsp; Indy100",
-      "published_at": "Sun, 01 Mar 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-arcade-watchparty",
-      "publisher": "Chicago Parent",
-      "title": "F1 Arcade Chicago opens in River North this August",
-      "source_url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxQUmZ0WHRtVllNal9DcHpMdEhfeG5tVTZraGlLMTZhQlNiaFhKazM3WlY0YnJGMTJUUVlEMl9NVHplVEVNTHpOLXEyYzQtWTRTSENHSzRuX3NoQUh3V0JjOXhfSHppMFdaX21lQ3M5YjRrMWdsMWVqQW9faGVqYm81WjFxci1YZUk0QmJxdnNyOE9OVlBqdTRkSl9NazBuMjFsMU03N3dEMjVuQklES2VVX01nYw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxQUmZ0WHRtVllNal9DcHpMdEhfeG5tVTZraGlLMTZhQlNiaFhKazM3WlY0YnJGMTJUUVlEMl9NVHplVEVNTHpOLXEyYzQtWTRTSENHSzRuX3NoQUh3V0JjOXhfSHppMFdaX21lQ3M5YjRrMWdsMWVqQW9faGVqYm81WjFxci1YZUk0QmJxdnNyOE9OVlBqdTRkSl9NazBuMjFsMU03N3dEMjVuQklES2VVX01nYw?oc=5",
-      "booking_url": null,
-      "event_kind": "watch_party",
-      "activity_category": "f1_arcade_event",
-      "city": "Chicago",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1 Arcade Chicago opens in River North this August &nbsp;&nbsp; Chicago Parent",
-      "published_at": "Mon, 27 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "f1_arcade"
-      ]
+      "article_count": 3
     },
     {
       "origin": "active_search",
@@ -1333,7 +171,7 @@
       "publisher": "www.forbes.com",
       "title": "Barilla Partners With F1 Arcade For Formula 1 Las Vegas Grand Prix",
       "source_url": "https://www.forbes.com/sites/jacquelinejevtich/2026/11/21/barilla-partners-with-f1-arcade-for-formula-1-las-vegas-grand-prix/",
-      "official_announcement_url": "https://www.forbes.com/sites/jacquelinejevtich/2026/11/21/barilla-partners-with-f1-arcade-for-formula-1-las-vegas-grand-prix/",
+      "official_announcement_url": null,
       "booking_url": null,
       "event_kind": "watch_party",
       "activity_category": "f1_arcade_event",
@@ -1358,1138 +196,204 @@
       "matched_activity_signals": [
         "f1_arcade",
         "fan_festival_showrun"
-      ]
+      ],
+      "corroborating_urls": [
+        "https://news.google.com/rss/articles/CBMizwFBVV95cUxNN2ZjdGJtRVVseUNRZElYZU9Wd3VXZ0pveFU2ZFo0a1Q1Uzd4VG9mN2RBN3RXejhzU05GSEllb21FQ0xHbjNneDFUaVJuYjR1a3BjVG9HSTNYN3dHcFJMbEZvTVpTVF8wZ1FvbVFLZEpuV2pyLVlmMER0bHo0eUEyRDU5YUEtZmhPZEUzcHktRi03TGJaVXN1YnIwRG82dkhrVy1IbVp2cm9reENRdzVxVXdtc3UzOU1SUDhwcS00VE9oWTMyTlRZa2VzX0I2akE?oc=5",
+        "https://news.google.com/rss/articles/CBMiyAFBVV95cUxQcXVuUXNIbWYzWlAzVkNQcjhKTVVwbHFVRlZiRFd3ZmU3YlRHRVRHYWI0dXlXZE1mWkg4UDF2YkFEaEFaQkQ2MEFXWjM4Z0w2Wjh0dWZOZDh0TEotUmFzRDlVMVVHR0NrUEFGSGNHTm9SNEotU3VaZ0I1cklrV2NUc1hLYTlQUU5xSGV2Slh6ZjBCR2hIeUwxMXJrcDh0RXVMUUE1WjBVcHVaNkFDMzNSWVktazhySDhGdWlLQXFBbHppazRWQUhaaw?oc=5"
+      ],
+      "article_count": 3
     },
     {
       "origin": "active_search",
-      "source_id": "active-google_news_rss-q-motorsport-museums-collab",
-      "publisher": "Sports Travel Magazine",
-      "title": "Formula 1 Exhibition Brings Its Biggest Activation to London",
-      "source_url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxOU2dWWDJYY3BUTVBTTzVtQjZVTU5iUW52ekZCQk1wQUIxTWdySUIwRm9PNlBnc0M4UWtaRFdiRHRNZFBGckpkNUN4aGYteVRtVjJpek1zNTAtMnFEVmg5dTF5ZExLc09MR2FFYkpFTU9vSlpyQ3FRTHU0SjVtUWZ6ekZsd080ekNvcU5kTTBQYjgzZXFHZnVZRVVWV1RSd3llZVBRcHZkQVVlS2oyVHRJ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxOU2dWWDJYY3BUTVBTTzVtQjZVTU5iUW52ekZCQk1wQUIxTWdySUIwRm9PNlBnc0M4UWtaRFdiRHRNZFBGckpkNUN4aGYteVRtVjJpek1zNTAtMnFEVmg5dTF5ZExLc09MR2FFYkpFTU9vSlpyQ3FRTHU0SjVtUWZ6ekZsd080ekNvcU5kTTBQYjgzZXFHZnVZRVVWV1RSd3llZVBRcHZkQVVlS2oyVHRJ?oc=5",
+      "source_id": "active-google_news_rss-q-f1-showrun-global",
+      "publisher": "Motorsport.com",
+      "title": "Charles Leclerc launches pop-up café at Wynn Las Vegas for race week",
+      "source_url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxPYjJJTnMzaFhkems3U0hNdl9hVnUzdWwyX25IVUZnVGNOYlV3ME9Sa3JWN1N3TWdaUTRUUWZxM1ZOU2szaVhXXzFXNm9uaXh1UFE1OWJnbTZpU2h5bXNScDlvaEZOdmFDaldZYmM2aXh3VENiQjRLNUxkUWhNUGZJQjVXclZ2bUxqVl83YzZIYnhTbUFxOXZxSHBwdDh4T2sxWl9USXUtTm85cmFsQXlIMXEzOHZHQlktSFF5ajZUVUN1a0pUUk5n?oc=5",
+      "official_announcement_url": null,
       "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Formula 1 Exhibition Brings Its Biggest Activation to London &nbsp;&nbsp; Sports Travel Magazine",
-      "published_at": "Tue, 18 Jun 2024 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-motorsport-museums-collab",
-      "publisher": "The Race",
-      "title": "Silverstone Museum unveils year-long Ascari immersive exhibition",
-      "source_url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQeTNVRE5CT0lHaUdRYTZMT0pkeVpBTTFRT01uZm9IODFLU3h1ckhNcUpwN09JWW0wUm5aaUpKVEhMS0VHOF93UHJXMy1Fa2dGX0ZhbG9GTFpKYnN0SklQWW1MY3gtOXFER2lSTEJzR1diZGRPZUR6bG5ULXN4Wjg1SXNqek1Od2oxN3dNVjROTmFsbzBucXRYT1duUFY?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQeTNVRE5CT0lHaUdRYTZMT0pkeVpBTTFRT01uZm9IODFLU3h1ckhNcUpwN09JWW0wUm5aaUpKVEhMS0VHOF93UHJXMy1Fa2dGX0ZhbG9GTFpKYnN0SklQWW1MY3gtOXFER2lSTEJzR1diZGRPZUR6bG5ULXN4Wjg1SXNqek1Od2oxN3dNVjROTmFsbzBucXRYT1duUFY?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": "Silverstone",
+      "event_kind": "merch_drop",
+      "activity_category": "popup_store",
+      "city": "Las Vegas",
       "venue": null,
       "start_date": null,
       "end_date": null,
       "booking_status": "unknown",
       "lifecycle": "scheduled",
       "confidence": 0.63,
-      "summary": "Silverstone Museum unveils year-long Ascari immersive exhibition &nbsp;&nbsp; The Race",
-      "published_at": "Tue, 30 Jun 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_venue"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "www.travelandtourworld.com",
-      "title": "Formula 1 Exhibition Arrives In Melbourne For Asia-Pacific Debut: A Must-See For Motorsport Enthusiasts!",
-      "source_url": "https://www.travelandtourworld.com/news/article/formula-1-exhibition-arrives-in-melbourne-for-asia-pacific-debut-a-must-see-for-motorsport-enthusiasts/",
-      "official_announcement_url": "https://www.travelandtourworld.com/news/article/formula-1-exhibition-arrives-in-melbourne-for-asia-pacific-debut-a-must-see-for-motorsport-enthusiasts/",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "Melbourne",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "The Formula 1 Exhibition in Melbourne will take visitors on an exhilarating journey through the history and technology of Formula 1 racing. This event will allow fans to get up close with some of the ...",
-      "published_at": "Fri, 28 Nov 2025 16:01:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "www.manchestereveningnews.co.uk",
-      "title": "The Formula 1® Exhibition will stay in London for two extra months",
-      "source_url": "https://www.manchestereveningnews.co.uk/special-features/formula-1-exhibition-stay-london-30250896",
-      "official_announcement_url": "https://www.manchestereveningnews.co.uk/special-features/formula-1-exhibition-stay-london-30250896",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": "2025-03-02",
-      "end_date": "2025-03-02",
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.95,
-      "summary": "Due to phenomenal public demand, the Formula 1® Exhibition at Excel London (Immerse LDN) is extending its residency to March 2, 2025. Following the hugely successful show opening on August 23, ...",
-      "published_at": "Wed, 30 Oct 2024 17:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "www.sportstravelmagazine.com",
-      "title": "Formula 1 Exhibition Brings Its Biggest Activation to London",
-      "source_url": "https://www.sportstravelmagazine.com/formula-1-exhibition-bringing-its-biggest-activation-to-london-in-august/",
-      "official_announcement_url": "https://www.sportstravelmagazine.com/formula-1-exhibition-bringing-its-biggest-activation-to-london-in-august/",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "London will host The Formula 1 Exhibition opening August 23 at ExCeL London, giving visitors the chance to get up close and personal with pieces of motorsport history. The opening of the show at the ...",
-      "published_at": "Tue, 18 Jun 2024 11:09:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "secretldn.com",
-      "title": "A Formula 1® Exhibition Is Speeding Into London This Summer",
-      "source_url": "https://secretldn.com/formula-1-exhibition/",
-      "official_announcement_url": "https://secretldn.com/formula-1-exhibition/",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Here’s one to drive Formula 1® fans wild. The ground-breaking F1® exhibition is making a six-month pit stop in London and you can get your tickets now.",
-      "published_at": "Tue, 18 Jun 2024 02:04:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "www.sportstourismnews.com",
-      "title": "The Formula 1 Exhibition to open at Excel London in August 2024",
-      "source_url": "https://www.sportstourismnews.com/the-formula-1-exhibition-excel-london-august-2024/",
-      "official_announcement_url": "https://www.sportstourismnews.com/the-formula-1-exhibition-excel-london-august-2024/",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": "2024-08-23",
-      "end_date": "2024-08-23",
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.95,
-      "summary": "London has been announced as the next city to host The Formula 1 Exhibition, following ground-breaking runs in Madrid, Vienna and Toronto. Opening on 23 August 2024 at ExCeL London, visitors will have ...",
-      "published_at": "Sun, 30 Jun 2024 03:33:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "www.mylondon.news",
-      "title": "Formula 1 exhibition at ExCel London dates, ticket prices and how to get there",
-      "source_url": "https://www.mylondon.news/whats-on/formula-1-exhibition-excel-london-29463388",
-      "official_announcement_url": "https://www.mylondon.news/whats-on/formula-1-exhibition-excel-london-29463388",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "An immersive Formula 1 experience where petrolheads can get behind the wheel is coming to London's ExCel Centre next month. Six purpose built rooms at the Royal Victoria Dock venue will explore the ...",
-      "published_at": "Wed, 03 Jul 2024 07:12:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "ynuk.tv",
-      "title": "Formula 1® Exhibition Opens at ExCel London",
-      "source_url": "https://ynuk.tv/2024/08/21/formula-1-exhibition-opens-at-excel-london/",
-      "official_announcement_url": "https://ynuk.tv/2024/08/21/formula-1-exhibition-opens-at-excel-london/",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "The Formula 1® Exhibition London has announced that Aryton Senna’s McLaren MP4/4 will be exclusively displayed at the new exhibition opening on August 23 at ExCeL London The exhibition is packed with ...",
-      "published_at": "Wed, 21 Aug 2024 03:49:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "www.newsshopper.co.uk",
-      "title": "Formula 1 Exhibition coming to ExCeL London in August",
-      "source_url": "https://www.newsshopper.co.uk/news/24412438.formula-1-exhibition-coming-excel-london-august/",
-      "official_announcement_url": "https://www.newsshopper.co.uk/news/24412438.formula-1-exhibition-coming-excel-london-august/",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "The Formula 1 Exhibition is coming to London this summer. This event will open on August 23 at the ExCeL following runs in Madrid, Vienna, and Toronto. It features iconic Formula 1 cars, historic F1 ...",
-      "published_at": "Fri, 28 Jun 2024 23:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "www.ilfordrecorder.co.uk",
-      "title": "Formula 1 Exhibition coming to ExCeL London in August",
-      "source_url": "https://www.ilfordrecorder.co.uk/news/24412438.formula-1-exhibition-coming-excel-london-august/",
-      "official_announcement_url": "https://www.ilfordrecorder.co.uk/news/24412438.formula-1-exhibition-coming-excel-london-august/",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "This article is brought to you by our exclusive subscriber partnership with our sister title USA Today, and has been written by our American colleagues. It does not necessarily reflect the view of The ...",
-      "published_at": "Fri, 28 Jun 2024 23:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-bing_news_rss-q-motorsport-museums-collab",
-      "publisher": "www.radiotimes.com",
-      "title": "How to get F1 London Exhibition tickets as high-demand sale goes live today",
-      "source_url": "https://www.radiotimes.com/going-out/tickets/formula-1-exhibition-london/",
-      "official_announcement_url": "https://www.radiotimes.com/going-out/tickets/formula-1-exhibition-london/",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "f1_exhibition",
-      "city": "London",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.88,
-      "summary": "Following wildly successful runs in Madrid, Vienna and Toronto, The Formula 1 Exhibition is making its way to the UK with brand-new exhibitions. The Formula 1 Exhibition in Madrid was Spain's biggest ...",
-      "published_at": "Thu, 27 Jun 2024 23:04:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "f1_exhibition",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-showrun-global",
-      "publisher": "Men's Journal",
-      "title": "Formula 1 Is Bringing All 22 Drivers Together for a Massive Fan Festival in Milan",
-      "source_url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPNmlSLXNQMHA2V044MnFiajMxM2IySkRKbVZSTU8wLWJnWXdLRTRudVZHRDR1ZWJJbkpYTWxxT2ZKNDBaaW9uTUxhZHhnZURla3NiUjFDcGN4NzJyTHU4TTJuSlBfY0ZvRHVUR1ZGVE5pN0pzbU5ZeXMzMEpOVUxpMEtwSlZYdFFVcmJqNGZxZ0ZkemNkVUJpWk5hWWlONXk1c3lyZXRYQkJLNUZoV2x2aUQxa01FUDA?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPNmlSLXNQMHA2V044MnFiajMxM2IySkRKbVZSTU8wLWJnWXdLRTRudVZHRDR1ZWJJbkpYTWxxT2ZKNDBaaW9uTUxhZHhnZURla3NiUjFDcGN4NzJyTHU4TTJuSlBfY0ZvRHVUR1ZGVE5pN0pzbU5ZeXMzMEpOVUxpMEtwSlZYdFFVcmJqNGZxZ0ZkemNkVUJpWk5hWWlONXk1c3lyZXRYQkJLNUZoV2x2aUQxa01FUDA?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Milan",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Formula 1 Is Bringing All 22 Drivers Together for a Massive Fan Festival in Milan &nbsp;&nbsp; Men's Journal",
-      "published_at": "Mon, 14 Dec 2026 04:29:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-showrun-global",
-      "publisher": "Discover Atlanta",
-      "title": "Red Bull Showrun Atlanta: The Ultimate Guide to the F1-Powered Weekend",
-      "source_url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxOa3g4aXRFOTZWaDZETU5IdXNHNUU2MHVTRGxveV9JcVhkdTJQTzRjWTdRWjZNZHdORWRhRWhYaDVYRzB6VFo4OThveF9uMFBhQ2ZKZFlSM2tCV0xkOTlDSGhqMXFDbXJ4N1JkNmxiLXhSV2liNXNwZkNjWmVfUGRoTzdSU2ZaV3kydTBUdGpsTG1WZklwZDhYWjNvMG9BUmc5SFNmX0dqRGFWQXlBdVhUamFOTlBTMDExOTln?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxOa3g4aXRFOTZWaDZETU5IdXNHNUU2MHVTRGxveV9JcVhkdTJQTzRjWTdRWjZNZHdORWRhRWhYaDVYRzB6VFo4OThveF9uMFBhQ2ZKZFlSM2tCV0xkOTlDSGhqMXFDbXJ4N1JkNmxiLXhSV2liNXNwZkNjWmVfUGRoTzdSU2ZaV3kydTBUdGpsTG1WZklwZDhYWjNvMG9BUmc5SFNmX0dqRGFWQXlBdVhUamFOTlBTMDExOTln?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Atlanta",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Red Bull Showrun Atlanta: The Ultimate Guide to the F1-Powered Weekend &nbsp;&nbsp; Discover Atlanta",
-      "published_at": "Fri, 31 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-showrun-global",
-      "publisher": "CBS News",
-      "title": "Formula 1 comes to Atlanta as Red Bull Showrun and Ford Racing take to Summerhill streets this weekend",
-      "source_url": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxQM3p2RTlQWElKX0xPcHJhMVBsTEtsb3B3cmxqSk01ZlkwVGdfR0tYeHYxa293Sk04bzlITjJjSmtmOVloc19kVktwelF5MmVMejFHdC1EYnRITkptcFRJVS12RVFXTkFkSGpYSl9RMFE1bjB1OHdVQlBoUksybWJEWHNRdWRtbmZNekRLNlVhUEhNX3VVd3FWb25yZjUtcVNNZFdmRkVyUFNoVVo3YU1VR1UtU0E1S29kNFpDcWx6cW0zQUxNR0pfVWFwakd6Zm5vczJRbE91WQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxQM3p2RTlQWElKX0xPcHJhMVBsTEtsb3B3cmxqSk01ZlkwVGdfR0tYeHYxa293Sk04bzlITjJjSmtmOVloc19kVktwelF5MmVMejFHdC1EYnRITkptcFRJVS12RVFXTkFkSGpYSl9RMFE1bjB1OHdVQlBoUksybWJEWHNRdWRtbmZNekRLNlVhUEhNX3VVd3FWb25yZjUtcVNNZFdmRkVyUFNoVVo3YU1VR1UtU0E1S29kNFpDcWx6cW0zQUxNR0pfVWFwakd6Zm5vczJRbE91WQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Atlanta",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Formula 1 comes to Atlanta as Red Bull Showrun and Ford Racing take to Summerhill streets this weekend &nbsp;&nbsp; CBS News",
-      "published_at": "Wed, 29 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-showrun-global",
-      "publisher": "Atlanta News First",
-      "title": "Summerhill residents raise concerns over planned Formula 1 Red Bull Showrun in Atlanta",
-      "source_url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxOb0dybjBPYUV4U0F4RjYwOThZTGVmQWFUUHpRUkYtRHNHb2l5V2V6Y0NEbXhwbVVYQlQwU2xZclJrY0M4c3BUTUZFbHB5czF4WWZwaFNsYjJzV21kUDM2emJpNTVtWWZVS09CYjFTaW0xSGtWSWFMODk2bmVQNW5VRXcyaWJZODlpYTdDTmRLWDBKRE1zMko2RkhIcU5kQXRMOTUwb1F3X1A4d0RUU2xsdWQ2ZkZnWDJiVHFhbWpiTWR6QW9pVTk00gHbAUFVX3lxTE5uZ3FSSmh6dVdKU1FROWduNHZqbjZvbTZTVUJZRHg1M25PNUZtaTVvR0dUNGxMSmluQ1JyRDFBSlAtUC1qc2RJVGY4a1pqN2U2dnZ6Qi1QUWM4LXVVWUt0RU9wdXRQcG9uanJvT05VYVQyYUh4TTBHRy1FSVAzT2J0aWFjUTJLRWhYc1RYXy1obHB3Q0VlTm5uOHN3NjJ3cHdsajY1Q0JzeWlvNUJxS3JLbWV2RU9CRnJiQURaQUg0b2xEbGRraVNzUWtmXzdRVDEzRlh4b0tRQklqUQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxOb0dybjBPYUV4U0F4RjYwOThZTGVmQWFUUHpRUkYtRHNHb2l5V2V6Y0NEbXhwbVVYQlQwU2xZclJrY0M4c3BUTUZFbHB5czF4WWZwaFNsYjJzV21kUDM2emJpNTVtWWZVS09CYjFTaW0xSGtWSWFMODk2bmVQNW5VRXcyaWJZODlpYTdDTmRLWDBKRE1zMko2RkhIcU5kQXRMOTUwb1F3X1A4d0RUU2xsdWQ2ZkZnWDJiVHFhbWpiTWR6QW9pVTk00gHbAUFVX3lxTE5uZ3FSSmh6dVdKU1FROWduNHZqbjZvbTZTVUJZRHg1M25PNUZtaTVvR0dUNGxMSmluQ1JyRDFBSlAtUC1qc2RJVGY4a1pqN2U2dnZ6Qi1QUWM4LXVVWUt0RU9wdXRQcG9uanJvT05VYVQyYUh4TTBHRy1FSVAzT2J0aWFjUTJLRWhYc1RYXy1obHB3Q0VlTm5uOHN3NjJ3cHdsajY1Q0JzeWlvNUJxS3JLbWV2RU9CRnJiQURaQUg0b2xEbGRraVNzUWtmXzdRVDEzRlh4b0tRQklqUQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Atlanta",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "Summerhill residents raise concerns over planned Formula 1 Red Bull Showrun in Atlanta &nbsp;&nbsp; Atlanta News First",
-      "published_at": "Fri, 17 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-showrun-global",
-      "publisher": "LittleGuide Detroit",
-      "title": "ANNOUNCED: FREE Red Bull Showrun Formula 1 Event THIS Saturday in Dearborn",
-      "source_url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxObVRVaVVxRGQ4dnZSN2d4RE9TZmNDWmZtMk51ejRSczhnWUMwb1dyc2c4WTZiQVphMEtlOEpOT2hfYTFzYzE0UnBLNnk2cUk3cXZRbWRxdjdjWW54OUpQRHhGUE9zeDk5YWdfUVI4Y244WFBMQ0pRc2V3ZEZSZ3VXYkwzOS1wRjZQcmhmYjZSeThySk5XbnJzbzZLeExfaEhFRkdyS0s4QU9XSEUxLXVEdEZ2ZGI2dw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxObVRVaVVxRGQ4dnZSN2d4RE9TZmNDWmZtMk51ejRSczhnWUMwb1dyc2c4WTZiQVphMEtlOEpOT2hfYTFzYzE0UnBLNnk2cUk3cXZRbWRxdjdjWW54OUpQRHhGUE9zeDk5YWdfUVI4Y244WFBMQ0pRc2V3ZEZSZ3VXYkwzOS1wRjZQcmhmYjZSeThySk5XbnJzbzZLeExfaEhFRkdyS0s4QU9XSEUxLXVEdEZ2ZGI2dw?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Dearborn",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "ANNOUNCED: FREE Red Bull Showrun Formula 1 Event THIS Saturday in Dearborn &nbsp;&nbsp; LittleGuide Detroit",
-      "published_at": "Tue, 21 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-showrun-global",
-      "publisher": "Formula 1",
-      "title": "F1 Live to return in 2027 with unmissable three-day fan event in Milan",
-      "source_url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxQeklCMmxHcG9nbDlaRDJBZ2ZPT0dMcVR5dkVTcHVMSlQ4N3hocXlkT0oxemRWcjNaM05ST3B6eFJFVURwOFpQVk05TWMzOWg3UENDempuZ2lSaUc3cnF2UDJ4eFhXTFlmTGwwMlk1TUdDUTZLZy1PaDIxMXN5Tk1ZVFVCelNKeGJXMmgwUU91S1B1RjEtUFJfVUN1UnQyS2xLLXdUdEZ4R3JOVU1VS0htemE3ODc5X0lERjNEMmdHNmVaSHVQQkY2bkM4eU5xZ25v?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxQeklCMmxHcG9nbDlaRDJBZ2ZPT0dMcVR5dkVTcHVMSlQ4N3hocXlkT0oxemRWcjNaM05ST3B6eFJFVURwOFpQVk05TWMzOWg3UENDempuZ2lSaUc3cnF2UDJ4eFhXTFlmTGwwMlk1TUdDUTZLZy1PaDIxMXN5Tk1ZVFVCelNKeGJXMmgwUU91S1B1RjEtUFJfVUN1UnQyS2xLLXdUdEZ4R3JOVU1VS0htemE3ODc5X0lERjNEMmdHNmVaSHVQQkY2bkM4eU5xZ25v?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": "Milan",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1 Live to return in 2027 with unmissable three-day fan event in Milan &nbsp;&nbsp; Formula 1",
-      "published_at": "Fri, 04 Sep 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_word",
-        "f1_brand"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-showrun-global",
-      "publisher": "https://www.cadillacf1team.com/",
-      "title": "SERGIO PÉREZ RETURNS TO MEXICO AND CELEBRATES 300 FORMULA 1 GRANDS PRIX WITH SHOW RUN ON PASEO DE LA REFORMA",
-      "source_url": "https://news.google.com/rss/articles/CBMi3AFBVV95cUxQN24yM09kZTVCODUwVm5qNEJocUs5aXpHNGU5V2FSVXJQV2NabGxmLTlQcDRRWlRQNWZLOEZ2WUFrS0ZFN3ItRGFzSmJWTjJOMXAzcWIxcGNMZU4wejJiMXAxZ19xc2Rqa3lDay11eWtsV3g4NFE1Smk2Rnhpekp0aGxsX0ZiY0FldFI0R1NQOEJaZjB0T0JaaERRR3FjLWNCQ3l2LUg3QlhmMVlPaVpoZUczZ0hETmlyVXlXNFhya2d2TzJURXdUMzhMSnN2aldBNWhLWURCWURyVTZT?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMi3AFBVV95cUxQN24yM09kZTVCODUwVm5qNEJocUs5aXpHNGU5V2FSVXJQV2NabGxmLTlQcDRRWlRQNWZLOEZ2WUFrS0ZFN3ItRGFzSmJWTjJOMXAzcWIxcGNMZU4wejJiMXAxZ19xc2Rqa3lDay11eWtsV3g4NFE1Smk2Rnhpekp0aGxsX0ZiY0FldFI0R1NQOEJaZjB0T0JaaERRR3FjLWNCQ3l2LUg3QlhmMVlPaVpoZUczZ0hETmlyVXlXNFhya2d2TzJURXdUMzhMSnN2aldBNWhLWURCWURyVTZT?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "SERGIO PÉREZ RETURNS TO MEXICO AND CELEBRATES 300 FORMULA 1 GRANDS PRIX WITH SHOW RUN ON PASEO DE LA REFORMA &nbsp;&nbsp; https://www.cadillacf1team.com/",
-      "published_at": "Tue, 29 Sep 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1",
-        "f1_driver"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-f1-showrun-global",
-      "publisher": "CBS News",
-      "title": "Formula 1 racing coming to Summerhill for Red Bull Showrun",
-      "source_url": "https://news.google.com/rss/articles/CBMingFBVV95cUxQeWxoUlV6Q0RGNmYxTlZSc1hvU0xMQW5GZ1RVRTg3VVVzWEFUWXJHSHVVY0g1ODRMUWo1Q1dwdE9XMmFldmkyUWRCYk9FS2JFa2RGRXBiXzBGekNVTk92QWJlRTR0TW52ejB4eTZJU0d3YnRnRk1xeFQwQzlPMVZNY2RyN2NnbFNVNUEtMl9EOU8xaVdVMzFjalZpb21NUQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMingFBVV95cUxQeWxoUlV6Q0RGNmYxTlZSc1hvU0xMQW5GZ1RVRTg3VVVzWEFUWXJHSHVVY0g1ODRMUWo1Q1dwdE9XMmFldmkyUWRCYk9FS2JFa2RGRXBiXzBGekNVTk92QWJlRTR0TW52ejB4eTZJU0d3YnRnRk1xeFQwQzlPMVZNY2RyN2NnbFNVNUEtMl9EOU8xaVdVMzFjalZpb21NUQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "team_fan_event",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "Formula 1 racing coming to Summerhill for Red Bull Showrun &nbsp;&nbsp; CBS News",
-      "published_at": "Tue, 28 Jul 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "formula_1"
-      ],
-      "matched_activity_signals": [
-        "fan_festival_showrun"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "上观新闻",
-      "title": "2026 F1大奖赛开赛在即！普陀这个快闪空间带你沉浸式体验赛车魅力_上观新闻",
-      "source_url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9KV1hjY0lVR2JCREVtLU5oa1RULVdtMkotbV8tX0xZUE9PRVNEbE5EVjZfS09xS3hTRVY1T1VQZ3ByNVB4dUpiUmhrQUI3NkVHVzYzWlI2dmlWWWM?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9KV1hjY0lVR2JCREVtLU5oa1RULVdtMkotbV8tX0xZUE9PRVNEbE5EVjZfS09xS3hTRVY1T1VQZ3ByNVB4dUpiUmhrQUI3NkVHVzYzWlI2dmlWWWM?oc=5",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "2026 F1大奖赛开赛在即！普陀这个快闪空间带你沉浸式体验赛车魅力_上观新闻 &nbsp;&nbsp; 上观新闻",
-      "published_at": "Sat, 28 Feb 2026 08:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_cjk"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "Jiemian.com",
-      "title": "Puma打造F1主题快闪，allbirds加码服饰｜是日美好事物",
-      "source_url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE5iMmpsOThRcDVKcEpXU05PX01IQUxqaE5hR2tpOXc4QUJjamR6LXZieE9VeTVZbmxseURjeTAtVGdyN0dBY0RvYnRjS2drbTNWbkVWaDVwMkU?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE5iMmpsOThRcDVKcEpXU05PX01IQUxqaE5hR2tpOXc4QUJjamR6LXZieE9VeTVZbmxseURjeTAtVGdyN0dBY0RvYnRjS2drbTNWbkVWaDVwMkU?oc=5",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "Puma打造F1主题快闪，allbirds加码服饰｜是日美好事物 &nbsp;&nbsp; Jiemian.com",
-      "published_at": "Mon, 16 Mar 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "中华网",
-      "title": "F1®赛车手周冠宇亮相上海TOMMY HILFIGER X 凯迪拉克F1®车队联名系列快闪店，并出席直播访谈活动",
-      "source_url": "https://news.google.com/rss/articles/CBMibEFVX3lxTFBYdFNJNXFYSjVhaHVDVzlOZ2JWRWpBdTU2Y1MtQUxvQWlfWjlxRE1mN1lEcEFYYkZlWUlLNGlOa0Q2a2Mwelh2TUlkMUVpRmluV1dIMGhJOVFpSzAxcHpEUmlNRmZKaDN5aDdoVw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMibEFVX3lxTFBYdFNJNXFYSjVhaHVDVzlOZ2JWRWpBdTU2Y1MtQUxvQWlfWjlxRE1mN1lEcEFYYkZlWUlLNGlOa0Q2a2Mwelh2TUlkMUVpRmluV1dIMGhJOVFpSzAxcHpEUmlNRmZKaDN5aDdoVw?oc=5",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": "Shanghai",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1®赛车手周冠宇亮相上海TOMMY HILFIGER X 凯迪拉克F1®车队联名系列快闪店，并出席直播访谈活动 &nbsp;&nbsp; 中华网",
-      "published_at": "Tue, 17 Mar 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_driver_cjk"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "vibes by 8world",
-      "title": "TOMMY HILFIGER x Cadillac F1快闪登陆Paragon！车手Sergio Pérez、周冠宇将携手泰星Fourth、Pond亮相",
-      "source_url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxQY1RtRTFxS3dDUXdFWDh1blRLb0paWHllMUtBY1hLWWtzVlliNDlnLXJIR1kxLW5sSjRzY3hDX0dNTTNwTjhNWlFXcmUyTTJBU2Jjam9BSUpaSVdNSXRSY29yRFh1UGV1YjIxSjBxcEhaQjRha09vTGNhVTJ6N0ZkajF1Zm1lLW1WNk04?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxQY1RtRTFxS3dDUXdFWDh1blRLb0paWHllMUtBY1hLWWtzVlliNDlnLXJIR1kxLW5sSjRzY3hDX0dNTTNwTjhNWlFXcmUyTTJBU2Jjam9BSUpaSVdNSXRSY29yRFh1UGV1YjIxSjBxcEhaQjRha09vTGNhVTJ6N0ZkajF1Zm1lLW1WNk04?oc=5",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "TOMMY HILFIGER x Cadillac F1快闪登陆Paragon！车手Sergio Pérez、周冠宇将携手泰星Fourth、Pond亮相 &nbsp;&nbsp; vibes by 8world",
-      "published_at": "Thu, 24 Sep 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_cjk",
-        "f1_driver_cjk"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "手机新浪网",
-      "title": "豫园商城F1 赛车快闪展|豫园商城|迈凯伦|比美高|F1_新浪新闻",
-      "source_url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9RcmlzT3pRYW9zbUdJMlNiaFdZSTVJRTQ0dXZ6cUdEZWc4Q2I3WlVmZlFRaDdqS3I0RUJhYXJtZFBjWUNfdzBUSWJwa2JVS2thQWpaNmxSLXRtWDZ0VFVpaUFXMA?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9RcmlzT3pRYW9zbUdJMlNiaFdZSTVJRTQ0dXZ6cUdEZWc4Q2I3WlVmZlFRaDdqS3I0RUJhYXJtZFBjWUNfdzBUSWJwa2JVS2thQWpaNmxSLXRtWDZ0VFVpaUFXMA?oc=5",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.8,
-      "summary": "豫园商城F1 赛车快闪展|豫园商城|迈凯伦|比美高|F1_新浪新闻 &nbsp;&nbsp; 手机新浪网",
+      "summary": "Charles Leclerc launches pop-up café at Wynn Las Vegas for race week &nbsp;&nbsp; Motorsport.com",
       "published_at": "Tue, 17 Nov 2026 08:00:00 GMT",
       "filter_reasons": [
         "stage1_accepted"
       ],
       "matched_f1_signals": [
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "popup_store",
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "中国民航网",
-      "title": "卡塔尔航空F1主题快闪活动落地上海 推出特惠套餐与车迷共享激情时刻",
-      "source_url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE5idFJmTUU4NVNQN2NYM0dPY1JfTjFHd3pId2toOWc4eFMwbjZmY0xBQ2hVRXB3ZFRBYkhVSTczNmptQl9GdU1xQ0kwSFM2c1B1bURmYVhXUV9RYnF2OUZyMnpSMWNJa1BrZ1FoZXZR?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE5idFJmTUU4NVNQN2NYM0dPY1JfTjFHd3pId2toOWc4eFMwbjZmY0xBQ2hVRXB3ZFRBYkhVSTczNmptQl9GdU1xQ0kwSFM2c1B1bURmYVhXUV9RYnF2OUZyMnpSMWNJa1BrZ1FoZXZR?oc=5",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": "Shanghai",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "卡塔尔航空F1主题快闪活动落地上海 推出特惠套餐与车迷共享激情时刻 &nbsp;&nbsp; 中国民航网",
-      "published_at": "Fri, 29 Mar 2024 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word"
+        "f1_driver"
       ],
       "matched_activity_signals": [
         "popup_store"
-      ]
+      ],
+      "corroborating_urls": [],
+      "article_count": 1
     },
     {
       "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "上观新闻",
-      "title": "红牛RB19首展、PUMA巨型赛车快闪，来上海西岸解锁“F1时间”新玩法",
-      "source_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE1pRWphRUhVUjhGLVFxUl9MdHNNWkZrSHZjLWJDQTNFZjZmX2dRd1JwTFhDQ18wcDZqa0dLLVlVMkgxamJCR0pHLXdjMDBrUUw5QW5CeEI4eFU1dw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE1pRWphRUhVUjhGLVFxUl9MdHNNWkZrSHZjLWJDQTNFZjZmX2dRd1JwTFhDQ18wcDZqa0dLLVlVMkgxamJCR0pHLXdjMDBrUUw5QW5CeEI4eFU1dw?oc=5",
+      "source_id": "active-google_news_rss-q-f1-showrun-global",
+      "publisher": "The Miami Times",
+      "title": "Formula 1 Fan Fest offers something for everyone",
+      "source_url": "https://news.google.com/rss/articles/CBMi1AFBVV95cUxPNHdfSHJ3Q25SZXpSbThJRkhkbFNxenF5NU9zekV0SUdsenRQd2ZPR1M1VHhSczIwZmVIbF9lSmV4bXNkM1lKVmZqSlFxRGZOVVNrX25oQWEzbUlhekVmNGs0SThzUlhLX2M5UmxiTXBjZ2pObXY3TFQ1aGEzOFVrc0hFdkp4WjVrMk1WeEJhYl82MGZiZjZ4MHZ5eTNZcm1OcnM4LVJudmtpOGNaVVF2ZVF1ZHgtdFpkclNyXzM5YWRzOXFXUTllaXVxRkpFMDBDY3Z5c9IB2gFBVV95cUxPOElBbjlfcFJWZnFIU1dFR1k1NXh4NmZYS25BRFZmUzRLWWliVC02TlQzSExJRjJBNHlHV3gtSVRQaEFCNzdmWVFndmpvTWVBYURoRzl1UkYxcmtpcEt1Z1p4RFhhZ3ZhVzVucW9nLXpFVGdzSmFDaDIxanM5YTlzWFpfQUgyaHFUdEJrakhBZU9JUVg2cTJNYktyQUg2Q3ZfcThWUWp5SWx4Q01MZ0FTcmdxeHVoSkNLMUt2QXFxUXB4NjhKbmtqT2pYYXJBcVg2ampwdlJTZHI1Zw?oc=5",
+      "official_announcement_url": null,
+      "booking_url": null,
+      "event_kind": "popup",
+      "activity_category": "team_fan_event",
+      "city": "Miami",
+      "venue": null,
+      "start_date": null,
+      "end_date": null,
+      "booking_status": "unknown",
+      "lifecycle": "scheduled",
+      "confidence": 0.78,
+      "summary": "Formula 1 Fan Fest offers something for everyone &nbsp;&nbsp; The Miami Times",
+      "published_at": "Mon, 16 Nov 2026 08:00:00 GMT",
+      "filter_reasons": [
+        "stage1_accepted"
+      ],
+      "matched_f1_signals": [
+        "formula_1"
+      ],
+      "matched_activity_signals": [
+        "fan_festival_showrun"
+      ],
+      "corroborating_urls": [],
+      "article_count": 1
+    },
+    {
+      "origin": "active_search",
+      "source_id": "active-google_news_rss-q-f1-showrun-global",
+      "publisher": "Sportscape Magazine",
+      "title": "Charles Leclerc Opens Café Leclerc Pop-Up At Wynn Las Vegas Ahead Of F1 Race Weekend",
+      "source_url": "https://news.google.com/rss/articles/CBMimwFBVV95cUxPLVdqbHJpMWF4LVNkNko5aWQ2d3VwYlhEbEhLaVdrdnVyY1VsekR6bTJwY1NPd0JLNEswZGlnX05Vcm9KbUN2dlU4UlYyMS1jbHMxLURQUVhSalhLQkwtRTNvbnBISHI5alZVd1M4c3RkNVl6ZUFtNERiYkp3WjlpbTBSZTM5YU1tdUJaY05ESXJPWThYU0tUeVEwOA?oc=5",
+      "official_announcement_url": null,
       "booking_url": null,
       "event_kind": "merch_drop",
       "activity_category": "popup_store",
-      "city": "Shanghai",
+      "city": "Las Vegas",
       "venue": null,
       "start_date": null,
       "end_date": null,
       "booking_status": "unknown",
       "lifecycle": "scheduled",
       "confidence": 0.78,
-      "summary": "红牛RB19首展、PUMA巨型赛车快闪，来上海西岸解锁“F1时间”新玩法 &nbsp;&nbsp; 上观新闻",
-      "published_at": "Thu, 20 Mar 2025 07:00:00 GMT",
+      "summary": "Charles Leclerc Opens Café Leclerc Pop-Up At Wynn Las Vegas Ahead Of F1 Race Weekend &nbsp;&nbsp; Sportscape Magazine",
+      "published_at": "Wed, 18 Nov 2026 08:00:00 GMT",
       "filter_reasons": [
         "stage1_accepted"
       ],
       "matched_f1_signals": [
-        "f1_word"
+        "f1_word",
+        "f1_driver"
       ],
       "matched_activity_signals": [
         "popup_store"
-      ]
+      ],
+      "corroborating_urls": [],
+      "article_count": 1
     },
     {
       "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "手机新浪网",
-      "title": "张元英新加坡F1 快闪活动行程官宣_新浪新闻",
-      "source_url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTFAxSV9NSFBRUktmMXNSd3k5QmFEN1RkOVZHR3BEbmkyYmU5Slh3WVVjZzFQcl9ZNmtBT01hUV9lNmZ2UVl6NGdleFBaLWE0RHd6LUV1YVFwRTVmRnVpR2JDNG5JUQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTFAxSV9NSFBRUktmMXNSd3k5QmFEN1RkOVZHR3BEbmkyYmU5Slh3WVVjZzFQcl9ZNmtBT01hUV9lNmZ2UVl6NGdleFBaLWE0RHd6LUV1YVFwRTVmRnVpR2JDNG5JUQ?oc=5",
+      "source_id": "active-google_news_rss-q-f1-showrun-global",
+      "publisher": "Yahoo Sports",
+      "title": "Inside the Williams F1 team’s free Las Vegas Fan Experience",
+      "source_url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxQbl9qMVhkMTFDNW44MGpjU09KUFBrSnhZeHNuN083UklNbzRqNHJUOVljZ3pWbDhjcmItUk5pMTUwbjBTaWpOVVlLS3h0SEZHeDNOOUhPTHJuY2lnQk5KSFhTcEgwYnJvR3lNaHFPNEtjR2dXLUNHZjlDMVNWYXJGbW0tNA?oc=5",
+      "official_announcement_url": null,
       "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": "Singapore",
+      "event_kind": "popup",
+      "activity_category": "team_fan_event",
+      "city": "Las Vegas",
       "venue": null,
       "start_date": null,
       "end_date": null,
       "booking_status": "unknown",
       "lifecycle": "scheduled",
       "confidence": 0.78,
-      "summary": "张元英新加坡F1 快闪活动行程官宣_新浪新闻 &nbsp;&nbsp; 手机新浪网",
-      "published_at": "Mon, 05 Oct 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "popup_store"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-popup-carnival",
-      "publisher": "vibes by 8world",
-      "title": "CORTIS来新为F1大奖赛开唱，快闪店10月先跑！",
-      "source_url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9XVzZFM2JwMnNLT0owbHJWU2pYZkotN2JabGhNbTlsOXBOZVZTOGs0bFhhQjdxamlEbzVweXFMUm9jbmFzd3JDX0ZVdVZkdWp2ZFd2c2ZraDhUUnJJa0tha0lVX1psQ0EyRkl6NldiYXhEVG1GZmc?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9XVzZFM2JwMnNLT0owbHJWU2pYZkotN2JabGhNbTlsOXBOZVZTOGs0bFhhQjdxamlEbzVweXFMUm9jbmFzd3JDX0ZVdVZkdWp2ZFd2c2ZraDhUUnJJa0tha0lVX1psQ0EyRkl6NldiYXhEVG1GZmc?oc=5",
-      "booking_url": null,
-      "event_kind": "merch_drop",
-      "activity_category": "popup_store",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "CORTIS来新为F1大奖赛开唱，快闪店10月先跑！ &nbsp;&nbsp; vibes by 8world",
-      "published_at": "Fri, 25 Sep 2026 07:00:00 GMT",
+      "summary": "Inside the Williams F1 team’s free Las Vegas Fan Experience &nbsp;&nbsp; Yahoo Sports",
+      "published_at": "Thu, 19 Nov 2026 08:00:00 GMT",
       "filter_reasons": [
         "stage1_accepted"
       ],
       "matched_f1_signals": [
         "f1_word",
-        "f1_cjk"
+        "f1_team"
       ],
       "matched_activity_signals": [
-        "popup_store"
-      ]
+        "fan_festival_showrun"
+      ],
+      "corroborating_urls": [],
+      "article_count": 1
     },
     {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "懂球帝",
-      "title": "卡拉穆洛博物馆展F1之外的单座赛车历史_综合体育新闻",
-      "source_url": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE9FM0RXM1pUVlhzSTIzTW4waENiYjFDRWEybG9NWUpMaWtIaDlTSjNzVlFGQTRjTEVHNWdSeHl0ZkxiYkdMZXBjamItRVU4Zw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE9FM0RXM1pUVlhzSTIzTW4waENiYjFDRWEybG9NWUpMaWtIaDlTSjNzVlFGQTRjTEVHNWdSeHl0ZkxiYkdMZXBjamItRVU4Zw?oc=5",
+      "origin": "official_poll",
+      "source_id": "disc-src-rss-autosport-f1",
+      "publisher": "Autosport F1 RSS Feed",
+      "title": "Williams to unveil F1 2027 livery on date of 50th anniversary",
+      "source_url": "https://www.autosport.com/f1/news/williams-to-unveil-f1-2027-livery-in-february/10883003/?utm_source=RSS&utm_medium=referral&utm_campaign=RSS-F1&utm_term=News&utm_content=uk",
+      "official_announcement_url": null,
       "booking_url": null,
       "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "卡拉穆洛博物馆展F1之外的单座赛车历史_综合体育新闻 &nbsp;&nbsp; 懂球帝",
-      "published_at": "Thu, 10 Dec 2026 06:19:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "Sohu",
-      "title": "F1展览亚洲首展亮相新加坡",
-      "source_url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTFB1OU9vZjZyMlpjanRxNVp6eEZuOEl5RkJOb1pHa1pXX2taUG44bzA0ek9FbUktcjZYVWFRUW5leC11WnBlclY2Ykx2SmZKbXlCaFNMakxR?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTFB1OU9vZjZyMlpjanRxNVp6eEZuOEl5RkJOb1pHa1pXX2taUG44bzA0ek9FbUktcjZYVWFRUW5leC11WnBlclY2Ykx2SmZKbXlCaFNMakxR?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": "Singapore",
+      "activity_category": "team_fan_event",
+      "city": "London",
       "venue": null,
       "start_date": null,
       "end_date": null,
       "booking_status": "unknown",
       "lifecycle": "scheduled",
       "confidence": 0.78,
-      "summary": "F1展览亚洲首展亮相新加坡 &nbsp;&nbsp; Sohu",
-      "published_at": "Tue, 16 Jun 2026 07:00:00 GMT",
+      "summary": "Williams will unveil its 2027 Formula 1 livery at a London season launch event on 8 February, selecting the day on which Williams Grand Prix Engineering was officially incorporated 50 years ago. The team will then hold a two-week \"immersive fan experience\" in Waterloo from 11-28 February, with a handful of display cars from the team's history, including a showcar with the 2027 livery. The ... Keep reading",
+      "published_at": "2026-12-15T15:36:15+00:00",
       "filter_reasons": [
         "stage1_accepted"
       ],
       "matched_f1_signals": [
+        "formula_1",
         "f1_word",
-        "f1_cjk"
+        "grand_prix"
       ],
       "matched_activity_signals": [
-        "themed_exhibition"
-      ]
+        "fan_festival_showrun"
+      ],
+      "corroborating_urls": [],
+      "article_count": 1
     },
     {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "联合早报",
-      "title": "引擎未轰鸣 展览先开跑 一场关于F1的沉浸式热身",
-      "source_url": "https://news.google.com/rss/articles/CBMiekFVX3lxTFBGV1BmNjMyLXVJSVhhZ25yNm5hZUluMUZ4eHVBa1lKSzBxZVJjTTVvTXJ5SFJGSmF2R043UmlmVXZfSXBPaHlFYWVyOGpBS2t4aXNiQk5RZ0g4OGxwUVBuVHhSbHlWa3NDOE5ZNTc0Z2lTTm9fa1NidVpR?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiekFVX3lxTFBGV1BmNjMyLXVJSVhhZ25yNm5hZUluMUZ4eHVBa1lKSzBxZVJjTTVvTXJ5SFJGSmF2R043UmlmVXZfSXBPaHlFYWVyOGpBS2t4aXNiQk5RZ0g4OGxwUVBuVHhSbHlWa3NDOE5ZNTc0Z2lTTm9fa1NidVpR?oc=5",
+      "origin": "official_poll",
+      "source_id": "disc-src-rss-motorsport-f1",
+      "publisher": "Motorsport.com F1 RSS Feed",
+      "title": "Williams chooses 50th anniversary for 2027 season launch date",
+      "source_url": "https://www.motorsport.com/f1/news/williams-chooses-50th-anniversary-for-2027-season-launch-date/10883001/?utm_source=RSS&utm_medium=referral&utm_campaign=RSS-F1&utm_term=News&utm_content=www",
+      "official_announcement_url": null,
       "booking_url": null,
       "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "引擎未轰鸣 展览先开跑 一场关于F1的沉浸式热身 &nbsp;&nbsp; 联合早报",
-      "published_at": "Sun, 02 Aug 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "联合早报",
-      "title": "新加坡将举办亚洲首个F1展览 门票下周开卖",
-      "source_url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE40M3ZzLU56ODFJenFQNmRQR3Jnc2E0YWQyVENjUzhLSm1DV2JSYmRNb25vNkpUWkozbDI1VGE5WGJLb2N3MkNQcDFjTkF4TE95UWVUX2k2Vzc2ZFVPOTFNdDRLamNuNU5sYy1J?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE40M3ZzLU56ODFJenFQNmRQR3Jnc2E0YWQyVENjUzhLSm1DV2JSYmRNb25vNkpUWkozbDI1VGE5WGJLb2N3MkNQcDFjTkF4TE95UWVUX2k2Vzc2ZFVPOTFNdDRLamNuNU5sYy1J?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": "Singapore",
+      "activity_category": "team_fan_event",
+      "city": "London",
       "venue": null,
       "start_date": null,
       "end_date": null,
       "booking_status": "unknown",
       "lifecycle": "scheduled",
       "confidence": 0.78,
-      "summary": "新加坡将举办亚洲首个F1展览 门票下周开卖 &nbsp;&nbsp; 联合早报",
-      "published_at": "Wed, 10 Jun 2026 07:00:00 GMT",
+      "summary": "Williams will unveil its 2027 Formula 1 livery at a London season launch event on 8 February, selecting the day on which Williams Grand Prix Engineering was officially incorporated 50 years ago. The team will then hold a two-week \"immersive fan experience\" in Waterloo, London from 11-28 February, with a handful of display cars from the team's history, including a showcar with the 2027 ... Keep reading",
+      "published_at": "2026-12-15T15:28:18+00:00",
       "filter_reasons": [
         "stage1_accepted"
       ],
       "matched_f1_signals": [
+        "formula_1",
         "f1_word",
-        "f1_cjk"
+        "grand_prix"
       ],
       "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "央广网",
-      "title": "燃擎赛道二十年上海体育博物馆F1中国大奖赛主题展开展",
-      "source_url": "https://news.google.com/rss/articles/CBMic0FVX3lxTE84UDlsZEpFNTF0TVRWSHBLOEd0aXlReTRfeHNmVDVSWjliT3NZTHlBVmVBb2RjRWRxSGVqMnNSY0d4WDBUOW1kd0JWQjUxSGZIYkVIM1dZSEZMWWw5NG92MDZoeVpaZGRDZUMzRGpxVXIzQ1U?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMic0FVX3lxTE84UDlsZEpFNTF0TVRWSHBLOEd0aXlReTRfeHNmVDVSWjliT3NZTHlBVmVBb2RjRWRxSGVqMnNSY0d4WDBUOW1kd0JWQjUxSGZIYkVIM1dZSEZMWWw5NG92MDZoeVpaZGRDZUMzRGpxVXIzQ1U?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": "Shanghai",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "燃擎赛道二十年上海体育博物馆F1中国大奖赛主题展开展 &nbsp;&nbsp; 央广网",
-      "published_at": "Fri, 12 Apr 2024 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
+        "fan_festival_showrun"
       ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_cjk"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "观察者网",
-      "title": "F1中国大奖赛主题展来了，上海体育博物馆珍藏82件展品，追溯20年城市记忆",
-      "source_url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE5QMTRFUDVYbzUySnZUbEJrcjlHNXJRREF6c2duUWJvZzZXaVRQNnh1TGo4aGZWNHFsT0hhakl5WmlfSUdyam5sdHR3RUxnT3NZbm5hTEJUQnZkZlpWT3FuUURBVTNYdw?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE5QMTRFUDVYbzUySnZUbEJrcjlHNXJRREF6c2duUWJvZzZXaVRQNnh1TGo4aGZWNHFsT0hhakl5WmlfSUdyam5sdHR3RUxnT3NZbm5hTEJUQnZkZlpWT3FuUURBVTNYdw?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": "Shanghai",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1中国大奖赛主题展来了，上海体育博物馆珍藏82件展品，追溯20年城市记忆 &nbsp;&nbsp; 观察者网",
-      "published_at": "Sat, 13 Apr 2024 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_cjk"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "人民网-上海频道",
-      "title": "燃擎20年 上海体育博物馆F1中国大奖赛主题展启幕",
-      "source_url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE12VDNENDFYeXVCaC1ZSzQzTVpHNWFUd2I4VFZqdU9HejcxWW5TOU0teG5jSHdUeUNVM3BiMVFHMDV6NkJjbnJrcGpua2V3cEh6STUyM29JLUdpNHE0dFItc29uYktDSENuUHc?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE12VDNENDFYeXVCaC1ZSzQzTVpHNWFUd2I4VFZqdU9HejcxWW5TOU0teG5jSHdUeUNVM3BiMVFHMDV6NkJjbnJrcGpua2V3cEh6STUyM29JLUdpNHE0dFItc29uYktDSENuUHc?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": "Shanghai",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "燃擎20年 上海体育博物馆F1中国大奖赛主题展启幕 &nbsp;&nbsp; 人民网-上海频道",
-      "published_at": "Mon, 15 Apr 2024 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_cjk"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "vibes by 8world",
-      "title": "F1展览7月23日新加坡登场！滨海湾花园变身赛车殿堂，沉浸式回顾76年赛车史",
-      "source_url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxOYzgtQTMzUktXekZJOUNMZDI2NWVGUzZfYnpqZV9KMlM4eGpmSmtSZ0lOUmhPQkozQnQ3c0FQNzVwYXZCY3NTQkZjY1N0cWdYekJXVk1ORnJNRVF1UUZnSk16bm1WMUJBWjU1Vmc4LXBDSUR4NkFBb0ZHaDdhTVRpMEtXZEhQY1lDTEp1RDl1aVFIaHZfYU5KU2x0R3pXdDl4V20yTQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxOYzgtQTMzUktXekZJOUNMZDI2NWVGUzZfYnpqZV9KMlM4eGpmSmtSZ0lOUmhPQkozQnQ3c0FQNzVwYXZCY3NTQkZjY1N0cWdYekJXVk1ORnJNRVF1UUZnSk16bm1WMUJBWjU1Vmc4LXBDSUR4NkFBb0ZHaDdhTVRpMEtXZEhQY1lDTEp1RDl1aVFIaHZfYU5KU2x0R3pXdDl4V20yTQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": "Singapore",
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.78,
-      "summary": "F1展览7月23日新加坡登场！滨海湾花园变身赛车殿堂，沉浸式回顾76年赛车史 &nbsp;&nbsp; vibes by 8world",
-      "published_at": "Thu, 11 Jun 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word",
-        "f1_cjk"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
-    },
-    {
-      "origin": "active_search",
-      "source_id": "active-google_news_rss-q-zh-f1-exhibition-watchparty",
-      "publisher": "联合早报",
-      "title": "免费参观F1赛事控制中心等设施 展览开放预约",
-      "source_url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE1yblZSSFpMd29jcHR2WGdBd2xNY2R6cFBmLWxzS2VsM2otV2NwRGVhX1ptWGptUWxMMXdvemhHRmR0MTY1cXVTXy1CTGJDOEpqSHQxMVR2MWhRM1QzM05yWmFkUVBHWThiTmlGV3daQQ?oc=5",
-      "official_announcement_url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE1yblZSSFpMd29jcHR2WGdBd2xNY2R6cFBmLWxzS2VsM2otV2NwRGVhX1ptWGptUWxMMXdvemhHRmR0MTY1cXVTXy1CTGJDOEpqSHQxMVR2MWhRM1QzM05yWmFkUVBHWThiTmlGV3daQQ?oc=5",
-      "booking_url": null,
-      "event_kind": "popup",
-      "activity_category": "themed_exhibition_collab",
-      "city": null,
-      "venue": null,
-      "start_date": null,
-      "end_date": null,
-      "booking_status": "unknown",
-      "lifecycle": "scheduled",
-      "confidence": 0.7,
-      "summary": "免费参观F1赛事控制中心等设施 展览开放预约 &nbsp;&nbsp; 联合早报",
-      "published_at": "Mon, 22 Jun 2026 07:00:00 GMT",
-      "filter_reasons": [
-        "stage1_accepted"
-      ],
-      "matched_f1_signals": [
-        "f1_word"
-      ],
-      "matched_activity_signals": [
-        "themed_exhibition"
-      ]
+      "corroborating_urls": [],
+      "article_count": 1
     }
   ]
 }

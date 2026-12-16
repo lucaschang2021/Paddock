@@ -24,7 +24,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -214,6 +214,18 @@ _HARD_NEGATIVE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
     (
+        "past_recap_or_review_or_non_event",
+        re.compile(
+            r"(?:\b(?:took\s+place\s+in|concluded|wrapped\s+up|was\s+held\s+in|"
+            r"filled\s+with\s+formula\s+1\s+fans|we\s+checked\s+out|"
+            r"i['’]ve\s+tried|this\s+is\s+what\s+it['’]s\s+really\s+like|"
+            r"top\s+finds\s+from|targets?\s+formula\s+1\s+exhibition|"
+            r"raise\s+concerns\s+over|free\s+padel)\b|"
+            r"已圆满落幕|圆满收官|已收官|已结束|F1之外|之外的单座赛车)",
+            re.IGNORECASE,
+        ),
+    ),
+    (
         "corporate_hotel_pr_or_unrelated",
         re.compile(
             r"(?:\b(?:tapestry\s+collection|curio\s+collection|hilton\s+opens|hotel\s+opens|"
@@ -225,6 +237,22 @@ _HARD_NEGATIVE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
+)
+
+_B2B_PR_OR_LOOKBOOK_RE = re.compile(
+    r"\b(?:announces?\s+long-?term\s+partnership|named\s+official\s+partner|"
+    r"extends?\s+partnership|partners?\s+with\s+f1|taps?\s+.*?\s+for\s+capsule\s+collection|"
+    r"unveils?\s+.*?\s+capsule\s+collection|launches?\s+[‘'\"][^’'\"]+[’'\"]\s+collection)\b",
+    re.IGNORECASE,
+)
+
+_PHYSICAL_PUBLIC_EVENT_RE = re.compile(
+    r"(?:\b(?:pop-?up\s+(?:store|shop|boutique|space|event)|fan\s*zone|fanzone|"
+    r"fan\s+festival|fan\s+forum|fan\s+event|exhibition|show\s*run|demo\s+run|"
+    r"watch\s*[- ]?party|screening|meet\s+(?:and|&)\s+greet|driver\s+appearance|"
+    r"tickets?\s+(?:on\s+sale|available|alert|go\s+on\s+sale)|rsvp|free\s+entry)\b|"
+    r"快闪店|快闪空间|快闪活动|车迷嘉年华|车迷活动|主题展|特展|展览|观赛派对|车手见面会|开放预约|购票)",
+    re.IGNORECASE,
 )
 
 _NON_F1_SERIES_RE = re.compile(
@@ -395,6 +423,9 @@ _CJK_RANGE_CROSS_MONTH_RE = re.compile(
     r"(?:(20\d{2})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日"
 )
 _CJK_SINGLE_RE = re.compile(r"(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日")
+_CJK_MD_NO_YEAR_RE = re.compile(r"(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*日")
+_EN_MD_NO_YEAR_RE = re.compile(rf"\b({_MONTH_PAT})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b", re.IGNORECASE)
+_EN_DM_NO_YEAR_RE = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH_PAT})\b", re.IGNORECASE)
 _ISO_DATE_RE = re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b")
 
 _BOOKING_HOST_MARKERS: tuple[str, ...] = (
@@ -473,8 +504,18 @@ def extract_city_canonical(text: str) -> str | None:
     return None
 
 
-def extract_explicit_dates(text: str) -> tuple[date | None, date | None]:
-    """Extract explicit (start_date, end_date) ONLY when year+month+day are stated."""
+def extract_explicit_dates(
+    text: str,
+    *,
+    reference_date: date | None = None,
+) -> tuple[date | None, date | None]:
+    """Extract explicit (start_date, end_date) without fabricating missing dates.
+
+    When `reference_date` (e.g. an article's RSS `<pubDate>`) is supplied, an
+    explicit month+day mention (`July 23` / `23 July` / `7月23日`) may anchor to
+    `reference_date.year` (or `+1` if wrapping across year-end). Bare month/season
+    phrases (`in August`, `this summer`) ALWAYS return `(None, None)`.
+    """
     if not text:
         return None, None
 
@@ -545,6 +586,33 @@ def extract_explicit_dates(text: str) -> tuple[date | None, date | None]:
             end_d = parsed[-1] if parsed[-1] >= start_d else start_d
             return start_d, end_d
 
+    if reference_date is not None:
+        # Resolve explicit Month+Day (never bare month) relative to article pubDate
+        candidates_md: list[tuple[int, int]] = []
+        for mo_s, d_s in _CJK_MD_NO_YEAR_RE.findall(text):
+            candidates_md.append((int(mo_s), int(d_s)))
+        if not candidates_md:
+            for mon_s, d_s in _EN_MD_NO_YEAR_RE.findall(text):
+                candidates_md.append((_MONTH_MAP[mon_s.lower()], int(d_s)))
+        if not candidates_md:
+            for d_s, mon_s in _EN_DM_NO_YEAR_RE.findall(text):
+                candidates_md.append((_MONTH_MAP[mon_s.lower()], int(d_s)))
+        resolved: list[date] = []
+        for mo, dy in candidates_md:
+            cand = _safe_date(reference_date.year, mo, dy)
+            if cand is None:
+                continue
+            # If article published in Nov/Dec mentions Jan/Feb, anchor to next year
+            if cand < reference_date - timedelta(days=30):
+                next_yr = _safe_date(reference_date.year + 1, mo, dy)
+                if next_yr is not None and (next_yr - reference_date).days <= 365:
+                    cand = next_yr
+            resolved.append(cand)
+        if resolved:
+            start_d = resolved[0]
+            end_d = resolved[-1] if resolved[-1] >= start_d else start_d
+            return start_d, end_d
+
     return None, None
 
 
@@ -582,6 +650,9 @@ class NonRacePrecisionFilter:
         *,
         url: str = "",
         organizer: str = "",
+        published_date: date | None = None,
+        as_of_date: date | None = None,
+        max_article_age_days: int | None = None,
     ) -> NonRaceFilterResult:
         """Deterministic EN + CJK precision filter (zero external calls)."""
         title_clean = " ".join((title or "").split())
@@ -593,7 +664,7 @@ class NonRacePrecisionFilter:
         official_url = _clean_https_url(url)
         booking_url = _extract_booking_url(content_blob, url)
         city = extract_city_canonical(full_blob)
-        start_d, end_d = extract_explicit_dates(content_blob)
+        start_d, end_d = extract_explicit_dates(content_blob, reference_date=published_date)
 
         if not title_clean:
             return NonRaceFilterResult(
@@ -629,6 +700,25 @@ class NonRacePrecisionFilter:
         for neg_name, neg_pat in _HARD_NEGATIVE_PATTERNS:
             if neg_pat.search(content_blob):
                 rejected.append(neg_name)
+
+        # 3b. Reject generic B2B sponsorship PR / online-only lookbooks lacking a physical public event
+        if _B2B_PR_OR_LOOKBOOK_RE.search(content_blob) and not _PHYSICAL_PUBLIC_EVENT_RE.search(
+            content_blob
+        ):
+            rejected.append("generic_b2b_pr_or_lookbook")
+
+        # 3c. Recency & expired-event checks when temporal context is provided
+        if as_of_date is not None:
+            effective_end = end_d or start_d
+            if effective_end is not None and effective_end < as_of_date - timedelta(days=1):
+                rejected.append("event_already_ended")
+            elif (
+                effective_end is None
+                and published_date is not None
+                and max_article_age_days is not None
+                and (as_of_date - published_date).days > max_article_age_days
+            ):
+                rejected.append("stale_article_age")
 
         # 4. Detect genuine non-race public activity signals (strictly in content, not organizer!)
         activity_signals: list[str] = []
@@ -723,11 +813,22 @@ class NonRacePrecisionFilter:
         *,
         url: str = "",
         organizer: str = "",
+        published_date: date | None = None,
+        as_of_date: date | None = None,
+        max_article_age_days: int | None = None,
         enable_llm: bool = False,
         http_client: httpx.AsyncClient | None = None,
     ) -> NonRaceFilterResult:
         """Run Stage 1 deterministic filter, plus optional Stage 2 LLM enrichment if configured."""
-        stage1 = self.evaluate_stage1(title, summary, url=url, organizer=organizer)
+        stage1 = self.evaluate_stage1(
+            title,
+            summary,
+            url=url,
+            organizer=organizer,
+            published_date=published_date,
+            as_of_date=as_of_date,
+            max_article_age_days=max_article_age_days,
+        )
         if not stage1.accepted or not enable_llm:
             return stage1
 

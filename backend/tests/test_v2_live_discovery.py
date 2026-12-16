@@ -23,6 +23,10 @@ from acquirers.discovery import (
     extract_explicit_dates,
     is_f1_relevant_text,
 )
+from acquirers.discovery.web_search_discovery import (
+    ActiveDiscoveredEvent,
+    deduplicate_semantic_events,
+)
 from scripts.live_radar_cycle import (
     DEFAULT_OFFICIAL_SOURCE_ID,
     DEFAULT_PRODUCER_SOURCE_ID,
@@ -262,10 +266,10 @@ async def test_active_news_rss_collector_filters_noise_unwraps_bing_and_enriches
     google_rss = """<?xml version="1.0" encoding="UTF-8"?>
     <rss version="2.0"><channel><title>Google News</title>
       <item>
-        <title>F1 Exhibition announces 2026 Munich dates - Formula1.com</title>
+        <title>F1 Exhibition announces 2027 Munich dates - Formula1.com</title>
         <link>https://www.formula1.com/en/latest/f1-exhibition-munich-2026</link>
         <pubDate>Tue, 10 Dec 2026 10:00:00 GMT</pubDate>
-        <description>Official Formula 1 Exhibition coming to Munich on 10 October 2026.</description>
+        <description>Official Formula 1 Exhibition coming to Munich on 10 October 2027.</description>
       </item>
       <item>
         <title>Verstappen takes pole position in Abu Dhabi GP qualifying - Motorsport.com</title>
@@ -278,7 +282,7 @@ async def test_active_news_rss_collector_filters_noise_unwraps_bing_and_enriches
     bing_rss = """<?xml version="1.0" encoding="UTF-8"?>
     <rss version="2.0"><channel><title>Bing News</title>
       <item>
-        <title>F1上海车迷嘉年华暨法拉利快闪店将于2026年3月20日-22日举办</title>
+        <title>F1上海车迷嘉年华暨法拉利快闪店将于2027年3月20日-22日举办</title>
         <link>https://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3A%2F%2Fwww.formula1.com%2Fen%2Fshanghai-fanfest</link>
         <pubDate>Mon, 14 Dec 2026 08:00:00 GMT</pubDate>
         <description>上海北外滩F1车迷活动与主题快闪店开放预约。</description>
@@ -332,7 +336,7 @@ async def test_active_news_rss_collector_filters_noise_unwraps_bing_and_enriches
 
     assert "Shanghai" in by_city
     assert by_city["Shanghai"].source_url == "https://www.formula1.com/en/shanghai-fanfest"
-    assert by_city["Shanghai"].filter_result.start_date == date(2026, 3, 20)
+    assert by_city["Shanghai"].filter_result.start_date == date(2027, 3, 20)
 
 
 # ---------------------------------------------------------------------------
@@ -756,3 +760,90 @@ async def test_run_live_radar_cycle_routes_official_and_news_lanes_separately(
     assert posted_obs_sources == ["paddock-official-web-radar"]
     assert posted_run_sources == ["paddock-official-web-radar"]
     assert report["delivery"]["new_events_count"] == 1
+
+
+def test_recency_past_event_b2b_pr_and_semantic_dedup_quality_upgrades() -> None:
+    # 1. Google News RSS includes when:30d recency operator by default
+    url = build_google_news_rss_url('"F1 Exhibition" tickets', region="global")
+    assert "when%3A30d" in url
+
+    flt = NonRacePrecisionFilter()
+    today = date(2026, 12, 16)
+
+    # 2. Expired event date & stale pubDate (>45d with no future date) are rejected
+    past_ev = flt.evaluate_stage1(
+        "The Formula 1 Exhibition to open at ExCeL London on 23 August 2024",
+        "Tickets on sale now.",
+        published_date=date(2024, 6, 30),
+        as_of_date=today,
+        max_article_age_days=45,
+    )
+    assert past_ev.accepted is False
+    assert "event_already_ended" in past_ev.rejected_signals
+
+    stale_undated = flt.evaluate_stage1(
+        "F1 Melbourne Fan Festival bringing Grand Prix spirit to Federation Square",
+        "Free 3-day fan festival.",
+        published_date=date(2026, 3, 6),
+        as_of_date=today,
+        max_article_age_days=45,
+    )
+    assert stale_undated.accepted is False
+    assert "stale_article_age" in stale_undated.rejected_signals
+
+    # 3. Generic B2B sponsorship PR & past-tense recaps / outside-F1 rejected
+    for bad_title in (
+        "Nike Announces Long-Term Partnership With Formula 1",
+        "EXCLUSIVE: Formula 1 Taps Spanish Sportswear Brand Pompeii for Capsule Collection",
+        "We Checked Out The F1 Exhibition In SG",
+        "I've tried F1 Arcade - this is what it's really like",
+        "卡拉穆洛博物馆展F1之外的单座赛车历史",
+    ):
+        res = flt.evaluate_stage1(bad_title, "", as_of_date=today)
+        assert res.accepted is False, f"Expected rejection for {bad_title!r}"
+
+    # 4. pubDate-anchored explicit Month+Day resolves cleanly; bare month never fabricates
+    assert extract_explicit_dates(
+        "F1展览7月23日新加坡登场", reference_date=date(2026, 6, 11)
+    ) == (date(2026, 7, 23), date(2026, 7, 23))
+    assert extract_explicit_dates(
+        "F1 Exhibition coming to London this summer", reference_date=date(2026, 6, 11)
+    ) == (None, None)
+
+    # 5. Semantic cross-article dedup collapses duplicate articles into 1 cluster with corroboration
+    flt_munich_1 = flt.evaluate_stage1(
+        "Munich becomes tenth Formula 1 Exhibition location",
+        "Opens 10 February 2027 in Munich.",
+        as_of_date=today,
+    )
+    flt_munich_2 = flt.evaluate_stage1(
+        "Formula 1 Exhibition announces Munich tickets",
+        "Official exhibition in Munich.",
+        as_of_date=today,
+    )
+    ev1 = ActiveDiscoveredEvent(
+        title="Munich becomes tenth Formula 1 Exhibition location",
+        source_url="https://www.formula1.com/en/latest/munich-exhibition",
+        publisher="Formula 1",
+        query_id="q-f1-exhibition-tour",
+        search_provider="google_news_rss",
+        published_at="Mon, 14 Dec 2026 10:00:00 GMT",
+        summary="Opens 10 February 2027 in Munich.",
+        filter_result=flt_munich_1,
+    )
+    ev2 = ActiveDiscoveredEvent(
+        title="Formula 1 Exhibition announces Munich tickets",
+        source_url="https://news.google.com/rss/articles/CBMiDuplicate",
+        publisher="Motorsport.com",
+        query_id="q-f1-exhibition-tour",
+        search_provider="google_news_rss",
+        published_at="Tue, 15 Dec 2026 08:00:00 GMT",
+        summary="Official exhibition in Munich.",
+        filter_result=flt_munich_2,
+    )
+    merged, dropped = deduplicate_semantic_events([ev2, ev1])
+    assert dropped == 1
+    assert len(merged) == 1
+    assert merged[0].source_url == "https://www.formula1.com/en/latest/munich-exhibition"
+    assert merged[0].article_count == 2
+    assert merged[0].corroborating_urls == ("https://news.google.com/rss/articles/CBMiDuplicate",)

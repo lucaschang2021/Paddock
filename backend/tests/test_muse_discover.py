@@ -125,6 +125,7 @@ class Harness:
                 event_id="evt-klcc-projection",
                 event_name=e["title"],
                 event_type=e["type"],
+                source_platform="official",
                 source_account="public_projection",
                 organizer="PETRONAS",
                 country="Malaysia",
@@ -215,7 +216,7 @@ async def test_muse_discover(
     db_manager: DatabaseManager, seed_source: SeedSourceFn, tmp_path: Path
 ) -> None:
     _, token = await seed_source(
-        source_id=relay.SOURCE,
+        source_id=relay.OFFICIAL,
         allowed_hosts=["www.mymesra.com.my"],
         publisher="PETRONAS",
         tier=5,

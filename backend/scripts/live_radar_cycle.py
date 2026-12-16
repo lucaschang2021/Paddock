@@ -204,6 +204,8 @@ class LiveDiscoveredEvent:
     filter_reasons: tuple[str, ...]
     matched_f1_signals: tuple[str, ...] = ()
     matched_activity_signals: tuple[str, ...] = ()
+    corroborating_urls: tuple[str, ...] = ()
+    article_count: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -228,6 +230,8 @@ class LiveDiscoveredEvent:
             "filter_reasons": list(self.filter_reasons),
             "matched_f1_signals": list(self.matched_f1_signals),
             "matched_activity_signals": list(self.matched_activity_signals),
+            "corroborating_urls": list(self.corroborating_urls),
+            "article_count": self.article_count,
         }
 
     def to_observation_payload(self, *, producer_source_id: str, observed_at: datetime) -> tuple[dict[str, Any], str]:
@@ -889,6 +893,8 @@ def _from_active_event(ev: ActiveDiscoveredEvent) -> LiveDiscoveredEvent:
         filter_reasons=flt.filter_reasons,
         matched_f1_signals=flt.matched_f1_signals,
         matched_activity_signals=flt.matched_activity_signals,
+        corroborating_urls=ev.corroborating_urls,
+        article_count=ev.article_count,
     )
 
 

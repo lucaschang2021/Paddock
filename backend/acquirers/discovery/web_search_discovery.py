@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote_plus, urljoin, urlsplit, urlunsplit
@@ -200,6 +202,8 @@ class ActiveDiscoveredEvent:
     venue: str | None = None
     booking_url: str | None = None
     json_ld_enriched: bool = False
+    corroborating_urls: tuple[str, ...] = ()
+    article_count: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -213,6 +217,8 @@ class ActiveDiscoveredEvent:
             "venue": self.venue,
             "booking_url": self.booking_url or self.filter_result.booking_url,
             "json_ld_enriched": self.json_ld_enriched,
+            "corroborating_urls": list(self.corroborating_urls),
+            "article_count": self.article_count,
             "filter": self.filter_result.to_dict(),
         }
 
@@ -253,12 +259,131 @@ class ActiveSearchRunSummary:
         }
 
 
-def build_google_news_rss_url(query: str, *, region: str = "global") -> str:
-    """Construct a $0 public Google News RSS search URL for EN or ZH queries."""
-    encoded = quote_plus(query.strip())
+def build_google_news_rss_url(
+    query: str, *, region: str = "global", recency_days: int | None = 30
+) -> str:
+    """Construct a $0 public Google News RSS search URL with optional recency operator."""
+    q_text = query.strip()
+    if recency_days is not None and recency_days > 0 and "when:" not in q_text.lower():
+        q_text = f"{q_text} when:{recency_days}d"
+    encoded = quote_plus(q_text)
     if region == "zh":
         return f"https://news.google.com/rss/search?q={encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
     return f"https://news.google.com/rss/search?q={encoded}&hl=en-US&gl=US&ceid=US:en"
+
+
+def _parse_rss_pub_date(raw: str | None) -> date | None:
+    if not raw or not raw.strip():
+        return None
+    cleaned = raw.strip()
+    try:
+        return parsedate_to_datetime(cleaned).astimezone(UTC).date()
+    except (TypeError, ValueError, OverflowError):
+        pass
+    try:
+        return datetime.fromisoformat(cleaned.replace("Z", "+00:00")).astimezone(UTC).date()
+    except ValueError:
+        return None
+
+
+_SEMANTIC_SIGNATURE_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("f1-exhibition", re.compile(r"\b(?:f1®?|formula\s*(?:1|one)®?)\s+exhibition\b|F1展览", re.IGNORECASE)),
+    ("williams-w50", re.compile(r"\b(?:w50\s+live|williams\s+f1\s+50th)\b", re.IGNORECASE)),
+    ("williams-fanzone", re.compile(r"\bwilliams\b.*\bfan\s*zone\b", re.IGNORECASE)),
+    ("f1-live-festival", re.compile(r"\b(?:f1\s+live|all\s+22\s+drivers.*fan\s+festival)\b", re.IGNORECASE)),
+    ("red-bull-showrun", re.compile(r"\bred\s+bull\b.*\bshow\s*run\b", re.IGNORECASE)),
+    ("f1-arcade", re.compile(r"\bf1\s+arcade\b", re.IGNORECASE)),
+    ("silverstone-ascari", re.compile(r"\bsilverstone\s+museum\b.*\bascari\b", re.IGNORECASE)),
+    ("tommy-cadillac-popup", re.compile(r"tommy\s+hilfiger.*cadillac|凯迪拉克.*快闪", re.IGNORECASE)),
+    ("shanghai-sports-museum", re.compile(r"上海体育博物馆.*F1", re.IGNORECASE)),
+    ("melbourne-fed-square", re.compile(r"\bfed(?:eration)?\s+square\b", re.IGNORECASE)),
+    ("puma-popup", re.compile(r"\bpuma\b.*(?:pop-?up|快闪)", re.IGNORECASE)),
+    ("lego-f1", re.compile(r"\blego\b.*(?:f1|formula\s+1)", re.IGNORECASE)),
+)
+
+_SEMANTIC_STOPWORDS = frozenset(
+    {
+        "the", "and", "for", "with", "this", "that", "from", "into", "over", "will",
+        "comes", "coming", "returns", "return", "brings", "bringing", "opens", "open",
+        "announces", "announced", "official", "formula", "grand", "prix", "event",
+        "events", "new", "more", "your", "here", "what", "when", "where", "guide",
+        "tickets", "dates", "free", "live", "fans", "fan", "all",
+    }
+)
+
+
+def compute_semantic_event_cluster_key(
+    title: str,
+    *,
+    city: str | None,
+    activity_category: str,
+) -> str:
+    """Compute a deterministic semantic cluster key to collapse multi-article duplicates."""
+    city_part = (city or "global").strip().lower()
+    for sig, pat in _SEMANTIC_SIGNATURE_RULES:
+        if pat.search(title):
+            return f"{city_part}|{sig}"
+    tokens = [
+        tok
+        for tok in re.findall(r"[a-z0-9]{3,}|[\u4e00-\u9fff]{2,}", title.lower())
+        if tok not in _SEMANTIC_STOPWORDS
+    ]
+    core = "-".join(sorted(dict.fromkeys(tokens))[:3]) or title.lower()[:40]
+    return f"{city_part}|{activity_category}|{core}"
+
+
+def deduplicate_semantic_events(
+    events: Sequence[ActiveDiscoveredEvent],
+) -> tuple[list[ActiveDiscoveredEvent], int]:
+    """Collapse duplicate articles covering the same real-world event, preserving corroboration."""
+    clusters: dict[str, list[ActiveDiscoveredEvent]] = {}
+    order: list[str] = []
+    for ev in events:
+        key = compute_semantic_event_cluster_key(
+            ev.title,
+            city=ev.filter_result.city,
+            activity_category=ev.filter_result.activity_category,
+        )
+        if key not in clusters:
+            clusters[key] = []
+            order.append(key)
+        clusters[key].append(ev)
+
+    merged: list[ActiveDiscoveredEvent] = []
+    dropped = 0
+    for key in order:
+        group = clusters[key]
+        if len(group) == 1:
+            merged.append(group[0])
+            continue
+        dropped += len(group) - 1
+        # Rank best representative: non-aggregator > dated > venue > confidence
+        ranked = sorted(
+            group,
+            key=lambda e: (
+                0 if "news.google.com" in e.source_url else 1,
+                1 if e.filter_result.start_date is not None else 0,
+                1 if e.venue else 0,
+                e.filter_result.confidence,
+            ),
+            reverse=True,
+        )
+        best = ranked[0]
+        corroborating = tuple(
+            dict.fromkeys(e.source_url for e in ranked[1:] if e.source_url != best.source_url)
+        )
+        best_venue = best.venue or next((e.venue for e in ranked if e.venue), None)
+        best_booking = best.booking_url or next((e.booking_url for e in ranked if e.booking_url), None)
+        merged.append(
+            replace(
+                best,
+                venue=best_venue,
+                booking_url=best_booking,
+                corroborating_urls=corroborating,
+                article_count=len(group),
+            )
+        )
+    return merged, dropped
 
 
 def build_bing_news_rss_url(query: str, *, region: str = "global") -> str:
@@ -352,6 +477,9 @@ class ActiveNewsRssCollector:
         providers: tuple[str, ...] = ("google_news_rss", "bing_news_rss"),
         max_concurrency: int = 8,
         request_timeout_seconds: float = 12.0,
+        recency_days: int | None = 30,
+        max_article_age_days: int | None = 45,
+        as_of_date: date | None = None,
         enrich_allowlisted_json_ld: bool = True,
         max_json_ld_fetches: int = 8,
         allow_fake_ip_tun: bool = True,
@@ -362,6 +490,9 @@ class ActiveNewsRssCollector:
         self._providers = providers
         self._max_concurrency = max_concurrency
         self._timeout = request_timeout_seconds
+        self._recency_days = recency_days
+        self._max_article_age_days = max_article_age_days
+        self._as_of_date = as_of_date
         self._enrich_json_ld = enrich_allowlisted_json_ld
         self._max_json_ld_fetches = max_json_ld_fetches
         self._allow_fake_ip_tun = allow_fake_ip_tun
@@ -440,7 +571,13 @@ class ActiveNewsRssCollector:
         for q in active_queries:
             if "google_news_rss" in self._providers:
                 tasks_spec.append(
-                    (q, "google_news_rss", build_google_news_rss_url(q.query, region=q.region))
+                    (
+                        q,
+                        "google_news_rss",
+                        build_google_news_rss_url(
+                            q.query, region=q.region, recency_days=self._recency_days
+                        ),
+                    )
                 )
             if "bing_news_rss" in self._providers:
                 tasks_spec.append(
@@ -532,11 +669,16 @@ class ActiveNewsRssCollector:
                         duplicates_dropped += 1
                         continue
 
+                    pub_date = _parse_rss_pub_date(item.published_at)
+                    effective_as_of = self._as_of_date or datetime.now(UTC).date()
                     flt = await self._filter.evaluate(
                         clean_title,
                         item.summary or "",
                         url=norm_url,
                         organizer=inferred_pub or "",
+                        published_date=pub_date,
+                        as_of_date=effective_as_of,
+                        max_article_age_days=self._max_article_age_days,
                         enable_llm=self._enable_llm,
                         http_client=client,
                     )
@@ -581,6 +723,8 @@ class ActiveNewsRssCollector:
                         )
                     )
 
+        accepted, semantic_dups = deduplicate_semantic_events(accepted)
+        duplicates_dropped += semantic_dups
         finished_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
         summary = ActiveSearchRunSummary(
             started_at=started_iso,

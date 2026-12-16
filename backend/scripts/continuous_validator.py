@@ -541,10 +541,19 @@ async def evaluate_offline_replay_kpis() -> OfflineReplayReport:
         )
     )
 
-    xhs_blocked, _ = is_prohibited_source(url="https://www.xiaohongshu.com/explore/f1-popup")
+    xhs_url = "https://www.xiaohongshu.com/explore/f1-popup"
+    xhs_blocked, _ = is_prohibited_source(url=xhs_url)
+    if not xhs_blocked:
+        # Strict social_sources gate must still reject malformed non-24-hex Xiaohongshu URLs
+        from paddock_service.social_sources import SocialSourceValidationError, validate_source
+
+        try:
+            validate_source("xiaohongshu", xhs_url)
+        except SocialSourceValidationError:
+            xhs_blocked = True
     results.append(
         OfflineReplayCaseResult(
-            case_id="negative_xiaohongshu_hard_blocked",
+            case_id="negative_xiaohongshu_invalid_url_rejected",
             expected_positive=False,
             extracted_positive=not xhs_blocked,
             matched_category=True,
