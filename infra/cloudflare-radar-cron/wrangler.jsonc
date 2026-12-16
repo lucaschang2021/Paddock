@@ -7,6 +7,12 @@
   "triggers": {
     "crons": ["*/15 * * * *"]
   },
+  // Optional $0 Cloudflare KV Free Tier binding for persistent 72h / 168h evidence:
+  // 1. Run: npx wrangler kv namespace create PADDOCK_WATCHDOG_KV
+  // 2. Uncomment and set "id" to the created namespace ID, then run `npx wrangler deploy`:
+  // "kv_namespaces": [
+  //   { "binding": "PADDOCK_WATCHDOG_KV", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+  // ],
   "vars": {
     "PADDOCK_API_BASE_URL": "https://paddock-api.vercel.app",
     "GITHUB_OWNER": "lucaschang2021",
