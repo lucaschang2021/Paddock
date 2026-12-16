@@ -1,0 +1,115 @@
+name: Paddock Intelligence Loop
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run read-only public discovery without pushing to Paddock API"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      max_sources:
+        description: "Maximum verified official sources to poll per cycle"
+        required: false
+        default: "20"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paddock-intelligence-loop
+  cancel-in-progress: false
+
+jobs:
+  radar-cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: neon/paddock-live-v2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "backend/pyproject.toml"
+
+      - name: Install lightweight radar runtime
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" defusedxml
+
+      - name: Restore conditional-GET cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .radar-cache/http-state.json
+          key: paddock-radar-http-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            paddock-radar-http-state-
+
+      - name: Execute live radar cycle
+        env:
+          PADDOCK_API_BASE_URL: ${{ vars.PADDOCK_API_BASE_URL }}
+          PADDOCK_PRODUCER_TOKEN: ${{ secrets.PADDOCK_PRODUCER_TOKEN }}
+          PADDOCK_OPEN_WEB_SOURCE_ID: ${{ vars.PADDOCK_OPEN_WEB_SOURCE_ID || 'paddock-news-rss-radar' }}
+          PADDOCK_OFFICIAL_WEB_SOURCE_ID: ${{ vars.PADDOCK_OFFICIAL_WEB_SOURCE_ID || 'paddock-official-web-radar' }}
+          OPENAI_COMPAT_API_KEY: ${{ secrets.OPENAI_COMPAT_API_KEY }}
+          OPENAI_COMPAT_BASE_URL: ${{ vars.OPENAI_COMPAT_BASE_URL }}
+          OPENAI_COMPAT_MODEL: ${{ vars.OPENAI_COMPAT_MODEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          INPUT_MAX_SOURCES: ${{ inputs.max_sources || '20' }}
+        run: |
+          set -euo pipefail
+          mkdir -p .radar-cache
+          ARGS=(
+            "backend/scripts/live_radar_cycle.py"
+            "--include-active-search"
+            "--max-sources" "${INPUT_MAX_SOURCES}"
+            "--state-file" ".radar-cache/http-state.json"
+            "--report-json" ".radar-cache/live-radar-report.json"
+            "--token-env" "PADDOCK_PRODUCER_TOKEN"
+          )
+
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            echo "Running in explicit workflow_dispatch dry-run mode (read-only)."
+            ARGS+=("--dry-run")
+          else
+            if [ -z "${PADDOCK_API_BASE_URL}" ]; then
+              echo "::error::Missing repository variable PADDOCK_API_BASE_URL. Configure vars.PADDOCK_API_BASE_URL and secrets.PADDOCK_PRODUCER_TOKEN (or dispatch with dry_run=true)."
+              exit 2
+            fi
+            if [ -z "${PADDOCK_PRODUCER_TOKEN}" ]; then
+              echo "::error::Missing repository secret PADDOCK_PRODUCER_TOKEN. Configure secrets.PADDOCK_PRODUCER_TOKEN (never commit secrets)."
+              exit 2
+            fi
+            ARGS+=("--target-url" "${PADDOCK_API_BASE_URL}")
+          fi
+
+          python "${ARGS[@]}"
+
+      - name: Save conditional-GET cache (always)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .radar-cache/http-state.json
+          key: paddock-radar-http-state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload cycle evidence report (zero secrets)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paddock-live-radar-report-${{ github.run_number }}
+          path: .radar-cache/live-radar-report.json
+          retention-days: 7
+          if-no-files-found: ignore

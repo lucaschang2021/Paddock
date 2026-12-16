@@ -1,0 +1,56 @@
+name: Paddock Live Watchdog
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Target Paddock API URL to probe (read-only)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paddock-live-watchdog
+  cancel-in-progress: false
+
+jobs:
+  probe-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: neon/paddock-live-v2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install httpx
+        run: python -m pip install --no-cache-dir httpx
+
+      - name: Run read-only live pipeline probe
+        env:
+          TARGET_URL: ${{ inputs.base_url || vars.PADDOCK_API_BASE_URL || 'https://paddock-api.vercel.app' }}
+        run: |
+          set -euo pipefail
+          python backend/scripts/verify_live_pipeline.py \
+            --probe-prod \
+            --base-url "${TARGET_URL}" \
+            --output-json watchdog-snapshot.json
+
+      - name: Archive 90-day watchdog telemetry snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paddock-watchdog-snapshot-${{ github.run_number }}
+          path: watchdog-snapshot.json
+          retention-days: 90
+          if-no-files-found: ignore
