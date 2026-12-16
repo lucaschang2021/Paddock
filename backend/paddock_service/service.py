@@ -1875,13 +1875,12 @@ class PaddockService:
                 if sched_state.avg_latency_ms is None
                 else round(sched_state.avg_latency_ms * 0.7 + run_in.duration_ms * 0.3, 2)
             )
-        merged_cp = dict(sched_state.checkpoint or {})
         if checkpoint_payload is not None:
+            merged_cp = dict(sched_state.checkpoint or {})
             # External producers never configure HTTP fetch targets or validators.
             reserved = {"target_url", "etag", "last_modified", "content_sha256"}
             merged_cp.update({k: v for k, v in checkpoint_payload.items() if k not in reserved})
-        merged_cp["last_status"] = run_in.status
-        sched_state.checkpoint = merged_cp
+            sched_state.checkpoint = merged_cp
 
         effective_failed = run_in.status == "failed" or clean_err is not None
         if effective_failed:
