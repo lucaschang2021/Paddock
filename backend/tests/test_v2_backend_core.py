@@ -1144,3 +1144,394 @@ def test_p1_event_changes_head_seq_bootstrap_enabled_and_corroboration_ext_merge
     assert merged_ext.venue == "Xintiandi Plaza"
     assert merged_ext.drivers == ("Lewis Hamilton", "Charles Leclerc")
 
+
+# ---------------------------------------------------------------------------
+# 11. Strict PADDOCK_ADMIN_TOKEN Bootstrap & Token Mint/Revoke Endpoints
+# ---------------------------------------------------------------------------
+
+
+class _FakeScalarResult:
+    def __init__(self, rows: list[Any]) -> None:
+        self._rows = rows
+
+    def all(self) -> list[Any]:
+        return list(self._rows)
+
+    def scalar_one_or_none(self) -> Any:
+        return self._rows[0] if self._rows else None
+
+
+class _FakeExecuteResult:
+    def __init__(self, rows: list[Any]) -> None:
+        self._rows = rows
+
+    def first(self) -> Any:
+        return self._rows[0] if self._rows else None
+
+    def scalar_one_or_none(self) -> Any:
+        return self._rows[0] if self._rows else None
+
+    def scalars(self) -> _FakeScalarResult:
+        return _FakeScalarResult(self._rows)
+
+
+class _InMemoryAdminSession:
+    """Minimal async session double supporting SourceModel & ProducerTokenModel queries."""
+
+    def __init__(self) -> None:
+        self.sources: dict[str, SourceModel] = {}
+        self.tokens: dict[uuid.UUID, Any] = {}
+        self.commits: int = 0
+
+    def add(self, obj: Any) -> None:
+        from paddock_service.models import ProducerTokenModel
+
+        if isinstance(obj, SourceModel):
+            self.sources[obj.id] = obj
+        elif isinstance(obj, ProducerTokenModel):
+            if obj.id is None:
+                obj.id = uuid.uuid4()
+            self.tokens[obj.id] = obj
+        else:
+            raise AssertionError(f"Unexpected model added: {type(obj)!r}")
+
+    async def flush(self) -> None:
+        return None
+
+    async def commit(self) -> None:
+        self.commits += 1
+
+    async def rollback(self) -> None:
+        return None
+
+    async def execute(self, stmt: Any) -> _FakeExecuteResult:
+        compiled = stmt.compile()
+        sql = str(compiled)
+        params = dict(compiled.params)
+
+        if "JOIN paddock.source" in sql and "producer_token.token_sha256" in sql:
+            digest = next(iter(params.values()))
+            for tok in self.tokens.values():
+                if tok.token_sha256 == digest and tok.source_id in self.sources:
+                    return _FakeExecuteResult([(tok, self.sources[tok.source_id])])
+            return _FakeExecuteResult([])
+
+        if "FROM paddock.producer_token" in sql and "producer_token.id =" in sql:
+            tid = next(iter(params.values()))
+            tok = self.tokens.get(tid)
+            return _FakeExecuteResult([tok] if tok is not None else [])
+
+        if "FROM paddock.source" in sql and "source.token_sha256 =" in sql:
+            digest = next(iter(params.values()))
+            matched = [s for s in self.sources.values() if s.token_sha256 == digest]
+            return _FakeExecuteResult(matched)
+
+        if "FROM paddock.source" in sql and "source.id IN" in sql:
+            ids: set[str] = set()
+            for v in params.values():
+                if isinstance(v, (list, tuple, set)):
+                    ids.update(str(x) for x in v)
+                else:
+                    ids.add(str(v))
+            if "paddock.source.publisher" not in sql:
+                return _FakeExecuteResult([sid for sid in ids if sid in self.sources])
+            return _FakeExecuteResult([self.sources[sid] for sid in ids if sid in self.sources])
+
+        if "FROM paddock.source" in sql and "source.id =" in sql:
+            sid = next(iter(params.values()))
+            src = self.sources.get(str(sid))
+            return _FakeExecuteResult([src] if src is not None else [])
+
+        raise AssertionError(f"Unhandled SQL in fake session: {sql} params={params}")
+
+
+def _build_admin_test_app(
+    session: _InMemoryAdminSession,
+    *,
+    admin_token: str | None,
+) -> Any:
+    from pydantic import SecretStr
+
+    from paddock_service.api import get_db_session
+    from paddock_service.config import Settings
+    from paddock_service.main import create_app
+
+    settings = Settings(
+        database_url="postgresql+asyncpg://test:test@localhost:5432/test",
+        admin_token=SecretStr(admin_token) if admin_token is not None else None,
+    )
+    app = create_app(settings=settings)
+
+    async def _override_session() -> Any:
+        yield session
+
+    app.dependency_overrides[get_db_session] = _override_session
+    return app
+
+
+@pytest.mark.asyncio
+async def test_admin_bootstrap_and_token_fail_closed_security() -> None:
+    import httpx
+
+    from paddock_service.intelligence import hash_producer_token
+    from paddock_service.models import ProducerTokenModel
+
+    session = _InMemoryAdminSession()
+    existing_src = SourceModel(
+        id="custom-existing-source",
+        publisher="Custom",
+        tier=2,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=["example.com"],
+        enabled=True,
+    )
+    session.add(existing_src)
+
+    regular_raw = "regular-producer-secret-token-value-1234567890"
+    session.add(
+        ProducerTokenModel(
+            id=uuid.uuid4(),
+            source_id="custom-existing-source",
+            token_sha256=hash_producer_token(regular_raw),
+            label="regular-producer",
+            scopes=["observations:write", "runs:write"],
+        )
+    )
+    review_admin_producer_raw = "review-scoped-producer-token-value-1234567890"
+    session.add(
+        ProducerTokenModel(
+            id=uuid.uuid4(),
+            source_id="custom-existing-source",
+            token_sha256=hash_producer_token(review_admin_producer_raw),
+            label="review-scoped-producer",
+            scopes=["reviews:admin"],
+        )
+    )
+
+    dummy_id = uuid.uuid4()
+    valid_admin = "A" * 40
+
+    # 1. Unset PADDOCK_ADMIN_TOKEN -> 503 fail-closed on all 3 endpoints
+    app_unset = _build_admin_test_app(session, admin_token=None)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app_unset), base_url="http://test"
+    ) as client:
+        for method_path, payload in (
+            ("/v1/admin/sources/bootstrap", None),
+            (
+                "/v1/admin/tokens",
+                {"label": "x", "allowed_source_ids": ["custom-existing-source"]},
+            ),
+            (f"/v1/admin/tokens/{dummy_id}/revoke", None),
+        ):
+            resp = await client.post(
+                method_path,
+                json=payload,
+                headers={"Authorization": f"Bearer {valid_admin}"},
+            )
+            assert resp.status_code == 503
+            assert resp.json()["code"] == "admin_token_not_configured"
+
+    # 2. Short PADDOCK_ADMIN_TOKEN (< 32 chars) -> 503 fail-closed
+    short_admin = "S" * 31
+    app_short = _build_admin_test_app(session, admin_token=short_admin)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app_short), base_url="http://test"
+    ) as client:
+        resp = await client.post(
+            "/v1/admin/sources/bootstrap",
+            headers={"Authorization": f"Bearer {short_admin}"},
+        )
+        assert resp.status_code == 503
+        assert resp.json()["code"] == "admin_token_not_configured"
+
+    # 3. Configured >=32 char PADDOCK_ADMIN_TOKEN: 401 on missing/bad, 403 on producer tokens
+    app_ok = _build_admin_test_app(session, admin_token=valid_admin)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app_ok), base_url="http://test"
+    ) as client:
+        assert (await client.post("/v1/admin/sources/bootstrap")).status_code == 401
+        assert (
+            await client.post(
+                "/v1/admin/sources/bootstrap",
+                headers={"Authorization": "Bearer wrong-token-value"},
+            )
+        ).status_code == 401
+
+        for producer_tok in (regular_raw, review_admin_producer_raw):
+            r_boot = await client.post(
+                "/v1/admin/sources/bootstrap",
+                headers={"Authorization": f"Bearer {producer_tok}"},
+            )
+            assert r_boot.status_code == 403
+            assert r_boot.json()["code"] == "forbidden_admin_only"
+
+            r_mint = await client.post(
+                "/v1/admin/tokens",
+                json={"label": "try-escalate", "allowed_source_ids": ["custom-existing-source"]},
+                headers={"Authorization": f"Bearer {producer_tok}"},
+            )
+            assert r_mint.status_code == 403
+            assert r_mint.json()["code"] == "forbidden_admin_only"
+
+            r_rev = await client.post(
+                f"/v1/admin/tokens/{dummy_id}/revoke",
+                headers={"Authorization": f"Bearer {producer_tok}"},
+            )
+            assert r_rev.status_code == 403
+            assert r_rev.json()["code"] == "forbidden_admin_only"
+
+        # 4. Privilege escalation scopes -> 422
+        for bad_scope in (
+            "reviews:admin",
+            "reviews:read",
+            "reviews:resolve",
+            "admin:tokens",
+            "admin",
+            "*",
+            "source:muse-official-cloud",
+        ):
+            r_esc = await client.post(
+                "/v1/admin/tokens",
+                json={
+                    "label": "bad-scope-token",
+                    "allowed_source_ids": ["custom-existing-source"],
+                    "scopes": [bad_scope],
+                },
+                headers={"Authorization": f"Bearer {valid_admin}"},
+            )
+            assert r_esc.status_code == 422, f"Expected 422 for scope {bad_scope}"
+            assert r_esc.json()["code"] == "privilege_escalation_forbidden"
+
+        # 5. Unknown source_id -> 404
+        r_missing_src = await client.post(
+            "/v1/admin/tokens",
+            json={
+                "label": "missing-src",
+                "allowed_source_ids": ["does-not-exist-source"],
+            },
+            headers={"Authorization": f"Bearer {valid_admin}"},
+        )
+        assert r_missing_src.status_code == 404
+        assert r_missing_src.json()["code"] == "source_not_found"
+
+        # 6. Unknown token_id on revoke -> 404
+        r_missing_tok = await client.post(
+            f"/v1/admin/tokens/{dummy_id}/revoke",
+            headers={"Authorization": f"Bearer {valid_admin}"},
+        )
+        assert r_missing_tok.status_code == 404
+        assert r_missing_tok.json()["code"] == "token_not_found"
+
+
+@pytest.mark.asyncio
+async def test_admin_bootstrap_mint_authenticate_and_revoke_happy_path() -> None:
+    import httpx
+
+    from paddock_service.auth import AuthError, authenticate_producer
+    from paddock_service.intelligence import hash_producer_token
+
+    session = _InMemoryAdminSession()
+    preexisting = SourceModel(
+        id="preexisting-preserved",
+        publisher="Preserved Publisher",
+        tier=2,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=["preserved.example"],
+        enabled=True,
+    )
+    session.add(preexisting)
+
+    valid_admin = "B" * 48
+    app = _build_admin_test_app(session, admin_token=valid_admin)
+    headers = {"Authorization": f"Bearer {valid_admin}"}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        # 1. First idempotent bootstrap creates all DEFAULT_BOOTSTRAP_SOURCES
+        r1 = await client.post("/v1/admin/sources/bootstrap", headers=headers)
+        assert r1.status_code == 200
+        body1 = r1.json()
+        assert body1["total_defined"] == len(DEFAULT_BOOTSTRAP_SOURCES)
+        assert len(body1["created"]) == len(DEFAULT_BOOTSTRAP_SOURCES)
+        assert body1["updated"] == []
+        assert body1["unchanged"] == []
+        assert "muse-official-cloud" in body1["enabled_sources"]
+        assert "muse-instagram-cloud" in body1["enabled_sources"]
+        assert "preexisting-preserved" in session.sources  # existing source preserved
+
+        # 2. Second bootstrap is strictly idempotent
+        r2 = await client.post("/v1/admin/sources/bootstrap", headers=headers)
+        assert r2.status_code == 200
+        body2 = r2.json()
+        assert body2["created"] == []
+        assert body2["updated"] == []
+        assert len(body2["unchanged"]) == len(DEFAULT_BOOTSTRAP_SOURCES)
+
+        # 3. Mint multi-source producer token with default scopes
+        r_mint = await client.post(
+            "/v1/admin/tokens",
+            json={
+                "label": "muse-cloud-prod",
+                "allowed_source_ids": ["muse-official-cloud", "muse-instagram-cloud"],
+                "expires_in_days": 30,
+            },
+            headers=headers,
+        )
+        assert r_mint.status_code == 201
+        minted = r_mint.json()
+        raw_token = minted["token"]
+        token_id = uuid.UUID(minted["token_id"])
+        assert len(raw_token) >= 32
+        assert minted["label"] == "muse-cloud-prod"
+        assert minted["allowed_source_ids"] == ["muse-official-cloud", "muse-instagram-cloud"]
+        assert minted["scopes"] == ["observations:write", "producer_runs:write"]
+        assert minted["expires_at"] is not None
+
+        # Verify DB stores ONLY SHA-256 hash, never raw token
+        stored = session.tokens[token_id]
+        assert stored.token_sha256 == hash_producer_token(raw_token)
+        assert raw_token not in stored.token_sha256
+        assert stored.revoked_at is None
+
+        # 4. Minted token authenticates for BOTH allowed sources and BOTH obs + runs scopes
+        principal = await authenticate_producer(session, raw_token)
+        assert principal.token_id == token_id
+        principal.authorize_write("muse-official-cloud", required_scope="observations:write")
+        principal.authorize_write("muse-official-cloud", required_scope="runs:write")
+        principal.authorize_write("muse-instagram-cloud", required_scope="observations:write")
+        principal.authorize_write("muse-instagram-cloud", required_scope="runs:write")
+        assert principal.has_admin_write_scope() is False
+        with pytest.raises(AuthError) as exc_unauth_src:
+            principal.authorize_write("muse-douyin-cloud", required_scope="observations:write")
+        assert exc_unauth_src.value.status_code == 403
+
+        # Minted token is forbidden from calling admin endpoints
+        r_self_boot = await client.post(
+            "/v1/admin/sources/bootstrap",
+            headers={"Authorization": f"Bearer {raw_token}"},
+        )
+        assert r_self_boot.status_code == 403
+
+        # 5. Revoke token -> immediate revocation (and idempotent second call)
+        r_rev1 = await client.post(f"/v1/admin/tokens/{token_id}/revoke", headers=headers)
+        assert r_rev1.status_code == 200
+        rev1 = r_rev1.json()
+        assert rev1["token_id"] == str(token_id)
+        assert rev1["revoked_at"] is not None
+        assert stored.revoked_at is not None
+
+        r_rev2 = await client.post(f"/v1/admin/tokens/{token_id}/revoke", headers=headers)
+        assert r_rev2.status_code == 200
+        assert r_rev2.json()["revoked_at"] == rev1["revoked_at"]
+
+        # 6. Revoked token is immediately rejected by authenticate_producer
+        with pytest.raises(AuthError) as exc_rev:
+            await authenticate_producer(session, raw_token)
+        assert exc_rev.value.status_code == 401
+        assert exc_rev.value.code == "token_revoked"
+
+

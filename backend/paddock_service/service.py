@@ -19,7 +19,7 @@ from sqlalchemy import Date, Select, and_, case, cast as sa_cast, func, literal,
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from paddock_service import API_VERSION
-from paddock_service.auth import AuthenticatedProducer
+from paddock_service.auth import ALLOWED_MINT_PRODUCER_SCOPES, AuthenticatedProducer
 from paddock_service.intelligence import (
     ALLOWLISTED_OFFICIAL_HOSTS,
     DISCOVERY_GATED_FEEDS,
@@ -63,6 +63,7 @@ from paddock_service.models import (
     EventNotificationModel,
     EventRevisionModel,
     ObservationModel,
+    ProducerTokenModel,
     ResolutionReviewTaskModel,
     SchedulerRunLogModel,
     SourceCandidateModel,
@@ -81,6 +82,10 @@ from paddock_service.notifications import (
     validate_extended_fields,
 )
 from paddock_service.schemas import (
+    AdminBootstrapSourcesResponse,
+    AdminMintTokenIn,
+    AdminMintTokenResponse,
+    AdminRevokeTokenResponse,
     AttributionWire,
     BookingStatus,
     ConflictEvidenceItem,
@@ -901,6 +906,7 @@ class BootstrapSourcesResult:
     created: tuple[str, ...]
     updated: tuple[str, ...]
     existing: tuple[str, ...]
+    enabled_sources: tuple[str, ...] = ()
 
 
 _ALLOWED_REVIEW_OVERRIDE_FIELDS: frozenset[str] = frozenset(
@@ -3115,6 +3121,7 @@ class PaddockService:
         created: list[str] = []
         updated: list[str] = []
         existing: list[str] = []
+        enabled_sources: list[str] = []
 
         for spec in sources:
             row = (
@@ -3132,7 +3139,7 @@ class PaddockService:
                         tier=spec.tier,
                         source_type=spec.source_type,
                         recommended_mode=spec.recommended_mode,
-                        allowed_hosts=list(spec.allowed_hosts),
+                        allowed_hosts=sorted(set(spec.allowed_hosts)),
                         poll_interval_minutes=spec.poll_interval_minutes,
                         authority_scope=spec.authority_scope,
                         token_sha256=placeholder_digest,
@@ -3140,20 +3147,161 @@ class PaddockService:
                     )
                 )
                 created.append(spec.source_id)
+                if spec.enabled:
+                    enabled_sources.append(spec.source_id)
             else:
                 if update_existing_hosts:
-                    merged_hosts = sorted(set(row.allowed_hosts or []) | set(spec.allowed_hosts))
-                    if merged_hosts != list(row.allowed_hosts or []):
+                    existing_hosts = set(row.allowed_hosts or [])
+                    merged_hosts = sorted(existing_hosts | set(spec.allowed_hosts))
+                    if set(merged_hosts) != existing_hosts:
                         row.allowed_hosts = merged_hosts
                         updated.append(spec.source_id)
                     else:
                         existing.append(spec.source_id)
                 else:
                     existing.append(spec.source_id)
+                if row.enabled:
+                    enabled_sources.append(spec.source_id)
 
         await self.session.commit()
         return BootstrapSourcesResult(
             created=tuple(created),
             updated=tuple(updated),
             existing=tuple(existing),
+            enabled_sources=tuple(enabled_sources),
+        )
+
+    async def admin_bootstrap_default_sources(self) -> AdminBootstrapSourcesResponse:
+        """Admin endpoint wrapper around idempotent `bootstrap_default_sources()`."""
+        result = await self.bootstrap_default_sources()
+        logger.info(
+            "admin_sources_bootstrapped",
+            created=len(result.created),
+            updated=len(result.updated),
+            unchanged=len(result.existing),
+            total_defined=len(DEFAULT_BOOTSTRAP_SOURCES),
+        )
+        return AdminBootstrapSourcesResponse(
+            created=list(result.created),
+            updated=list(result.updated),
+            unchanged=list(result.existing),
+            total_defined=len(DEFAULT_BOOTSTRAP_SOURCES),
+            enabled_sources=list(result.enabled_sources),
+        )
+
+    async def mint_producer_token(self, body: AdminMintTokenIn) -> AdminMintTokenResponse:
+        """Mint a revocable SHA-256 producer token scoped to validated source IDs (zero DDL)."""
+        clean_label = body.label.strip()
+        if not clean_label:
+            raise ServiceError(422, "invalid_label", "Token label must be non-blank")
+
+        clean_scopes: list[str] = []
+        seen_scopes: set[str] = set()
+        for raw_scope in body.scopes:
+            scope = raw_scope.strip()
+            lowered = scope.lower()
+            if (
+                lowered.startswith("reviews:")
+                or lowered.startswith("admin:")
+                or lowered in {"admin", "*"}
+                or lowered.startswith("source:")
+            ):
+                raise ServiceError(
+                    422,
+                    "privilege_escalation_forbidden",
+                    f"Scope '{scope}' is forbidden on producer tokens",
+                )
+            if scope not in ALLOWED_MINT_PRODUCER_SCOPES:
+                raise ServiceError(
+                    422,
+                    "invalid_scope",
+                    f"Unsupported producer token scope '{scope}'",
+                )
+            if scope not in seen_scopes:
+                seen_scopes.add(scope)
+                clean_scopes.append(scope)
+
+        unique_source_ids: list[str] = []
+        seen_sources: set[str] = set()
+        for raw_sid in body.allowed_source_ids:
+            sid = raw_sid.strip()
+            if not sid:
+                raise ServiceError(422, "invalid_source_id", "allowed_source_ids cannot be blank")
+            if sid not in seen_sources:
+                seen_sources.add(sid)
+                unique_source_ids.append(sid)
+
+        existing_ids = set(
+            (
+                await self.session.execute(
+                    select(SourceModel.id).where(SourceModel.id.in_(unique_source_ids))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        missing = [sid for sid in unique_source_ids if sid not in existing_ids]
+        if missing:
+            raise ServiceError(
+                404,
+                "source_not_found",
+                f"Unknown source_id(s): {', '.join(missing)}",
+            )
+
+        now_utc = datetime.now(UTC)
+        expires_at = (
+            now_utc + timedelta(days=body.expires_in_days)
+            if body.expires_in_days is not None
+            else None
+        )
+        token_id = uuid.uuid4()
+        raw_token = secrets.token_urlsafe(32)
+        digest = hash_producer_token(raw_token)
+
+        stored_scopes = list(clean_scopes) + [f"source:{sid}" for sid in unique_source_ids[1:]]
+        self.session.add(
+            ProducerTokenModel(
+                id=token_id,
+                source_id=unique_source_ids[0],
+                token_sha256=digest,
+                label=clean_label,
+                scopes=stored_scopes,
+                expires_at=expires_at,
+            )
+        )
+        await self.session.commit()
+        logger.info(
+            "admin_producer_token_minted",
+            token_id=str(token_id),
+            label=clean_label,
+            allowed_source_ids=unique_source_ids,
+            scopes=clean_scopes,
+            expires_at=format_rfc3339(expires_at) if expires_at else None,
+        )
+        return AdminMintTokenResponse(
+            token_id=token_id,
+            label=clean_label,
+            allowed_source_ids=unique_source_ids,
+            scopes=clean_scopes,
+            token=raw_token,
+            expires_at=format_rfc3339(expires_at) if expires_at else None,
+        )
+
+    async def revoke_producer_token(self, token_id: uuid.UUID) -> AdminRevokeTokenResponse:
+        """Immediately revoke a producer token by ID (idempotent)."""
+        row = (
+            await self.session.execute(
+                select(ProducerTokenModel).where(ProducerTokenModel.id == token_id)
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise ServiceError(404, "token_not_found", f"Producer token '{token_id}' not found")
+        if row.revoked_at is None:
+            row.revoked_at = datetime.now(UTC)
+            row.revoked_reason = "admin_revoked"
+            await self.session.commit()
+            logger.info("admin_producer_token_revoked", token_id=str(token_id))
+        return AdminRevokeTokenResponse(
+            token_id=row.id,
+            revoked_at=format_rfc3339(row.revoked_at),
         )

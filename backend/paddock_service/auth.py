@@ -16,6 +16,14 @@ from paddock_service.models import ProducerTokenModel, SourceModel
 DEFAULT_PRODUCER_SCOPES: frozenset[str] = frozenset(
     {"observations:write", "runs:write", "receipts:read"}
 )
+ALLOWED_MINT_PRODUCER_SCOPES: frozenset[str] = frozenset(
+    {"observations:write", "runs:write", "producer_runs:write", "receipts:read"}
+)
+_SCOPE_EQUIVALENTS: dict[str, frozenset[str]] = {
+    "runs:write": frozenset({"runs:write", "producer_runs:write"}),
+    "producer_runs:write": frozenset({"producer_runs:write", "runs:write"}),
+}
+_EXTRA_SOURCE_SCOPE_PREFIX = "source:"
 ADMIN_REVIEW_READ_SCOPES: frozenset[str] = frozenset(
     {"reviews:admin", "reviews:read", "reviews:resolve", "admin"}
 )
@@ -68,7 +76,8 @@ class AuthenticatedProducer:
                 "source_disabled",
                 f"Source '{target_source_id}' is currently disabled",
             )
-        if required_scope not in self._scopes_for(target_source_id):
+        accepted = _SCOPE_EQUIVALENTS.get(required_scope, frozenset({required_scope}))
+        if not (self._scopes_for(target_source_id) & accepted):
             raise AuthError(
                 403,
                 "insufficient_scope",
@@ -151,11 +160,30 @@ async def authenticate_producer(
             raise AuthError(401, "token_expired", "Producer bearer token has expired")
         token_row.last_used_at = now_utc
         await session.flush()
-        scopes = frozenset(str(s) for s in (token_row.scopes or []) if str(s).strip())
+        raw_scopes = [str(s).strip() for s in (token_row.scopes or []) if str(s).strip()]
+        cap_scopes = frozenset(
+            s for s in raw_scopes if not s.startswith(_EXTRA_SOURCE_SCOPE_PREFIX)
+        )
+        extra_source_ids = [
+            s[len(_EXTRA_SOURCE_SCOPE_PREFIX) :]
+            for s in raw_scopes
+            if s.startswith(_EXTRA_SOURCE_SCOPE_PREFIX)
+            and s[len(_EXTRA_SOURCE_SCOPE_PREFIX) :]
+            and s[len(_EXTRA_SOURCE_SCOPE_PREFIX) :] != source_row.id
+        ]
+        sources_by_id: dict[str, SourceModel] = {source_row.id: source_row}
+        if extra_source_ids:
+            extra_rows = (
+                await session.execute(
+                    select(SourceModel).where(SourceModel.id.in_(extra_source_ids))
+                )
+            ).scalars().all()
+            for extra_src in extra_rows:
+                sources_by_id[extra_src.id] = extra_src
         return AuthenticatedProducer(
             token_sha256=digest,
-            sources_by_id={source_row.id: source_row},
-            scopes_by_source={source_row.id: scopes},
+            sources_by_id=sources_by_id,
+            scopes_by_source={sid: cap_scopes for sid in sources_by_id},
             token_id=token_row.id,
         )
 

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from paddock_service.auth import (
     ADMIN_REVIEW_WRITE_SCOPES,
     AuthenticatedProducer,
+    AuthError,
     authenticate_producer,
     extract_bearer_token,
 )
@@ -31,6 +32,10 @@ from paddock_service.intelligence import (
     require_aware_datetime,
 )
 from paddock_service.schemas import (
+    AdminBootstrapSourcesResponse,
+    AdminMintTokenIn,
+    AdminMintTokenResponse,
+    AdminRevokeTokenResponse,
     EventChangesFeedWire,
     EventPageWire,
     EventRevisionPageWire,
@@ -77,6 +82,40 @@ async def get_authenticated_producer(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> AuthenticatedProducer:
     return await authenticate_producer(session, token)
+
+
+_MIN_ADMIN_TOKEN_LENGTH = 32
+
+
+async def require_strict_admin_token(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> str:
+    """Fail-closed PADDOCK_ADMIN_TOKEN-only guard (503 unset/short, 401 bad, 403 producer)."""
+    settings = get_app_settings(request)
+    expected = settings.admin_token.get_secret_value() if settings.admin_token is not None else ""
+    if len(expected) < _MIN_ADMIN_TOKEN_LENGTH:
+        raise ServiceError(
+            503,
+            "admin_token_not_configured",
+            "PADDOCK_ADMIN_TOKEN is not configured or shorter than 32 characters",
+        )
+
+    token = extract_bearer_token(authorization)
+    if hmac.compare_digest(token, expected):
+        return "admin-token"
+
+    try:
+        await authenticate_producer(session, token)
+    except AuthError:
+        raise AuthError(401, "invalid_token", "Invalid admin bearer token") from None
+
+    raise AuthError(
+        403,
+        "forbidden_admin_only",
+        "Endpoint requires PADDOCK_ADMIN_TOKEN; regular producer tokens are forbidden",
+    )
 
 
 async def get_review_admin(
@@ -568,3 +607,45 @@ async def resolve_admin_review(
     admin.authorize_review_access(write=True)
     svc = PaddockService(session)
     return await svc.resolve_review_task(task_id=task_id, body=body)
+
+
+@router.post(
+    "/v1/admin/sources/bootstrap",
+    response_model=AdminBootstrapSourcesResponse,
+    tags=["admin"],
+)
+async def admin_bootstrap_sources(
+    _admin: Annotated[str, Depends(require_strict_admin_token)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AdminBootstrapSourcesResponse:
+    svc = PaddockService(session)
+    return await svc.admin_bootstrap_default_sources()
+
+
+@router.post(
+    "/v1/admin/tokens",
+    response_model=AdminMintTokenResponse,
+    status_code=201,
+    tags=["admin"],
+)
+async def admin_mint_producer_token(
+    body: AdminMintTokenIn,
+    _admin: Annotated[str, Depends(require_strict_admin_token)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AdminMintTokenResponse:
+    svc = PaddockService(session)
+    return await svc.mint_producer_token(body)
+
+
+@router.post(
+    "/v1/admin/tokens/{token_id}/revoke",
+    response_model=AdminRevokeTokenResponse,
+    tags=["admin"],
+)
+async def admin_revoke_producer_token(
+    token_id: Annotated[uuid.UUID, Path()],
+    _admin: Annotated[str, Depends(require_strict_admin_token)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AdminRevokeTokenResponse:
+    svc = PaddockService(session)
+    return await svc.revoke_producer_token(token_id)

@@ -487,3 +487,44 @@ class ReviewResolveIn(BaseModel):
     note: str = Field(min_length=1, max_length=1000)
     overrides: dict[str, Any] | None = None
     allow_terminal_reversal: bool = False
+
+
+class AdminBootstrapSourcesResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    created: list[str]
+    updated: list[str]
+    unchanged: list[str]
+    total_defined: int
+    enabled_sources: list[str]
+
+
+class AdminMintTokenIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(min_length=1, max_length=120)
+    allowed_source_ids: list[str] = Field(min_length=1, max_length=64)
+    scopes: list[str] = Field(
+        default_factory=lambda: ["observations:write", "producer_runs:write"],
+        min_length=1,
+        max_length=16,
+    )
+    expires_in_days: int | None = Field(default=None, ge=1, le=3650)
+
+
+class AdminMintTokenResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token_id: uuid.UUID
+    label: str
+    allowed_source_ids: list[str]
+    scopes: list[str]
+    token: str
+    expires_at: str | None = None
+
+
+class AdminRevokeTokenResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token_id: uuid.UUID
+    revoked_at: str
