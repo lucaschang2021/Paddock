@@ -1,6 +1,11 @@
 name: iOS 26 simulator
 on:
   workflow_dispatch:
+    inputs:
+      smoke_url:
+        description: Optional read-only Paddock API base URL for live PublishedReaderTests readback
+        type: string
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -36,6 +41,8 @@ jobs:
             xcrun --sdk iphoneos metal --version
           fi
       - name: Check native reader and persistence offline
+        env:
+          PADDOCK_READONLY_SMOKE_URL: ${{ inputs.smoke_url }}
         run: swift test --verbose
       - name: Compile simulator only
         run: |
