@@ -2,7 +2,7 @@ name: Paddock Live Watchdog
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "27 * * * *"
   workflow_dispatch:
     inputs:
       base_url:
