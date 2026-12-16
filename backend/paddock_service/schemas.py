@@ -350,7 +350,9 @@ class SourceHealthItemWire(BaseModel):
     next_run_at: str
     last_run_at: str | None = None
     last_success_at: str | None = None
+    last_status: str | None = None
     last_error_code: str | None = None
+    runs_24h: int = Field(default=0, ge=0)
     consecutive_failures: int = Field(ge=0)
     consecutive_unchanged: int = Field(ge=0)
     requests_used_today: int = Field(ge=0)
@@ -528,3 +530,26 @@ class AdminRevokeTokenResponse(BaseModel):
 
     token_id: uuid.UUID
     revoked_at: str
+
+
+class AdminWithdrawEventIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["cancel", "unpublish"] = "unpublish"
+    reason: str = Field(default="withdrawn_by_admin", min_length=1, max_length=500)
+
+
+class AdminWithdrawEventResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: uuid.UUID
+    mode: Literal["cancel", "unpublish"]
+    previous_revision: int = Field(ge=1)
+    revision: int = Field(ge=1)
+    lifecycle: EventLifecycle
+    booking_status: BookingStatus
+    booking_url: str | None = None
+    withdrawn: bool
+    notification_type: NotificationType
+    reason: str
+    withdrawn_at: str

@@ -87,6 +87,8 @@ from paddock_service.schemas import (
     AdminMintTokenIn,
     AdminMintTokenResponse,
     AdminRevokeTokenResponse,
+    AdminWithdrawEventIn,
+    AdminWithdrawEventResponse,
     AttributionWire,
     BookingStatus,
     ConflictEvidenceItem,
@@ -158,6 +160,8 @@ class FetchFailureIsolationReport:
 
 _SENTINEL_DATE = date(9999, 12, 31)
 _SENTINEL_INSTANT = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
+ADMIN_WITHDRAW_DECIDED_BY = "admin-withdraw"
+ADMIN_CANCEL_DECIDED_BY = "admin-cancel"
 _LIFECYCLE_SORT_RANK: dict[str, int] = {
     EventLifecycle.SCHEDULED.value: 0,
     EventLifecycle.POSTPONED.value: 1,
@@ -560,6 +564,16 @@ def compute_scheduler_health_summary(
     p50 = latencies[len(latencies) // 2] if latencies else None
     p95 = latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))] if latencies else None
 
+    runs_count_by_source: dict[str, int] = {}
+    latest_run_by_source: dict[str, SchedulerRunLogModel] = {}
+    for run in runs_24h:
+        runs_count_by_source[run.source_id] = runs_count_by_source.get(run.source_id, 0) + 1
+        prev = latest_run_by_source.get(run.source_id)
+        run_ts = run.finished_at or run.started_at
+        prev_ts = (prev.finished_at or prev.started_at) if prev is not None else None
+        if prev is None or (run_ts is not None and (prev_ts is None or run_ts >= prev_ts)):
+            latest_run_by_source[run.source_id] = run
+
     source_items: list[SourceHealthItemWire] = []
     alerts: list[str] = []
     healthy_cnt = 0
@@ -577,8 +591,30 @@ def compute_scheduler_health_summary(
         grace = timedelta(seconds=max(300, interval))
         last_success = st.last_success_at if st else None
         next_run = st.next_run_at if st is not None else None
+        latest_run = latest_run_by_source.get(src.id)
+        source_runs_24h = runs_count_by_source.get(src.id, 0)
+        cp_last_status = (
+            str(st.checkpoint.get("last_status"))
+            if st is not None and isinstance(st.checkpoint, dict) and st.checkpoint.get("last_status")
+            else None
+        )
+        last_status = latest_run.status if latest_run is not None else cp_last_status
+        last_err_code = (
+            st.last_error_code
+            if st is not None and st.last_error_code
+            else (latest_run.error_code if latest_run is not None else None)
+        )
+        # Never mask an acquisition failure as healthy just because the heartbeat POST returned 202.
+        latest_run_failed = bool(
+            latest_run is not None
+            and (latest_run.status == "failed" or bool(latest_run.error_code))
+        )
         if not src.enabled:
             health = "paused"
+        elif health == "healthy" and (latest_run_failed or bool(st and st.last_error_code)):
+            health = "degraded"
+            degraded_cnt += 1
+            alerts.append(f"{src.id}: degraded ({last_err_code or 'producer_run_failed'})")
         elif health == "healthy":
             stale_reason: str | None = None
             if last_success is None:
@@ -596,13 +632,13 @@ def compute_scheduler_health_summary(
                 healthy_cnt += 1
         elif health == "degraded":
             degraded_cnt += 1
-            alerts.append(f"{src.id}: degraded ({st.last_error_code if st else 'unknown'})")
+            alerts.append(f"{src.id}: degraded ({last_err_code or 'unknown'})")
         elif health == "backoff":
             backoff_cnt += 1
-            alerts.append(f"{src.id}: backoff ({st.last_error_code if st else 'unknown'})")
+            alerts.append(f"{src.id}: backoff ({last_err_code or 'unknown'})")
         elif health == "circuit_open":
             circuit_cnt += 1
-            alerts.append(f"{src.id}: circuit_open ({st.last_error_code if st else 'unknown'})")
+            alerts.append(f"{src.id}: circuit_open ({last_err_code or 'unknown'})")
 
         source_items.append(
             SourceHealthItemWire(
@@ -618,7 +654,9 @@ def compute_scheduler_health_summary(
                 last_success_at=(
                     format_rfc3339(st.last_success_at) if st and st.last_success_at else None
                 ),
-                last_error_code=st.last_error_code if st else None,
+                last_status=last_status,
+                last_error_code=last_err_code,
+                runs_24h=source_runs_24h,
                 consecutive_failures=st.consecutive_failures if st else 0,
                 consecutive_unchanged=st.consecutive_unchanged if st else 0,
                 requests_used_today=st.requests_used_today if st else 0,
@@ -1201,6 +1239,7 @@ class PaddockService:
                     EventModel.current_revision == EventRevisionModel.revision,
                 ),
             )
+            .where(EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY)
             .order_by(
                 lc_expr.asc(),
                 date_null_expr.asc(),
@@ -1335,6 +1374,8 @@ class PaddockService:
         rev = (await self.session.execute(stmt)).scalar_one_or_none()
         if rev is None:
             raise ServiceError(404, "event_not_found", f"Event '{event_id}' not found")
+        if rev.decided_by == ADMIN_WITHDRAW_DECIDED_BY:
+            raise ServiceError(404, "event_withdrawn", f"Event '{event_id}' has been withdrawn")
 
         obs_map = await self._load_supporting_map([(rev.event_id, rev.revision)])
         wire = _revision_to_event_wire(rev, obs_map.get((rev.event_id, rev.revision), []))
@@ -1415,6 +1456,7 @@ class PaddockService:
                     EventModel.current_revision == EventRevisionModel.revision,
                 ),
             )
+            .where(EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY)
             .order_by(
                 lc_expr.asc(),
                 date_null_expr.asc(),
@@ -1833,14 +1875,16 @@ class PaddockService:
                 if sched_state.avg_latency_ms is None
                 else round(sched_state.avg_latency_ms * 0.7 + run_in.duration_ms * 0.3, 2)
             )
+        merged_cp = dict(sched_state.checkpoint or {})
         if checkpoint_payload is not None:
-            merged_cp = dict(sched_state.checkpoint or {})
             # External producers never configure HTTP fetch targets or validators.
             reserved = {"target_url", "etag", "last_modified", "content_sha256"}
             merged_cp.update({k: v for k, v in checkpoint_payload.items() if k not in reserved})
-            sched_state.checkpoint = merged_cp
+        merged_cp["last_status"] = run_in.status
+        sched_state.checkpoint = merged_cp
 
-        if run_in.status == "failed":
+        effective_failed = run_in.status == "failed" or clean_err is not None
+        if effective_failed:
             sched_state.consecutive_failures += 1
             sched_state.last_error_code = clean_err or "producer_run_failed"
             sched_state.health_status = (
@@ -1854,6 +1898,12 @@ class PaddockService:
             sched_state.health_status = "healthy"
             sched_state.last_success_at = finished_at
             sched_state.items_discovered_total += run_in.new_events_count
+            if run_in.status == "not_modified" or (
+                run_in.new_events_count == 0 and run_in.updated_events_count == 0
+            ):
+                sched_state.consecutive_unchanged += 1
+            else:
+                sched_state.consecutive_unchanged = 0
 
         await self.session.commit()
         logger.info(
@@ -2630,6 +2680,7 @@ class PaddockService:
                 SourceModel,
                 SourceModel.id == ObservationModel.source_id,
             )
+            .where(EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY)
         )
 
         if alias_hit_event_id is not None:
@@ -3359,4 +3410,181 @@ class PaddockService:
         return AdminRevokeTokenResponse(
             token_id=row.id,
             revoked_at=format_rfc3339(row.revoked_at),
+        )
+
+    async def withdraw_event(
+        self,
+        *,
+        event_id: uuid.UUID,
+        body: AdminWithdrawEventIn,
+    ) -> AdminWithdrawEventResponse:
+        """Non-destructively cancel or unpublish a published event (zero DDL, full audit trail)."""
+        clean_reason = body.reason.strip()
+        if not clean_reason:
+            raise ServiceError(422, "invalid_reason", "Withdrawal reason must be non-blank")
+
+        event_row = (
+            await self.session.execute(
+                select(EventModel).where(EventModel.id == event_id).with_for_update()
+            )
+        ).scalar_one_or_none()
+        if event_row is None:
+            raise ServiceError(404, "event_not_found", f"Event '{event_id}' not found")
+
+        current_rev = (
+            await self.session.execute(
+                select(EventRevisionModel).where(
+                    and_(
+                        EventRevisionModel.event_id == event_id,
+                        EventRevisionModel.revision == event_row.current_revision,
+                    )
+                )
+            )
+        ).scalar_one_or_none()
+        if current_rev is None:
+            raise ServiceError(404, "event_not_found", f"Event '{event_id}' current revision missing")
+
+        target_decided_by = (
+            ADMIN_WITHDRAW_DECIDED_BY if body.mode == "unpublish" else ADMIN_CANCEL_DECIDED_BY
+        )
+        already_applied = (
+            (body.mode == "unpublish" and current_rev.decided_by == ADMIN_WITHDRAW_DECIDED_BY)
+            or (
+                body.mode == "cancel"
+                and current_rev.lifecycle == EventLifecycle.CANCELLED.value
+                and current_rev.booking_url is None
+                and current_rev.decided_by in {ADMIN_CANCEL_DECIDED_BY, ADMIN_WITHDRAW_DECIDED_BY}
+            )
+        )
+        if already_applied:
+            return AdminWithdrawEventResponse(
+                event_id=event_row.id,
+                mode=body.mode,
+                previous_revision=current_rev.revision,
+                revision=current_rev.revision,
+                lifecycle=EventLifecycle(current_rev.lifecycle),
+                booking_status=BookingStatus(current_rev.booking_status),
+                booking_url=current_rev.booking_url,
+                withdrawn=current_rev.decided_by == ADMIN_WITHDRAW_DECIDED_BY,
+                notification_type=NotificationType.EVENT_CANCELLED,
+                reason=current_rev.reason,
+                withdrawn_at=format_rfc3339(current_rev.published_at),
+            )
+
+        now_utc = datetime.now(UTC)
+        prev_rev_num = event_row.current_revision
+        next_rev_num = prev_rev_num + 1
+
+        prev_supporting_ids = list(
+            (
+                await self.session.execute(
+                    select(SupportingObservationModel.observation_id).where(
+                        and_(
+                            SupportingObservationModel.event_id == event_id,
+                            SupportingObservationModel.revision == prev_rev_num,
+                        )
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+        new_rev_row = EventRevisionModel(
+            event_id=event_id,
+            revision=next_rev_num,
+            kind=current_rev.kind,
+            activity_category=current_rev.activity_category,
+            lifecycle=EventLifecycle.CANCELLED.value,
+            booking_status=BookingStatus.CLOSED.value,
+            parent_event_id=current_rev.parent_event_id,
+            title=current_rev.title,
+            organizer=current_rev.organizer,
+            location=current_rev.location,
+            region=current_rev.region,
+            venue=current_rev.venue,
+            start_date=current_rev.start_date,
+            end_date=current_rev.end_date,
+            starts_at=current_rev.starts_at,
+            ends_at=current_rev.ends_at,
+            time_zone=current_rev.time_zone,
+            booking_at=None,
+            booking_channel=None,
+            booking_url=None,
+            team=current_rev.team,
+            drivers=list(current_rev.drivers or []),
+            official_announcement_url=current_rev.official_announcement_url,
+            conflict_evidence=list(current_rev.conflict_evidence or []),
+            summary=current_rev.summary,
+            cover_title=current_rev.cover_title,
+            edition=current_rev.edition,
+            accent_hex=current_rev.accent_hex,
+            poster_url=current_rev.poster_url,
+            announced_at=current_rev.announced_at,
+            latitude=current_rev.latitude,
+            longitude=current_rev.longitude,
+            price_min=current_rev.price_min,
+            price_max=current_rev.price_max,
+            currency=current_rev.currency,
+            primary_observation_id=current_rev.primary_observation_id,
+            published_at=now_utc,
+            decided_by=target_decided_by,
+            reason=f"admin_withdraw:{body.mode}: {clean_reason}",
+        )
+        self.session.add(new_rev_row)
+        await self.session.flush()
+
+        supporting_to_copy = set(prev_supporting_ids) | {current_rev.primary_observation_id}
+        for sup_obs_id in supporting_to_copy:
+            self.session.add(
+                SupportingObservationModel(
+                    event_id=event_id,
+                    revision=next_rev_num,
+                    observation_id=sup_obs_id,
+                )
+            )
+
+        self.session.add(
+            EventNotificationModel(
+                notification_id=uuid.uuid4(),
+                event_id=event_id,
+                revision=next_rev_num,
+                notification_type=NotificationType.EVENT_CANCELLED.value,
+                previous_lifecycle=current_rev.lifecycle,
+                new_lifecycle=EventLifecycle.CANCELLED.value,
+                previous_booking_status=current_rev.booking_status,
+                new_booking_status=BookingStatus.CLOSED.value,
+                summary=f"Admin {body.mode}: {current_rev.title}",
+                payload={
+                    "mode": body.mode,
+                    "withdrawn": body.mode == "unpublish",
+                    "reason": clean_reason,
+                    "decided_by": target_decided_by,
+                },
+                created_at=now_utc,
+            )
+        )
+
+        event_row.current_revision = next_rev_num
+        await self.session.commit()
+        logger.info(
+            "admin_event_withdrawn",
+            event_id=str(event_id),
+            mode=body.mode,
+            previous_revision=prev_rev_num,
+            revision=next_rev_num,
+            reason=clean_reason,
+        )
+        return AdminWithdrawEventResponse(
+            event_id=event_row.id,
+            mode=body.mode,
+            previous_revision=prev_rev_num,
+            revision=next_rev_num,
+            lifecycle=EventLifecycle.CANCELLED,
+            booking_status=BookingStatus.CLOSED,
+            booking_url=None,
+            withdrawn=body.mode == "unpublish",
+            notification_type=NotificationType.EVENT_CANCELLED,
+            reason=new_rev_row.reason,
+            withdrawn_at=format_rfc3339(now_utc),
         )

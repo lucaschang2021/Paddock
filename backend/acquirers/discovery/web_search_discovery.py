@@ -150,6 +150,30 @@ def build_global_search_queries() -> tuple[OpenWebSearchQuery, ...]:
             region="zh",
             target_categories=("f1_exhibition", "driver_appearance"),
         ),
+        OpenWebSearchQuery(
+            query_id="q-jp-f1-events",
+            query='F1 (展示 OR ポップアップ OR ファンイベント OR ファンフェスティバル)',
+            region="jp",
+            target_categories=("f1_exhibition", "team_fan_event", "popup_store"),
+        ),
+        OpenWebSearchQuery(
+            query_id="q-it-f1-events",
+            query='"Formula 1" (mostra OR "fan zone" OR "fan festival" OR pop-up OR Milano)',
+            region="it",
+            target_categories=("f1_exhibition", "team_fan_event"),
+        ),
+        OpenWebSearchQuery(
+            query_id="q-de-f1-events",
+            query='"Formel 1" (Ausstellung OR "Fan Zone" OR Pop-up OR Showrun)',
+            region="de",
+            target_categories=("f1_exhibition", "team_fan_event"),
+        ),
+        OpenWebSearchQuery(
+            query_id="q-es-f1-events",
+            query='"Formula 1" (exposicion OR "fan zone" OR "watch party" OR Madrid)',
+            region="es",
+            target_categories=("f1_exhibition", "team_fan_event", "f1_arcade_event"),
+        ),
     )
 
 
@@ -267,9 +291,15 @@ def build_google_news_rss_url(
     if recency_days is not None and recency_days > 0 and "when:" not in q_text.lower():
         q_text = f"{q_text} when:{recency_days}d"
     encoded = quote_plus(q_text)
-    if region == "zh":
-        return f"https://news.google.com/rss/search?q={encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
-    return f"https://news.google.com/rss/search?q={encoded}&hl=en-US&gl=US&ceid=US:en"
+    locale_map = {
+        "zh": "hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+        "jp": "hl=ja&gl=JP&ceid=JP:ja",
+        "it": "hl=it&gl=IT&ceid=IT:it",
+        "de": "hl=de&gl=DE&ceid=DE:de",
+        "es": "hl=es&gl=ES&ceid=ES:es",
+    }
+    locale = locale_map.get(region, "hl=en-US&gl=US&ceid=US:en")
+    return f"https://news.google.com/rss/search?q={encoded}&{locale}"
 
 
 def _parse_rss_pub_date(raw: str | None) -> date | None:

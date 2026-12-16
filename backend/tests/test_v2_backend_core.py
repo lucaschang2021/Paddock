@@ -1677,4 +1677,612 @@ def test_p0_passport_bypass_guard_blocks_standalone_create_from_loose_corroborat
     assert allowed_official.action == "create_event"
 
 
+# ---------------------------------------------------------------------------
+# 13. Acquisition-Failure Honesty, Admin Event Withdrawal & Revision-Sync Proof
+# ---------------------------------------------------------------------------
+
+
+def test_scheduler_health_distinguishes_zero_result_from_acquisition_failure() -> None:
+    """Zero-result (`not_modified` / `success` with 0 items) is healthy; `status='failed'`
+    or any `error_code` (`platform_blocked`, `rate_limited_429`, `auth_required`) MUST mark
+    the source `degraded` (`degraded_sources >= 1`, overall `'degraded'`) and expose per-source
+    `last_status`, `last_error_code`, and `runs_24h`.
+    """
+    from paddock_service.models import SchedulerRunLogModel, SourceScheduleStateModel
+    from paddock_service.service import compute_scheduler_health_summary
+
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+    src_ok = SourceModel(
+        id="paddock-official-web-radar",
+        publisher="Official Web",
+        tier=2,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=["formula1.com"],
+        poll_interval_minutes=30,
+        enabled=True,
+    )
+    st_ok = SourceScheduleStateModel(
+        source_id=src_ok.id,
+        next_run_at=now + timedelta(minutes=25),
+        poll_interval_seconds=1800,
+        priority=85,
+        health_status="healthy",
+        last_run_at=now - timedelta(minutes=5),
+        last_success_at=now - timedelta(minutes=5),
+        last_error_code=None,
+        consecutive_failures=0,
+        consecutive_unchanged=3,
+        requests_used_today=4,
+        daily_budget_requests=500,
+        items_discovered_total=0,
+        checkpoint={"last_status": "not_modified"},
+    )
+    run_ok = SchedulerRunLogModel(
+        id=uuid.uuid4(),
+        source_id=src_ok.id,
+        idempotency_key="ok-zero-1",
+        status="not_modified",
+        http_304_hits=1,
+        fetched_count=10,
+        new_events_count=0,
+        updated_events_count=0,
+        unchanged_count=10,
+        duration_ms=1200,
+        error_code=None,
+        started_at=now - timedelta(minutes=5),
+        finished_at=now - timedelta(minutes=5),
+    )
+
+    # 1. Healthy zero-result source -> healthy_sources=1, degraded_sources=0, overall="healthy"
+    summary_ok = compute_scheduler_health_summary(
+        src_rows=[(src_ok, st_ok)],
+        runs_24h=[run_ok],
+        now_utc=now,
+    )
+    assert summary_ok.status == "healthy"
+    assert summary_ok.healthy_sources == 1
+    assert summary_ok.degraded_sources == 0
+    assert summary_ok.sources[0].health_status == "healthy"
+    assert summary_ok.sources[0].last_status == "not_modified"
+    assert summary_ok.sources[0].last_error_code is None
+    assert summary_ok.sources[0].runs_24h == 1
+
+    # 2. Failed acquisition (`platform_blocked`) -> NEVER healthy, MUST be degraded
+    src_fail = SourceModel(
+        id="muse-instagram-cloud",
+        publisher="Muse IG",
+        tier=5,
+        source_type="api",
+        recommended_mode="official_json_api",
+        allowed_hosts=["www.instagram.com"],
+        poll_interval_minutes=30,
+        enabled=True,
+    )
+    st_fail = SourceScheduleStateModel(
+        source_id=src_fail.id,
+        next_run_at=now + timedelta(minutes=30),
+        poll_interval_seconds=1800,
+        priority=40,
+        health_status="degraded",
+        last_run_at=now - timedelta(minutes=2),
+        last_success_at=now - timedelta(minutes=35),
+        last_error_code="platform_blocked",
+        consecutive_failures=1,
+        consecutive_unchanged=0,
+        requests_used_today=2,
+        daily_budget_requests=500,
+        items_discovered_total=0,
+        checkpoint={"last_status": "failed"},
+    )
+    run_fail = SchedulerRunLogModel(
+        id=uuid.uuid4(),
+        source_id=src_fail.id,
+        idempotency_key="fail-ig-1",
+        status="failed",
+        http_304_hits=0,
+        fetched_count=0,
+        new_events_count=0,
+        updated_events_count=0,
+        unchanged_count=0,
+        duration_ms=450,
+        error_code="platform_blocked",
+        started_at=now - timedelta(minutes=2),
+        finished_at=now - timedelta(minutes=2),
+    )
+
+    # Even if schedule_state still says 'healthy', a latest run with error_code/failed forces degraded!
+    src_sneaky = SourceModel(
+        id="muse-xhs-cloud",
+        publisher="Muse XHS",
+        tier=5,
+        source_type="api",
+        recommended_mode="official_json_api",
+        allowed_hosts=["www.xiaohongshu.com"],
+        poll_interval_minutes=30,
+        enabled=True,
+    )
+    st_sneaky = SourceScheduleStateModel(
+        source_id=src_sneaky.id,
+        next_run_at=now + timedelta(minutes=30),
+        poll_interval_seconds=1800,
+        priority=40,
+        health_status="healthy",
+        last_run_at=now - timedelta(minutes=1),
+        last_success_at=now - timedelta(minutes=1),
+        last_error_code=None,
+        consecutive_failures=0,
+        consecutive_unchanged=0,
+        requests_used_today=1,
+        daily_budget_requests=500,
+        items_discovered_total=0,
+        checkpoint={},
+    )
+    run_sneaky = SchedulerRunLogModel(
+        id=uuid.uuid4(),
+        source_id=src_sneaky.id,
+        idempotency_key="fail-xhs-1",
+        status="success",
+        http_304_hits=0,
+        fetched_count=0,
+        new_events_count=0,
+        updated_events_count=0,
+        unchanged_count=0,
+        duration_ms=300,
+        error_code="auth_required",
+        started_at=now - timedelta(minutes=1),
+        finished_at=now - timedelta(minutes=1),
+    )
+
+    summary_deg = compute_scheduler_health_summary(
+        src_rows=[(src_ok, st_ok), (src_fail, st_fail), (src_sneaky, st_sneaky)],
+        runs_24h=[run_ok, run_fail, run_sneaky],
+        now_utc=now,
+    )
+    assert summary_deg.status == "degraded"
+    assert summary_deg.healthy_sources == 1
+    assert summary_deg.degraded_sources == 2
+    by_id = {s.source_id: s for s in summary_deg.sources}
+    assert by_id["paddock-official-web-radar"].health_status == "healthy"
+    assert by_id["paddock-official-web-radar"].last_status == "not_modified"
+    assert by_id["paddock-official-web-radar"].runs_24h == 1
+    assert by_id["muse-instagram-cloud"].health_status == "degraded"
+    assert by_id["muse-instagram-cloud"].last_status == "failed"
+    assert by_id["muse-instagram-cloud"].last_error_code == "platform_blocked"
+    assert by_id["muse-instagram-cloud"].runs_24h == 1
+    assert by_id["muse-xhs-cloud"].health_status == "degraded"
+    assert by_id["muse-xhs-cloud"].last_error_code == "auth_required"
+    assert by_id["muse-xhs-cloud"].runs_24h == 1
+
+
+class _InMemoryWithdrawSession(_InMemoryAdminSession):
+    """Extends fake admin session to exercise full withdraw_event & get_event flow."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.events: dict[uuid.UUID, Any] = {}
+        self.revisions: dict[tuple[uuid.UUID, int], Any] = {}
+        self.supporting: list[Any] = []
+        self.notifications: list[Any] = []
+
+    def add(self, obj: Any) -> None:
+        from paddock_service.models import (
+            EventModel,
+            EventNotificationModel,
+            EventRevisionModel,
+            SupportingObservationModel,
+        )
+
+        if isinstance(obj, EventModel):
+            self.events[obj.id] = obj
+        elif isinstance(obj, EventRevisionModel):
+            self.revisions[(obj.event_id, obj.revision)] = obj
+        elif isinstance(obj, SupportingObservationModel):
+            self.supporting.append(obj)
+        elif isinstance(obj, EventNotificationModel):
+            obj.seq = len(self.notifications) + 1
+            self.notifications.append(obj)
+        else:
+            super().add(obj)
+
+    async def execute(self, stmt: Any) -> _FakeExecuteResult:
+        compiled = stmt.compile()
+        sql = str(compiled)
+        params = dict(compiled.params)
+
+        if "JOIN paddock.event" in sql and "FROM paddock.event_revision" in sql and "event.id =" in sql:
+            eid = next(iter(params.values()))
+            ev = self.events.get(eid)
+            if ev is None:
+                return _FakeExecuteResult([])
+            rev = self.revisions.get((ev.id, ev.current_revision))
+            return _FakeExecuteResult([rev] if rev is not None else [])
+
+        if "FROM paddock.event" in sql and "JOIN" not in sql and "event.id =" in sql:
+            eid = next(iter(params.values()))
+            ev = self.events.get(eid)
+            return _FakeExecuteResult([ev] if ev is not None else [])
+
+        if "FROM paddock.event_revision" in sql and "event_revision.revision =" in sql:
+            vals = list(params.values())
+            eid, rev_num = vals[0], vals[1]
+            rev = self.revisions.get((eid, rev_num))
+            return _FakeExecuteResult([rev] if rev is not None else [])
+
+        if "FROM paddock.supporting_observation" in sql:
+            vals = list(params.values())
+            eid, rev_num = vals[0], vals[1]
+            ids = [
+                s.observation_id
+                for s in self.supporting
+                if s.event_id == eid and s.revision == rev_num
+            ]
+            return _FakeExecuteResult(ids)
+
+        return await super().execute(stmt)
+
+
+@pytest.mark.asyncio
+async def test_admin_withdraw_event_auth_and_non_destructive_lifecycle() -> None:
+    import httpx
+
+    from paddock_service.intelligence import hash_producer_token
+    from paddock_service.models import (
+        EventModel,
+        EventRevisionModel,
+        ProducerTokenModel,
+        SupportingObservationModel,
+    )
+    from paddock_service.service import ADMIN_CANCEL_DECIDED_BY, ADMIN_WITHDRAW_DECIDED_BY
+
+    session = _InMemoryWithdrawSession()
+    src = SourceModel(
+        id="paddock-official-web-radar",
+        publisher="Official Web",
+        tier=2,
+        source_type="url",
+        recommended_mode="native_static",
+        allowed_hosts=["f1arcade.com"],
+        enabled=True,
+    )
+    session.add(src)
+    prod_raw = "regular-producer-token-cannot-withdraw-1234567890"
+    session.add(
+        ProducerTokenModel(
+            id=uuid.uuid4(),
+            source_id=src.id,
+            token_sha256=hash_producer_token(prod_raw),
+            label="prod",
+            scopes=["observations:write", "runs:write"],
+        )
+    )
+
+    def _seed_event(title: str) -> uuid.UUID:
+        eid = uuid.uuid4()
+        obs_id = uuid.uuid4()
+        now = datetime(2026, 12, 16, 10, 0, tzinfo=UTC)
+        session.add(EventModel(id=eid, current_revision=1, created_at=now))
+        session.add(
+            EventRevisionModel(
+                event_id=eid,
+                revision=1,
+                kind="watch_party",
+                activity_category="f1_arcade_event",
+                lifecycle="scheduled",
+                booking_status="open",
+                title=title,
+                organizer="F1 Arcade",
+                location="Las Vegas, USA",
+                booking_url="https://f1arcade.com/us/booking/venue/las-vegas",
+                booking_channel="F1 Arcade",
+                drivers=[],
+                conflict_evidence=[],
+                primary_observation_id=obs_id,
+                published_at=now,
+                decided_by="resolver-v2",
+                reason="initial publish",
+            )
+        )
+        session.add(SupportingObservationModel(event_id=eid, revision=1, observation_id=obs_id))
+        return eid
+
+    unpub_id = _seed_event("Barilla Partners With F1 Arcade For Formula 1 Las Vegas Grand Prix")
+    cancel_id = _seed_event("Official F1 Watch Party London")
+    valid_admin = "C" * 44
+
+    # 1. Fail-closed 503 when PADDOCK_ADMIN_TOKEN unset
+    app_unset = _build_admin_test_app(session, admin_token=None)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app_unset), base_url="http://test"
+    ) as client:
+        r503 = await client.post(
+            f"/v1/admin/events/{unpub_id}/withdraw",
+            headers={"Authorization": f"Bearer {valid_admin}"},
+        )
+        assert r503.status_code == 503
+
+    # 2. Strict auth: 401 missing/bad, 403 producer token, 404 unknown event
+    app_ok = _build_admin_test_app(session, admin_token=valid_admin)
+    admin_hdr = {"Authorization": f"Bearer {valid_admin}"}
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app_ok), base_url="http://test"
+    ) as client:
+        assert (await client.post(f"/v1/admin/events/{unpub_id}/withdraw")).status_code == 401
+        r403 = await client.post(
+            f"/v1/admin/events/{unpub_id}/withdraw",
+            headers={"Authorization": f"Bearer {prod_raw}"},
+        )
+        assert r403.status_code == 403
+        assert r403.json()["code"] == "forbidden_admin_only"
+
+        r404 = await client.post(
+            f"/v1/admin/events/{uuid.uuid4()}/withdraw",
+            json={"mode": "unpublish", "reason": "test"},
+            headers=admin_hdr,
+        )
+        assert r404.status_code == 404
+
+        # 3. Non-destructive mode="unpublish"
+        r_unpub = await client.post(
+            f"/v1/admin/events/{unpub_id}/withdraw",
+            json={"mode": "unpublish", "reason": "pre-fix leaked past-GP B2B article"},
+            headers=admin_hdr,
+        )
+        assert r_unpub.status_code == 200
+        body = r_unpub.json()
+        assert body["event_id"] == str(unpub_id)
+        assert body["mode"] == "unpublish"
+        assert body["previous_revision"] == 1
+        assert body["revision"] == 2
+        assert body["lifecycle"] == "cancelled"
+        assert body["booking_status"] == "closed"
+        assert body["booking_url"] is None
+        assert body["withdrawn"] is True
+        assert body["notification_type"] == "event_cancelled"
+
+        # Audit trail intact: rev 1 preserved, rev 2 added, notification emitted
+        assert (unpub_id, 1) in session.revisions
+        assert (unpub_id, 2) in session.revisions
+        assert session.revisions[(unpub_id, 2)].decided_by == ADMIN_WITHDRAW_DECIDED_BY
+        assert session.revisions[(unpub_id, 2)].booking_url is None
+        assert session.events[unpub_id].current_revision == 2
+        assert len(session.notifications) == 1
+        assert session.notifications[0].notification_type == "event_cancelled"
+        assert session.notifications[0].payload["withdrawn"] is True
+
+        # Idempotent replay does not bump revision or emit duplicate notification
+        r_unpub2 = await client.post(
+            f"/v1/admin/events/{unpub_id}/withdraw",
+            json={"mode": "unpublish", "reason": "duplicate call"},
+            headers=admin_hdr,
+        )
+        assert r_unpub2.status_code == 200
+        assert r_unpub2.json()["revision"] == 2
+        assert len(session.notifications) == 1
+
+        # GET /v1/events/{unpub_id} returns 404 event_withdrawn
+        r_get = await client.get(f"/v1/events/{unpub_id}")
+        assert r_get.status_code == 404
+        assert r_get.json()["code"] == "event_withdrawn"
+
+        # 4. Non-destructive mode="cancel" strips booking_url & bumps revision
+        r_cancel = await client.post(
+            f"/v1/admin/events/{cancel_id}/withdraw",
+            json={"mode": "cancel", "reason": "organizer cancelled event"},
+            headers=admin_hdr,
+        )
+        assert r_cancel.status_code == 200
+        c_body = r_cancel.json()
+        assert c_body["mode"] == "cancel"
+        assert c_body["revision"] == 2
+        assert c_body["lifecycle"] == "cancelled"
+        assert c_body["booking_status"] == "closed"
+        assert c_body["booking_url"] is None
+        assert c_body["withdrawn"] is False
+        assert session.revisions[(cancel_id, 2)].decided_by == ADMIN_CANCEL_DECIDED_BY
+        assert len(session.notifications) == 2
+        assert session.notifications[1].payload["withdrawn"] is False
+
+
+def test_full_revision_sync_chain_booking_schedule_venue_driver_and_cancel() -> None:
+    """Proves meaningful changes advance revision 1 -> 2 -> 3 on ONE stable event_id
+    (zero duplicates) and emit `/v1/events/changes` notification deltas cleanly.
+    """
+    from paddock_service.intelligence import CandidateEventRecord
+    from paddock_service.models import EventRevisionModel
+    from paddock_service.notifications import build_notifications_for_revision
+
+    event_id = uuid.uuid4()
+    obs_id = uuid.uuid4()
+    t1 = datetime(2026, 12, 16, 10, 0, tzinfo=UTC)
+    t2 = datetime(2026, 12, 17, 10, 0, tzinfo=UTC)
+    t3 = datetime(2026, 12, 18, 10, 0, tzinfo=UTC)
+
+    # Revision 1: initial open event
+    facts_r1 = EventFacts(
+        title="Williams 2027 Season Launch Fan Zone",
+        kind=EventKind.POPUP,
+        organizer="Williams Racing",
+        location="London, UK",
+        start_date=date(2027, 2, 8),
+        end_date=date(2027, 2, 8),
+        booking_url="https://www.williamsf1.com/events/2027-launch",
+        lifecycle=EventLifecycle.SCHEDULED,
+    )
+    dec1 = resolve_observation(
+        source_id="paddock-official-web-radar",
+        source_tier=AuthorityTier(2),
+        external_key="williams-2027-launch",
+        observed_at=t1,
+        facts=facts_r1,
+        existing_events=[],
+        authoritative_first_party=True,
+    )
+    assert dec1.action == "create_event"
+    assert dec1.next_revision == 1
+    rev1_model = EventRevisionModel(
+        event_id=event_id,
+        revision=1,
+        kind="popup",
+        activity_category="team_fan_event",
+        lifecycle="scheduled",
+        booking_status="open",
+        title=facts_r1.title,
+        organizer=facts_r1.organizer,
+        location=facts_r1.location,
+        venue="Battersea Power Station",
+        start_date=facts_r1.start_date,
+        end_date=facts_r1.end_date,
+        booking_url=facts_r1.booking_url,
+        drivers=["Alex Albon"],
+        conflict_evidence=[],
+        primary_observation_id=obs_id,
+        published_at=t1,
+        decided_by="resolver-v2",
+        reason="rev1",
+    )
+    notifs_r1 = build_notifications_for_revision(
+        event_id=event_id,
+        revision=1,
+        new_rev=rev1_model,
+        prev_rev=None,
+        created_at=t1,
+        source_id="paddock-official-web-radar",
+    )
+    assert [n.notification_type for n in notifs_r1] == ["event_created"]
+
+    # Revision 2: booking open -> sold_out + date change + venue change + new driver
+    cand_r1 = CandidateEventRecord(
+        event_id=event_id,
+        revision=1,
+        facts=facts_r1,
+        primary_source_id="paddock-official-web-radar",
+        primary_tier=AuthorityTier(2),
+        primary_observed_at=t1,
+        aliases=(("paddock-official-web-radar", "williams-2027-launch"),),
+    )
+    facts_r2 = EventFacts(
+        title="Williams 2027 Season Launch Fan Zone",
+        kind=EventKind.POPUP,
+        organizer="Williams Racing",
+        location="London, UK",
+        start_date=date(2027, 2, 10),
+        end_date=date(2027, 2, 10),
+        booking_url="https://www.williamsf1.com/events/2027-launch",
+        lifecycle=EventLifecycle.SCHEDULED,
+    )
+    dec2 = resolve_observation(
+        source_id="paddock-official-web-radar",
+        source_tier=AuthorityTier(2),
+        external_key="williams-2027-launch",
+        observed_at=t2,
+        facts=facts_r2,
+        existing_events=[cand_r1],
+        authoritative_first_party=True,
+    )
+    assert dec2.action == "publish_revision"
+    assert dec2.matched_event_id == event_id  # zero duplicate events!
+    assert dec2.next_revision == 2
+    assert dec2.merged_facts is not None
+    assert dec2.merged_facts.start_date == date(2027, 2, 10)
+
+    rev2_model = EventRevisionModel(
+        event_id=event_id,
+        revision=2,
+        kind="popup",
+        activity_category="team_fan_event",
+        lifecycle="scheduled",
+        booking_status="sold_out",
+        title=facts_r2.title,
+        organizer=facts_r2.organizer,
+        location=facts_r2.location,
+        venue="ExCeL London",
+        start_date=facts_r2.start_date,
+        end_date=facts_r2.end_date,
+        booking_url=facts_r2.booking_url,
+        drivers=["Alex Albon", "Carlos Sainz"],
+        conflict_evidence=[],
+        primary_observation_id=obs_id,
+        published_at=t2,
+        decided_by="resolver-v2",
+        reason="rev2",
+    )
+    notifs_r2 = build_notifications_for_revision(
+        event_id=event_id,
+        revision=2,
+        new_rev=rev2_model,
+        prev_rev=rev1_model,
+        created_at=t2,
+        source_id="paddock-official-web-radar",
+    )
+    types_r2 = {n.notification_type for n in notifs_r2}
+    assert "booking_sold_out" in types_r2
+    assert "schedule_revised" in types_r2
+
+    # Revision 3: cancellation
+    cand_r2 = CandidateEventRecord(
+        event_id=event_id,
+        revision=2,
+        facts=facts_r2,
+        primary_source_id="paddock-official-web-radar",
+        primary_tier=AuthorityTier(2),
+        primary_observed_at=t2,
+        aliases=(("paddock-official-web-radar", "williams-2027-launch"),),
+    )
+    facts_r3 = EventFacts(
+        title="Williams 2027 Season Launch Fan Zone",
+        kind=EventKind.POPUP,
+        organizer="Williams Racing",
+        location="London, UK",
+        start_date=date(2027, 2, 10),
+        end_date=date(2027, 2, 10),
+        booking_url=None,
+        lifecycle=EventLifecycle.CANCELLED,
+    )
+    dec3 = resolve_observation(
+        source_id="paddock-official-web-radar",
+        source_tier=AuthorityTier(2),
+        external_key="williams-2027-launch",
+        observed_at=t3,
+        facts=facts_r3,
+        existing_events=[cand_r2],
+        authoritative_first_party=True,
+    )
+    assert dec3.action == "publish_revision"
+    assert dec3.matched_event_id == event_id
+    assert dec3.next_revision == 3
+
+    rev3_model = EventRevisionModel(
+        event_id=event_id,
+        revision=3,
+        kind="popup",
+        activity_category="team_fan_event",
+        lifecycle="cancelled",
+        booking_status="closed",
+        title=facts_r3.title,
+        organizer=facts_r3.organizer,
+        location=facts_r3.location,
+        venue="ExCeL London",
+        start_date=facts_r3.start_date,
+        end_date=facts_r3.end_date,
+        booking_url=None,
+        drivers=["Alex Albon", "Carlos Sainz"],
+        conflict_evidence=[],
+        primary_observation_id=obs_id,
+        published_at=t3,
+        decided_by="resolver-v2",
+        reason="rev3",
+    )
+    notifs_r3 = build_notifications_for_revision(
+        event_id=event_id,
+        revision=3,
+        new_rev=rev3_model,
+        prev_rev=rev2_model,
+        created_at=t3,
+        source_id="paddock-official-web-radar",
+    )
+    assert any(n.notification_type == "event_cancelled" for n in notifs_r3)
+
+
+
 

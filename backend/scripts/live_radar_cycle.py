@@ -25,7 +25,7 @@ import sys
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -39,6 +39,11 @@ REPO_ROOT = BACKEND_DIR.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from acquirers.discovery.adaptive_scheduler import AdaptiveScheduler  # noqa: E402
+from acquirers.discovery.change_tracker import (  # noqa: E402
+    ChangeTracker,
+    TrackedEventState,
+)
 from acquirers.discovery.growth_engine import (  # noqa: E402
     SourcePolicyError,
     is_prohibited_source,
@@ -210,6 +215,12 @@ class LiveDiscoveredEvent:
     latitude: float | None = None
     longitude: float | None = None
     poster_url: str | None = None
+    starts_at: str | None = None
+    time_zone: str | None = None
+    country: str | None = None
+    drivers: tuple[str, ...] = ()
+    external_key_override: str | None = None
+    change_action: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -223,9 +234,13 @@ class LiveDiscoveredEvent:
             "event_kind": self.event_kind,
             "activity_category": self.activity_category,
             "city": self.city,
+            "country": self.country,
             "venue": self.venue,
             "start_date": self.start_date,
             "end_date": self.end_date,
+            "starts_at": self.starts_at,
+            "time_zone": self.time_zone,
+            "drivers": list(self.drivers),
             "booking_status": self.booking_status,
             "lifecycle": self.lifecycle,
             "confidence": round(self.confidence, 4),
@@ -239,15 +254,35 @@ class LiveDiscoveredEvent:
             "latitude": self.latitude,
             "longitude": self.longitude,
             "poster_url": self.poster_url,
+            "change_action": self.change_action,
         }
 
-    def to_observation_payload(self, *, producer_source_id: str, observed_at: datetime) -> tuple[dict[str, Any], str]:
+    def default_external_key(self) -> str:
+        if self.external_key_override:
+            return self.external_key_override[:256]
         slug = _SLUG_RE.sub("-", self.title.lower()).strip("-")[:48] or "event"
         yr = self.start_date[:4] if self.start_date and len(self.start_date) >= 4 else "undated"
         key_hash = hashlib.sha256(
             f"{self.source_url}:{self.title.lower()}".encode()
         ).hexdigest()[:12]
-        external_key = f"radar-{yr}-{slug}-{key_hash}"[:256]
+        return f"radar-{yr}-{slug}-{key_hash}"[:256]
+
+    def to_tracked_state(self) -> TrackedEventState:
+        return TrackedEventState(
+            start_date=self.start_date,
+            end_date=self.end_date,
+            starts_at=self.starts_at,
+            time_zone=self.time_zone,
+            venue=self.venue,
+            city=self.city,
+            booking_status=self.booking_status,
+            booking_url=self.booking_url,
+            drivers=self.drivers,
+            lifecycle=self.lifecycle,
+        )
+
+    def to_observation_payload(self, *, producer_source_id: str, observed_at: datetime) -> tuple[dict[str, Any], str]:
+        external_key = self.default_external_key()
 
         safe_official_url = sanitize_official_announcement_url(self.official_announcement_url)
         facts: dict[str, Any] = {
@@ -264,6 +299,9 @@ class LiveDiscoveredEvent:
             ),
             "start_date": self.start_date,
             "end_date": self.end_date if self.start_date else None,
+            "starts_at": self.starts_at,
+            "time_zone": self.time_zone,
+            "drivers": list(self.drivers) if self.drivers else None,
             "booking_url": self.booking_url if self.booking_url and self.booking_url.startswith("https://") else None,
             "booking_status": self.booking_status,
             "official_announcement_url": safe_official_url,
@@ -317,6 +355,7 @@ class OfficialPollSummary:
     sources_200: int = 0
     sources_304: int = 0
     sources_failed: int = 0
+    sources_skipped_adaptive: int = 0
     raw_items_fetched: int = 0
     filtered_noise_count: int = 0
     accepted_count: int = 0
@@ -329,6 +368,7 @@ class OfficialPollSummary:
             "sources_200": self.sources_200,
             "sources_304": self.sources_304,
             "sources_failed": self.sources_failed,
+            "sources_skipped_adaptive": self.sources_skipped_adaptive,
             "raw_items_fetched": self.raw_items_fetched,
             "filtered_noise_count": self.filtered_noise_count,
             "accepted_count": self.accepted_count,
@@ -610,6 +650,16 @@ DEFAULT_OFFICIAL_EVENT_PAGES: tuple[OfficialEventPageSpec, ...] = (
         publisher="F1 Arcade",
     ),
     OfficialEventPageSpec(
+        source_id="f1arcade-philadelphia",
+        url="https://www.f1arcade.com/us/philadelphia",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
+        source_id="f1arcade-denver",
+        url="https://www.f1arcade.com/us/denver",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
         source_id="f1arcade-uk-watch-parties",
         url="https://www.f1arcade.com/uk/watch-parties",
         publisher="F1 Arcade",
@@ -620,12 +670,57 @@ DEFAULT_OFFICIAL_EVENT_PAGES: tuple[OfficialEventPageSpec, ...] = (
         publisher="F1 Arcade",
     ),
     OfficialEventPageSpec(
+        source_id="f1arcade-es-watch-parties",
+        url="https://www.f1arcade.com/es/watch-parties",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
         source_id="formula1-official-latest",
         url="https://www.formula1.com/en/latest",
         publisher="Formula 1",
         page_kind="hub",
         article_path_prefix="/en/latest/article/",
         max_discovered_links=6,
+    ),
+    OfficialEventPageSpec(
+        source_id="mercedes-official-news",
+        url="https://www.mercedesamgf1.com/news",
+        publisher="Mercedes-AMG PETRONAS F1 Team",
+        page_kind="hub",
+        article_path_prefix="/news/",
+        max_discovered_links=4,
+    ),
+    OfficialEventPageSpec(
+        source_id="astonmartin-official-news",
+        url="https://www.astonmartinf1.com/en-GB/news",
+        publisher="Aston Martin Aramco F1 Team",
+        page_kind="hub",
+        article_path_prefix="/en-GB/news/",
+        max_discovered_links=4,
+    ),
+    OfficialEventPageSpec(
+        source_id="haas-official-news",
+        url="https://www.haasf1team.com/news",
+        publisher="Haas F1 Team",
+        page_kind="hub",
+        article_path_prefix="/news/",
+        max_discovered_links=4,
+    ),
+    OfficialEventPageSpec(
+        source_id="racingbulls-official-news",
+        url="https://www.visacashapprb.com/int-en/news",
+        publisher="Visa Cash App Racing Bulls",
+        page_kind="hub",
+        article_path_prefix="/int-en/news/",
+        max_discovered_links=4,
+    ),
+    OfficialEventPageSpec(
+        source_id="silverstone-official-events",
+        url="https://www.silverstone.co.uk/events",
+        publisher="Silverstone",
+        page_kind="hub",
+        article_path_prefix="/events/",
+        max_discovered_links=4,
     ),
 )
 
@@ -860,6 +955,66 @@ def discover_hub_event_links(
     return found
 
 
+_KNOWN_F1_DRIVERS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("Alex Albon", re.compile(r"\bAlex(?:ander)?\s+Albon\b", re.I)),
+    ("Carlos Sainz", re.compile(r"\bCarlos\s+Sainz\b", re.I)),
+    ("Lewis Hamilton", re.compile(r"\bLewis\s+Hamilton\b", re.I)),
+    ("Charles Leclerc", re.compile(r"\bCharles\s+Leclerc\b", re.I)),
+    ("Max Verstappen", re.compile(r"\bMax\s+Verstappen\b", re.I)),
+    ("Lando Norris", re.compile(r"\bLando\s+Norris\b", re.I)),
+    ("Oscar Piastri", re.compile(r"\bOscar\s+Piastri\b", re.I)),
+    ("George Russell", re.compile(r"\bGeorge\s+Russell\b", re.I)),
+    ("Kimi Antonelli", re.compile(r"\b(?:Andrea\s+)?Kimi\s+Antonelli\b", re.I)),
+    ("Fernando Alonso", re.compile(r"\bFernando\s+Alonso\b", re.I)),
+    ("Lance Stroll", re.compile(r"\bLance\s+Stroll\b", re.I)),
+    ("Pierre Gasly", re.compile(r"\bPierre\s+Gasly\b", re.I)),
+    ("Esteban Ocon", re.compile(r"\bEsteban\s+Ocon\b", re.I)),
+    ("Ollie Bearman", re.compile(r"\b(?:Ollie|Oliver)\s+Bearman\b", re.I)),
+    ("Liam Lawson", re.compile(r"\bLiam\s+Lawson\b", re.I)),
+    ("Isack Hadjar", re.compile(r"\bIsack\s+Hadjar\b", re.I)),
+    ("Gabriel Bortoleto", re.compile(r"\bGabriel\s+Bortoleto\b", re.I)),
+    ("Nico Hulkenberg", re.compile(r"\bNico\s+H[uü]lkenberg\b", re.I)),
+    ("Valtteri Bottas", re.compile(r"\bValtteri\s+Bottas\b", re.I)),
+    ("Sergio Perez", re.compile(r"\bSergio\s+P[eé]rez\b", re.I)),
+)
+
+
+def extract_f1_drivers(text: str) -> tuple[str, ...]:
+    """Extract explicitly mentioned F1 driver names from event text (never fabricated)."""
+    if not text:
+        return ()
+    return tuple(name for name, pat in _KNOWN_F1_DRIVERS if pat.search(text))
+
+
+def infer_booking_status(text: str, booking_url: str | None) -> str:
+    """Infer booking status strictly from explicit page text cues + booking_url presence."""
+    lower = (text or "").lower()
+    if re.search(r"\b(?:sold\s+out|tickets?\s+sold\s+out|fully\s+booked)\b", lower):
+        return "sold_out"
+    if re.search(r"\b(?:join\s+(?:the\s+)?waitlist|waitlist\s+open)\b", lower):
+        return "waitlist"
+    if re.search(r"\b(?:booking\s+closed|registration\s+closed|sales\s+ended)\b", lower):
+        return "closed"
+    if re.search(r"\b(?:tickets?\s+(?:now\s+)?re-?opened|extra\s+tickets?\s+released)\b", lower):
+        return "open"
+    return "open" if booking_url else "unknown"
+
+
+def _parse_iso_datetime_aware(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    if "T" not in cleaned:
+        return None
+    try:
+        dt = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            return None
+        return dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    except ValueError:
+        return None
+
+
 async def extract_official_event_from_html(
     html: str,
     page_url: str,
@@ -877,8 +1032,10 @@ async def extract_official_event_from_html(
     ld_desc: str | None = None
     ld_venue: str | None = None
     ld_city: str | None = None
+    ld_country: str | None = None
     ld_start: date | None = None
     ld_end: date | None = None
+    ld_starts_at: str | None = None
     ld_pub_date: date | None = None
     ld_pub_iso: str | None = None
     ld_booking: str | None = None
@@ -898,12 +1055,14 @@ async def extract_official_event_from_html(
             ld_desc = ld_desc or _clean_html_text(str(obj.get("description") or ""))
             ld_start = ld_start or _parse_iso_date_prefix(obj.get("startDate"))
             ld_end = ld_end or _parse_iso_date_prefix(obj.get("endDate"))
+            ld_starts_at = ld_starts_at or _parse_iso_datetime_aware(obj.get("startDate"))
             loc = obj.get("location")
             if isinstance(loc, dict):
                 ld_venue = ld_venue or _clean_html_text(str(loc.get("name") or ""))
                 addr = loc.get("address")
                 if isinstance(addr, dict):
                     ld_city = ld_city or _clean_html_text(str(addr.get("addressLocality") or ""))
+                    ld_country = ld_country or _clean_html_text(str(addr.get("addressCountry") or ""))
             offers = obj.get("offers")
             offer_obj = offers[0] if isinstance(offers, list) and offers else offers
             if isinstance(offer_obj, dict) and isinstance(offer_obj.get("url"), str):
@@ -914,6 +1073,7 @@ async def extract_official_event_from_html(
             addr = obj.get("address")
             if isinstance(addr, dict):
                 ld_city = ld_city or _clean_html_text(str(addr.get("addressLocality") or ""))
+                ld_country = ld_country or _clean_html_text(str(addr.get("addressCountry") or ""))
             geo = obj.get("geo")
             if isinstance(geo, dict):
                 try:
@@ -983,7 +1143,14 @@ async def extract_official_event_from_html(
     booking_url = ld_booking if (ld_booking and ld_booking.startswith("https://")) else _extract_booking_url(html, page_url)
     poster_url = ld_poster or (og_image if og_image.startswith("https://") else None)
     city = ld_city or flt.city
-    booking_status = "open" if booking_url else "unknown"
+    booking_status = infer_booking_status(f"{title} {filter_body}", booking_url)
+    drivers = extract_f1_drivers(f"{title} {filter_body}")
+    lifecycle = "cancelled" if re.search(r"\b(?:event\s+cancelled|cancelled\s+due\s+to)\b", f"{title} {summary}", re.I) else (
+        "postponed" if re.search(r"\b(?:event\s+postponed|postponed\s+to)\b", f"{title} {summary}", re.I) else "scheduled"
+    )
+    if lifecycle == "cancelled":
+        booking_url = None
+        booking_status = "closed"
 
     return (
         LiveDiscoveredEvent(
@@ -997,11 +1164,14 @@ async def extract_official_event_from_html(
             event_kind=flt.event_kind,
             activity_category=flt.activity_category,
             city=city,
+            country=ld_country or None,
             venue=ld_venue or None,
             start_date=start_d.isoformat() if start_d else None,
             end_date=end_d.isoformat() if end_d else None,
+            starts_at=ld_starts_at,
+            drivers=drivers,
             booking_status=booking_status,
-            lifecycle="scheduled",
+            lifecycle=lifecycle,
             confidence=max(flt.confidence, 0.85),
             summary=summary[:1000] if summary else None,
             published_at=ld_pub_iso,
@@ -1021,6 +1191,7 @@ async def poll_official_event_pages(
     *,
     http_state: dict[str, dict[str, str]],
     precision_filter: NonRacePrecisionFilter,
+    scheduler: AdaptiveScheduler | None = None,
     enable_llm: bool = False,
     max_concurrency: int = 6,
     timeout_seconds: float = 12.0,
@@ -1035,16 +1206,16 @@ async def poll_official_event_pages(
 
     async def _fetch_conditional(
         client: httpx.AsyncClient, url: str
-    ) -> tuple[int | None, str | None, str, dict[str, str], str | None]:
+    ) -> tuple[int | None, str | None, str, dict[str, str], str | None, float | None]:
         prohibited, reason = is_prohibited_source(url=url)
         if prohibited:
-            return None, None, url, {}, f"prohibited:{reason}"
+            return None, None, url, {}, f"prohibited:{reason}", None
         try:
             norm = validate_ssrf_url(url, require_https=True)
         except SourcePolicyError as exc:
-            return None, None, url, {}, f"ssrf:{exc}"
+            return None, None, url, {}, f"ssrf:{exc}", None
         if not is_official_non_aggregator_url(norm):
-            return None, None, norm, {}, "non_allowlisted_host"
+            return None, None, norm, {}, "non_allowlisted_host", None
 
         async with sem:
             headers = {
@@ -1059,7 +1230,7 @@ async def poll_official_event_pages(
             try:
                 resp = await client.get(norm, headers=headers)
             except httpx.HTTPError as exc:
-                return None, None, norm, {}, type(exc).__name__
+                return None, None, norm, {}, type(exc).__name__, None
 
             cache_hdrs: dict[str, str] = {}
             if resp.headers.get("etag"):
@@ -1067,11 +1238,14 @@ async def poll_official_event_pages(
             if resp.headers.get("last-modified"):
                 cache_hdrs["last_modified"] = resp.headers["last-modified"]
             final_url = str(resp.url) if str(resp.url).startswith("https://") else norm
+            retry_after = _parse_retry_after_seconds(resp.headers.get("retry-after"), max_delay=86400.0)
             if resp.status_code == 304:
-                return 304, None, final_url, cache_hdrs, None
+                return 304, None, final_url, cache_hdrs, None, None
+            if resp.status_code == 429:
+                return 429, None, final_url, cache_hdrs, "rate_limited_429", retry_after
             if resp.status_code != 200:
-                return resp.status_code, None, final_url, cache_hdrs, f"http_{resp.status_code}"
-            return 200, resp.text, final_url, cache_hdrs, None
+                return resp.status_code, None, final_url, cache_hdrs, f"http_{resp.status_code}", retry_after
+            return 200, resp.text, final_url, cache_hdrs, None, None
 
     discovered: list[LiveDiscoveredEvent] = []
     seen_urls: set[str] = set()
@@ -1083,20 +1257,42 @@ async def poll_official_event_pages(
         transport=transport,
     ) as client:
         for spec in pages:
-            status, body, final_url, cache_hdrs, err = await _fetch_conditional(client, spec.url)
+            spec_host = (urlsplit(spec.url).hostname or "").lower()
+            if scheduler is not None:
+                due, _skip_reason = scheduler.is_source_due(spec.source_id, host=spec_host)
+                if not due:
+                    summary.sources_skipped_adaptive += 1
+                    continue
+
+            status, body, final_url, cache_hdrs, err, retry_after = await _fetch_conditional(client, spec.url)
             if cache_hdrs:
                 http_state.setdefault(spec.url, {}).update(cache_hdrs)
             if status == 304:
                 summary.sources_304 += 1
+                if scheduler is not None:
+                    scheduler.record_poll_result(spec.source_id, host=spec_host, status="not_modified")
+                continue
+            if status == 429:
+                summary.sources_failed += 1
+                summary.errors.append(f"{spec.source_id}:rate_limited_429")
+                if scheduler is not None:
+                    scheduler.record_rate_limit_429(
+                        spec.source_id, host=spec_host, retry_after_seconds=retry_after
+                    )
                 continue
             if err is not None or status != 200 or body is None:
                 summary.sources_failed += 1
                 if err:
                     summary.errors.append(f"{spec.source_id}:{err}")
+                if scheduler is not None:
+                    scheduler.record_poll_result(
+                        spec.source_id, host=spec_host, status="failed", error_code=err or "http_error"
+                    )
                 continue
             summary.sources_200 += 1
 
             if spec.page_kind == "hub":
+                hub_found = 0
                 article_urls = discover_hub_event_links(
                     body,
                     final_url,
@@ -1106,12 +1302,20 @@ async def poll_official_event_pages(
                 for art_url in article_urls:
                     if art_url in seen_urls:
                         continue
-                    a_status, a_body, a_final, a_cache, a_err = await _fetch_conditional(client, art_url)
+                    a_status, a_body, a_final, a_cache, a_err, a_ra = await _fetch_conditional(client, art_url)
                     if a_cache:
                         http_state.setdefault(art_url, {}).update(a_cache)
                     if a_status == 304:
                         summary.sources_304 += 1
                         continue
+                    if a_status == 429:
+                        summary.sources_failed += 1
+                        summary.errors.append(f"{spec.source_id}:rate_limited_429")
+                        if scheduler is not None:
+                            scheduler.record_rate_limit_429(
+                                spec.source_id, host=spec_host, retry_after_seconds=a_ra
+                            )
+                        break
                     if a_err is not None or a_status != 200 or a_body is None:
                         summary.sources_failed += 1
                         if a_err:
@@ -1134,6 +1338,14 @@ async def poll_official_event_pages(
                         continue
                     seen_urls.add(a_final)
                     discovered.append(ev)
+                    hub_found += 1
+                if scheduler is not None:
+                    scheduler.record_poll_result(
+                        spec.source_id,
+                        host=spec_host,
+                        status="success" if hub_found > 0 else "not_modified",
+                        events_found=hub_found,
+                    )
                 continue
 
             # Direct official event/venue page
@@ -1151,10 +1363,20 @@ async def poll_official_event_pages(
                 summary.filtered_noise_count += 1
                 for r in rej:
                     summary.rejection_breakdown[r] = summary.rejection_breakdown.get(r, 0) + 1
+                if scheduler is not None:
+                    scheduler.record_poll_result(spec.source_id, host=spec_host, status="not_modified")
                 continue
             if ev.source_url not in seen_urls:
                 seen_urls.add(ev.source_url)
                 discovered.append(ev)
+            if scheduler is not None:
+                scheduler.record_poll_result(
+                    spec.source_id,
+                    host=spec_host,
+                    status="success",
+                    events_found=1,
+                    imminent_booking=ev.booking_status in {"open", "waitlist"},
+                )
 
     summary.accepted_count = len(discovered)
     return discovered, summary
@@ -1367,6 +1589,8 @@ async def push_to_paddock_api(
     started_at: datetime,
     finished_at: datetime,
     total_raw_fetched: int,
+    acquisition_error_code: str | None = None,
+    unchanged_skipped: int = 0,
     max_retries: int = 3,
     sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -1430,10 +1654,19 @@ async def push_to_paddock_api(
 
         run_id = f"radar-{uuid.uuid4().hex[:16]}"
         duration_ms = max(0, int((finished_at - started_at).total_seconds() * 1000))
-        run_status = "success" if not obs_errors else "failed"
-        if not events and not obs_errors:
+        effective_unchanged = unchanged_count + max(0, unchanged_skipped)
+        error_code: str | None = None
+        if acquisition_error_code:
+            run_status = "failed"
+            error_code = acquisition_error_code
+        elif obs_errors:
+            run_status = "failed"
+            error_code = "observation_delivery_error"
+        elif not events:
             run_status = "not_modified"
-        run_payload = {
+        else:
+            run_status = "success"
+        run_payload: dict[str, Any] = {
             "source_id": producer_source_id,
             "status": run_status,
             "started_at": started_at.astimezone(UTC).isoformat(),
@@ -1441,16 +1674,19 @@ async def push_to_paddock_api(
             "fetched_count": total_raw_fetched,
             "new_events_count": new_count,
             "updated_events_count": updated_count,
-            "unchanged_count": unchanged_count,
+            "unchanged_count": effective_unchanged,
             "duration_ms": duration_ms,
             "checkpoint": {
                 "run_id": run_id,
                 "submitted": len(receipts),
                 "needs_review_count": needs_review_count,
+                "unchanged_skipped": max(0, unchanged_skipped),
                 "retries": retry_count,
                 "errors": len(obs_errors),
             },
         }
+        if error_code is not None:
+            run_payload["error_code"] = error_code
         run_idem = f"radar-run-{run_id}"
         heartbeat: dict[str, Any] = {"run_id": run_id, "status": "not_sent"}
         hb_resp, hb_err, hb_attempts = await _post_json_with_retry(
@@ -1529,6 +1765,7 @@ async def run_live_radar_cycle(
     verified_sources_path: Path = DEFAULT_VERIFIED_SOURCES,
     official_event_pages: Sequence[OfficialEventPageSpec] | None = None,
     state_file: Path | None = None,
+    state_db: Path | None = None,
     enable_llm: bool = False,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
@@ -1546,159 +1783,240 @@ async def run_live_radar_cycle(
     http_state = _load_http_state(state_file)
     precision_filter = NonRacePrecisionFilter()
     web_parser = WebEventParser()
+    scheduler: AdaptiveScheduler | None = AdaptiveScheduler(state_db) if state_db is not None else None
+    change_tracker: ChangeTracker | None = ChangeTracker(state_db) if state_db is not None else None
 
-    all_events: list[LiveDiscoveredEvent] = []
-    seen_global: set[str] = set()
+    try:
+        all_events: list[LiveDiscoveredEvent] = []
+        seen_global: set[str] = set()
 
-    def _append_unique(items: Sequence[LiveDiscoveredEvent]) -> None:
-        for ev in items:
-            key = f"{ev.title.lower()[:100]}|{urlsplit(ev.source_url).netloc.lower()}"
-            if key in seen_global or ev.source_url in seen_global:
-                continue
-            seen_global.add(key)
-            seen_global.add(ev.source_url)
-            all_events.append(ev)
+        def _append_unique(items: Sequence[LiveDiscoveredEvent]) -> None:
+            for ev in items:
+                key = f"{ev.title.lower()[:100]}|{urlsplit(ev.source_url).netloc.lower()}"
+                if key in seen_global or ev.source_url in seen_global:
+                    continue
+                seen_global.add(key)
+                seen_global.add(ev.source_url)
+                all_events.append(ev)
 
-    # (a) Active News-RSS unknown-event search
-    active_summary: ActiveSearchRunSummary | None = None
-    if include_active_search:
-        collector = ActiveNewsRssCollector(
-            precision_filter=precision_filter,
-            enable_llm=enable_llm,
-            transport=transport,
+        # (a) Active News-RSS unknown-event search
+        active_summary: ActiveSearchRunSummary | None = None
+        if include_active_search:
+            collector = ActiveNewsRssCollector(
+                precision_filter=precision_filter,
+                enable_llm=enable_llm,
+                transport=transport,
+            )
+            active_items, active_summary = await collector.collect()
+            _append_unique([_from_active_event(it) for it in active_items])
+
+        # (b) Official verified RSS/JSON-LD/HTML source polling
+        official_sources = load_verified_official_sources(
+            verified_sources_path, max_sources=max_sources
         )
-        active_items, active_summary = await collector.collect()
-        _append_unique([_from_active_event(it) for it in active_items])
-
-    # (b) Official verified RSS/JSON-LD/HTML source polling
-    official_sources = load_verified_official_sources(
-        verified_sources_path, max_sources=max_sources
-    )
-    official_items, official_summary = await poll_official_sources(
-        official_sources,
-        http_state=http_state,
-        precision_filter=precision_filter,
-        web_parser=web_parser,
-        enable_llm=enable_llm,
-        transport=transport,
-    )
-    _append_unique(official_items)
-
-    # (b2) First-party official HTML event pages & hub discovery (allowlisted hosts only)
-    resolved_official_pages: Sequence[OfficialEventPageSpec]
-    if official_event_pages is not None:
-        resolved_official_pages = official_event_pages
-    elif verified_sources_path == DEFAULT_VERIFIED_SOURCES:
-        resolved_official_pages = DEFAULT_OFFICIAL_EVENT_PAGES
-    else:
-        resolved_official_pages = ()
-
-    page_items, official_pages_summary = await poll_official_event_pages(
-        resolved_official_pages,
-        http_state=http_state,
-        precision_filter=precision_filter,
-        enable_llm=enable_llm,
-        transport=transport,
-    )
-    _append_unique(page_items)
-
-    # (c) Imminent-event watchlist refresh
-    watchlist_stats: dict[str, Any] = {"skipped": True}
-    if validated_target:
-        watch_items, watchlist_stats = await refresh_imminent_watchlist(
-            validated_target,
+        official_items, official_summary = await poll_official_sources(
+            official_sources,
             http_state=http_state,
             precision_filter=precision_filter,
             web_parser=web_parser,
+            enable_llm=enable_llm,
             transport=transport,
         )
-        _append_unique(watch_items)
+        _append_unique(official_items)
 
-    _save_http_state(state_file, http_state)
+        # (b2) First-party official HTML event pages & hub discovery (allowlisted hosts only)
+        resolved_official_pages: Sequence[OfficialEventPageSpec]
+        if official_event_pages is not None:
+            resolved_official_pages = official_event_pages
+        elif verified_sources_path == DEFAULT_VERIFIED_SOURCES:
+            resolved_official_pages = DEFAULT_OFFICIAL_EVENT_PAGES
+        else:
+            resolved_official_pages = ()
 
-    finished_at = datetime.now(UTC)
-    active_raw = active_summary.raw_items_fetched if active_summary else 0
-    official_raw = official_summary.raw_items_fetched + official_pages_summary.raw_items_fetched
-    total_raw = active_raw + official_raw
-    total_noise = (
-        (active_summary.filtered_noise_count if active_summary else 0)
-        + official_summary.filtered_noise_count
-        + official_pages_summary.filtered_noise_count
-    )
+        page_items, official_pages_summary = await poll_official_event_pages(
+            resolved_official_pages,
+            http_state=http_state,
+            precision_filter=precision_filter,
+            scheduler=scheduler,
+            enable_llm=enable_llm,
+            transport=transport,
+        )
+        _append_unique(page_items)
 
-    # (d) Lane-routed delivery & per-lane heartbeats when pushing live
-    delivery: dict[str, Any] = {"mode": "dry_run", "pushed": False}
-    if validated_target and not dry_run:
-        if not bearer_token or not bearer_token.strip():
-            raise RuntimeError("Missing producer bearer token for live push (set --token-env secret)")
-        token_clean = bearer_token.strip()
-        official_lane_events = [
-            ev
-            for ev in all_events
-            if ev.origin in {"official_poll", "watchlist_refresh"}
-            and is_official_non_aggregator_url(ev.source_url)
-        ]
-        news_lane_events = [ev for ev in all_events if ev not in official_lane_events]
-
-        lanes: list[tuple[str, list[LiveDiscoveredEvent], int]] = []
-        if include_active_search or news_lane_events or resolved_news_sid == resolved_official_sid:
-            lanes.append((resolved_news_sid, news_lane_events, active_raw))
-        if (official_sources or resolved_official_pages or official_lane_events) and resolved_official_sid != resolved_news_sid:
-            lanes.append((resolved_official_sid, official_lane_events, official_raw))
-        if not lanes:
-            lanes.append((resolved_news_sid, [], total_raw))
-
-        lane_results: dict[str, dict[str, Any]] = {}
-        for lane_sid, lane_events, lane_raw in lanes:
-            lane_results[lane_sid] = await push_to_paddock_api(
-                target_url=validated_target,
-                bearer_token=token_clean,
-                producer_source_id=lane_sid,
-                events=lane_events,
-                started_at=started_at,
-                finished_at=finished_at,
-                total_raw_fetched=lane_raw,
+        # (c) Imminent-event watchlist refresh
+        watchlist_stats: dict[str, Any] = {"skipped": True}
+        if validated_target:
+            watch_items, watchlist_stats = await refresh_imminent_watchlist(
+                validated_target,
+                http_state=http_state,
+                precision_filter=precision_filter,
+                web_parser=web_parser,
                 transport=transport,
             )
+            _append_unique(watch_items)
 
-        primary = next(iter(lane_results.values()))
-        delivery = {
-            "mode": "live_push",
-            "pushed": True,
-            "attempted_count": sum(r["attempted_count"] for r in lane_results.values()),
-            "submitted_count": sum(r["submitted_count"] for r in lane_results.values()),
-            "failed_count": sum(r["failed_count"] for r in lane_results.values()),
-            "new_events_count": sum(r["new_events_count"] for r in lane_results.values()),
-            "updated_events_count": sum(r["updated_events_count"] for r in lane_results.values()),
-            "needs_review_count": sum(r["needs_review_count"] for r in lane_results.values()),
-            "unchanged_count": sum(r["unchanged_count"] for r in lane_results.values()),
-            "retry_count": sum(r["retry_count"] for r in lane_results.values()),
-            "observation_errors": [
-                err for r in lane_results.values() for err in r["observation_errors"]
-            ][:25],
-            "heartbeat": primary["heartbeat"],
-            "lanes": lane_results,
+        _save_http_state(state_file, http_state)
+
+        # (c2) Continuous Change-Tracking diff evaluation (preserves external_key, skips no-ops)
+        change_stats: dict[str, Any] = {
+            "enabled": change_tracker is not None,
+            "new_events": 0,
+            "revisions": 0,
+            "unchanged_skipped": 0,
         }
+        evaluated_events: list[LiveDiscoveredEvent] = []
+        unchanged_skipped_urls: set[str] = set()
+        if change_tracker is not None:
+            for ev in all_events:
+                decision = change_tracker.evaluate_event(
+                    canonical_key=ev.source_url,
+                    default_external_key=ev.default_external_key(),
+                    source_url=ev.source_url,
+                    title=ev.title,
+                    state=ev.to_tracked_state(),
+                )
+                tagged = replace(
+                    ev,
+                    external_key_override=decision.external_key,
+                    change_action=decision.action,
+                )
+                evaluated_events.append(tagged)
+                if decision.action == "new":
+                    change_stats["new_events"] += 1
+                elif decision.action == "revision":
+                    change_stats["revisions"] += 1
+                else:
+                    change_stats["unchanged_skipped"] += 1
+                    unchanged_skipped_urls.add(ev.source_url)
+            all_events = evaluated_events
+            change_stats.update(change_tracker.snapshot_summary())
 
-    elapsed = max(0.001, time.perf_counter() - t0)
-    return {
-        "schema_version": "paddock-live-radar-cycle-v2",
-        "dry_run": dry_run,
-        "started_at": started_at.isoformat().replace("+00:00", "Z"),
-        "finished_at": finished_at.isoformat().replace("+00:00", "Z"),
-        "elapsed_seconds": round(elapsed, 3),
-        "totals": {
-            "raw_items_fetched": total_raw,
-            "filtered_noise_rejected": total_noise,
-            "unique_verified_non_race_events": len(all_events),
-        },
-        "active_search": active_summary.to_dict() if active_summary else {"enabled": False},
-        "official_poll": official_summary.to_dict(),
-        "official_pages": official_pages_summary.to_dict(),
-        "watchlist_refresh": watchlist_stats,
-        "delivery": delivery,
-        "discovered_events": [ev.to_dict() for ev in all_events],
-    }
+        scheduler_stats: dict[str, Any] = (
+            {"enabled": True, **scheduler.snapshot_summary()}
+            if scheduler is not None
+            else {"enabled": False}
+        )
+
+        finished_at = datetime.now(UTC)
+        active_raw = active_summary.raw_items_fetched if active_summary else 0
+        official_raw = official_summary.raw_items_fetched + official_pages_summary.raw_items_fetched
+        total_raw = active_raw + official_raw
+        total_noise = (
+            (active_summary.filtered_noise_count if active_summary else 0)
+            + official_summary.filtered_noise_count
+            + official_pages_summary.filtered_noise_count
+        )
+
+        # Detect total lane acquisition failure (never mask broken scraping as green not_modified)
+        news_acq_err: str | None = None
+        if active_summary is not None and active_summary.feeds_succeeded == 0 and active_summary.feeds_failed > 0:
+            news_acq_err = "all_news_feeds_failed"
+
+        official_acq_err: str | None = None
+        off_ok = (
+            official_summary.sources_200
+            + official_summary.sources_304
+            + official_pages_summary.sources_200
+            + official_pages_summary.sources_304
+            + official_pages_summary.sources_skipped_adaptive
+        )
+        off_fail = official_summary.sources_failed + official_pages_summary.sources_failed
+        if (official_sources or resolved_official_pages) and off_ok == 0 and off_fail > 0:
+            official_acq_err = "all_official_sources_failed"
+
+        # (d) Lane-routed delivery & per-lane heartbeats when pushing live
+        delivery: dict[str, Any] = {"mode": "dry_run", "pushed": False}
+        if validated_target and not dry_run:
+            if not bearer_token or not bearer_token.strip():
+                raise RuntimeError("Missing producer bearer token for live push (set --token-env secret)")
+            token_clean = bearer_token.strip()
+            submittable = [
+                ev for ev in all_events if ev.source_url not in unchanged_skipped_urls
+            ]
+            official_lane_events = [
+                ev
+                for ev in submittable
+                if ev.origin in {"official_poll", "watchlist_refresh"}
+                and is_official_non_aggregator_url(ev.source_url)
+            ]
+            news_lane_events = [ev for ev in submittable if ev not in official_lane_events]
+
+            lanes: list[tuple[str, list[LiveDiscoveredEvent], int, str | None, int]] = []
+            if include_active_search or news_lane_events or resolved_news_sid == resolved_official_sid:
+                lanes.append((resolved_news_sid, news_lane_events, active_raw, news_acq_err, 0))
+            if (official_sources or resolved_official_pages or official_lane_events) and resolved_official_sid != resolved_news_sid:
+                lanes.append(
+                    (
+                        resolved_official_sid,
+                        official_lane_events,
+                        official_raw,
+                        official_acq_err,
+                        change_stats["unchanged_skipped"],
+                    )
+                )
+            if not lanes:
+                lanes.append((resolved_news_sid, [], total_raw, news_acq_err, 0))
+
+            lane_results: dict[str, dict[str, Any]] = {}
+            for lane_sid, lane_events, lane_raw, lane_acq_err, lane_skipped in lanes:
+                lane_results[lane_sid] = await push_to_paddock_api(
+                    target_url=validated_target,
+                    bearer_token=token_clean,
+                    producer_source_id=lane_sid,
+                    events=lane_events,
+                    started_at=started_at,
+                    finished_at=finished_at,
+                    total_raw_fetched=lane_raw,
+                    acquisition_error_code=lane_acq_err,
+                    unchanged_skipped=lane_skipped,
+                    transport=transport,
+                )
+
+            primary = next(iter(lane_results.values()))
+            delivery = {
+                "mode": "live_push",
+                "pushed": True,
+                "attempted_count": sum(r["attempted_count"] for r in lane_results.values()),
+                "submitted_count": sum(r["submitted_count"] for r in lane_results.values()),
+                "failed_count": sum(r["failed_count"] for r in lane_results.values()),
+                "new_events_count": sum(r["new_events_count"] for r in lane_results.values()),
+                "updated_events_count": sum(r["updated_events_count"] for r in lane_results.values()),
+                "needs_review_count": sum(r["needs_review_count"] for r in lane_results.values()),
+                "unchanged_count": sum(r["unchanged_count"] for r in lane_results.values()),
+                "retry_count": sum(r["retry_count"] for r in lane_results.values()),
+                "observation_errors": [
+                    err for r in lane_results.values() for err in r["observation_errors"]
+                ][:25],
+                "heartbeat": primary["heartbeat"],
+                "lanes": lane_results,
+            }
+
+        elapsed = max(0.001, time.perf_counter() - t0)
+        return {
+            "schema_version": "paddock-live-radar-cycle-v2",
+            "dry_run": dry_run,
+            "started_at": started_at.isoformat().replace("+00:00", "Z"),
+            "finished_at": finished_at.isoformat().replace("+00:00", "Z"),
+            "elapsed_seconds": round(elapsed, 3),
+            "totals": {
+                "raw_items_fetched": total_raw,
+                "filtered_noise_rejected": total_noise,
+                "unique_verified_non_race_events": len(all_events),
+            },
+            "active_search": active_summary.to_dict() if active_summary else {"enabled": False},
+            "official_poll": official_summary.to_dict(),
+            "official_pages": official_pages_summary.to_dict(),
+            "adaptive_scheduler": scheduler_stats,
+            "change_tracker": change_stats,
+            "watchlist_refresh": watchlist_stats,
+            "delivery": delivery,
+            "discovered_events": [ev.to_dict() for ev in all_events],
+        }
+    finally:
+        if scheduler is not None:
+            scheduler.close()
+        if change_tracker is not None:
+            change_tracker.close()
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -1745,6 +2063,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=Path,
         default=None,
         help="Optional JSON file persisting ETag/Last-Modified conditional-GET cache.",
+    )
+    parser.add_argument(
+        "--state-db",
+        type=Path,
+        default=None,
+        help="Optional SQLite DB persisting adaptive polling intervals, 429 backoffs & event change-tracking snapshots.",
     )
     parser.add_argument(
         "--report-json",
@@ -1844,6 +2168,7 @@ def main(argv: list[str] | None = None) -> int:
             or DEFAULT_OFFICIAL_SOURCE_ID,
             verified_sources_path=args.verified_sources,
             state_file=args.state_file,
+            state_db=args.state_db,
             enable_llm=bool(args.enable_llm),
         )
     )

@@ -166,8 +166,10 @@ _ACTIVITY_PATTERNS: tuple[tuple[str, str, str, re.Pattern[str]], ...] = (
             r"mixed-?reality\s+exhibition|special\s+exhibition|exhibition\s+(?:opens|opening|tickets|dates|tour)|"
             r"art\s+exhibition|design\s+exhibition|collab(?:oration)?\s+(?:showcase|exhibition|drop)|"
             r"christmas\s+at\s+silverstone\s+museum|"
+            r"mostra\s+.*(?:f1|formula\s*1)|formel\s*1\s+ausstellung|"
+            r"exposici[oó]n\s+.*(?:f1|f[oó]rmula\s*1)|"
             r"exhibition)\b|"
-            r"主题展|特展|展览|博物馆展|快闪展|车展特展)",
+            r"主题展|特展|展览|博物馆展|快闪展|车展特展|F1展示|展示イベント|企画展|ポップアップ)",
             re.IGNORECASE,
         ),
     ),
@@ -306,6 +308,7 @@ _CITY_ALIASES: tuple[tuple[str, str], ...] = (
     ("barcelona", "Barcelona"),
     ("米兰", "Milan"),
     ("milan", "Milan"),
+    ("milano", "Milan"),
     ("蒙扎", "Monza"),
     ("monza", "Monza"),
     ("马拉内罗", "Maranello"),
@@ -314,8 +317,10 @@ _CITY_ALIASES: tuple[tuple[str, str], ...] = (
     ("monaco", "Monaco"),
     ("monte carlo", "Monaco"),
     ("东京", "Tokyo"),
+    ("東京", "Tokyo"),
     ("tokyo", "Tokyo"),
     ("铃鹿", "Suzuka"),
+    ("鈴鹿", "Suzuka"),
     ("suzuka", "Suzuka"),
     ("新加坡", "Singapore"),
     ("singapore", "Singapore"),
@@ -332,6 +337,12 @@ _CITY_ALIASES: tuple[tuple[str, str], ...] = (
     ("miami", "Miami"),
     ("拉斯维加斯", "Las Vegas"),
     ("las vegas", "Las Vegas"),
+    ("费城", "Philadelphia"),
+    ("philadelphia", "Philadelphia"),
+    ("丹佛", "Denver"),
+    ("denver", "Denver"),
+    ("washington d.c", "Washington, D.C."),
+    ("washington dc", "Washington, D.C."),
     ("奥斯汀", "Austin"),
     ("austin", "Austin"),
     ("纽约", "New York"),

@@ -36,6 +36,8 @@ from paddock_service.schemas import (
     AdminMintTokenIn,
     AdminMintTokenResponse,
     AdminRevokeTokenResponse,
+    AdminWithdrawEventIn,
+    AdminWithdrawEventResponse,
     EventChangesFeedWire,
     EventPageWire,
     EventRevisionPageWire,
@@ -649,3 +651,21 @@ async def admin_revoke_producer_token(
 ) -> AdminRevokeTokenResponse:
     svc = PaddockService(session)
     return await svc.revoke_producer_token(token_id)
+
+
+@router.post(
+    "/v1/admin/events/{event_id}/withdraw",
+    response_model=AdminWithdrawEventResponse,
+    tags=["admin"],
+)
+async def admin_withdraw_event(
+    event_id: Annotated[uuid.UUID, Path()],
+    _admin: Annotated[str, Depends(require_strict_admin_token)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    body: AdminWithdrawEventIn | None = None,
+) -> AdminWithdrawEventResponse:
+    svc = PaddockService(session)
+    return await svc.withdraw_event(
+        event_id=event_id,
+        body=body or AdminWithdrawEventIn(),
+    )

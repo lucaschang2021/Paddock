@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "paddock-radar-cron",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "vars": {
+    "PADDOCK_API_BASE_URL": "https://paddock-api.vercel.app",
+    "GITHUB_OWNER": "lucaschang2021",
+    "GITHUB_REPO": "Paddock",
+    "GITHUB_REF": "main",
+    "INTEL_WORKFLOW": "paddock-intelligence-loop.yml",
+    "WATCHDOG_WORKFLOW": "paddock-watchdog.yml"
+  }
+}

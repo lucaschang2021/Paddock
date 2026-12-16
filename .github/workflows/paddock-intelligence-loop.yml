@@ -47,12 +47,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]" defusedxml
 
-      - name: Restore conditional-GET cache
+      - name: Restore conditional-GET and adaptive state cache
         uses: actions/cache/restore@v4
         with:
-          path: .radar-cache/http-state.json
-          key: paddock-radar-http-state-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .radar-cache/http-state.json
+            ${{ runner.temp }}/paddock-radar-state.db
+          key: paddock-radar-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            paddock-radar-state-v2-
             paddock-radar-http-state-
 
       - name: Execute live radar cycle
@@ -75,6 +78,7 @@ jobs:
             "--include-active-search"
             "--max-sources" "${INPUT_MAX_SOURCES}"
             "--state-file" ".radar-cache/http-state.json"
+            "--state-db" "${RUNNER_TEMP}/paddock-radar-state.db"
             "--report-json" ".radar-cache/live-radar-report.json"
             "--token-env" "PADDOCK_PRODUCER_TOKEN"
           )
@@ -96,12 +100,14 @@ jobs:
 
           python "${ARGS[@]}"
 
-      - name: Save conditional-GET cache (always)
+      - name: Save conditional-GET and adaptive state cache (always)
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: .radar-cache/http-state.json
-          key: paddock-radar-http-state-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .radar-cache/http-state.json
+            ${{ runner.temp }}/paddock-radar-state.db
+          key: paddock-radar-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload cycle evidence report (zero secrets)
         if: always()

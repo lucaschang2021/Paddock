@@ -1,4 +1,4 @@
-"""Standalone stdlib-only tests for `scripts/muse_cloud_direct_bundle.py`."""
+"""Standalone stdlib-only tests for Muse v3 `scripts/muse_cloud_direct_bundle.py`."""
 
 from __future__ import annotations
 
@@ -10,10 +10,9 @@ from pathlib import Path
 
 import pytest
 
-SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
-BUNDLE_PATH = SCRIPTS_DIR / "muse_cloud_direct_bundle.py"
-
 from scripts import muse_cloud_direct_bundle as bundle
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 
 
 class _FakeTransport:
@@ -78,6 +77,8 @@ def test_bundle_translates_all_5_platforms_and_rejects_bad_urls(
             "revision": "fresh",
             "confidence": "medium",
             "event_id": f"evt-{platform}-1",
+            "published_at": "2026-12-16T08:00:00Z",
+            "last_verified_at": "2026-12-16T09:00:00Z",
             "event": {
                 "event_name": "Shanghai Pop-Up",
                 "platform": platform,
@@ -88,6 +89,8 @@ def test_bundle_translates_all_5_platforms_and_rejects_bad_urls(
     )
     assert res["source_id"] == expected_source
     assert "start_date" not in res["facts"]
+    assert res["facts"]["announced_at"] == "2026-12-16T08:00:00Z"
+    assert res["observed_at"] == "2026-12-16T09:00:00Z"
     assert res["quality_score"] == 0.65
 
     for bad in (
@@ -147,3 +150,155 @@ def test_bundle_outbox_retry_dlq_and_zero_event_heartbeat(tmp_path: Path) -> Non
     r6 = client.drain_outbox(now_epoch=1_000_100.0, run_id="r-6")
     assert r6["processed"] == 0
     assert r6["heartbeat_receipt"]["status"] == "not_modified"
+
+
+def test_v3_adaptive_scheduler_boost_slowdown_and_429_backoff(tmp_path: Path) -> None:
+    cfg = bundle.MuseCloudConfig(
+        api_base_url="https://paddock-api.vercel.app",
+        bearer_token="tok-v3",
+        state_db_path=tmp_path / "v3_sched.db",
+    )
+    store = bundle.MuseCloudClient(cfg, transport=_FakeTransport([])).state_store
+    t0 = 1_000_000.0
+
+    k_imm = store.register_account(
+        platform="instagram", handle="f1arcade", imminent_booking=True, now_epoch=t0
+    )
+    k_rw = store.register_account(
+        platform="xiaohongshu", handle="f1shanghai", race_weekend_boost=True, now_epoch=t0
+    )
+    k_quiet = store.register_account(
+        platform="douyin", handle="quiet_sponsor", now_epoch=t0
+    )
+
+    due = store.list_due_accounts(now_epoch=t0)
+    assert [d["account_key"] for d in due] == [k_imm, k_rw, k_quiet]
+    assert due[0]["interval_seconds"] == 300
+    assert due[1]["interval_seconds"] == 600
+
+    # 3 consecutive empty runs slow quiet account down to >= 6h (21600s)
+    for step in range(3):
+        out = store.record_account_outcome(k_quiet, status="ok", new_events_count=0, now_epoch=t0 + step)
+    assert out["tier"] == "slow"
+    assert out["interval_seconds"] >= 21600
+
+    # Immediate HTTP 429 halts account with Retry-After / exponential backoff
+    blocked = store.record_account_outcome(
+        k_imm,
+        status="failed",
+        error_code="rate_limited_429",
+        retry_after_seconds=2400,
+        now_epoch=t0 + 10,
+    )
+    assert blocked["tier"] == "backoff"
+    assert blocked["backoff_until_epoch"] >= t0 + 2410
+    assert all(d["account_key"] != k_imm for d in store.list_due_accounts(now_epoch=t0 + 1000))
+
+
+def test_v3_change_tracker_emits_only_meaningful_revisions_and_skips_noops(tmp_path: Path) -> None:
+    cfg = bundle.MuseCloudConfig(
+        api_base_url="https://paddock-api.vercel.app",
+        bearer_token="tok-v3",
+        state_db_path=tmp_path / "v3_diff.db",
+    )
+    client = bundle.MuseCloudClient(cfg, transport=_FakeTransport([]))
+    base_pkt = {
+        "schema_version": "paddock-event/1",
+        "revision": "fresh",
+        "event_id": "evt-milan-2027",
+        "observed_at": "2026-12-16T08:00:00Z",
+        "event": {
+            "event_name": "F1 Live Milan 2027",
+            "platform": "instagram",
+            "source_url": "https://www.instagram.com/p/C9xYzAb1234/",
+            "city": "Milan",
+            "venue": "Piazza del Duomo",
+            "start_date": "2027-02-18",
+            "booking_status": "announced",
+            "drivers": ["Charles Leclerc"],
+        },
+    }
+
+    r1 = client.track_and_enqueue(base_pkt)
+    assert r1["action"] == "created"
+    assert r1["outbox_id"] is not None
+
+    # Re-scan with identical semantic fields & newer observed_at -> unchanged (no outbox bloat!)
+    same_pkt = dict(base_pkt, observed_at="2026-12-16T09:00:00Z")
+    r2 = client.track_and_enqueue(same_pkt)
+    assert r2["action"] == "unchanged"
+    assert r2["outbox_id"] is None
+    assert client.state_store.status_counts() == {"pending": 1}
+
+    # Meaningful revision: booking opens + new driver + venue update -> preserves external_key
+    rev_pkt = dict(base_pkt, revision="revision", observed_at="2026-12-16T10:00:00Z")
+    rev_pkt["event"] = dict(
+        base_pkt["event"],
+        booking_status="open",
+        booking_url="https://www.ticketone.it/event/f1-milan-2027",
+        drivers=["Charles Leclerc", "Lewis Hamilton"],
+    )
+    r3 = client.track_and_enqueue(rev_pkt)
+    assert r3["action"] == "revised"
+    assert set(r3["changed_fields"]) == {"booking_status", "booking_url", "drivers"}
+    assert r3["outbox_id"] is not None
+    assert client.state_store.get_known_event("evt-milan-2027")["revision_count"] == 2
+    assert client.state_store.status_counts() == {"pending": 2}
+
+
+def test_v3_acquisition_telemetry_distinguishes_zero_result_vs_failure(tmp_path: Path) -> None:
+    transport = _FakeTransport(
+        [
+            bundle.HttpResponseData(
+                202,
+                json.dumps(
+                    {
+                        "run_id": str(uuid.uuid4()),
+                        "source_id": "muse-xiaohongshu-cloud",
+                        "status": "not_modified",
+                    }
+                ),
+            ),
+            bundle.HttpResponseData(
+                202,
+                json.dumps(
+                    {
+                        "run_id": str(uuid.uuid4()),
+                        "source_id": "muse-douyin-cloud",
+                        "status": "failed",
+                    }
+                ),
+            ),
+        ]
+    )
+    cfg = bundle.MuseCloudConfig(
+        api_base_url="https://paddock-api.vercel.app",
+        bearer_token="tok-v3",
+        state_db_path=tmp_path / "v3_tel.db",
+    )
+    client = bundle.MuseCloudClient(cfg, transport=transport)
+
+    # Healthy zero-result scan on Xiaohongshu
+    hb_ok = client.emit_acquisition_result(
+        platform="xiaohongshu",
+        status="not_modified",
+        posts_scanned=18,
+        new_events_count=0,
+    )
+    assert hb_ok["status"] == "not_modified"
+    assert transport.calls[0]["payload"]["source_id"] == "muse-xiaohongshu-cloud"
+    assert "error_code" not in transport.calls[0]["payload"]
+
+    # Explicit failure requires error_code
+    with pytest.raises(bundle.MuseCloudClientError):
+        client.emit_acquisition_result(platform="douyin", status="failed")
+
+    hb_fail = client.emit_acquisition_result(
+        platform="douyin",
+        status="failed",
+        error_code="platform_blocked",
+        error_detail="Douyin anti-bot login gate",
+    )
+    assert hb_fail["status"] == "failed"
+    assert transport.calls[1]["payload"]["source_id"] == "muse-douyin-cloud"
+    assert transport.calls[1]["payload"]["error_code"] == "platform_blocked"

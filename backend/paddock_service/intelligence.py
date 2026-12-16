@@ -89,6 +89,7 @@ ALLOWLISTED_OFFICIAL_HOSTS: frozenset[str] = frozenset(
         "f1authentics.com",
         "f1academy.com",
         "f1lasvegasgp.com",
+        "grandprixplaza.com",
         "f1miamigp.com",
         "kimifromhere.com",
         # F1 Constructors (11 teams)
@@ -109,8 +110,12 @@ ALLOWLISTED_OFFICIAL_HOSTS: frozenset[str] = frozenset(
         "audif1.com",
         "cadillac.com",
         "cadillacf1.com",
-        # Circuits & Grand Prix promoters
+        "cadillacf1team.com",
+        # Circuits, museums & Grand Prix promoters
         "silverstone.co.uk",
+        "silverstonemuseum.co.uk",
+        "petersen.org",
+        "goodwood.com",
         "monzanet.it",
         "suzukacircuit.jp",
         "singaporegp.sg",
