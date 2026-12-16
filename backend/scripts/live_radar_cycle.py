@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
+import html as html_lib
 import json
 import os
 import re
@@ -29,7 +30,7 @@ from datetime import UTC, date, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -206,6 +207,9 @@ class LiveDiscoveredEvent:
     matched_activity_signals: tuple[str, ...] = ()
     corroborating_urls: tuple[str, ...] = ()
     article_count: int = 1
+    latitude: float | None = None
+    longitude: float | None = None
+    poster_url: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -232,6 +236,9 @@ class LiveDiscoveredEvent:
             "matched_activity_signals": list(self.matched_activity_signals),
             "corroborating_urls": list(self.corroborating_urls),
             "article_count": self.article_count,
+            "latitude": self.latitude,
+            "longitude": self.longitude,
+            "poster_url": self.poster_url,
         }
 
     def to_observation_payload(self, *, producer_source_id: str, observed_at: datetime) -> tuple[dict[str, Any], str]:
@@ -261,6 +268,21 @@ class LiveDiscoveredEvent:
             "booking_status": self.booking_status,
             "official_announcement_url": safe_official_url,
             "summary": self.summary[:1000] if self.summary else None,
+            "poster_url": (
+                self.poster_url
+                if self.poster_url and self.poster_url.startswith("https://")
+                else None
+            ),
+            "coordinates": (
+                {"latitude": self.latitude, "longitude": self.longitude}
+                if (
+                    self.latitude is not None
+                    and self.longitude is not None
+                    and -90.0 <= self.latitude <= 90.0
+                    and -180.0 <= self.longitude <= 180.0
+                )
+                else None
+            ),
             "lifecycle": self.lifecycle,
         }
         facts_clean = {k: v for k, v in facts.items() if v is not None}
@@ -538,6 +560,598 @@ async def poll_official_sources(
                         matched_activity_signals=flt.matched_activity_signals,
                     )
                 )
+
+    summary.accepted_count = len(discovered)
+    return discovered, summary
+
+
+@dataclass(frozen=True, slots=True)
+class OfficialEventPageSpec:
+    """First-party allowlisted official event page or listing hub to poll."""
+
+    source_id: str
+    url: str
+    publisher: str
+    page_kind: str = "direct"  # "direct" | "hub"
+    article_path_prefix: str | None = None
+    max_discovered_links: int = 6
+
+
+# Curated first-party official F1 non-race pages (all on ALLOWLISTED_OFFICIAL_HOSTS,
+# robots.txt Allow: /, zero WAF bypass). Titles, dates, venues & booking links are
+# 100% parsed from live HTTP responses — never hardcoded.
+DEFAULT_OFFICIAL_EVENT_PAGES: tuple[OfficialEventPageSpec, ...] = (
+    OfficialEventPageSpec(
+        source_id="f1arcade-london",
+        url="https://www.f1arcade.com/uk/london",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
+        source_id="f1arcade-las-vegas",
+        url="https://www.f1arcade.com/us/las-vegas",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
+        source_id="f1arcade-boston",
+        url="https://www.f1arcade.com/us/boston",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
+        source_id="f1arcade-birmingham",
+        url="https://www.f1arcade.com/uk/birmingham",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
+        source_id="f1arcade-washington-dc",
+        url="https://www.f1arcade.com/us/washington-dc",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
+        source_id="f1arcade-uk-watch-parties",
+        url="https://www.f1arcade.com/uk/watch-parties",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
+        source_id="f1arcade-us-watch-parties",
+        url="https://www.f1arcade.com/us/watch-parties",
+        publisher="F1 Arcade",
+    ),
+    OfficialEventPageSpec(
+        source_id="formula1-official-latest",
+        url="https://www.formula1.com/en/latest",
+        publisher="Formula 1",
+        page_kind="hub",
+        article_path_prefix="/en/latest/article/",
+        max_discovered_links=6,
+    ),
+)
+
+_BOOKING_EXCLUDED_HOSTS: frozenset[str] = frozenset(
+    {
+        "facebook.com",
+        "www.facebook.com",
+        "instagram.com",
+        "www.instagram.com",
+        "twitter.com",
+        "x.com",
+        "www.x.com",
+        "youtube.com",
+        "www.youtube.com",
+        "tiktok.com",
+        "www.tiktok.com",
+        "linkedin.com",
+        "www.linkedin.com",
+    }
+)
+_BOOKING_TRUSTED_HOSTS: tuple[str, ...] = (
+    "opentable.com",
+    "sevenrooms.com",
+    "feverup.com",
+    "eventbrite.com",
+    "eventbrite.co.uk",
+    "ticketmaster.com",
+    "ticketmaster.co.uk",
+    "universe.com",
+    "dice.fm",
+    "seetickets.com",
+)
+_BOOKING_PATH_DENY_FRAGMENTS: tuple[str, ...] = (
+    "/_nuxt/",
+    "/_next/",
+    "/static/",
+    "/assets/",
+    ".css",
+    ".js",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".svg",
+    ".webp",
+    "policy",
+    "privacy",
+    "terms",
+    "refund",
+    "cookie",
+    "faq",
+    "contact",
+    "careers",
+    "gift-card",
+    "/seasons/",
+    "/hospitality/",
+)
+_HUB_NON_RACE_SLUG_TOKENS: tuple[str, ...] = (
+    "launch",
+    "livery",
+    "exhibition",
+    "fan-zone",
+    "fan-festival",
+    "fan-fest",
+    "showrun",
+    "pop-up",
+    "popup",
+    "arcade",
+    "watch-party",
+    "watch-parties",
+    "unveil",
+    "f1-the-show",
+    "w50",
+    "live-event",
+    "experience",
+)
+_JSON_LD_RE = re.compile(
+    r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+    re.I | re.S,
+)
+_TITLE_TAG_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
+_HREF_RE = re.compile(r'href=["\']([^"\']+)["\']', re.I)
+_P_TAG_RE = re.compile(r"<p[^>]*>(.*?)</p>", re.I | re.S)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_WHITESPACE_RE = re.compile(r"\s+")
+_ISO_DATE_PREFIX_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
+
+
+def _clean_html_text(raw: str | None) -> str:
+    if not raw:
+        return ""
+    unescaped = html_lib.unescape(_HTML_TAG_RE.sub(" ", raw))
+    return _WHITESPACE_RE.sub(" ", unescaped).strip()
+
+
+def _extract_meta_content(html: str, *, prop: str | None = None, name: str | None = None) -> str:
+    attr = f'property=["\']{re.escape(prop)}["\']' if prop else f'name=["\']{re.escape(name or "")}["\']'
+    patterns = (
+        re.compile(rf"<meta[^>]+{attr}[^>]+content=[\"']([^\"']+)[\"']", re.I),
+        re.compile(rf"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+{attr}", re.I),
+    )
+    for pat in patterns:
+        m = pat.search(html)
+        if m:
+            return _clean_html_text(m.group(1))
+    return ""
+
+
+def _extract_json_ld_objects(html: str) -> list[dict[str, Any]]:
+    objects: list[dict[str, Any]] = []
+    for raw in _JSON_LD_RE.findall(html):
+        text = raw.strip()
+        if not text:
+            continue
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            continue
+        stack = parsed if isinstance(parsed, list) else [parsed]
+        for item in stack:
+            if not isinstance(item, dict):
+                continue
+            graph = item.get("@graph")
+            if isinstance(graph, list):
+                objects.extend(g for g in graph if isinstance(g, dict))
+            else:
+                objects.append(item)
+    return objects
+
+
+def _extract_clean_paragraphs(html: str, *, max_paragraphs: int = 6) -> list[str]:
+    cleaned_html = re.sub(r"<(script|style|noscript)[^>]*>.*?</\1>", " ", html, flags=re.I | re.S)
+    out: list[str] = []
+    for raw_p in _P_TAG_RE.findall(cleaned_html):
+        txt = _clean_html_text(raw_p)
+        if len(txt) < 35:
+            continue
+        lower = txt.lower()
+        if any(skip in lower for skip in ("cookie", "sign in", "subscribe", "javascript", "all rights reserved")):
+            continue
+        out.append(txt)
+        if len(out) >= max_paragraphs:
+            break
+    return out
+
+
+def _parse_iso_date_prefix(raw: Any) -> date | None:
+    if not isinstance(raw, str):
+        return None
+    m = _ISO_DATE_PREFIX_RE.match(raw.strip())
+    if not m:
+        return None
+    try:
+        return date.fromisoformat(m.group(1))
+    except ValueError:
+        return None
+
+
+def _extract_booking_url(html: str, page_url: str) -> str | None:
+    page_host = (urlsplit(page_url).hostname or "").lower()
+    candidates: list[tuple[int, str]] = []
+    seen: set[str] = set()
+    for raw_href in _HREF_RE.findall(html):
+        href = html_lib.unescape(raw_href).strip()
+        if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
+            continue
+        resolved = urljoin(page_url, href)
+        if not resolved.startswith("https://") or resolved in seen:
+            continue
+        seen.add(resolved)
+        parts = urlsplit(resolved)
+        host = (parts.hostname or "").lower()
+        path_lower = f"{parts.path}?{parts.query}".lower()
+        if not host or host in _BOOKING_EXCLUDED_HOSTS:
+            continue
+        if any(deny in path_lower for deny in _BOOKING_PATH_DENY_FRAGMENTS):
+            continue
+        score = 0
+        if host == page_host and ("/booking/" in path_lower or path_lower.rstrip("/").endswith("/book") or "/tickets" in path_lower):
+            score = 3
+        elif any(host == th or host.endswith(f".{th}") for th in _BOOKING_TRUSTED_HOSTS):
+            score = 2
+        elif host.startswith(("booking.", "tickets.", "ticketing.")) and is_official_non_aggregator_url(resolved):
+            score = 1
+        if score <= 0:
+            continue
+        try:
+            norm = validate_ssrf_url(resolved, require_https=True)
+        except SourcePolicyError:
+            continue
+        candidates.append((score, norm))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda pair: -pair[0])
+    return candidates[0][1]
+
+
+def discover_hub_event_links(
+    html: str,
+    hub_url: str,
+    *,
+    path_prefix: str,
+    max_links: int = 6,
+) -> list[str]:
+    """Discover same-host official article links whose slug contains non-race event keywords."""
+    hub_host = (urlsplit(hub_url).hostname or "").lower()
+    found: list[str] = []
+    seen: set[str] = set()
+    for raw_href in _HREF_RE.findall(html):
+        href = html_lib.unescape(raw_href).strip()
+        if not href:
+            continue
+        resolved = urljoin(hub_url, href)
+        parts = urlsplit(resolved)
+        if parts.scheme.lower() != "https" or (parts.hostname or "").lower() != hub_host:
+            continue
+        if not parts.path.startswith(path_prefix):
+            continue
+        clean_url = f"https://{parts.netloc}{parts.path}"
+        if clean_url in seen:
+            continue
+        slug_lower = parts.path.lower()
+        if not any(tok in slug_lower for tok in _HUB_NON_RACE_SLUG_TOKENS):
+            continue
+        try:
+            norm = validate_ssrf_url(clean_url, require_https=True)
+        except SourcePolicyError:
+            continue
+        seen.add(clean_url)
+        found.append(norm)
+        if len(found) >= max_links:
+            break
+    return found
+
+
+async def extract_official_event_from_html(
+    html: str,
+    page_url: str,
+    *,
+    source_id: str,
+    publisher: str,
+    precision_filter: NonRacePrecisionFilter,
+    enable_llm: bool = False,
+    http_client: httpx.AsyncClient | None = None,
+) -> tuple[LiveDiscoveredEvent | None, tuple[str, ...]]:
+    """Extract a structured non-race F1 event from a live official HTML page (zero fabrication)."""
+    ld_objects = _extract_json_ld_objects(html)
+
+    ld_title: str | None = None
+    ld_desc: str | None = None
+    ld_venue: str | None = None
+    ld_city: str | None = None
+    ld_start: date | None = None
+    ld_end: date | None = None
+    ld_pub_date: date | None = None
+    ld_pub_iso: str | None = None
+    ld_booking: str | None = None
+    ld_poster: str | None = None
+    ld_lat: float | None = None
+    ld_lon: float | None = None
+    has_ld_event = False
+    has_ld_venue_business = False
+
+    for obj in ld_objects:
+        raw_type = obj.get("@type")
+        types = raw_type if isinstance(raw_type, list) else ([raw_type] if isinstance(raw_type, str) else [])
+        type_set = {str(t).lower() for t in types}
+        if "event" in type_set:
+            has_ld_event = True
+            ld_title = ld_title or _clean_html_text(str(obj.get("name") or ""))
+            ld_desc = ld_desc or _clean_html_text(str(obj.get("description") or ""))
+            ld_start = ld_start or _parse_iso_date_prefix(obj.get("startDate"))
+            ld_end = ld_end or _parse_iso_date_prefix(obj.get("endDate"))
+            loc = obj.get("location")
+            if isinstance(loc, dict):
+                ld_venue = ld_venue or _clean_html_text(str(loc.get("name") or ""))
+                addr = loc.get("address")
+                if isinstance(addr, dict):
+                    ld_city = ld_city or _clean_html_text(str(addr.get("addressLocality") or ""))
+            offers = obj.get("offers")
+            offer_obj = offers[0] if isinstance(offers, list) and offers else offers
+            if isinstance(offer_obj, dict) and isinstance(offer_obj.get("url"), str):
+                ld_booking = ld_booking or offer_obj["url"].strip()
+        elif type_set & {"entertainmentbusiness", "localbusiness", "place", "sportsactivitylocation"}:
+            has_ld_venue_business = True
+            ld_venue = ld_venue or _clean_html_text(str(obj.get("name") or ""))
+            addr = obj.get("address")
+            if isinstance(addr, dict):
+                ld_city = ld_city or _clean_html_text(str(addr.get("addressLocality") or ""))
+            geo = obj.get("geo")
+            if isinstance(geo, dict):
+                try:
+                    lat_v = float(geo["latitude"])
+                    lon_v = float(geo["longitude"])
+                    if -90.0 <= lat_v <= 90.0 and -180.0 <= lon_v <= 180.0:
+                        ld_lat, ld_lon = lat_v, lon_v
+                except (KeyError, TypeError, ValueError):
+                    pass
+        elif type_set & {"newsarticle", "article"}:
+            ld_title = ld_title or _clean_html_text(str(obj.get("headline") or ""))
+            ld_desc = ld_desc or _clean_html_text(str(obj.get("description") or ""))
+            raw_dp = obj.get("datePublished")
+            if isinstance(raw_dp, str) and not ld_pub_date:
+                ld_pub_date = _parse_iso_date_prefix(raw_dp)
+                ld_pub_iso = raw_dp.strip()
+
+        if not ld_poster:
+            img = obj.get("image")
+            if isinstance(img, str) and img.startswith("https://"):
+                ld_poster = img.strip()
+            elif isinstance(img, dict) and isinstance(img.get("url"), str) and img["url"].startswith("https://"):
+                ld_poster = img["url"].strip()
+            elif isinstance(img, list) and img and isinstance(img[0], str) and img[0].startswith("https://"):
+                ld_poster = img[0].strip()
+
+    og_title = _extract_meta_content(html, prop="og:title")
+    og_desc = _extract_meta_content(html, prop="og:description") or _extract_meta_content(html, name="description")
+    og_image = _extract_meta_content(html, prop="og:image")
+    title_match = _TITLE_TAG_RE.search(html)
+    html_title = _clean_html_text(title_match.group(1)) if title_match else ""
+
+    title = (ld_title or og_title or html_title or "").strip()
+    if not title:
+        return None, ("empty_title",)
+    # Trim trailing duplicate site suffix like " | F1® Arcade"
+    title = re.sub(r"\s*\|\s*F1®?\s*Arcade$", "", title, flags=re.I).strip() or title
+
+    paragraphs = _extract_clean_paragraphs(html, max_paragraphs=5)
+    summary = (ld_desc or og_desc or (paragraphs[0] if paragraphs else "") or "").strip()
+    filter_body = " ".join(part for part in (summary, *paragraphs[:4]) if part)
+
+    flt = await precision_filter.evaluate(
+        title,
+        filter_body,
+        url=page_url,
+        organizer=publisher,
+        published_date=ld_pub_date,
+        enable_llm=enable_llm,
+        http_client=http_client,
+    )
+    if not flt.accepted:
+        return None, flt.filter_reasons
+
+    # Prefer JSON-LD startDate; otherwise explicit date extracted from article/event body.
+    # For evergreen venue pages (EntertainmentBusiness/LocalBusiness with no Event JSON-LD),
+    # keep start_date/end_date honestly None rather than grabbing holiday/promo copy dates.
+    if has_ld_venue_business and not has_ld_event:
+        start_d = None
+        end_d = None
+    else:
+        start_d = ld_start or flt.start_date
+        end_d = ld_end or flt.end_date
+        if end_d is not None and start_d is not None and end_d < start_d:
+            end_d = start_d
+
+    booking_url = ld_booking if (ld_booking and ld_booking.startswith("https://")) else _extract_booking_url(html, page_url)
+    poster_url = ld_poster or (og_image if og_image.startswith("https://") else None)
+    city = ld_city or flt.city
+    booking_status = "open" if booking_url else "unknown"
+
+    return (
+        LiveDiscoveredEvent(
+            origin="official_poll",
+            source_id=source_id,
+            publisher=publisher,
+            title=title[:240],
+            source_url=page_url,
+            official_announcement_url=sanitize_official_announcement_url(page_url),
+            booking_url=booking_url,
+            event_kind=flt.event_kind,
+            activity_category=flt.activity_category,
+            city=city,
+            venue=ld_venue or None,
+            start_date=start_d.isoformat() if start_d else None,
+            end_date=end_d.isoformat() if end_d else None,
+            booking_status=booking_status,
+            lifecycle="scheduled",
+            confidence=max(flt.confidence, 0.85),
+            summary=summary[:1000] if summary else None,
+            published_at=ld_pub_iso,
+            filter_reasons=flt.filter_reasons,
+            matched_f1_signals=flt.matched_f1_signals,
+            matched_activity_signals=flt.matched_activity_signals,
+            latitude=ld_lat,
+            longitude=ld_lon,
+            poster_url=poster_url,
+        ),
+        (),
+    )
+
+
+async def poll_official_event_pages(
+    pages: Sequence[OfficialEventPageSpec],
+    *,
+    http_state: dict[str, dict[str, str]],
+    precision_filter: NonRacePrecisionFilter,
+    enable_llm: bool = False,
+    max_concurrency: int = 6,
+    timeout_seconds: float = 12.0,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[list[LiveDiscoveredEvent], OfficialPollSummary]:
+    """Poll first-party allowlisted official HTML event pages & hubs with conditional GET."""
+    summary = OfficialPollSummary(sources_attempted=len(pages))
+    if not pages:
+        return [], summary
+
+    sem = asyncio.Semaphore(max_concurrency)
+
+    async def _fetch_conditional(
+        client: httpx.AsyncClient, url: str
+    ) -> tuple[int | None, str | None, str, dict[str, str], str | None]:
+        prohibited, reason = is_prohibited_source(url=url)
+        if prohibited:
+            return None, None, url, {}, f"prohibited:{reason}"
+        try:
+            norm = validate_ssrf_url(url, require_https=True)
+        except SourcePolicyError as exc:
+            return None, None, url, {}, f"ssrf:{exc}"
+        if not is_official_non_aggregator_url(norm):
+            return None, None, norm, {}, "non_allowlisted_host"
+
+        async with sem:
+            headers = {
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+            }
+            prev = http_state.get(norm) or {}
+            if prev.get("etag"):
+                headers["If-None-Match"] = prev["etag"]
+            if prev.get("last_modified"):
+                headers["If-Modified-Since"] = prev["last_modified"]
+            try:
+                resp = await client.get(norm, headers=headers)
+            except httpx.HTTPError as exc:
+                return None, None, norm, {}, type(exc).__name__
+
+            cache_hdrs: dict[str, str] = {}
+            if resp.headers.get("etag"):
+                cache_hdrs["etag"] = resp.headers["etag"]
+            if resp.headers.get("last-modified"):
+                cache_hdrs["last_modified"] = resp.headers["last-modified"]
+            final_url = str(resp.url) if str(resp.url).startswith("https://") else norm
+            if resp.status_code == 304:
+                return 304, None, final_url, cache_hdrs, None
+            if resp.status_code != 200:
+                return resp.status_code, None, final_url, cache_hdrs, f"http_{resp.status_code}"
+            return 200, resp.text, final_url, cache_hdrs, None
+
+    discovered: list[LiveDiscoveredEvent] = []
+    seen_urls: set[str] = set()
+
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(timeout_seconds, connect=8.0),
+        follow_redirects=True,
+        max_redirects=5,
+        transport=transport,
+    ) as client:
+        for spec in pages:
+            status, body, final_url, cache_hdrs, err = await _fetch_conditional(client, spec.url)
+            if cache_hdrs:
+                http_state.setdefault(spec.url, {}).update(cache_hdrs)
+            if status == 304:
+                summary.sources_304 += 1
+                continue
+            if err is not None or status != 200 or body is None:
+                summary.sources_failed += 1
+                if err:
+                    summary.errors.append(f"{spec.source_id}:{err}")
+                continue
+            summary.sources_200 += 1
+
+            if spec.page_kind == "hub":
+                article_urls = discover_hub_event_links(
+                    body,
+                    final_url,
+                    path_prefix=spec.article_path_prefix or "/",
+                    max_links=spec.max_discovered_links,
+                )
+                for art_url in article_urls:
+                    if art_url in seen_urls:
+                        continue
+                    a_status, a_body, a_final, a_cache, a_err = await _fetch_conditional(client, art_url)
+                    if a_cache:
+                        http_state.setdefault(art_url, {}).update(a_cache)
+                    if a_status == 304:
+                        summary.sources_304 += 1
+                        continue
+                    if a_err is not None or a_status != 200 or a_body is None:
+                        summary.sources_failed += 1
+                        if a_err:
+                            summary.errors.append(f"{spec.source_id}:{a_err}")
+                        continue
+                    summary.raw_items_fetched += 1
+                    ev, rej = await extract_official_event_from_html(
+                        a_body,
+                        a_final,
+                        source_id=spec.source_id,
+                        publisher=spec.publisher,
+                        precision_filter=precision_filter,
+                        enable_llm=enable_llm,
+                        http_client=client,
+                    )
+                    if ev is None:
+                        summary.filtered_noise_count += 1
+                        for r in rej:
+                            summary.rejection_breakdown[r] = summary.rejection_breakdown.get(r, 0) + 1
+                        continue
+                    seen_urls.add(a_final)
+                    discovered.append(ev)
+                continue
+
+            # Direct official event/venue page
+            summary.raw_items_fetched += 1
+            ev, rej = await extract_official_event_from_html(
+                body,
+                final_url,
+                source_id=spec.source_id,
+                publisher=spec.publisher,
+                precision_filter=precision_filter,
+                enable_llm=enable_llm,
+                http_client=client,
+            )
+            if ev is None:
+                summary.filtered_noise_count += 1
+                for r in rej:
+                    summary.rejection_breakdown[r] = summary.rejection_breakdown.get(r, 0) + 1
+                continue
+            if ev.source_url not in seen_urls:
+                seen_urls.add(ev.source_url)
+                discovered.append(ev)
 
     summary.accepted_count = len(discovered)
     return discovered, summary
@@ -910,6 +1524,7 @@ async def run_live_radar_cycle(
     producer_source_id: str = DEFAULT_PRODUCER_SOURCE_ID,
     official_source_id: str = DEFAULT_OFFICIAL_SOURCE_ID,
     verified_sources_path: Path = DEFAULT_VERIFIED_SOURCES,
+    official_event_pages: Sequence[OfficialEventPageSpec] | None = None,
     state_file: Path | None = None,
     enable_llm: bool = False,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -966,6 +1581,24 @@ async def run_live_radar_cycle(
     )
     _append_unique(official_items)
 
+    # (b2) First-party official HTML event pages & hub discovery (allowlisted hosts only)
+    resolved_official_pages: Sequence[OfficialEventPageSpec]
+    if official_event_pages is not None:
+        resolved_official_pages = official_event_pages
+    elif verified_sources_path == DEFAULT_VERIFIED_SOURCES:
+        resolved_official_pages = DEFAULT_OFFICIAL_EVENT_PAGES
+    else:
+        resolved_official_pages = ()
+
+    page_items, official_pages_summary = await poll_official_event_pages(
+        resolved_official_pages,
+        http_state=http_state,
+        precision_filter=precision_filter,
+        enable_llm=enable_llm,
+        transport=transport,
+    )
+    _append_unique(page_items)
+
     # (c) Imminent-event watchlist refresh
     watchlist_stats: dict[str, Any] = {"skipped": True}
     if validated_target:
@@ -982,9 +1615,13 @@ async def run_live_radar_cycle(
 
     finished_at = datetime.now(UTC)
     active_raw = active_summary.raw_items_fetched if active_summary else 0
-    official_raw = official_summary.raw_items_fetched
+    official_raw = official_summary.raw_items_fetched + official_pages_summary.raw_items_fetched
     total_raw = active_raw + official_raw
-    total_noise = (active_summary.filtered_noise_count if active_summary else 0) + official_summary.filtered_noise_count
+    total_noise = (
+        (active_summary.filtered_noise_count if active_summary else 0)
+        + official_summary.filtered_noise_count
+        + official_pages_summary.filtered_noise_count
+    )
 
     # (d) Lane-routed delivery & per-lane heartbeats when pushing live
     delivery: dict[str, Any] = {"mode": "dry_run", "pushed": False}
@@ -1003,7 +1640,7 @@ async def run_live_radar_cycle(
         lanes: list[tuple[str, list[LiveDiscoveredEvent], int]] = []
         if include_active_search or news_lane_events or resolved_news_sid == resolved_official_sid:
             lanes.append((resolved_news_sid, news_lane_events, active_raw))
-        if (official_sources or official_lane_events) and resolved_official_sid != resolved_news_sid:
+        if (official_sources or resolved_official_pages or official_lane_events) and resolved_official_sid != resolved_news_sid:
             lanes.append((resolved_official_sid, official_lane_events, official_raw))
         if not lanes:
             lanes.append((resolved_news_sid, [], total_raw))
@@ -1054,6 +1691,7 @@ async def run_live_radar_cycle(
         },
         "active_search": active_summary.to_dict() if active_summary else {"enabled": False},
         "official_poll": official_summary.to_dict(),
+        "official_pages": official_pages_summary.to_dict(),
         "watchlist_refresh": watchlist_stats,
         "delivery": delivery,
         "discovered_events": [ev.to_dict() for ev in all_events],

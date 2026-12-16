@@ -31,8 +31,11 @@ from scripts.live_radar_cycle import (
     DEFAULT_OFFICIAL_SOURCE_ID,
     DEFAULT_PRODUCER_SOURCE_ID,
     LiveDiscoveredEvent,
+    OfficialEventPageSpec,
     _parse_args,
+    discover_hub_event_links,
     evaluate_delivery_exit_code,
+    poll_official_event_pages,
     push_to_paddock_api,
     resolve_default_source_id,
     run_live_radar_cycle,
@@ -956,3 +959,122 @@ def test_live_radar_cycle_exits_nonzero_on_404_401_or_failed_heartbeat(
         ]
     )
     assert rc_cli == 1
+
+
+@pytest.mark.asyncio
+async def test_official_event_page_extractor_direct_hub_and_conditional_get() -> None:
+    """Generic Official Event Page Extractor parses direct venues + hub articles with 304 caching."""
+    arcade_html = """<!doctype html><html><head>
+    <title>F1® Racing Experience &amp; Activity Bar London | F1® Arcade</title>
+    <meta property="og:title" content="F1® Racing Experience &amp; Activity Bar London" />
+    <meta property="og:description" content="Full-motion F1 racing simulator bar at F1 Arcade London hosting official watch party events." />
+    <meta property="og:image" content="https://cdn.example.com/f1arcade-london.jpg" />
+    <script type="application/ld+json">{
+      "@context": "https://schema.org",
+      "@type": "EntertainmentBusiness",
+      "name": "F1® Arcade London",
+      "address": {"@type": "PostalAddress", "addressLocality": "London", "addressCountry": "GB"},
+      "geo": {"@type": "GeoCoordinates", "latitude": 51.514, "longitude": -0.096}
+    }</script>
+    </head><body>
+      <p>Holiday gift card promotion valid until December 24, 2026 across UK venues.</p>
+      <a href="https://www.facebook.com/f1arcade/">Facebook</a>
+      <a href="/uk/booking/venue/london">Book Now</a>
+    </body></html>"""
+
+    hub_html = """<!doctype html><html><body>
+      <a href="/en/latest/article/verstappen-wins-bahrain-grand-prix.abc">Race report</a>
+      <a href="/en/latest/article/williams-announce-2027-season-launch-and-livery-reveal-date.xyz">Launch</a>
+    </body></html>"""
+
+    article_html = """<!doctype html><html><head>
+    <meta property="og:title" content="Williams announce 2027 season launch and livery reveal date" />
+    <meta property="og:description" content="Williams confirm a date for their 2027 livery reveal." />
+    <meta property="og:image" content="https://media.formula1.com/williams-2027.jpg" />
+    <script type="application/ld+json">{
+      "@context": "https://schema.org",
+      "@type": "NewsArticle",
+      "headline": "Williams announce 2027 season launch and livery reveal date",
+      "datePublished": "2026-12-15T15:41:00Z"
+    }</script>
+    </head><body>
+      <a href="https://ticketing.formula1.com/seasons/">Race Tickets</a>
+      <p>Williams have announced their 2027 season launch and livery reveal event, with drivers Alex Albon and Carlos Sainz unveiling the FW50 in London on February 8 ahead of the W50 Live fan exhibition.</p>
+    </body></html>"""
+
+    discovered_links = discover_hub_event_links(
+        hub_html,
+        "https://www.formula1.com/en/latest",
+        path_prefix="/en/latest/article/",
+    )
+    assert discovered_links == [
+        "https://www.formula1.com/en/latest/article/williams-announce-2027-season-launch-and-livery-reveal-date.xyz"
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if request.headers.get("If-None-Match") == '"v1"':
+            return httpx.Response(304, headers={"ETag": '"v1"'})
+        if url == "https://www.f1arcade.com/uk/london":
+            return httpx.Response(200, text=arcade_html, headers={"ETag": '"v1"'})
+        if url == "https://www.formula1.com/en/latest":
+            return httpx.Response(200, text=hub_html, headers={"ETag": '"v1"'})
+        if url.endswith("williams-announce-2027-season-launch-and-livery-reveal-date.xyz"):
+            return httpx.Response(200, text=article_html, headers={"ETag": '"v1"'})
+        return httpx.Response(404)
+
+    pages = (
+        OfficialEventPageSpec(
+            source_id="f1arcade-london",
+            url="https://www.f1arcade.com/uk/london",
+            publisher="F1 Arcade",
+        ),
+        OfficialEventPageSpec(
+            source_id="formula1-official-latest",
+            url="https://www.formula1.com/en/latest",
+            publisher="Formula 1",
+            page_kind="hub",
+            article_path_prefix="/en/latest/article/",
+        ),
+    )
+
+    state: dict[str, dict[str, str]] = {}
+    transport = httpx.MockTransport(handler)
+    events, summary = await poll_official_event_pages(
+        pages,
+        http_state=state,
+        precision_filter=NonRacePrecisionFilter(),
+        transport=transport,
+    )
+    assert summary.sources_200 == 2
+    assert summary.accepted_count == 2
+    assert len(events) == 2
+
+    arcade_ev = next(e for e in events if e.source_id == "f1arcade-london")
+    assert arcade_ev.venue == "F1® Arcade London"
+    assert arcade_ev.city == "London"
+    assert arcade_ev.start_date is None  # evergreen venue must not grab promo date
+    assert arcade_ev.booking_url == "https://www.f1arcade.com/uk/booking/venue/london"
+    assert arcade_ev.booking_status == "open"
+    assert arcade_ev.latitude == pytest.approx(51.514)
+    assert arcade_ev.longitude == pytest.approx(-0.096)
+    assert arcade_ev.poster_url == "https://cdn.example.com/f1arcade-london.jpg"
+
+    williams_ev = next(e for e in events if e.source_id == "formula1-official-latest")
+    assert williams_ev.start_date == "2027-02-08"
+    assert williams_ev.city == "London"
+    assert williams_ev.booking_url is None  # generic /seasons/ nav link excluded
+    assert williams_ev.official_announcement_url == (
+        "https://www.formula1.com/en/latest/article/"
+        "williams-announce-2027-season-launch-and-livery-reveal-date.xyz"
+    )
+
+    # Pass 2: ETag conditional GET -> 304 Not Modified
+    events2, summary2 = await poll_official_event_pages(
+        pages,
+        http_state=state,
+        precision_filter=NonRacePrecisionFilter(),
+        transport=transport,
+    )
+    assert events2 == []
+    assert summary2.sources_304 == 2
