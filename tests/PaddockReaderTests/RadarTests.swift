@@ -603,7 +603,8 @@ final class RadarTests: XCTestCase {
                 row["sources"] = [["source_id": sourceID, "source_url": rawURL, "observed_at": "2026-12-01T06:01:23Z"]]
                 let bytes = try page([row])
                 StubTransport.reply = { _ in (200, [:], bytes) }
-                var event = try XCTUnwrap(try await client().events().first)
+                let decoded = try await client().events()
+                var event = try XCTUnwrap(decoded.first)
                 XCTAssertNil(event.bookingURL, "Social source \(sourceID) must not fall back to booking_channel")
                 event.officialBooking = "https://official.example.invalid/tickets"
                 XCTAssertEqual(event.bookingURL?.absoluteString, "https://official.example.invalid/tickets")
