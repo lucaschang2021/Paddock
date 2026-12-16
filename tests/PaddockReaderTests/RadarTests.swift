@@ -671,4 +671,103 @@ final class RadarTests: XCTestCase {
         XCTAssertTrue(other.events.isEmpty && other.savedEvents.isEmpty)
         XCTAssertNil(other.refreshedAt)
     }
+
+    @MainActor
+    func testSevenPointLiveConsumerLifecycleRevisionsWithdrawalAndRecovery() async throws {
+        let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let api = try client("https://seven-point.invalid/api/")
+        let store = PaddockStore()
+
+        // 6. Empty server response stays accurately empty with zero silent mock fallback.
+        let empty = try page([])
+        StubTransport.reply = { _ in (200, ["ETag": "e0"], empty) }
+        await store.refresh(in: context, from: api)
+        XCTAssertTrue(store.events.isEmpty)
+        XCTAssertFalse(store.events.contains(where: \.isSample))
+
+        // 1. Newly published activity appears automatically via /v1/events/changes + canonical reconcile.
+        var rev1 = record(revision: 1, lifecycle: "scheduled")
+        rev1["start_date"] = "2099-07-10"
+        rev1["venue"] = "Original Hall"
+        rev1["booking_status"] = "open"
+        rev1["booking_url"] = "https://official.example.invalid/book-v1"
+        rev1["drivers"] = ["Lewis Hamilton"]
+        let rev1Page = try page([rev1])
+        let rev1Item: [String: Any] = ["seq": 1, "notification_type": "event_created", "event": rev1]
+        let rev1Payload: [String: Any] = ["items": [rev1Item], "next_seq": 1, "head_seq": 1, "has_more": false]
+        let rev1Change = try JSONSerialization.data(withJSONObject: rev1Payload)
+        StubTransport.reply = { request in
+            if request.url?.path.hasSuffix("/changes") == true { return (200, [:], rev1Change) }
+            return (200, ["ETag": "e1"], rev1Page)
+        }
+        await store.refresh(in: context, from: api, incremental: true)
+        XCTAssertEqual(store.events.count, 1)
+        let first = try XCTUnwrap(store.events.first)
+        XCTAssertEqual(first.venue, "Original Hall")
+        XCTAssertEqual(first.bookingURL?.absoluteString, "https://official.example.invalid/book-v1")
+        XCTAssertEqual(first.drivers, ["Lewis Hamilton"])
+
+        // 2 & 4 & 5. Revision 2 updates schedule/venue/booking/drivers without duplicating; unknown notification_type tolerated.
+        var rev2 = rev1
+        rev2["revision"] = 2
+        rev2["start_date"] = "2099-07-12"
+        rev2["venue"] = "Updated Pavilion"
+        rev2["booking_status"] = "reopened"
+        rev2["booking_url"] = "https://official.example.invalid/book-v2"
+        rev2["drivers"] = ["Lewis Hamilton", "Charles Leclerc"]
+        let rev2Item: [String: Any] = ["seq": 2, "notification_type": "future_custom_signal", "event": rev2]
+        let rev2Payload: [String: Any] = ["items": [rev2Item], "next_seq": 2, "head_seq": 2, "has_more": false]
+        let rev2Change = try JSONSerialization.data(withJSONObject: rev2Payload)
+        StubTransport.reply = { _ in (200, [:], rev2Change) }
+        await store.refresh(in: context, from: api, incremental: true)
+        XCTAssertEqual(store.events.count, 1)
+        let second = try XCTUnwrap(store.events.first)
+        XCTAssertEqual(second.revision, 2)
+        XCTAssertEqual(second.startDate, "2099-07-12")
+        XCTAssertEqual(second.venue, "Updated Pavilion")
+        XCTAssertEqual(second.bookingStatus, "reopened")
+        XCTAssertEqual(second.bookingURL?.absoluteString, "https://official.example.invalid/book-v2")
+        XCTAssertEqual(second.drivers, ["Lewis Hamilton", "Charles Leclerc"])
+
+        // 3. Cancelled revision CANNOT retain an active booking URL even if booking_url/open remained set.
+        var rev3 = rev2
+        rev3["revision"] = 3
+        rev3["lifecycle"] = "cancelled"
+        let rev3Item: [String: Any] = ["seq": 3, "notification_type": "event_cancelled", "event": rev3]
+        let rev3Payload: [String: Any] = ["items": [rev3Item], "next_seq": 3, "head_seq": 3, "has_more": false]
+        let rev3Change = try JSONSerialization.data(withJSONObject: rev3Payload)
+        StubTransport.reply = { _ in (200, [:], rev3Change) }
+        await store.refresh(in: context, from: api, incremental: true)
+        XCTAssertEqual(store.events.count, 1)
+        let third = try XCTUnwrap(store.events.first)
+        XCTAssertEqual(third.lifecycle, .cancelled)
+        XCTAssertNil(third.bookingURL)
+
+        // 7. Offline persistence & recovery via SwiftData cache.
+        let offlineStore = PaddockStore()
+        StubTransport.reply = { _ in throw URLError(.timedOut) }
+        await offlineStore.refresh(in: context, from: api)
+        XCTAssertTrue(offlineStore.offline)
+        XCTAssertNotNil(offlineStore.errorMessage)
+        XCTAssertEqual(offlineStore.events.first?.revision, 3)
+
+        // 5. event_withdrawn immediately reconciles canonical membership and marks retained item unpublished.
+        offlineStore.garage?.planned = [id]
+        try context.save()
+        let withdrawnItem: [String: Any] = ["seq": 4, "notification_type": "event_withdrawn", "event": rev3]
+        let withdrawnPayload: [String: Any] = ["items": [withdrawnItem], "next_seq": 4, "head_seq": 4, "has_more": false]
+        let withdrawnChange = try JSONSerialization.data(withJSONObject: withdrawnPayload)
+        StubTransport.reply = { request in
+            if request.url?.path.hasSuffix("/changes") == true { return (200, [:], withdrawnChange) }
+            return (200, ["ETag": "e-empty"], empty)
+        }
+        await offlineStore.refresh(in: context, from: api, incremental: true)
+        XCTAssertFalse(offlineStore.offline)
+        XCTAssertNil(offlineStore.errorMessage)
+        XCTAssertTrue(offlineStore.events.isEmpty)
+        let archived = try XCTUnwrap(offlineStore.savedEvents.first)
+        XCTAssertTrue(archived.isUnpublished)
+        XCTAssertNil(archived.bookingURL)
+    }
 }

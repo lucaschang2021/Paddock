@@ -191,10 +191,14 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 full.didResetCache = true
                 return full
             }
-            var unknown = false
+            var reconcileMembership = false
             for item in feed.items {
                 guard item.seq > seq else { throw RadarError.pagination }
                 seq = item.seq
+                if item.notification_type == "event_withdrawn" || item.notification_type == "event_unpublished" {
+                    reconcileMembership = true
+                    continue
+                }
                 guard let wire = item.event.value else {
                     let reason = item.event.error.map { String(describing: $0) } ?? "unknown"
                     Self.logger.warning("Skipping undecodable change event at seq \(item.seq, privacy: .public): \(reason, privacy: .public)")
@@ -207,7 +211,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                     Self.logger.warning("Skipping invalid change event \(wire.id.uuidString, privacy: .public) at seq \(item.seq, privacy: .public): \(error.localizedDescription, privacy: .public)")
                     continue
                 }
-                guard let current = latest[event.id] else { unknown = true; continue }
+                guard let current = latest[event.id] else { reconcileMembership = true; continue }
                 if (event.revision ?? 0) > (current.revision ?? 0) {
                     latest[event.id] = event
                     saved[event.id] = event
@@ -215,8 +219,8 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             }
             guard feed.next_seq == seq else { throw RadarError.pagination }
             next.changeSequence = seq
-            if unknown {
-                // New identities must be visible in the canonical index.
+            if reconcileMembership {
+                // New identities or withdrawn events must reconcile against the canonical index.
                 var full = try await snapshot(previous: previous)
                 full.changeSequence = full.didResetCache ? nil : seq
                 return full
@@ -301,6 +305,7 @@ private struct Failable<Value: Decodable>: Decodable {
 private struct ChangePage: Decodable {
     struct Item: Decodable {
         let seq: Int
+        let notification_type: String?
         let event: Failable<WireEvent>
     }
     let items: [Item]
