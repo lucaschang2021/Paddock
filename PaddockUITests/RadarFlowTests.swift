@@ -24,6 +24,16 @@ final class RadarFlowTests: XCTestCase {
     #if MUSE_INTEGRATION
     @MainActor
     func testCloudArrival() throws {
+        try verifyArrival("Cloud", timeout: 700)
+    }
+
+    @MainActor
+    func testAttachmentArrival() throws {
+        try verifyArrival("Attachment", timeout: 120)
+    }
+
+    @MainActor
+    private func verifyArrival(_ source: String, timeout: TimeInterval) throws {
         let app = launch("https://127.0.0.1:19443")
         let features = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
         let card = features.firstMatch
@@ -31,22 +41,22 @@ final class RadarFlowTests: XCTestCase {
         let initiallyEmpty = empty.waitForExistence(timeout: 35)
         print("MUSE_INITIAL_EMPTY \(initiallyEmpty)")
         guard initiallyEmpty else {
-            XCTFail("Cloud verification needs an empty Discover screen before delivery")
+            XCTFail("\(source) verification needs an empty Discover screen before delivery")
             return
         }
         let baseline = XCTAttachment(screenshot: app.screenshot())
-        baseline.name = "Cloud-Initial-Empty"
+        baseline.name = "\(source)-Initial-Empty"
         baseline.lifetime = .keepAlways
         add(baseline)
-        guard card.waitForExistence(timeout: 700) else {
-            XCTFail("No event arrived from cloud producer")
+        guard card.waitForExistence(timeout: timeout) else {
+            XCTFail("No event arrived from \(source)")
             return
         }
         let ms = Int64(Date().timeIntervalSince1970 * 1000)
         let receipt = "MUSE_CARD_MS \(ms) \(card.identifier) initially_empty=\(initiallyEmpty)"
         print(receipt)
         let timing = XCTAttachment(string: receipt)
-        timing.name = "Cloud-Card-Time"
+        timing.name = "\(source)-Card-Time"
         timing.lifetime = .keepAlways
         add(timing)
         XCTAssertEqual(features.count, 1)
@@ -60,11 +70,11 @@ final class RadarFlowTests: XCTestCase {
             attachment.lifetime = .keepAlways
             add(attachment)
         }
-        capture("Cloud-Discover")
+        capture("\(source)-Discover")
         card.tap()
         let link = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
         reveal(link, in: app)
-        capture("Cloud-Booking")
+        capture("\(source)-Booking")
         guard link.value as? String == "https://feverup.com/m/595215/en" else {
             XCTFail("Incorrect ticket destination")
             return

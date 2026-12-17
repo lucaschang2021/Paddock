@@ -107,6 +107,7 @@ async def simulate_sender(inbox: Path, *, fields: dict[str, str] | None = None) 
 async def isolated_service(
     db_manager: DatabaseManager, seed_source: SeedSourceFn, tmp_path: Path,
     *, trigger: asyncio.Queue[tuple[int, asyncio.Future[str]]] | None = None,
+    first_list: asyncio.Event | None = None,
 ) -> AsyncIterator[tuple[Harness, Path]]:
     _, token = await seed_source(
         source_id=relay.OFFICIAL,
@@ -127,6 +128,20 @@ async def isolated_service(
         muse_review_key=SecretStr(secret),
     )
     app = create_app(settings=settings, db_manager=db_manager)
+    if first_list is not None:
+        # Synchronize the isolated import with a normal list read. This adds no
+        # trigger route to the reader, nor any writes to the production API.
+        from fastapi import Request, Response
+        from starlette.middleware.base import RequestResponseEndpoint
+
+        @app.middleware("http")
+        async def observe(request: Request, call_next: RequestResponseEndpoint) -> Response:
+            response = await call_next(request)
+            if (request.method == "GET" and request.url.path == "/v1/events"
+                    and response.status_code == 200):
+                first_list.set()
+            return response
+
     pending: set[asyncio.Future[str]] = set()
     if trigger is not None:
         @app.post("/test/replay/{revision}")
@@ -172,6 +187,8 @@ async def isolated_service(
                     await asyncio.sleep(0.02)
             await asyncio.to_thread(harness.watch, pem)
             assert not (await asyncio.to_thread(remote.request, "/v1/events"))["items"]
+            if first_list is not None:
+                first_list.clear()  # Exclude the harness's own readiness read.
             yield harness, root
         finally:
             # Unblock active UI requests before shutdown. Otherwise uvicorn waits
