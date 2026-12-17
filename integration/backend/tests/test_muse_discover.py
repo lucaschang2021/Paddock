@@ -83,6 +83,7 @@ class Harness:
                     "--send",
                     "--tickets",
                     str(self.root / "reviews"),
+                    "--wake-on-change",
                     "--interval",
                     "15",
                     "--ledger",

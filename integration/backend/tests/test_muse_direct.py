@@ -73,8 +73,9 @@ def deliver(harness: Harness, inbox: Path, expected: str) -> None:
     print("MUSE_CONFIRMED_MS", time.time_ns() // 1_000_000, item["id"], flush=True)
 
 
-async def simulate_sender(inbox: Path) -> str:
-    payload = json.dumps(dict(REVIEW, delivery_id=str(uuid.uuid4()))).encode()
+async def simulate_sender(inbox: Path, *, fields: dict[str, str] | None = None) -> str:
+    reviewed = REVIEW if fields is None else fields
+    payload = json.dumps(dict(reviewed, delivery_id=str(uuid.uuid4()))).encode()
     expected = hashlib.sha256(payload).hexdigest()
     with listener(inbox, expected) as server:
         worker = asyncio.create_task(asyncio.to_thread(server.serve_forever, 0.05))
@@ -87,9 +88,13 @@ async def simulate_sender(inbox: Path) -> str:
                 assert (await client.post("/v1/observations", content=payload)).status_code == 400
                 assert (await client.post("/v1/drop", content=b"{}")).status_code == 403
                 assert not inbox.exists()
-                assert (await client.post("/v1/drop", content=payload)).status_code == 202
+                response = await client.post("/v1/drop", content=payload)
+                assert response.status_code == 202
+                assert response.headers["X-Paddock-Received-SHA256"] == expected
                 first = inbox.stat().st_mtime_ns
-                assert (await client.post("/v1/drop", content=payload)).status_code == 200
+                response = await client.post("/v1/drop", content=payload)
+                assert response.status_code == 200
+                assert response.headers["X-Paddock-Received-SHA256"] == expected
                 assert first == inbox.stat().st_mtime_ns
         finally:
             await asyncio.to_thread(server.shutdown)

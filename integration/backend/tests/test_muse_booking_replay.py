@@ -20,6 +20,7 @@ from tests.conftest import SeedSourceFn
 from tests.relay_support import queued
 from tests.test_muse_direct import REVIEW, deliver, isolated_service, simulate_sender
 from tests.test_muse_discover import Harness
+from tests.test_muse_public_export import import_export
 
 
 def silverstone(key: bytes) -> tuple[relay.Json, relay.Json]:
@@ -91,7 +92,9 @@ async def test_muse_booking_replay(
         if control:
             (root / "muse-ready").touch()
         eid = None
-        print("REVIEWED_REPLAY_ONLY simulated_sender=true simulated_changes=true", flush=True)
+        public = os.getenv("PADDOCK_PUBLIC_EXPORT", "")
+        mode = "supervised_public_export" if public else "simulated_sender"
+        print("REVIEWED_REPLAY_ONLY", mode, "simulated_changes=true", flush=True)
         for n, state in enumerate(("scheduled", "postponed", "cancelled"), 1):
             if control:
                 step, receipt = await asyncio.wait_for(trigger.get(), timeout=300)
@@ -99,7 +102,10 @@ async def test_muse_booking_replay(
             print("REPLAY_START_MS", time.time_ns() // 1_000_000, n, flush=True)
             if n == 1:
                 inbox = tmp_path / "replay.json"
-                digest = await simulate_sender(inbox)
+                if public:
+                    digest = await import_export(public, inbox)
+                else:
+                    digest = await simulate_sender(inbox)
                 await asyncio.to_thread(deliver, h, inbox, digest)
             else:
                 await asyncio.to_thread(inject_update, h, n, "postponed" if n == 2 else "cancelled")

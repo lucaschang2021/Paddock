@@ -763,6 +763,34 @@ def cycle(args: argparse.Namespace) -> int:
     )
 
 
+def input_stamp(paths: tuple[Path, ...]) -> tuple[tuple[int, int, int] | None, ...]:
+    """Cheap local hints only. Actual reads, reviews and cooldowns still run in cycle()."""
+    result: list[tuple[int, int, int] | None] = []
+    for path in paths:
+        try:
+            stat = path.stat()
+        except OSError:
+            result.append(None)
+        else:
+            result.append((stat.st_ino, stat.st_size, stat.st_mtime_ns))
+    return tuple(result)
+
+
+def wait_for_input(
+    paths: tuple[Path, ...], before: tuple[tuple[int, int, int] | None, ...], deadline: float
+) -> None:
+    # Sample before reconciliation so a commit during a busy cycle cannot be lost.
+    # Coalesce bursts. Never busy-loop or hold a DB connection while idle.
+    if not paths:
+        time.sleep(max(1.0, deadline - time.monotonic()))
+        return
+    time.sleep(0.5)
+    while (remaining := deadline - time.monotonic()) > 0:
+        if input_stamp(paths) != before:
+            return
+        time.sleep(min(0.25, remaining))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
@@ -774,20 +802,32 @@ def main() -> int:
     parser.add_argument(
         "--interval", type=int, help="Repeat every N seconds (15..3600), Ctrl-C stops."
     )
+    parser.add_argument(
+        "--wake-on-change", action="store_true",
+        help="Check local queue/WAL, atomic ticket replacements and scan file between ticks.",
+    )
     args = parser.parse_args()
+    if args.wake_on_change and args.interval is None:
+        parser.error("--wake-on-change requires --interval")
     if args.interval is not None and not 15 <= args.interval <= 3600:
         parser.error("invalid interval")
     if args.ack_source and not args.send:
         parser.error("ACK requires explicit send mode")
     if args.interval is None:
         return cycle(args)
+    inputs: tuple[Path, ...] = ()
+    if args.wake_on_change:
+        inputs = tuple(path for path in (
+            args.source, Path(str(args.source) + "-wal"), args.tickets, args.scan
+        ) if path is not None)
     while True:
         started = time.monotonic()
+        before = input_stamp(inputs)
         try:
             cycle(args)
         except (OSError, sqlite3.Error, KeyError, TypeError, ValueError) as exc:
             print(json.dumps({"error": type(exc).__name__}), flush=True)
-        time.sleep(max(1, args.interval - (time.monotonic() - started)))
+        wait_for_input(inputs, before, started + args.interval)
 
 
 if __name__ == "__main__":
