@@ -132,19 +132,22 @@ jobs:
           from pathlib import Path
           from scripts.muse_dispatch import DropFailed, probe
           endpoint = Path(sys.argv[1]).read_text().strip() + "/v1/drop"
-          for attempt in range(4):
+          deadline = time.monotonic() + 105
+          for attempt in range(16):
               try:
                   probe(endpoint, 8)
                   print("RUNNER_ROUTE_OK_MS", time.time_ns() // 1_000_000)
                   break
               except (DropFailed, OSError) as exc:
                   reason = str(exc) if isinstance(exc, DropFailed) else "transport"
-                  print("RUNNER_ROUTE_UNAVAILABLE", reason)
-                  if reason.startswith("probe_rejected_4") or reason == "probe_marker_mismatch":
+                  print("RUNNER_ROUTE_UNAVAILABLE", attempt + 1, reason, flush=True)
+                  # A newly registered tunnel may not yet resolve. Only retry
+                  # transient DNS/transport/5xx. Never retry a denial or TLS error.
+                  if reason not in ("probe_dns_unavailable", "transport"):
                       sys.exit(1)
-                  if attempt == 3:
+                  if attempt == 15 or time.monotonic() + 15 > deadline:
                       sys.exit(1)
-                  time.sleep(3)
+                  time.sleep(6)
           PY
       - name: Return the temporary inbox address
         if: inputs.direct

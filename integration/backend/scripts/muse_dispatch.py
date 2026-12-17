@@ -11,6 +11,7 @@ import http.client
 import json
 import re
 import secrets
+import socket
 import ssl
 import time
 import urllib.error
@@ -57,6 +58,8 @@ def _exchange(request: urllib.request.Request, timeout: float) -> tuple[int, Mes
             ) from exc
         return exc.code, Message()
     except urllib.error.URLError as exc:
+        if isinstance(exc.reason, socket.gaierror):
+            raise DropFailed("dns_unavailable") from exc
         if isinstance(exc.reason, (ssl.SSLError, TimeoutError, ConnectionError)):
             raise exc.reason from exc
         raise DropFailed("gateway_error") from exc
@@ -76,6 +79,8 @@ def probe(endpoint: str, timeout: float) -> None:
         raise DropFailed("probe_" + str(exc)) from exc
     except ssl.SSLError as exc:
         raise DropFailed("probe_tls_error") from exc
+    if 500 <= status < 600:
+        raise ConnectionError("temporary probe failure")
     if status != 204:
         raise DropFailed(f"probe_rejected_{status}")
     if (headers.get("X-Paddock-Inbox") != "v1"

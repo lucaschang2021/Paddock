@@ -237,3 +237,29 @@ def test_no_identifying_fields_in_edge_diagnostics(tmp_path: Path, capsys: pytes
         prefix, kind, code, stamp = line.split()
         assert (prefix, kind, code) == ("DROP_HTTP", method, status)
         assert stamp.isdigit() and len(stamp) == 13
+
+
+def test_dns_can_settle_but_gateway_denial_is_terminal() -> None:
+    import socket
+
+    with patch("urllib.request.build_opener") as opener:
+        gateway = opener.return_value
+        gateway.open.side_effect = urllib.error.URLError(socket.gaierror(-2, "private"))
+        with pytest.raises(DropFailed, match="^probe_dns_unavailable$"):
+            post("test-only.trycloudflare.com", DATA, 15)
+        gateway.open.side_effect = urllib.error.URLError("private 403")
+        with pytest.raises(DropFailed, match="^probe_gateway_error$"):
+            post("test-only.trycloudflare.com", DATA, 15)
+        assert [call.args[0].get_method() for call in gateway.open.call_args_list] == ["HEAD", "HEAD"]
+
+
+def test_probe_retries_service_outage_without_sending_body(tmp_path: Path) -> None:
+    packet = tmp_path / "packet"
+    packet.write_bytes(DATA)
+    waits: list[float] = []
+    with patch("scripts.muse_dispatch._exchange", return_value=(503, Message())) as send:
+        with pytest.raises(DropFailed, match="retry_limit"):
+            dispatch(URL, packet, SHA, int(time.time()) + 90, pause=waits.append)
+        assert waits == [5, 5]
+        assert all(call.args[0].get_method() == "HEAD" for call in send.call_args_list)
+        assert send.call_count == 3
