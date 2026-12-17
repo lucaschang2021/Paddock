@@ -112,6 +112,11 @@ class Harness:
                 assert len(relay.snapshot(self.root / "queue.sqlite")) == rows
                 return
             time.sleep(0.05)
+        with closing(relay.readonly(self.root / "relay.sqlite")) as db:
+            reasons = db.execute(
+                "SELECT state,reason,count(*) FROM jobs GROUP BY state,reason"
+            ).fetchall()
+        print("RELAY_UNCONFIRMED", n, [tuple(row) for row in reasons], flush=True)
         raise AssertionError(stats)
 
     def deliver(self, n: int) -> relay.Json:

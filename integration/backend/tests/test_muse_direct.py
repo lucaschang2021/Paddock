@@ -19,6 +19,7 @@ from pathlib import Path
 
 import httpx
 import uvicorn
+from fastapi import HTTPException
 from pydantic import SecretStr
 
 from paddock_service.config import Settings
@@ -126,15 +127,22 @@ async def isolated_service(
         muse_review_key=SecretStr(secret),
     )
     app = create_app(settings=settings, db_manager=db_manager)
+    pending: set[asyncio.Future[str]] = set()
     if trigger is not None:
         @app.post("/test/replay/{revision}")
         async def requested(revision: int) -> dict[str, int | str]:
             if revision not in (1, 2, 3, 4):
                 raise ValueError("invalid test revision")
             receipt: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-            trigger.put_nowait((revision, receipt))
-            event_id = await asyncio.wait_for(receipt, timeout=48)
-            return {"step": revision, "id": event_id}
+            pending.add(receipt)
+            try:
+                trigger.put_nowait((revision, receipt))
+                event_id = await asyncio.wait_for(receipt, timeout=48)
+                if not event_id:
+                    raise HTTPException(status_code=503, detail="Replay interrupted")
+                return {"step": revision, "id": event_id}
+            finally:
+                pending.discard(receipt)
 
     control = os.environ.get("PADDOCK_SIMULATOR_CONTROL")
     root = Path(control) if control else tmp_path
@@ -166,6 +174,11 @@ async def isolated_service(
             assert not (await asyncio.to_thread(remote.request, "/v1/events"))["items"]
             yield harness, root
         finally:
+            # Unblock active UI requests before shutdown. Otherwise uvicorn waits
+            # on our own abandoned receipt and its timeout hides the actual error.
+            for receipt in pending:
+                if not receipt.done():
+                    receipt.set_result("")
             if harness.worker and harness.worker.poll() is None:
                 harness.worker.terminate()
                 await asyncio.to_thread(harness.worker.wait, timeout=10)
