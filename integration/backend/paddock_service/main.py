@@ -16,6 +16,7 @@ from paddock_service.api import router
 from paddock_service.auth import AuthError
 from paddock_service.config import Settings, get_settings
 from paddock_service.db import DatabaseManager
+from paddock_service.live_hints import install_hints
 from paddock_service.logging_config import configure_logging
 from paddock_service.service import ServiceError
 
@@ -57,6 +58,7 @@ def create_app(
     )
     app.state.settings = resolved_settings
     app.state.db_manager = db_manager
+    hints = install_hints(app) if resolved_settings.live_hints else None
 
     @app.middleware("http")
     async def attach_api_version_and_log(
@@ -65,6 +67,9 @@ def create_app(
     ) -> Response:
         started = time.perf_counter()
         response = await call_next(request)
+        if (hints and request.method == "POST" and request.url.path == "/v1/observations"
+                and 200 <= response.status_code < 300):
+            hints.signal()  # Subscribers re-read committed state only.
         response.headers["X-API-Version"] = resolved_settings.api_version
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
         logger.info(

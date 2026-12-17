@@ -141,6 +141,11 @@ private struct EditionReader: View {
         }
         .task { await load() }
         .task(id: phase) {
+            guard phase == .active, let endpoint,
+                  ProcessInfo.processInfo.environment["PADDOCK_LIVE_HINTS"] == "1" else { return }
+            await store.followPublishedChanges(in: context, endpoint: endpoint)
+        }
+        .task(id: phase) {
             guard phase == .active, let endpoint else { return }
             var cadence = RadarRefreshCadence()
             var known = store.revisionIndex

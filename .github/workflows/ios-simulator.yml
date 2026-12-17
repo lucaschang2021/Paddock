@@ -76,7 +76,7 @@ jobs:
           python -m pip install -q -r "$RUNNER_TEMP/runtime.txt" cryptography pytest pytest-asyncio
       - name: Verify drop receipt and retry behavior on loopback
         working-directory: integration/backend
-        run: python -m pytest -q tests/test_muse_dispatch.py tests/test_muse_attachment_watch.py tests/test_muse_public_export.py tests/test_relay_wakeup.py --tb=short
+        run: python -m pytest -q tests/test_muse_dispatch.py tests/test_muse_attachment_watch.py tests/test_live_hints.py tests/test_muse_public_export.py tests/test_relay_wakeup.py --tb=short
       - name: Check native reader and persistence offline
         run: swift test
       - name: Open a temporary write-only inbox for the pre-reviewed delivery

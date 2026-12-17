@@ -108,6 +108,7 @@ async def isolated_service(
     db_manager: DatabaseManager, seed_source: SeedSourceFn, tmp_path: Path,
     *, trigger: asyncio.Queue[tuple[int, asyncio.Future[str]]] | None = None,
     first_list: asyncio.Event | None = None,
+    hint_read: asyncio.Event | None = None,
 ) -> AsyncIterator[tuple[Harness, Path]]:
     _, token = await seed_source(
         source_id=relay.OFFICIAL,
@@ -124,6 +125,7 @@ async def isolated_service(
     settings = Settings(
         database_url=db_manager.engine.url.render_as_string(hide_password=False),
         environment="test",
+        live_hints=True,
         log_level="WARNING",
         muse_review_key=SecretStr(secret),
     )
@@ -140,6 +142,11 @@ async def isolated_service(
             if (request.method == "GET" and request.url.path == "/v1/events"
                     and response.status_code == 200):
                 first_list.set()
+            if (hint_read is not None and request.method == "GET"
+                    and request.url.path == "/v1/events/changes" and response.status_code == 200
+                    and request.headers.get("X-Paddock-Refresh") == "stream"):
+                print("NATIVE_STREAM_READ_MS", time.time_ns() // 1_000_000, flush=True)
+                hint_read.set()
             return response
 
     pending: set[asyncio.Future[str]] = set()
@@ -175,6 +182,7 @@ async def isolated_service(
                 app,
                 access_log=False,
                 log_level="warning",
+                timeout_graceful_shutdown=3,
                 ssl_certfile=str(pem),
                 ssl_keyfile=str(key),
             )

@@ -28,8 +28,9 @@ async def test_muse_attachment(
         raise RuntimeError("attachment test requires native verification")
     print("ATTACHMENT_VALIDATED_MS", time.time_ns() // 1_000_000, flush=True)
     first_list = asyncio.Event()
+    hint_read = asyncio.Event()
     async with isolated_service(
-        db_manager, seed_source, tmp_path, first_list=first_list
+        db_manager, seed_source, tmp_path, first_list=first_list, hint_read=hint_read
     ) as (harness, root):
         assert not first_list.is_set() and not (root / "arrival.json").exists()
         if control:
@@ -49,6 +50,7 @@ async def test_muse_attachment(
         print("ATTACHMENT_IMPORT_MS", time.time_ns() // 1_000_000, flush=True)
         await asyncio.to_thread(deliver, harness, inbox, hashlib.sha256(body).hexdigest())
         if control:
+            await asyncio.wait_for(hint_read.wait(), timeout=35)
             async with asyncio.timeout(210):
                 while not (root / "muse-done").exists():
                     await asyncio.sleep(0.2)

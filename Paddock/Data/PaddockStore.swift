@@ -198,6 +198,60 @@ final class PaddockStore {
         (retryAfter[endpoint.cacheKey] ?? .distantPast) <= Date.now
     }
 
+    /// One foreground subscription per edition. REST remains the fallback during
+    /// disconnects, unsupported endpoints, low power and server cooldown.
+    @MainActor
+    func followPublishedChanges(in context: ModelContext, endpoint: RadarEndpoint) async {
+        let client = HTTPFlowTracerClient(endpoint: endpoint, fromHint: true)
+        let url = endpoint.base.appendingPathComponent("v1/live/events")
+        var delay = 1
+        while !Task.isCancelled {
+            if ProcessInfo.processInfo.isLowPowerModeEnabled || !canRead(endpoint) {
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                continue
+            }
+            let started = Date.now
+            var retry: TimeInterval = 0
+            do {
+                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
+                                         timeoutInterval: 35)
+                request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                defer { bytes.task.cancel() }
+                guard let http = response as? HTTPURLResponse, http.url == url else { return }
+                if http.statusCode == 429 || http.statusCode == 503 {
+                    if let header = http.value(forHTTPHeaderField: "Retry-After"),
+                       let date = RadarRefreshCadence.retryDate(header, now: .now) {
+                        retry = date.timeIntervalSinceNow
+                    }
+                    throw RadarError.http(http.statusCode)
+                }
+                if (400..<500).contains(http.statusCode) { return }
+                guard http.statusCode == 200 else { throw RadarError.http(http.statusCode) }
+                guard http.mimeType == "text/event-stream" else { return }
+                for try await line in bytes.lines {
+                    try Task.checkCancellation()
+                    if ProcessInfo.processInfo.isLowPowerModeEnabled { break }
+                    guard let sequence = RadarHint.sequence(line) else { continue }
+                    while isRefreshing { try await Task.sleep(for: .milliseconds(80)) }
+                    try Task.checkCancellation()
+                    guard garage?.key == endpoint.cacheKey, canRead(endpoint) else { break }
+                    guard sequence > (lastSnapshot?.changeSequence ?? 0) else { continue }
+                    await refresh(in: context, from: client, incremental: true)
+                    if errorMessage != nil { break }
+                }
+            } catch {
+                if Task.isCancelled { return }
+                // Stream errors must not discard cached cards or mark REST offline.
+            }
+            if Date.now.timeIntervalSince(started) >= 30 { delay = 1 }
+            delay = RadarHint.backoff(delay)
+            let pause = max(retry, Double(delay) + Double.random(in: 0...1))
+            guard pause <= 86400 else { return }
+            do { try await Task.sleep(for: .seconds(pause)) } catch { return }
+        }
+    }
+
     private func rememberCooldown(_ error: Error, endpoint: RadarEndpoint) {
         guard let radar = error as? RadarError, case let .retryLater(_, until) = radar else { return }
         retryAfter[endpoint.cacheKey] = max(until, retryAfter[endpoint.cacheKey] ?? .distantPast)

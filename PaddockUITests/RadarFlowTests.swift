@@ -8,6 +8,9 @@ final class RadarFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
         app.launchEnvironment["PADDOCK_API_BASE_URL"] = base
+        #if MUSE_INTEGRATION
+        app.launchEnvironment["PADDOCK_LIVE_HINTS"] = "1"
+        #endif
         app.launch()
         return app
     }

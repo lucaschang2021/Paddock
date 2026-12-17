@@ -25,6 +25,16 @@ private final class StubTransport: URLProtocol {
 }
 
 final class RadarTests: XCTestCase {
+    func testInvalidationIsOnlyAPositiveCanonicalSequence() {
+        XCTAssertEqual(RadarHint.sequence("data: 42"), 42)
+        for invalid in ["data: 0", "data: 042", "data: -1", "data: 1.0", "data: 1 ",
+                        ": keepalive", "data: 999999999999999999999", "event: cancelled"] {
+            XCTAssertNil(RadarHint.sequence(invalid))
+        }
+        XCTAssertEqual(RadarHint.backoff(1), 2)
+        XCTAssertEqual(RadarHint.backoff(60), 60)
+    }
+
     private let id = UUID(uuidString: "A0000000-0000-4000-8000-000000000001")!
     private let source = ["source_id": "fixture", "source_url": "https://example.invalid/source", "observed_at": "2026-12-01T06:01:23.6944965Z"]
 

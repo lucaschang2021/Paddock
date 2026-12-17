@@ -97,13 +97,15 @@ struct RadarSnapshot: Codable {
 struct HTTPFlowTracerClient: FlowTracerClient {
     let endpoint: RadarEndpoint
     let session: URLSession
+    private let fromHint: Bool
     private let sleep: (TimeInterval) async throws -> Void
 
-    init(endpoint: RadarEndpoint, session: URLSession = .shared,
+    init(endpoint: RadarEndpoint, session: URLSession = .shared, fromHint: Bool = false,
          sleep: @escaping (TimeInterval) async throws -> Void = { seconds in
              try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
          }) {
         self.endpoint = endpoint
+        self.fromHint = fromHint
         self.session = session
         self.sleep = sleep
     }
@@ -210,6 +212,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(tag, forHTTPHeaderField: "If-None-Match")
+        if fromHint { request.setValue("stream", forHTTPHeaderField: "X-Paddock-Refresh") }
         for attempt in 0...2 {
             try Task.checkCancellation()
             do {
@@ -331,4 +334,17 @@ private struct WireEvent: Decodable {
         let components = DateComponents(year: year, month: month, day: day)
         return components.isValidDate(in: calendar)
     }
+}
+
+
+/// The stream can wake a reader. Only a committed REST snapshot advances its cursor.
+struct RadarHint {
+    static func sequence(_ line: String) -> Int? {
+        guard line.hasPrefix("data: "), (7...25).contains(line.utf8.count) else { return nil }
+        let value = line.dropFirst(6)
+        guard let seq = Int(value), seq > 0, String(seq) == value else { return nil }
+        return seq
+    }
+
+    static func backoff(_ previous: Int) -> Int { min(60, max(2, min(previous, 30) * 2)) }
 }

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     service_name: str = SERVICE_NAME
     api_version: str = API_VERSION
     environment: str = Field(default="development")
+    live_hints: bool = False
     database_url: str = Field(default="")
     db_pool_size: int = Field(default=10, ge=1, le=50)
     db_max_overflow: int = Field(default=10, ge=0, le=50)
