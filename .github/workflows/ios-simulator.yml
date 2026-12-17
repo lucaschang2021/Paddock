@@ -98,6 +98,7 @@ jobs:
           status="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:19444/v1/drop)"
           test "$status" = 403
           echo "Listener rejected unapproved message. Starting tunnel."
+          echo "DROP_EDGE_START_MS $(python3 -c 'import time; print(time.time_ns()//1000000)')"
           cloudflared tunnel --url http://127.0.0.1:19444 > "$RUNNER_TEMP/tunnel.log" 2>&1 < /dev/null &
           tunnel=$!
           echo "$tunnel" > "$RUNNER_TEMP/bridge/tunnel.pid"
@@ -122,6 +123,29 @@ jobs:
           done
           echo "Timed out waiting for a public address."
           exit 1
+      - name: Verify the external route without sending event data
+        if: inputs.direct
+        working-directory: integration/backend
+        run: |
+          python - "$RUNNER_TEMP/endpoint.txt" <<'PY'
+          import sys, time
+          from pathlib import Path
+          from scripts.muse_dispatch import DropFailed, probe
+          endpoint = Path(sys.argv[1]).read_text().strip() + "/v1/drop"
+          for attempt in range(4):
+              try:
+                  probe(endpoint, 8)
+                  print("RUNNER_ROUTE_OK_MS", time.time_ns() // 1_000_000)
+                  break
+              except (DropFailed, OSError) as exc:
+                  reason = str(exc) if isinstance(exc, DropFailed) else "transport"
+                  print("RUNNER_ROUTE_UNAVAILABLE", reason)
+                  if reason.startswith("probe_rejected_4") or reason == "probe_marker_mismatch":
+                      sys.exit(1)
+                  if attempt == 3:
+                      sys.exit(1)
+                  time.sleep(3)
+          PY
       - name: Return the temporary inbox address
         if: inputs.direct
         uses: actions/upload-artifact@v4
@@ -181,7 +205,7 @@ jobs:
             fi
           done
           if test -f "$RUNNER_TEMP/drop.log"; then
-            grep -E '^READY|^MUSE_ARRIVAL_MS [0-9]+$|Error:' "$RUNNER_TEMP/drop.log" || true
+            grep -E '^READY$|^DROP_HTTP (HEAD|POST) [0-9]{3} [0-9]+$|^MUSE_ARRIVAL_MS [0-9]+$' "$RUNNER_TEMP/drop.log" || true
           fi
           if test -f "$RUNNER_TEMP/tunnel.log"; then
             grep -oE 'Registered tunnel connection|[0-9]{3} (Forbidden|Bad Gateway|Too Many Requests)|connection refused|timeout|failed to request quick Tunnel|Cannot determine|Incorrect Usage|flag provided but not defined' "$RUNNER_TEMP/tunnel.log" | sort -u || true

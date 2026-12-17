@@ -28,9 +28,17 @@ final class RadarFlowTests: XCTestCase {
         let features = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
         let card = features.firstMatch
         let empty = app.descendants(matching: .any).matching(identifier: "discover-empty").firstMatch
-        let initiallyEmpty = empty.waitForExistence(timeout: 15)
+        let initiallyEmpty = empty.waitForExistence(timeout: 35)
         print("MUSE_INITIAL_EMPTY \(initiallyEmpty)")
-        guard card.waitForExistence(timeout: 760) else {
+        guard initiallyEmpty else {
+            XCTFail("Cloud verification needs an empty Discover screen before delivery")
+            return
+        }
+        let baseline = XCTAttachment(screenshot: app.screenshot())
+        baseline.name = "Cloud-Initial-Empty"
+        baseline.lifetime = .keepAlways
+        add(baseline)
+        guard card.waitForExistence(timeout: 700) else {
             XCTFail("No event arrived from cloud producer")
             return
         }

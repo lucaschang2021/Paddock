@@ -28,6 +28,28 @@ def listener(inbox: Path, expected: str, port: int = 0) -> HTTPServer:
         def log_message(self, format: str, *args: object) -> None:
             pass
 
+        def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+            # Only constant route labels, response code and clock. No identifiers,
+            # request headers, client addresses, URL components or packet bytes.
+            if getattr(self, "path", "") == "/v1/drop" and self.command in ("HEAD", "POST"):
+                print("DROP_HTTP", self.command, code, time.time_ns() // 1_000_000, flush=True)
+
+        def do_HEAD(self) -> None:
+            # A per-request challenge prevents cached success. Never expose the
+            # packet digest, receipt, or inbox state to a connectivity probe.
+            values = self.headers.get_all("X-Paddock-Probe") or []
+            if (self.path != "/v1/drop" or len(values) != 1
+                    or not re.fullmatch("[a-f0-9]{32}", values[0])
+                    or "Transfer-Encoding" in self.headers
+                    or self.headers.get_all("Content-Length", ["0"]) != ["0"]):
+                self.reply(400)
+                return
+            self.send_response(204)
+            self.send_header("X-Paddock-Inbox", "v1")
+            self.send_header("X-Paddock-Probe", values[0])
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+
         def do_POST(self) -> None:
             sizes = self.headers.get_all("Content-Length") or []
             if (
@@ -65,6 +87,7 @@ def listener(inbox: Path, expected: str, port: int = 0) -> HTTPServer:
 
         def reply(self, code: int) -> None:
             self.send_response(code)
+            self.send_header("X-Paddock-Inbox", "v1")
             if code in (200, 202):
                 self.send_header("X-Paddock-Received-SHA256", expected)
             self.send_header("Content-Length", "0")
