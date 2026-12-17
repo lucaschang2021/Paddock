@@ -86,7 +86,7 @@ async def test_muse_booking_replay(
     control = os.getenv("PADDOCK_SIMULATOR_CONTROL")
     if control and os.getenv("PADDOCK_REPLAY_ONLY") != "1":
         raise RuntimeError("Explicit local replay selection required")
-    trigger: asyncio.Queue[int] = asyncio.Queue()
+    trigger: asyncio.Queue[tuple[int, asyncio.Future[str]]] = asyncio.Queue()
     async with isolated_service(db_manager, seed_source, tmp_path, trigger=trigger) as (h, root):
         if control:
             (root / "muse-ready").touch()
@@ -94,7 +94,8 @@ async def test_muse_booking_replay(
         print("REVIEWED_REPLAY_ONLY simulated_sender=true simulated_changes=true", flush=True)
         for n, state in enumerate(("scheduled", "postponed", "cancelled"), 1):
             if control:
-                assert await asyncio.wait_for(trigger.get(), timeout=300) == n
+                step, receipt = await asyncio.wait_for(trigger.get(), timeout=300)
+                assert step == n
             print("REPLAY_START_MS", time.time_ns() // 1_000_000, n, flush=True)
             if n == 1:
                 inbox = tmp_path / "replay.json"
@@ -109,10 +110,13 @@ async def test_muse_booking_replay(
             assert item["booking_status"] == ("open" if n == 1 else "closed")
             assert item["booking_url"] == (REVIEW["booking_url"] if n == 1 else None)
             print("REPLAY_CONFIRMED_MS", time.time_ns() // 1_000_000, n, eid, flush=True)
+            if control:
+                receipt.set_result(str(eid))
         history = await asyncio.to_thread(h.remote.request, f"/v1/events/{eid}/revisions")
         assert len(history["items"]) == 3
         if control:
-            assert await asyncio.wait_for(trigger.get(), timeout=300) == 4
+            step, receipt = await asyncio.wait_for(trigger.get(), timeout=300)
+            assert step == 4
         print("POPUP_START_MS", time.time_ns() // 1_000_000, flush=True)
         raw, ticket = silverstone(h.key)
         queued(h.root / "queue.sqlite", raw, row=2)
@@ -126,6 +130,7 @@ async def test_muse_booking_replay(
         assert next(item for item in items if item["id"] == eid)["revision"] == 3
         print("POPUP_CONFIRMED_MS", time.time_ns() // 1_000_000, popup["id"], flush=True)
         if control:
+            receipt.set_result(str(popup["id"]))
             async with asyncio.timeout(150):
                 while not (root / "muse-done").exists():
                     await asyncio.sleep(0.2)

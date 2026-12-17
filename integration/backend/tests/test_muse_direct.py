@@ -100,7 +100,7 @@ async def simulate_sender(inbox: Path) -> str:
 @asynccontextmanager
 async def isolated_service(
     db_manager: DatabaseManager, seed_source: SeedSourceFn, tmp_path: Path,
-    *, trigger: asyncio.Queue[int] | None = None,
+    *, trigger: asyncio.Queue[tuple[int, asyncio.Future[str]]] | None = None,
 ) -> AsyncIterator[tuple[Harness, Path]]:
     _, token = await seed_source(
         source_id=relay.OFFICIAL,
@@ -123,11 +123,13 @@ async def isolated_service(
     app = create_app(settings=settings, db_manager=db_manager)
     if trigger is not None:
         @app.post("/test/replay/{revision}")
-        async def requested(revision: int) -> dict[str, int]:
+        async def requested(revision: int) -> dict[str, int | str]:
             if revision not in (1, 2, 3, 4):
                 raise ValueError("invalid test revision")
-            trigger.put_nowait(revision)
-            return {"queued": revision}
+            receipt: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+            trigger.put_nowait((revision, receipt))
+            event_id = await asyncio.wait_for(receipt, timeout=48)
+            return {"step": revision, "id": event_id}
 
     control = os.environ.get("PADDOCK_SIMULATOR_CONTROL")
     root = Path(control) if control else tmp_path

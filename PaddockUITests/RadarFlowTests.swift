@@ -86,14 +86,23 @@ final class RadarFlowTests: XCTestCase {
             shot.lifetime = .keepAlways
             add(shot)
         }
-        for revision in 1...3 {
-            var request = URLRequest(url: URL(string: base + "/test/replay/\(revision)")!)
+        struct Confirmation: Decodable { let id: String; let step: Int }
+        func trigger(_ step: Int) async throws -> String {
+            var request = URLRequest(url: URL(string: base + "/test/replay/\(step)")!)
             request.httpMethod = "POST"
-            let (_, response) = try await URLSession.shared.data(for: request)
+            request.timeoutInterval = 60
+            let (data, response) = try await URLSession.shared.data(for: request)
             XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+            let receipt = try JSONDecoder().decode(Confirmation.self, from: data)
+            XCTAssertEqual(receipt.step, step)
+            return "feature-" + receipt.id
+        }
+        continueAfterFailure = false
+        for revision in 1...3 {
+            let key = try await trigger(revision)
             let state = ["已公布", "已延期", "已取消"][revision - 1]
             let predicate = NSPredicate(format: "label CONTAINS %@", state)
-            let card = features.matching(predicate).firstMatch
+            let card = app.buttons.matching(identifier: key).matching(predicate).firstMatch
             guard card.waitForExistence(timeout: 55) else {
                 capture("Missing-\(revision)")
                 XCTFail("Missing replay revision \(revision): \(app.debugDescription)")
@@ -108,6 +117,7 @@ final class RadarFlowTests: XCTestCase {
             add(time)
             if identity == nil { identity = card.identifier }
             XCTAssertEqual(card.identifier, identity)
+            XCTAssertEqual(card.identifier, key)
             XCTAssertEqual(features.count, 1)
             for field in ["The Formula 1 Exhibition - Munich", "Pineapple Park", "2026-07-31",
                           "2027-04-04", revision == 1 ? "可预约" : "预约已关闭"] {
@@ -139,12 +149,10 @@ final class RadarFlowTests: XCTestCase {
         }
 
         // A second real announcement has no verified standalone booking.
-        var popupRequest = URLRequest(url: URL(string: base + "/test/replay/4")!)
-        popupRequest.httpMethod = "POST"
-        let (_, popupResponse) = try await URLSession.shared.data(for: popupRequest)
-        XCTAssertEqual((popupResponse as? HTTPURLResponse)?.statusCode, 200)
-        let popup = features.matching(NSPredicate(format: "label CONTAINS %@", "Silverstone Museum")).firstMatch
-        let firstCard = app.buttons[try XCTUnwrap(identity)]
+        let original = try XCTUnwrap(identity)
+        let popupKey = try await trigger(4)
+        let popup = app.buttons.matching(identifier: popupKey).firstMatch
+        let firstCard = app.buttons[original]
         if !popup.waitForExistence(timeout: 28), firstCard.isHittable {
             firstCard.swipeLeft()
         }
@@ -167,7 +175,8 @@ final class RadarFlowTests: XCTestCase {
         add(timing)
         capture("Popup")
         XCTAssertTrue(popup.isHittable)
-        XCTAssertNotEqual(popup.identifier, identity)
+        XCTAssertEqual(popup.identifier, popupKey)
+        XCTAssertNotEqual(popup.identifier, original)
         for field in ["Silverstone Museum Pop-Up", "Silverstone Circuit", "2026-12-11",
                       "2026-12-31", "已公布", "预约状态待公布", "25 日闭馆"] {
             XCTAssertTrue(popup.label.contains(field), popup.label)
