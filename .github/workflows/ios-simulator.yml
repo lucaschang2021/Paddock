@@ -79,11 +79,6 @@ jobs:
         run: python -m pytest -q tests/test_muse_dispatch.py tests/test_muse_attachment_watch.py tests/test_muse_public_export.py tests/test_relay_wakeup.py --tb=short
       - name: Check native reader and persistence offline
         run: swift test
-      - name: Compile simulator only
-        run: |
-          xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
-            'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION' build-for-testing
       - name: Open a temporary write-only inbox for the pre-reviewed delivery
         if: inputs.direct
         shell: bash
@@ -141,22 +136,25 @@ jobs:
           from pathlib import Path
           from scripts.muse_dispatch import DropFailed, probe
           endpoint = Path(sys.argv[1]).read_text().strip() + "/v1/drop"
-          deadline = time.monotonic() + 105
-          for attempt in range(16):
+          for attempt in range(3):
               try:
                   probe(endpoint, 8)
                   print("RUNNER_ROUTE_OK_MS", time.time_ns() // 1_000_000)
                   break
-              except (DropFailed, OSError) as exc:
-                  reason = str(exc) if isinstance(exc, DropFailed) else "transport"
-                  print("RUNNER_ROUTE_UNAVAILABLE", attempt + 1, reason, flush=True)
-                  # A newly registered tunnel may not yet resolve. Only retry
-                  # transient DNS/transport/5xx. Never retry a denial or TLS error.
-                  if reason not in ("probe_dns_unavailable", "transport"):
+              except DropFailed as exc:
+                  print("RUNNER_ROUTE_UNAVAILABLE", attempt + 1, str(exc), flush=True)
+                  # Only local DNS failure can defer the probe to the actual
+                  # producer. Do not continue after any refusal or TLS failure.
+                  if str(exc) != "probe_dns_unavailable":
                       sys.exit(1)
-                  if attempt == 15 or time.monotonic() + 15 > deadline:
-                      sys.exit(1)
-                  time.sleep(6)
+                  if attempt == 2:
+                      print("RUNNER_DNS_UNVERIFIED_MS", time.time_ns() // 1_000_000)
+                      break
+                  time.sleep(5)
+          # Record the baseline BEFORE handing out the host. Neither the
+          # runner's probe nor the intentional loopback 403 counts as ingress.
+          log = Path(sys.argv[1]).with_name("drop.log")
+          log.with_suffix(".offset").write_text(str(log.stat().st_size))
           PY
       - name: Return the temporary inbox address
         if: inputs.direct
@@ -166,6 +164,32 @@ jobs:
           path: ${{ runner.temp }}/endpoint.txt
           if-no-files-found: error
           retention-days: 1
+      - name: Require independent empty HEAD before proceeding
+        if: inputs.direct
+        run: |
+          python - "$RUNNER_TEMP" <<'PY'
+          import re, sys, time
+          from pathlib import Path
+          log = Path(sys.argv[1]) / "drop.log"
+          offset = int(log.with_suffix(".offset").read_text())
+          for _ in range(240):
+              with log.open("rb") as stream:
+                  stream.seek(offset)
+                  records = stream.read()
+              if b"POST " in records or b"MUSE_ARRIVAL_MS" in records:
+                  sys.exit("Unexpected early delivery")
+              if re.search(rb"(?m)^DROP_HTTP HEAD 204 [0-9]{13}$", records):
+                  print("EXTERNAL_HEAD_SEEN_MS", time.time_ns() // 1_000_000)
+                  break
+              time.sleep(1)
+          else:
+              sys.exit("No independent HEAD observed, no event requested")
+          PY
+      - name: Compile simulator only
+        run: |
+          xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION' build-for-testing
       - name: Verify the native Discover flow
         env:
           PADDOCK_PUBLIC_EXPORT: ${{ inputs.public_export }}
