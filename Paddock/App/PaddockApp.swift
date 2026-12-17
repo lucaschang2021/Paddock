@@ -142,16 +142,21 @@ private struct EditionReader: View {
         .task { await load() }
         .task(id: phase) {
             guard phase == .active, let endpoint else { return }
-            var seconds = 300
-            #if DEBUG && targetEnvironment(simulator)
-            if ProcessInfo.processInfo.arguments.contains("-ephemeral-radar"),
-               endpoint.base.absoluteString == "https://127.0.0.1:19443" { seconds = 2 }
-            #endif
+            var cadence = RadarRefreshCadence()
+            var known = store.revisionIndex
             while !Task.isCancelled {
+                let seconds = cadence.interval(conservingPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                                               hasError: store.errorMessage != nil)
                 do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, phase == .active else { return }
+                if seconds < 300 && (ProcessInfo.processInfo.isLowPowerModeEnabled || store.errorMessage != nil) {
+                    continue
+                }
                 await store.refresh(in: context, from: HTTPFlowTracerClient(endpoint: endpoint),
                                     incremental: true)
+                let current = store.revisionIndex
+                cadence.record(changed: current != known, failed: store.errorMessage != nil)
+                known = current
             }
         }
         .task {

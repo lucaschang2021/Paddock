@@ -404,6 +404,53 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(updated.events.first?.lifecycle, .postponed)
     }
 
+    func testForegroundCadenceAndQuietBackoff() {
+        var cadence = RadarRefreshCadence()
+        XCTAssertEqual(cadence.interval(conservingPower: false, hasError: false), 10)
+        for expected in [20, 40, 80, 160, 300, 300] {
+            cadence.record(changed: false, failed: false)
+            XCTAssertEqual(cadence.seconds, expected)
+        }
+        cadence.record(changed: true, failed: false)
+        XCTAssertEqual(cadence.seconds, 10)
+        XCTAssertEqual(cadence.interval(conservingPower: true, hasError: false), 300)
+        XCTAssertEqual(cadence.interval(conservingPower: false, hasError: true), 300)
+        cadence.record(changed: true, failed: true)
+        XCTAssertEqual(cadence.seconds, 300)
+    }
+
+    func testRetryDateSupportsServerClockAndSeconds() {
+        let now = Date(timeIntervalSince1970: 120)
+        let expected = Date(timeIntervalSince1970: 3600)
+        XCTAssertEqual(RadarRefreshCadence.retryDate("3480", now: now), expected)
+        XCTAssertEqual(RadarRefreshCadence.retryDate("Thu, 01 Jan 1970 01:00:00 GMT", now: now), expected)
+        XCTAssertNil(RadarRefreshCadence.retryDate("-1", now: now))
+        XCTAssertNil(RadarRefreshCadence.retryDate("invalid", now: now))
+    }
+
+    @MainActor
+    func testCooldownSpansListDetailAndForegroundRefreshWithoutLosingCache() async throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: Garage.self, configurations: config)
+        let store = PaddockStore()
+        let api = try client()
+        let initial = try page([record()])
+        StubTransport.reply = { _ in (200, [:], initial) }
+        await store.refresh(in: container.mainContext, from: api)
+        XCTAssertEqual(store.revisionIndex[id], 1)
+        var attempts = 0
+        StubTransport.reply = { _ in
+            attempts += 1
+            return (429, ["Retry-After": "900"], Data())
+        }
+        await store.refresh(in: container.mainContext, from: api, incremental: true)
+        await store.refreshDetail(id, in: container.mainContext, from: api)
+        await store.refresh(in: container.mainContext, from: api)
+        XCTAssertEqual(attempts, 1)
+        XCTAssertEqual(store.revisionIndex[id], 1)
+        XCTAssertTrue(store.errorMessage?.contains("429") == true)
+    }
+
     func testRetriesTransientFailureButRejectsPermanentHTTPFailure() async throws {
         let api = try client()
         let ok = try page([])

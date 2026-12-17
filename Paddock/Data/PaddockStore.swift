@@ -188,6 +188,20 @@ final class PaddockStore {
     private(set) var offline = false
     private(set) var refreshedAt: Date?
     @ObservationIgnored private var lastSnapshot: RadarSnapshot?
+    @ObservationIgnored private var retryAfter: [String: Date] = [:]
+
+    var revisionIndex: [UUID: Int] {
+        RadarSnapshot.latest(events + savedEvents).mapValues { $0.revision ?? 0 }
+    }
+
+    private func canRead(_ endpoint: RadarEndpoint) -> Bool {
+        (retryAfter[endpoint.cacheKey] ?? .distantPast) <= Date.now
+    }
+
+    private func rememberCooldown(_ error: Error, endpoint: RadarEndpoint) {
+        guard let radar = error as? RadarError, case let .retryLater(_, until) = radar else { return }
+        retryAfter[endpoint.cacheKey] = max(until, retryAfter[endpoint.cacheKey] ?? .distantPast)
+    }
 
     private func reader(in context: ModelContext, key: String) throws -> Garage {
         if let garage, garage.key == key { return garage }
@@ -223,7 +237,7 @@ final class PaddockStore {
 
     func refresh(in context: ModelContext, from client: HTTPFlowTracerClient,
                  incremental: Bool = false) async {
-        guard !isRefreshing else { return }
+        guard !isRefreshing, canRead(client.endpoint) else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         do {
@@ -264,6 +278,7 @@ final class PaddockStore {
             try commit(next, reader: reader, context: context)
             errorMessage = nil
         } catch {
+            rememberCooldown(error, endpoint: client.endpoint)
             if !Task.isCancelled {
                 offline = (error as? URLError).map { [.notConnectedToInternet, .networkConnectionLost].contains($0.code) } ?? false
                 errorMessage = error.localizedDescription
@@ -272,7 +287,7 @@ final class PaddockStore {
     }
 
     func refreshDetail(_ id: UUID, in context: ModelContext, from client: HTTPFlowTracerClient) async {
-        guard let reader = garage, reader.key == client.endpoint.cacheKey, lastSnapshot != nil else { return }
+        guard canRead(client.endpoint), let reader = garage, reader.key == client.endpoint.cacheKey, lastSnapshot != nil else { return }
         do {
             let new = try await client.event(id: id)
             try Task.checkCancellation()
@@ -283,6 +298,7 @@ final class PaddockStore {
             snapshot.saved.append(new)
             try commit(snapshot, reader: reader, context: context)
         } catch {
+            rememberCooldown(error, endpoint: client.endpoint)
             if !Task.isCancelled { errorMessage = error.localizedDescription }
         }
     }

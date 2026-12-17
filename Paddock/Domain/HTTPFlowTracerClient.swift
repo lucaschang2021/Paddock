@@ -20,6 +20,7 @@ struct RadarEndpoint: Equatable {
 enum RadarError: LocalizedError {
     case invalidEndpoint, invalidResponse, invalidEvent, pagination
     case http(Int)
+    case retryLater(Int, Date)
 
     var errorDescription: String? {
         switch self {
@@ -27,8 +28,37 @@ enum RadarError: LocalizedError {
         case .invalidResponse: "服务返回了无法读取的活动列表。"
         case .invalidEvent: "服务返回的活动信息不完整。"
         case .pagination: "活动列表的分页信息无效。"
-        case .http(let status): "活动服务返回 HTTP \(status)。"
+        case .http(let status), .retryLater(let status, _): "活动服务返回 HTTP \(status)。"
         }
+    }
+}
+
+/// Pace foreground reads independently of delivery, without polling in the background.
+struct RadarRefreshCadence {
+    private(set) var seconds = 10
+
+    mutating func record(changed: Bool, failed: Bool) {
+        if failed {
+            seconds = 300
+        } else {
+            seconds = changed ? 10 : min(300, seconds * 2)
+        }
+    }
+
+    func interval(conservingPower: Bool, hasError: Bool) -> Int {
+        conservingPower || hasError ? 300 : seconds
+    }
+
+    static func retryDate(_ header: String, now: Date) -> Date? {
+        let value = header.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let seconds = Int(value), seconds >= 0 {
+            return now.addingTimeInterval(Double(seconds))
+        }
+        let date = DateFormatter()
+        date.locale = Locale(identifier: "en_US_POSIX")
+        date.timeZone = TimeZone(secondsFromGMT: 0)
+        date.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        return date.date(from: value)
     }
 }
 
@@ -186,14 +216,21 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 let (data, result) = try await session.data(for: request)
                 guard let http = result as? HTTPURLResponse else { throw RadarError.invalidResponse }
                 if http.statusCode == 200 || http.statusCode == 304 { return (data, http) }
-                guard attempt < 2, [408, 429, 500, 502, 503, 504].contains(http.statusCode)
-                else { throw RadarError.http(http.statusCode) }
+                let status = http.statusCode
+                guard [408, 429, 500, 502, 503, 504].contains(status) else { throw RadarError.http(status) }
                 var delay = Double(attempt + 1) / 2
+                let now = Date.now
                 if let header = http.value(forHTTPHeaderField: "Retry-After") {
-                    // Leave a longer or date-based server cooldown for a later user refresh.
-                    guard let seconds = Int(header), (0...5).contains(seconds) else { throw RadarError.http(http.statusCode) }
-                    delay = max(delay, Double(seconds))
+                    guard let until = RadarRefreshCadence.retryDate(header, now: now) else {
+                        throw RadarError.retryLater(status, now.addingTimeInterval(300))
+                    }
+                    let wait = until.timeIntervalSince(now)
+                    guard wait <= 5, attempt < 2 else { throw RadarError.retryLater(status, until) }
+                    delay = max(delay, wait)
+                } else if status == 429 {
+                    throw RadarError.retryLater(status, now.addingTimeInterval(60))
                 }
+                guard attempt < 2 else { throw RadarError.http(status) }
                 try await sleep(delay)
             } catch let error as URLError {
                 guard attempt < 2, [.timedOut, .networkConnectionLost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code)
