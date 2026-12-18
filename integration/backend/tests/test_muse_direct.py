@@ -138,6 +138,8 @@ async def isolated_service(
 
         @app.middleware("http")
         async def observe(request: Request, call_next: RequestResponseEndpoint) -> Response:
+            if request.url.path in ("/v1/live/events", "/v1/events", "/v1/events/changes"):
+                print("NATIVE_GET_MS", time.time_ns() // 1_000_000, request.url.path, flush=True)
             response = await call_next(request)
             if (request.method == "GET" and request.url.path == "/v1/events"
                     and response.status_code == 200):

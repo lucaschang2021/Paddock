@@ -203,6 +203,14 @@ final class PaddockStore {
     @MainActor
     func followPublishedChanges(in context: ModelContext, endpoint: RadarEndpoint) async {
         let client = HTTPFlowTracerClient(endpoint: endpoint, fromHint: true)
+        // Dedicated pool. No cookies, shared request cache or credentials.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        configuration.httpMaximumConnectionsPerHost = 1
+        let streamSession = URLSession(configuration: configuration)
+        defer { streamSession.invalidateAndCancel() }
         let url = endpoint.base.appendingPathComponent("v1/live/events")
         var delay = 1
         while !Task.isCancelled {
@@ -216,7 +224,7 @@ final class PaddockStore {
                 var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
                                          timeoutInterval: 35)
                 request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                let (bytes, response) = try await streamSession.bytes(for: request)
                 defer { bytes.task.cancel() }
                 guard let http = response as? HTTPURLResponse, http.url == url else { return }
                 if http.statusCode == 429 || http.statusCode == 503 {

@@ -1,6 +1,7 @@
 """Foreground invalidations only. Existing list/change reads own event data and cursors."""
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 
 from fastapi import FastAPI, Request
@@ -16,6 +17,7 @@ class EventHints:
     def __init__(self, read: Callable[[], Awaitable[int]], *, limit: int = 256) -> None:
         self.read = read
         self.limit = limit
+        self.on_emit: Callable[[int], None] | None = None
         self.slots: set[asyncio.Queue[int | None]] = set()
         self.dirty = asyncio.Event()
         self.worker: asyncio.Task[None] | None = None
@@ -62,6 +64,8 @@ class EventHints:
                     return
                 if value > seen:
                     seen = value
+                    if self.on_emit is not None:
+                        self.on_emit(value)
                     yield f"data: {value}\n\n".encode("ascii")
                 else:
                     yield b": keepalive\n\n"
@@ -79,6 +83,8 @@ def install_hints(app: FastAPI) -> EventHints:
             return int(await session.scalar(select(func.max(EventNotificationModel.seq))) or 0)
 
     hub = EventHints(latest)
+    if app.state.settings.environment == "test":
+        hub.on_emit = lambda n: print("LIVE_EMIT_MS", time.time_ns() // 1_000_000, n, flush=True)
 
     @app.get("/v1/live/events", include_in_schema=False)
     async def live(request: Request) -> Response:

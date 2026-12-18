@@ -140,8 +140,9 @@ private struct EditionReader: View {
             }
         }
         .task { await load() }
-        .task(id: phase) {
-            guard phase == .active, let endpoint,
+        .task(id: phase == .active && store.refreshedAt != nil) {
+            // Don't let a long-lived HTTPS stream contend with the first list read.
+            guard phase == .active, store.refreshedAt != nil, let endpoint,
                   ProcessInfo.processInfo.environment["PADDOCK_LIVE_HINTS"] == "1" else { return }
             await store.followPublishedChanges(in: context, endpoint: endpoint)
         }
