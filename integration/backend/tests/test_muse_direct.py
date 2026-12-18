@@ -141,6 +141,8 @@ async def isolated_service(
             if request.url.path in ("/v1/live/events", "/v1/events", "/v1/events/changes"):
                 print("NATIVE_GET_MS", time.time_ns() // 1_000_000, request.url.path, flush=True)
             response = await call_next(request)
+            if (request.url.path == "/v1/events" and request.headers.get("X-Paddock-Refresh") == "stream"):
+                print("STREAM_INDEX_MS", time.time_ns() // 1_000_000, response.status_code, flush=True)
             if (request.method == "GET" and request.url.path == "/v1/events"
                     and response.status_code == 200):
                 first_list.set()

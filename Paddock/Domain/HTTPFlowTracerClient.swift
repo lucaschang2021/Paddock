@@ -157,6 +157,8 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         var saved = RadarSnapshot.latest(previous.saved)
         var latest = RadarSnapshot.latest(previous.events + previous.saved)
         var next = previous
+        let indexed = Set(previous.pages.flatMap { $0.events.map(\.id) })
+        var required: [UUID: Int] = [:]
         for _ in 0..<4 {
             try Task.checkCancellation()
             var parts = URLComponents(url: endpoint.base.appendingPathComponent("v1/events/changes"),
@@ -175,7 +177,11 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 guard item.seq > seq else { throw RadarError.pagination }
                 seq = item.seq
                 let event = try item.event.event()
-                guard let current = latest[event.id] else { unknown = true; continue }
+                required[event.id] = max(required[event.id] ?? 0, event.revision ?? 0)
+                guard indexed.contains(event.id), let current = latest[event.id] else {
+                    unknown = true
+                    continue
+                }
                 if (event.revision ?? 0) > (current.revision ?? 0) {
                     latest[event.id] = event
                     saved[event.id] = event
@@ -184,19 +190,31 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             guard feed.next_seq == seq else { throw RadarError.pagination }
             next.changeSequence = seq
             if unknown {
-                // New identities must be visible in the canonical index.
-                var full = try await snapshot(previous: previous)
-                full.changeSequence = seq
-                return full
+                return try await reconcileIndex(previous, required: required, through: seq)
             }
             if !feed.has_more {
                 next.saved = Array(saved.values)
                 return next
             }
         }
-        var full = try await snapshot(previous: previous)
-        full.changeSequence = seq
-        return full
+        return try await reconcileIndex(previous, required: required, through: seq)
+    }
+
+    // A stale index (including a stale 304) must not acknowledge unseen changes.
+    // One unconditional retry handles a lagging cache. Failure keeps the old cursor.
+    private func reconcileIndex(_ previous: RadarSnapshot, required: [UUID: Int],
+                                through sequence: Int) async throws -> RadarSnapshot {
+        for attempt in 0...1 {
+            try Task.checkCancellation()
+            var full = try await snapshot(previous: attempt == 0 ? previous : nil)
+            let revisions = RadarSnapshot.latest(full.events)
+            if required.allSatisfy({ (revisions[$0.key]?.revision ?? -1) >= $0.value }) {
+                full.changeSequence = sequence
+                return full
+            }
+            if attempt == 0 { try await sleep(0.35) }
+        }
+        throw RadarError.invalidResponse
     }
 
     func event(id: UUID) async throws -> DropEvent {
@@ -216,8 +234,18 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         for attempt in 0...2 {
             try Task.checkCancellation()
             do {
+                #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                if fromHint && url.lastPathComponent == "events" {
+                    ArrivalClock.mark(attempt == 0 ? "LIST_REQUEST" : "LIST_RETRY")
+                }
+                #endif
                 let (data, result) = try await session.data(for: request)
                 guard let http = result as? HTTPURLResponse else { throw RadarError.invalidResponse }
+                #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                if fromHint && http.statusCode == 200 {
+                    ArrivalClock.mark(url.lastPathComponent == "changes" ? "DELTA_READ" : "LIST_READ")
+                }
+                #endif
                 if http.statusCode == 200 || http.statusCode == 304 { return (data, http) }
                 let status = http.statusCode
                 guard [408, 429, 500, 502, 503, 504].contains(status) else { throw RadarError.http(status) }
@@ -348,3 +376,14 @@ struct RadarHint {
 
     static func backoff(_ previous: Int) -> Int { min(60, max(2, min(previous, 30) * 2)) }
 }
+
+#if MUSE_INTEGRATION && targetEnvironment(simulator)
+// Simulator-only, numeric wall-clock markers. No URLs, user data or event payloads.
+enum ArrivalClock {
+    static func mark(_ name: String) {
+        let ms = Int64(Date().timeIntervalSince1970 * 1000)
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("arrival-" + name)
+        try? Data(String(ms).utf8).write(to: path, options: .withoutOverwriting)
+    }
+}
+#endif

@@ -107,6 +107,9 @@ struct DiscoverView: View {
                                 .buttonStyle(.plain)
                                 .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.94, 510) }
                                 .accessibilityIdentifier("feature-\(event.displayID)")
+                                #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                                .onAppear { ArrivalClock.mark("FEATURE") }
+                                #endif
                                 .id(event.id)
                             }
                         }

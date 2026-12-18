@@ -119,6 +119,59 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(next.changeSequence, 14)
     }
 
+    func testStaleConditionalPageCannotSwallowNewIdentity() async throws {
+        let empty = try page([])
+        let change = try delta(record(revision: 2), seq: 14)
+        let fresh = try page([record(revision: 2)])
+        let api = try client()
+        StubTransport.reply = { _ in (200, ["ETag": "empty"], empty) }
+        let previous = try await api.snapshot(previous: nil)
+        var reads = 0
+        StubTransport.reply = { request in
+            if request.url?.path.hasSuffix("/changes") == true { return (200, [:], change) }
+            reads += 1
+            if reads == 1 {
+                XCTAssertEqual(request.value(forHTTPHeaderField: "If-None-Match"), "empty")
+                return (304, [:], Data())
+            }
+            XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+            return (200, [:], fresh)
+        }
+        let snapshot = try await api.incremental(previous: previous)
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(snapshot.events.first?.revision, 2)
+        XCTAssertEqual(snapshot.changeSequence, 14)
+    }
+
+    func testStaleRevisionPreservesCursorAndAllowsRecovery() async throws {
+        let empty = try page([])
+        let change = try delta(record(revision: 3, lifecycle: "cancelled"), seq: 18)
+        let old = try page([record(revision: 2)])
+        let fresh = try page([record(revision: 3, lifecycle: "cancelled")])
+        let api = try client()
+        StubTransport.reply = { _ in (200, [:], empty) }
+        var previous = try await api.snapshot(previous: nil)
+        previous.changeSequence = 16
+        var reads = 0
+        StubTransport.reply = { request in
+            if request.url?.path.hasSuffix("/changes") == true {
+                XCTAssertTrue(request.url?.query?.contains("since_seq=16") == true)
+                return (200, [:], change)
+            }
+            reads += 1
+            return (200, [:], reads <= 2 ? old : fresh)
+        }
+        do {
+            _ = try await api.incremental(previous: previous)
+            XCTFail("Must not accept an outdated index")
+        } catch RadarError.invalidResponse {}
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(previous.changeSequence, 16)
+        let recovered = try await api.incremental(previous: previous)
+        XCTAssertEqual(recovered.changeSequence, 18)
+        XCTAssertEqual(recovered.events.first?.lifecycle, .cancelled)
+    }
+
     override func tearDown() {
         StubTransport.reply = nil
         super.tearDown()

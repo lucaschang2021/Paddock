@@ -245,6 +245,9 @@ final class PaddockStore {
                     try Task.checkCancellation()
                     guard garage?.key == endpoint.cacheKey, canRead(endpoint) else { break }
                     guard sequence > (lastSnapshot?.changeSequence ?? 0) else { continue }
+                    #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                    ArrivalClock.mark("HINT")
+                    #endif
                     await refresh(in: context, from: client, incremental: true)
                     if errorMessage != nil { break }
                 }
@@ -338,6 +341,9 @@ final class PaddockStore {
             offline = false
             next.refreshedAt = .now
             try commit(next, reader: reader, context: context)
+            #if MUSE_INTEGRATION && targetEnvironment(simulator)
+            if !next.events.isEmpty { ArrivalClock.mark("STORE") }
+            #endif
             errorMessage = nil
         } catch {
             rememberCooldown(error, endpoint: client.endpoint)
