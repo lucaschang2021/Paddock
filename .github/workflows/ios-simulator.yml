@@ -60,9 +60,22 @@ jobs:
               if not ok:
                   raise ValueError()
 
+          client = "Paddock-Receipt-Test/1.0 (+https://github.com/lucaschang2021/Paddock)"
+
+          def preflight(origin, probe):
+              url = origin + "/v1/drop"
+              headers = {"X-Paddock-Probe": probe, "User-Agent": client}
+              request = urllib.request.Request(url, headers=headers, method="HEAD")
+              with urllib.request.build_opener(NoRedirect).open(request, timeout=15) as response:
+                  require(response.status == 204 and response.url == url)
+                  require(response.headers.get("X-Paddock-Inbox") == "v2")
+                  require(response.headers.get("X-Paddock-Probe") == probe)
+              print("CLOUD_PROBE_VERIFIED")
+
           def read(url, bearer, probe=None):
               headers = {"Authorization": "Bearer " + bearer}
               if probe:
+                  headers["User-Agent"] = client
                   headers["X-Paddock-Probe"] = probe
               request = urllib.request.Request(url, headers=headers)
               with urllib.request.build_opener(NoRedirect).open(request, timeout=15) as response:
@@ -78,6 +91,9 @@ jobs:
                       "98e2cd1df21c5d7ca67393212582a941419bf73f18464b0cd301a7520529281a")
               require(1797525000 <= time.time() < 1798129800)
               probe = secrets.token_hex(16)
+              if os.environ.get("CHECK_ONLY") != "true":
+                  stage = "preflight"
+                  preflight(origin, secrets.token_hex(16))
               stage = "identity"
               url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
               require(urllib.parse.urlsplit(url).scheme == "https")
