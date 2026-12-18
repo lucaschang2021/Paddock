@@ -1,0 +1,35 @@
+{
+  "source_id": "fia-f1-calendar",
+  "source_url": "https://www.fia.com/news/fia-and-formula-1-announce-2026-calendar",
+  "retrieved_at": "2026-12-01T06:01:23.6944965Z",
+  "http_status": 200,
+  "content_type": "text/html; charset=utf-8",
+  "response_bytes": 89576,
+  "response_sha256": "169b579735e4f812de9b481fcb91bca4cccc856b19eafc9c1db62c762f1f6784",
+  "fragments": {
+    "season_heading": {
+      "byte_offset": 68249,
+      "sha256": "a4c79d609a0f20198fc07353ca772a1ba337d45e87b6f8bdc5d6b887ee1881ad",
+      "utf8": "<p><b>2026 calendar:\u00a0</b></p>"
+    },
+    "table_header": {
+      "byte_offset": 68336,
+      "sha256": "087268b31c46cf3bbe955ded42fd785883063d836c6f7c5fedfe8f8b43c3917c",
+      "utf8": "<tr><td style=\"width:193px\"><p><strong>Date\u00a0</strong></p></td><td style=\"width:193px\"><p><strong>Country\u00a0</strong></p></td><td style=\"width:193px\"><p><strong>Grand Prix venue\u00a0</strong></p></td></tr>"
+    },
+    "meeting_row": {
+      "byte_offset": 71992,
+      "sha256": "016b9416d2b7b15db54502aca504d38e03978d1e98f27327c4f45476e263055c",
+      "utf8": "<tr><td style=\"width:193px\"><p>04-06 December\u00a0</p></td><td style=\"width:193px\"><p>Abu Dhabi\u00a0</p></td><td style=\"width:193px\"><p>Yas Marina\u00a0</p></td></tr>"
+    }
+  },
+  "observation": {
+    "external_key": "f1-2026-abu-dhabi",
+    "kind": "race_weekend",
+    "season": 2026,
+    "meeting": "Abu Dhabi",
+    "venue": "Yas Marina",
+    "start_date": "2026-12-04",
+    "end_date": "2026-12-06"
+  }
+}

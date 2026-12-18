@@ -1,0 +1,800 @@
+openapi: 3.1.0
+info:
+  title: Paddock Event Radar
+  version: 1.1.0-rc1
+  description: >-
+    Sprint 002 Release Candidate contract (v1.1.0-rc1). Preserves 100% wire
+    compatibility with Paddock Event Radar v1.0 while adding real-service health
+    probes (/health/live, /health/ready), F1 non-race activity taxonomy
+    (activity_category, organizer, booking_url, last_verified_at), rich filter
+    parameters on GET /v1/events, append-only revision history, source registry
+    discovery, FlowTracer ACQ-1F provenance, and the read-only GET /v1/ios/drop-events
+    projection matching Paddock/Domain/DropEvent.swift Codable JSON verbatim.
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: Process liveness probe
+      responses:
+        '200':
+          description: API process is alive and serving requests.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LivenessStatus'}
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Database connectivity and Alembic migration head readiness probe
+      responses:
+        '200':
+          description: PostgreSQL 16 connection and schema migration head verified.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadinessStatus'}
+        '503':
+          description: Database unreachable or schema migration not at expected head.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadinessStatus'}
+  /v1/events:
+    get:
+      operationId: listEvents
+      summary: Read published events in immutable UUID order
+      parameters:
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+        - in: query
+          name: cursor
+          description: Opaque continuation issued by the previous page.
+          schema: {type: string, minLength: 1, maxLength: 512}
+        - in: query
+          name: kind
+          description: Optional filter by canonical event kind.
+          schema: {$ref: '#/components/schemas/Kind'}
+        - in: query
+          name: activity_category
+          description: Optional filter by F1 non-race or race activity category (WP-5).
+          schema: {$ref: '#/components/schemas/ActivityCategory'}
+        - in: query
+          name: lifecycle
+          description: Optional filter by canonical lifecycle state.
+          schema: {$ref: '#/components/schemas/Lifecycle'}
+        - in: query
+          name: team
+          description: Optional filter by constructor livery or official F1 organizer.
+          schema: {$ref: '#/components/schemas/Team'}
+        - in: query
+          name: organizer
+          description: Optional case-insensitive filter by event organizer name.
+          schema: {type: string, minLength: 1, maxLength: 200}
+        - in: query
+          name: parent_event_id
+          description: Optional filter returning satellite events linked to a race weekend UUID.
+          schema: {type: string, format: uuid}
+        - in: query
+          name: starts_after
+          description: Optional inclusive lower bound on local start_date (or end_date when multi-day).
+          schema: {type: string, format: date}
+        - in: query
+          name: starts_before
+          description: Optional inclusive upper bound on local start_date.
+          schema: {type: string, format: date}
+        - in: query
+          name: has_booking
+          description: Optional filter for events with published booking metadata (booking_at, booking_url, or booking_channel).
+          schema: {type: boolean}
+        - in: query
+          name: updated_since
+          description: Optional RFC 3339 timestamp filter on revision publication / verification time.
+          schema: {type: string, format: date-time}
+        - in: header
+          name: If-None-Match
+          required: false
+          description: Optional ETag from a prior page read.
+          schema: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200':
+          description: Published events, including revised, postponed, completed, or cancelled events. An empty list is valid.
+          headers:
+            ETag:
+              description: Representation digest covering emitted (event_id, revision) pairs and query parameters.
+              schema: {type: string}
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Event'}}
+                  next_cursor: {type: [string, 'null']}
+              examples:
+                mixedEditionPage:
+                  summary: Reconciled page containing a live F1 Exhibition non-race activity and the FIA 2026 Abu Dhabi race weekend.
+                  value:
+                    items:
+                      - id: 019382a0-0001-7000-8000-000000000024
+                        revision: 1
+                        kind: race_weekend
+                        activity_category: race_weekend
+                        lifecycle: scheduled
+                        title: 2026 Abu Dhabi Grand Prix
+                        organizer: Fédération Internationale de l'Automobile (FIA)
+                        team: f1_official
+                        location: Yas Marina, Abu Dhabi
+                        start_date: '2026-12-04'
+                        end_date: '2026-12-06'
+                        starts_at: null
+                        ends_at: null
+                        time_zone: Asia/Dubai
+                        booking_at: null
+                        booking_channel: null
+                        booking_url: null
+                        announced_at: '2025-06-10T09:00:00Z'
+                        last_verified_at: '2026-12-01T06:01:23.6944965Z'
+                        summary: Season-closing FIA Formula One World Championship round at Yas Marina Circuit.
+                        cover_title: "Yas\nFinale"
+                        edition: ABU DHABI
+                        accent_hex: E10600
+                        poster_url: null
+                        coordinates:
+                          latitude: 24.4672
+                          longitude: 54.6031
+                        pricing: null
+                        parent_event_id: null
+                        sources:
+                          - source_id: fia-f1-calendar
+                            source_url: https://www.fia.com/news/fia-and-formula-1-announce-2026-calendar
+                            observed_at: '2026-12-01T06:01:23.6944965Z'
+                            flowtracer_snapshot_id: null
+                            flowtracer_raw_item_id: null
+                            extractor_version: static-extractor-v1
+                            quality_score: 0.95
+                      - id: 019382c0-0002-7000-8000-000000000101
+                        revision: 1
+                        kind: other
+                        activity_category: f1_exhibition
+                        lifecycle: scheduled
+                        title: Formula 1 Exhibition London
+                        organizer: Formula 1 Exhibition / Round Room Live
+                        team: f1_official
+                        location: ExCeL London, Royal Victoria Dock, London, UK
+                        start_date: '2026-08-23'
+                        end_date: '2027-03-02'
+                        starts_at: null
+                        ends_at: null
+                        time_zone: Europe/London
+                        booking_at: '2026-06-28T09:00:00Z'
+                        booking_channel: https://f1exhibition.com/london/
+                        booking_url: https://f1exhibition.com/london/
+                        announced_at: '2026-06-20T09:00:00Z'
+                        last_verified_at: '2026-12-01T07:40:00Z'
+                        summary: Official touring Formula 1 interactive museum exhibition featuring championship cars, wind-tunnel artifacts, and Silverstone heritage rooms.
+                        cover_title: "F1\nExhibition"
+                        edition: LONDON
+                        accent_hex: E10600
+                        poster_url: https://f1exhibition.com/wp-content/uploads/2024/06/london-hero.jpg
+                        coordinates:
+                          latitude: 51.5085
+                          longitude: 0.0298
+                        pricing:
+                          amount_min: 24.00
+                          amount_max: 79.00
+                          currency: GBP
+                          display_label: GBP 24.00 - 79.00
+                        parent_event_id: null
+                        sources:
+                          - source_id: f1-exhibition-official
+                            source_url: https://f1exhibition.com/london/
+                            observed_at: '2026-12-01T07:40:00Z'
+                            flowtracer_snapshot_id: 019382b1-6600-7000-8000-000000000401
+                            flowtracer_raw_item_id: 019382b1-6600-7000-8000-000000000402
+                            extractor_version: static-extractor-v1
+                            quality_score: 0.89
+                    next_cursor: null
+        '304':
+          description: Cached representation matches If-None-Match.
+          headers:
+            ETag:
+              schema: {type: string}
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+        '400': {$ref: '#/components/responses/Invalid'}
+  /v1/events/{event_id}:
+    get:
+      operationId: getEvent
+      summary: Read the latest published revision
+      parameters:
+        - {in: path, name: event_id, required: true, schema: {type: string, format: uuid}}
+        - in: header
+          name: If-None-Match
+          required: false
+          description: Optional ETag from a prior event fetch.
+          schema: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200':
+          description: Current revision and its attributable sources.
+          headers:
+            ETag:
+              description: Strong ETag derived from (event_id, revision).
+              schema: {type: string}
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+        '304':
+          description: Cached revision matches If-None-Match.
+          headers:
+            ETag:
+              schema: {type: string}
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+        '404': {$ref: '#/components/responses/Missing'}
+  /v1/events/{event_id}/revisions:
+    get:
+      operationId: listEventRevisions
+      summary: Read append-only revision history for a published event
+      parameters:
+        - {in: path, name: event_id, required: true, schema: {type: string, format: uuid}}
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+        - in: query
+          name: cursor
+          description: Opaque continuation token for older revisions.
+          schema: {type: string, minLength: 1, maxLength: 512}
+        - in: query
+          name: order
+          description: Sort direction by revision number.
+          schema: {type: string, enum: [asc, desc], default: asc}
+      responses:
+        '200':
+          description: Ordered revisions for this canonical event, with change reason and supporting sources.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [event_id, current_revision, items, next_cursor]
+                properties:
+                  event_id: {type: string, format: uuid}
+                  current_revision: {type: integer, minimum: 1}
+                  items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/EventRevision'}}
+                  next_cursor: {type: [string, 'null']}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '404': {$ref: '#/components/responses/Missing'}
+  /v1/sources:
+    get:
+      operationId: listSources
+      summary: Read registered F1 intelligence sources and authority tiers
+      parameters:
+        - in: query
+          name: tier
+          description: Optional authority tier filter (1 = governing body through 5 = fan experiences).
+          schema: {type: integer, minimum: 1, maximum: 5}
+        - in: query
+          name: enabled_only
+          schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Curated source registry entries governing URL policy and entity resolution precedence.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SourceRegistryEntry'}}
+        '400': {$ref: '#/components/responses/Invalid'}
+  /v1/ios/drop-events:
+    get:
+      operationId: listIOSDropEvents
+      summary: Read published events projected verbatim to iOS DropEvent.swift Codable JSON
+      parameters:
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 100, default: 100}
+        - in: query
+          name: activity_category
+          schema: {$ref: '#/components/schemas/ActivityCategory'}
+        - in: query
+          name: non_race_only
+          description: When true, excludes kind=race_weekend so the iOS Discover feed focuses on fan activations, exhibitions, popups, and drops.
+          schema: {type: boolean, default: false}
+        - in: header
+          name: If-None-Match
+          required: false
+          description: Optional ETag from a prior drop-events fetch.
+          schema: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200':
+          description: Array of DropEvent JSON records decodable by Swift JSONDecoder (.iso8601) without modifying Paddock/*.swift.
+          headers:
+            ETag:
+              schema: {type: string}
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/IOSDropEvent'}
+              examples:
+                dropEventsArray:
+                  summary: Direct DropEvent.swift Codable payload for a real F1 non-race activity.
+                  value:
+                    - id: 019382c0-0002-7000-8000-000000000101
+                      title: Formula 1 Exhibition London
+                      team: ferrari
+                      category: popup
+                      location: ExCeL London, Royal Victoria Dock
+                      bookingStartTime: '2026-06-28T09:00:00Z'
+                      bookingChannel: https://f1exhibition.com/london/
+                      posterURL: https://f1exhibition.com/wp-content/uploads/2024/06/london-hero.jpg
+                      accentHex: E10600
+                      summary: Official touring Formula 1 exhibition featuring championship cars and interactive engineering rooms.
+                      coverTitle: "F1\nExhibition"
+                      edition: LONDON
+                      timeZoneID: Europe/London
+                      announcedAt: '2026-06-20T09:00:00Z'
+                      revision: 1
+                      publishedLifecycle: scheduled
+                      startDate: '2026-08-23'
+                      endDate: '2027-03-02'
+                      startsAt: null
+                      endsAt: null
+                      attributions:
+                        - sourceID: f1-exhibition-official
+                          sourceURL: https://f1exhibition.com/london/
+                          observedAt: '2026-12-01T07:40:00Z'
+        '304':
+          description: Cached representation matches If-None-Match.
+          headers:
+            ETag:
+              schema: {type: string}
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+        '400': {$ref: '#/components/responses/Invalid'}
+  /v1/observations:
+    post:
+      operationId: submitObservation
+      summary: Submit one source observation for resolution
+      security: [{sourceToken: []}]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          description: Caller-generated opaque key scoped to the registered source. Reuse on retry.
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Observation'}
+            examples:
+              fiaCalendar:
+                summary: Real FIA calendar capture (100% v1.0 wire-compatible request).
+                value:
+                  source_id: fia-f1-calendar
+                  external_key: f1-2026-abu-dhabi
+                  source_url: https://www.fia.com/news/fia-and-formula-1-announce-2026-calendar
+                  observed_at: '2026-12-01T06:01:23.6944965Z'
+                  body_sha256: 169b579735e4f812de9b481fcb91bca4cccc856b19eafc9c1db62c762f1f6784
+                  facts:
+                    kind: race_weekend
+                    title: 2026 Abu Dhabi Grand Prix
+                    location: Yas Marina, Abu Dhabi
+                    start_date: '2026-12-04'
+                    end_date: '2026-12-06'
+                    lifecycle: scheduled
+              nonRaceExhibitionObservation:
+                summary: Real WP-5 non-race activity observation (F1 Exhibition) with all 9 required provenance and booking fields.
+                value:
+                  source_id: f1-exhibition-official
+                  external_key: f1-exhibition-2026-london-excel
+                  source_url: https://f1exhibition.com/london/
+                  observed_at: '2026-12-01T07:40:00Z'
+                  body_sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+                  flowtracer_snapshot_id: 019382b1-6600-7000-8000-000000000401
+                  flowtracer_raw_item_id: 019382b1-6600-7000-8000-000000000402
+                  extractor_version: static-extractor-v1
+                  quality_score: 0.89
+                  facts:
+                    kind: other
+                    activity_category: f1_exhibition
+                    lifecycle: scheduled
+                    title: Formula 1 Exhibition London
+                    organizer: Formula 1 Exhibition / Round Room Live
+                    team: f1_official
+                    location: ExCeL London, Royal Victoria Dock, London, UK
+                    start_date: '2026-08-23'
+                    end_date: '2027-03-02'
+                    time_zone: Europe/London
+                    booking_at: '2026-06-28T09:00:00Z'
+                    booking_channel: Official F1 Exhibition Ticketing
+                    booking_url: https://f1exhibition.com/london/
+                    announced_at: '2026-06-20T09:00:00Z'
+                    summary: Official touring Formula 1 exhibition featuring championship cars and engineering artifacts.
+                    cover_title: "F1\nExhibition"
+                    edition: LONDON
+                    accent_hex: E10600
+                    poster_url: https://f1exhibition.com/wp-content/uploads/2024/06/london-hero.jpg
+                    coordinates:
+                      latitude: 51.5085
+                      longitude: 0.0298
+                    pricing:
+                      amount_min: 24.00
+                      amount_max: 79.00
+                      currency: GBP
+                      display_label: GBP 24.00 - 79.00
+      responses:
+        '202':
+          description: Persisted before acknowledgement. Exact retries return the same observation ID and its current state.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Receipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: This source already used the key with a different request body.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: Invalid candidate facts, unregistered source URL, or evidence outside source policy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/observations/{observation_id}:
+    get:
+      operationId: getObservationReceipt
+      summary: Read resolution status within the producer's source scope
+      security: [{sourceToken: []}]
+      parameters:
+        - {in: path, name: observation_id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Latest disposition of this observation.
+          headers:
+            X-API-Version: {$ref: '#/components/headers/XAPIVersion'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Receipt'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Missing'}
+components:
+  securitySchemes:
+    sourceToken:
+      type: http
+      scheme: bearer
+      description: Service credential bound to an enabled registry source and permitted producer (verified via SHA-256 hash).
+  headers:
+    XAPIVersion:
+      description: Paddock Event Radar contract version served by this instance.
+      schema: {type: string, default: 1.1.0-rc1}
+  responses:
+    Invalid:
+      description: Malformed JSON, cursor, parameter or required header.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Unauthorized:
+      description: A valid producer token is required.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Forbidden:
+      description: Producer lacks write access to the submitted source or source is disabled.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Missing:
+      description: Resource absent or outside the caller's read scope.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  schemas:
+    SourceID: {type: string, pattern: '^[a-z][a-z0-9-]{0,63}$'}
+    Digest: {type: string, pattern: '^[a-f0-9]{64}$'}
+    HTTPSURL: {type: string, format: uri, pattern: '^https://', maxLength: 2048}
+    HexColor:
+      type: string
+      pattern: '^[0-9A-Fa-f]{6}$'
+      description: 6-character RGB hex string without leading '#'.
+    Kind:
+      type: string
+      enum: [race_weekend, popup, merch_drop, watch_party, other]
+    ActivityCategory:
+      type: string
+      description: Sprint 002 WP-5 F1 non-race and race activity taxonomy.
+      enum:
+        - driver_appearance
+        - team_fan_event
+        - sponsor_activation
+        - popup_store
+        - f1_exhibition
+        - f1_arcade_event
+        - themed_exhibition_collab
+        - race_weekend
+        - other
+    Lifecycle:
+      type: string
+      enum: [scheduled, postponed, cancelled, completed]
+    Team:
+      type: string
+      description: 2026 Formula 1 constructors plus official championship organizer identifier.
+      enum:
+        - mercedes
+        - ferrari
+        - mclaren
+        - redbull
+        - aston_martin
+        - alpine
+        - williams
+        - rb
+        - haas
+        - audi
+        - cadillac
+        - f1_official
+    IOSTeamLivery:
+      type: string
+      description: Safe constructor livery subset supported across both Sprint 001 and Sprint 002 DropEvent.swift.
+      enum: [mercedes, ferrari, mclaren, redbull]
+    IOSEventCategory:
+      type: string
+      description: Safe category subset supported across both Sprint 001 and Sprint 002 DropEvent.swift.
+      enum: [popup, merchDrop, watchParty]
+    LivenessStatus:
+      type: object
+      additionalProperties: false
+      required: [status, service, version]
+      properties:
+        status: {type: string, const: ok}
+        service: {type: string}
+        version: {type: string}
+    ReadinessStatus:
+      type: object
+      additionalProperties: false
+      required: [status, service, version, database, migration_head]
+      properties:
+        status: {type: string, enum: [ready, degraded]}
+        service: {type: string}
+        version: {type: string}
+        database: {type: string, enum: [ok, error]}
+        migration_head: {type: [string, 'null']}
+    Coordinates:
+      type: object
+      additionalProperties: false
+      required: [latitude, longitude]
+      description: WGS84 venue coordinates formatted with monospaced digits on iOS.
+      properties:
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+    Pricing:
+      type: object
+      additionalProperties: false
+      description: Structured ticket or drop price range formatted with monospaced digits on iOS.
+      properties:
+        amount_min: {type: [number, 'null'], minimum: 0}
+        amount_max: {type: [number, 'null'], minimum: 0}
+        currency:
+          type: [string, 'null']
+          pattern: '^[A-Z]{3}$'
+          description: ISO-4217 uppercase currency code (required when numeric amounts are set).
+        display_label:
+          type: [string, 'null']
+          maxLength: 160
+          description: Localized price or free-booking label.
+    Facts:
+      type: object
+      required: [kind, title]
+      properties:
+        kind: {$ref: '#/components/schemas/Kind'}
+        activity_category:
+          oneOf:
+            - {$ref: '#/components/schemas/ActivityCategory'}
+            - {type: 'null'}
+        title: {type: string, minLength: 1, maxLength: 300}
+        organizer:
+          type: [string, 'null']
+          maxLength: 300
+          description: Hosting F1 team, promoter, exhibition operator, or commercial brand partner (WP-5 主办方).
+        team:
+          oneOf:
+            - {$ref: '#/components/schemas/Team'}
+            - {type: 'null'}
+        location: {type: [string, 'null'], maxLength: 500}
+        start_date: {type: [string, 'null'], format: date, description: First local calendar date.}
+        end_date: {type: [string, 'null'], format: date, description: Last local calendar date inclusive. Requires start_date and must be on or after it.}
+        starts_at: {type: [string, 'null'], format: date-time, description: Occurrence start instant when the publisher supplies enough precision and zone information.}
+        ends_at: {type: [string, 'null'], format: date-time, description: Occurrence end instant. Requires starts_at and must be on or after it.}
+        time_zone: {type: [string, 'null'], maxLength: 128, description: An IANA TZDB identifier when known.}
+        booking_at: {type: [string, 'null'], format: date-time, description: Booking opening instant with an explicit UTC offset.}
+        booking_channel: {type: [string, 'null'], maxLength: 500}
+        booking_url:
+          oneOf:
+            - {$ref: '#/components/schemas/HTTPSURL'}
+            - {type: 'null'}
+        announced_at: {type: [string, 'null'], format: date-time, description: Publisher announcement instant with UTC offset; anchors DropEvent progress bar.}
+        summary: {type: [string, 'null'], maxLength: 2000, description: Editorial event summary.}
+        cover_title: {type: [string, 'null'], maxLength: 120, description: Poster display headline (may contain a line break).}
+        edition: {type: [string, 'null'], maxLength: 80, description: City, circuit, or capsule edition label.}
+        accent_hex:
+          oneOf:
+            - {$ref: '#/components/schemas/HexColor'}
+            - {type: 'null'}
+        poster_url:
+          oneOf:
+            - {$ref: '#/components/schemas/HTTPSURL'}
+            - {type: 'null'}
+        coordinates:
+          oneOf:
+            - {$ref: '#/components/schemas/Coordinates'}
+            - {type: 'null'}
+        pricing:
+          oneOf:
+            - {$ref: '#/components/schemas/Pricing'}
+            - {type: 'null'}
+        parent_event_id:
+          type: [string, 'null']
+          format: uuid
+          description: Canonical race_weekend Event UUID when this event is a linked popup, merch drop, or watch party.
+        lifecycle: {$ref: '#/components/schemas/Lifecycle'}
+    Attribution:
+      type: object
+      required: [source_id, source_url, observed_at]
+      properties:
+        source_id: {$ref: '#/components/schemas/SourceID'}
+        source_url: {$ref: '#/components/schemas/HTTPSURL'}
+        observed_at: {type: string, format: date-time}
+        flowtracer_snapshot_id: {type: [string, 'null'], format: uuid}
+        flowtracer_raw_item_id: {type: [string, 'null'], format: uuid}
+        extractor_version: {type: [string, 'null'], maxLength: 40}
+        quality_score: {type: [number, 'null'], minimum: 0, maximum: 1}
+    Event:
+      allOf:
+        - {$ref: '#/components/schemas/Facts'}
+        - type: object
+          required: [id, revision, activity_category, lifecycle, sources]
+          properties:
+            id: {type: string, format: uuid}
+            revision: {type: integer, minimum: 1}
+            activity_category: {$ref: '#/components/schemas/ActivityCategory'}
+            last_verified_at:
+              type: [string, 'null']
+              format: date-time
+              description: Most recent observed_at across applied observations confirming this event (WP-5 最后核验时间).
+            sources: {type: array, minItems: 1, items: {$ref: '#/components/schemas/Attribution'}}
+    EventRevision:
+      allOf:
+        - {$ref: '#/components/schemas/Event'}
+        - type: object
+          required: [published_at, decided_by, reason]
+          properties:
+            published_at: {type: string, format: date-time}
+            decided_by: {type: string, minLength: 1, maxLength: 160}
+            reason: {type: string, minLength: 1, maxLength: 1000}
+    IOSEventSource:
+      type: object
+      additionalProperties: false
+      required: [sourceID, sourceURL, observedAt]
+      properties:
+        sourceID: {$ref: '#/components/schemas/SourceID'}
+        sourceURL: {$ref: '#/components/schemas/HTTPSURL'}
+        observedAt: {type: string, format: date-time}
+    IOSDropEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - team
+        - category
+        - location
+        - bookingStartTime
+        - bookingChannel
+        - posterURL
+        - accentHex
+        - summary
+        - coverTitle
+        - edition
+        - timeZoneID
+        - announcedAt
+        - revision
+        - publishedLifecycle
+        - attributions
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 300}
+        team: {$ref: '#/components/schemas/IOSTeamLivery'}
+        category: {$ref: '#/components/schemas/IOSEventCategory'}
+        location: {type: string}
+        bookingStartTime: {type: [string, 'null'], format: date-time}
+        bookingChannel: {type: string}
+        posterURL: {type: string}
+        accentHex: {$ref: '#/components/schemas/HexColor'}
+        summary: {type: string}
+        coverTitle: {type: string}
+        edition: {type: string}
+        timeZoneID: {type: string}
+        announcedAt: {type: string, format: date-time}
+        revision: {type: integer, minimum: 1}
+        publishedLifecycle: {$ref: '#/components/schemas/Lifecycle'}
+        startDate: {type: [string, 'null'], format: date}
+        endDate: {type: [string, 'null'], format: date}
+        startsAt: {type: [string, 'null'], format: date-time}
+        endsAt: {type: [string, 'null'], format: date-time}
+        attributions:
+          type: array
+          items: {$ref: '#/components/schemas/IOSEventSource'}
+    SourceRegistryEntry:
+      type: object
+      additionalProperties: false
+      required: [source_id, publisher, tier, source_type, allowed_hosts, enabled]
+      properties:
+        source_id: {$ref: '#/components/schemas/SourceID'}
+        publisher: {type: string, minLength: 1, maxLength: 200}
+        tier:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: '1: Governing body (FIA), 2: Promoter/Open Calendar (F1/Jolpica), 3: Circuit/Local Promoter, 4: Constructor/Team, 5: Fan Venue/Exhibition/Retailer.'
+        source_type: {type: string, enum: [url, rss, api]}
+        recommended_mode:
+          type: [string, 'null']
+          enum: [native_static, official_json_api, wp3_dynamic_candidate, null]
+        allowed_hosts:
+          type: array
+          minItems: 1
+          items: {type: string, minLength: 1, maxLength: 253}
+        poll_interval_minutes: {type: [integer, 'null'], minimum: 15, maximum: 10080}
+        authority_scope: {type: [string, 'null'], maxLength: 300}
+        enabled: {type: boolean}
+    Observation:
+      type: object
+      additionalProperties: false
+      required: [source_id, external_key, source_url, observed_at, body_sha256, facts]
+      properties:
+        source_id: {$ref: '#/components/schemas/SourceID'}
+        external_key: {type: string, minLength: 1, maxLength: 256, description: Stable publisher ID or registry-assigned per-source event key.}
+        source_url: {$ref: '#/components/schemas/HTTPSURL'}
+        observed_at: {type: string, format: date-time, description: Retrieval instant.}
+        body_sha256: {$ref: '#/components/schemas/Digest', description: SHA-256 of the retrieved representation bytes after content decoding.}
+        flowtracer_snapshot_id:
+          type: [string, 'null']
+          format: uuid
+          description: Optional FlowTracer AcquisitionSnapshot.id provenance reference.
+        flowtracer_raw_item_id:
+          type: [string, 'null']
+          format: uuid
+          description: Optional FlowTracer RawItem.id provenance reference.
+        extractor_version:
+          type: [string, 'null']
+          maxLength: 40
+          description: Optional FlowTracer extractor identifier (e.g. static-extractor-v1).
+        quality_score:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Optional FlowTracer ExtractionObservation quality score in [0, 1].
+        facts:
+          allOf: [{$ref: '#/components/schemas/Facts'}]
+          unevaluatedProperties: false
+    Receipt:
+      type: object
+      required: [observation_id, state, event_id]
+      properties:
+        observation_id: {type: string, format: uuid}
+        state: {type: string, enum: [pending, needs_review, applied, rejected]}
+        event_id: {type: [string, 'null'], format: uuid}
+        review_task_id: {type: [string, 'null'], format: uuid, description: Populated when state is needs_review.}
+      if: {properties: {state: {const: applied}}}
+      then: {properties: {event_id: {type: string}}}
+      else: {properties: {event_id: {type: 'null'}}}
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}

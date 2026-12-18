@@ -1,0 +1,53 @@
+# ==============================================================================
+# Paddock Repository Ignore Rules (iOS 26 + Backend Service + Ops Security)
+# ==============================================================================
+
+# Secrets, environment files, and private keys (NEVER commit credentials)
+.env
+.env.*
+*.env
+*.secret
+*.secrets
+*.key
+*.pem
+*.p12
+*.pfx
+*credentials*.json
+*tokens*.json
+
+# Explicitly allow non-secret staging template files
+!.env.example
+!.env.staging.example
+!infra/.env.staging.example
+
+# Python bytecode, caches, virtual environments, and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+ENV/
+
+# Local git worktrees & temporary scratch outputs
+.worktrees/
+*.log
+*.pid
+
+# Xcode / Swift / macOS local developer state
+.DS_Store
+xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+DerivedData/
+.swiftpm/
+buildServer.json

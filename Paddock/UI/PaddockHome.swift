@@ -1,13 +1,14 @@
 import SwiftUI
 
 enum PaddockTab: String, CaseIterable, Identifiable {
-    case discover, agent, schedule
+    case discover, schedule, wall, profile
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .discover: "围场"
-        case .agent: "助手"
+        case .discover: "发现"
+        case .wall: "收藏墙"
+        case .profile: "我的"
         case .schedule: "行程"
         }
     }
@@ -15,7 +16,8 @@ enum PaddockTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .discover: "square.grid.2x2"
-        case .agent: "bubble.left"
+        case .wall: "square.stack.3d.up"
+        case .profile: "person.crop.circle"
         case .schedule: "calendar"
         }
     }
@@ -29,23 +31,22 @@ struct PaddockHome: View {
     @State private var path: [DropRoute] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var team: TeamLivery { TeamLivery(rawValue: garage.team) ?? .mercedes }
-
     var body: some View {
         NavigationStack(path: $path) {
             Group {
                 switch tab {
                 case .discover:
                     DiscoverView(events: events, garage: garage, zoom: zoom)
-                case .agent:
-                    ContentUnavailableView("围场助手", systemImage: "bubble.left", description:
-                        Text("对话与海报解析将在后续版本开放。"))
+                case .wall:
+                    PosterWall(events: events.filter { garage.collectedPosters?.contains($0.id) == true }, zoom: zoom)
+                case .profile:
+                    ReaderProfile(garage: garage)
                 case .schedule:
                     ScheduleIndex(events: events.filter { garage.planned.contains($0.id) }, zoom: zoom)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { LiveryMist(accent: Color(paddockHex: team.hex)) }
+            .background { LiveryMist(accent: .gray, companion: .gray, showsMark: false) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 GlassEffectContainer(spacing: 6) {
                     VStack(spacing: 8) {
@@ -139,7 +140,7 @@ private struct FloatingTabs: View {
                         Image(systemName: item.symbol)
                             .symbolVariant(selection == item ? .fill : .none)
                         if !type.isAccessibilitySize {
-                            Text(item.title).font(.footnote.weight(selection == item ? .bold : .regular))
+                            Text(item.title).font(.footnote.weight(selection == item ? .bold : .regular)).lineLimit(1)
                         }
                     }
                     .foregroundStyle(selection == item ? Color.primary : Color.secondary)
@@ -192,6 +193,74 @@ private struct ScheduleIndex: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(22)
+        }
+    }
+}
+
+private struct PosterWall: View {
+    let events: [DropEvent]
+    let zoom: Namespace.ID
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Text("收藏墙").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                if events.isEmpty {
+                    ContentUnavailableView("还没有海报", systemImage: "square.stack.3d.up",
+                                           description: Text("在活动详情中轻点「收藏海报」，即可把它贴到这里。"))
+                } else {
+                    let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: type.isAccessibilitySize ? 1 : 2)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                        ForEach(events) { event in
+                            let route = DropRoute(event, .wall)
+                            NavigationLink(value: route) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    CoverArt(event: event)
+                                        .matchedTransitionSource(id: route, in: zoom)
+                                    Text(event.title).font(.headline)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("wall-\(event.posterName)")
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(22)
+        }
+    }
+}
+
+private struct ReaderProfile: View {
+    @Bindable var garage: Garage
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack {
+                    Text("我的").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    AppearanceMenu(garage: garage)
+                }
+                Text("车迷偏好").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Picker("支持的车队", selection: $garage.team) {
+                    ForEach(TeamLivery.allCases) { team in
+                        Text(team.title).tag(team.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("profile-team")
+                Divider()
+                LabeledContent("行程活动", value: String(garage.planned.count))
+                LabeledContent("收藏海报", value: String(garage.collectedPosters?.count ?? 0))
+                Text("本机示例特辑 · 偏好与收藏保存在此设备上。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: 620, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .padding(22)
         }
     }

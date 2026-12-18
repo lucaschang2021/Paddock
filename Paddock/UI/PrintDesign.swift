@@ -30,6 +30,7 @@ extension Color {
     }
 
     static let pearl = Color(paddockHex: "F5F5F7")
+    static let paddockRed = Color(paddockHex: "E10600")
     static let charcoal = Color(paddockHex: "141417")
     static let silverArrow = Color(paddockHex: "C0C4C8")
 }
@@ -44,6 +45,7 @@ struct LiveryMist: View {
     let accent: Color
     var companion: Color = .silverArrow
     var immersive = false
+    var showsMark = true
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -71,12 +73,14 @@ struct LiveryMist: View {
             }
             .ignoresSafeArea()
 
-            Image("f1-mark")
+            if showsMark {
+                Image("f1-mark")
                 .resizable().renderingMode(.template).scaledToFit()
-                .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.42 : 0.36))
+                .foregroundStyle(Color.paddockRed)
                 .frame(width: immersive ? 90 : 58)
                 .padding(.top, immersive ? 17 : 12)
                 .padding(.leading, 22)
+            }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -92,38 +96,29 @@ extension DropEvent {
     }
 }
 
-struct ThemeMenu: View {
+struct AppearanceMenu: View {
     let garage: Garage
     var body: some View {
         @Bindable var garage = garage
         GlassEffectContainer {
             Menu {
-                Section("主队涂装") {
-                    Picker("主队", selection: $garage.team) {
-                        ForEach(TeamLivery.allCases) { team in
-                            Text(team.title).tag(team.rawValue)
-                        }
+                Picker("外观", selection: $garage.appearance) {
+                    ForEach(Appearance.allCases) { item in
+                        Text(item.title).tag(item.rawValue)
                     }
-                    .pickerStyle(.inline)
                 }
-                Section("外观") {
-                    Picker("外观", selection: $garage.appearance) {
-                        ForEach(Appearance.allCases) { item in
-                            Text(item.title).tag(item.rawValue)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                }
+                .pickerStyle(.inline)
             } label: {
-                Image(systemName: "flag.checkered.2.crossed")
+                Image(systemName: "circle.lefthalf.filled")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 48, height: 48)
-                    .glassEffect(.regular.tint(Color(paddockHex: (TeamLivery(rawValue: garage.team) ?? .mercedes).hex).opacity(0.35)).interactive(), in: .circle)
+                    .glassEffect(.regular.interactive(), in: .circle)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("主队涂装与外观")
-            .accessibilityValue((TeamLivery(rawValue: garage.team) ?? .mercedes).title)
+            .accessibilityLabel("外观设置")
+            .accessibilityValue((Appearance(rawValue: garage.appearance) ?? .system).title)
+            .accessibilityIdentifier("appearance-menu")
         }
     }
 }
@@ -131,6 +126,7 @@ struct ThemeMenu: View {
 struct CoverArt: View {
     let event: DropEvent
     var feature = false
+    var parallax: CGSize = .zero
 
     var body: some View {
         Color.clear
@@ -142,6 +138,8 @@ struct CoverArt: View {
                         Image(event.posterName)
                             .resizable().scaledToFill()
                             .frame(width: width, height: geometry.size.height)
+                            .scaleEffect(1 + max(abs(parallax.width), abs(parallax.height)) * 0.0125)
+                            .offset(parallax)
                             .clipped()
                         LinearGradient(colors: [.clear, .black.opacity(0.08), .black.opacity(0.82)],
                                        startPoint: .top, endPoint: .bottom)

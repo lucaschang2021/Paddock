@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1.7
+FROM python:3.13-slim-bookworm AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PADDOCK_ENVIRONMENT=staging \
+    PADDOCK_BROWSER_DYNAMIC_ENABLED=false
+
+RUN groupadd --gid 10001 paddock \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin paddock
+
+WORKDIR /app
+
+COPY backend/pyproject.toml backend/README.md backend/alembic.ini ./
+COPY backend/paddock_service ./paddock_service
+COPY backend/alembic ./alembic
+COPY backend/scripts ./scripts
+
+RUN pip install --no-cache-dir . \
+    && chown -R paddock:paddock /app
+
+USER 10001:10001
+
+EXPOSE 8010
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=5 \
+    CMD ["python", "-c", "import sys, urllib.request; r = urllib.request.urlopen('http://127.0.0.1:8010/health/ready', timeout=2.5); sys.exit(0 if r.status == 200 else 1)"]
+
+ENTRYPOINT ["python", "scripts/run_staging.py"]
+CMD ["--host", "0.0.0.0", "--port", "8010"]
