@@ -22,6 +22,10 @@ on:
         description: Optional fixed test inbox for attachment mode. No path, credentials or event input.
         type: string
         default: ''
+      identity_check:
+        description: Verify identity shape only without contacting the inbox or starting a simulator.
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -43,9 +47,10 @@ jobs:
         id: read
         env:
           ORIGIN: ${{ inputs.cloud_origin }}
+          CHECK_ONLY: ${{ inputs.identity_check }}
         run: |
           python3 -I - <<'PY'
-          import hashlib, json, os, secrets, sys, time, urllib.parse, urllib.request
+          import base64, hashlib, json, os, secrets, sys, time, urllib.parse, urllib.request
 
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args):
@@ -79,9 +84,36 @@ jobs:
               url += ("&" if "?" in url else "?") + urllib.parse.urlencode(
                   {"audience": "urn:paddock:munich:" + probe})
               token = read(url, os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
+              # Diagnostic only. The inbox independently verifies the signature and all claims.
+              if os.environ.get("CHECK_ONLY") == "true":
+                  stage = "identity-shape"
+                  header, payload, _ = token.split(".")
+                  decode = lambda s: json.loads(base64.urlsafe_b64decode(s + "==="))
+                  h, p = decode(header), decode(payload)
+                  ref = "refs/heads/codex/muse-staging"
+                  repo = "lucaschang2021/Paddock"
+                  expected = dict(iss="https://token.actions.githubusercontent.com",
+                      aud="urn:paddock:munich:" + probe, repository=repo,
+                      repository_id="1477263481", repository_owner_id="232015987",
+                      actor_id="232015987", repository_visibility="public", ref=ref,
+                      ref_type="branch", event_name="workflow_dispatch", runner_environment="github-hosted",
+                      run_attempt="1", workflow_ref=repo + "/.github/workflows/ios-simulator.yml@" + ref,
+                      sha=os.environ["GITHUB_SHA"], workflow_sha=os.environ["GITHUB_SHA"])
+                  for k, v in expected.items():
+                      if p.get(k) != v:
+                          print("CLAIM_MISMATCH", k, type(p.get(k)).__name__)
+                  print("ALG_OK", h.get("alg") == "RS256", "HAS_KID", bool(h.get("kid")))
+                  for k in ("iat", "exp", "nbf"):
+                      print("CLOCK_OFFSET", k, int(p[k]) - int(time.time()))
+                  print("IDENTITY_CHECK_ONLY")
+                  sys.exit(0)
               stage = "receipt"
               start = time.monotonic_ns()
-              row = read(origin + "/v1/ci-receipt", token, probe)
+              try:
+                  row = read(origin + "/v1/ci-receipt", token, probe)
+              except urllib.error.HTTPError as error:
+                  print("RESPONSE_FROM_INBOX", error.headers.get("X-Paddock-Inbox") == "v2")
+                  raise
               stage = "verification"
               require(set(row) == {"at", "facts"} and row["at"] == 1797562724832)
               require(hashlib.sha256(row["facts"].encode()).hexdigest() ==
@@ -97,7 +129,7 @@ jobs:
   simulator:
     needs: receipt
     if: >-
-      always() && !cancelled() && github.ref == 'refs/heads/codex/muse-staging' &&
+      always() && !cancelled() && !inputs.identity_check && github.ref == 'refs/heads/codex/muse-staging' &&
       !(inputs.direct && (inputs.booking_replay || inputs.attachment)) &&
       !(inputs.attachment && inputs.booking_replay) &&
       ((inputs.cloud_origin != '' && needs.receipt.result == 'success' && needs.receipt.outputs.facts != '') ||
