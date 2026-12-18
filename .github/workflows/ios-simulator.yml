@@ -18,16 +18,92 @@ on:
         description: Reviewed Munich public JSON for attachment or booking_replay. Never include private identifiers.
         type: string
         default: ''
+      cloud_origin:
+        description: Optional fixed test inbox for attachment mode. No path, credentials or event input.
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
-  simulator:
+  receipt:
     if: >-
-      github.ref == 'refs/heads/codex/muse-staging' &&
+      github.ref == 'refs/heads/codex/muse-staging' && github.repository == 'lucaschang2021/Paddock' &&
+      github.actor_id == '232015987' && github.run_attempt == '1' &&
+      inputs.cloud_origin != '' && inputs.attachment && !inputs.booking_replay && !inputs.direct &&
+      inputs.public_export == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      id-token: write
+    outputs:
+      facts: ${{ steps.read.outputs.facts }}
+    steps:
+      # No checkout, dependencies or third-party steps in the identity-bearing job.
+      - name: Read the reviewed Munich projection from the isolated inbox
+        id: read
+        env:
+          ORIGIN: ${{ inputs.cloud_origin }}
+        run: |
+          python3 -I - <<'PY'
+          import hashlib, json, os, secrets, sys, time, urllib.parse, urllib.request
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+
+          def require(ok):
+              if not ok:
+                  raise ValueError()
+
+          def read(url, bearer, probe=None):
+              headers = {"Authorization": "Bearer " + bearer}
+              if probe:
+                  headers["X-Paddock-Probe"] = probe
+              request = urllib.request.Request(url, headers=headers)
+              with urllib.request.build_opener(NoRedirect).open(request, timeout=15) as response:
+                  require(response.status == 200 and response.url == url)
+                  if probe:
+                      require(response.headers.get("X-Paddock-Probe") == probe)
+                  return json.loads(response.read(32768))
+
+          stage = "setup"
+          try:
+              origin = os.environ["ORIGIN"]
+              require(hashlib.sha256(origin.encode()).hexdigest() ==
+                      "98e2cd1df21c5d7ca67393212582a941419bf73f18464b0cd301a7520529281a")
+              require(1797525000 <= time.time() < 1798129800)
+              probe = secrets.token_hex(16)
+              stage = "identity"
+              url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+              require(urllib.parse.urlsplit(url).scheme == "https")
+              url += ("&" if "?" in url else "?") + urllib.parse.urlencode(
+                  {"audience": "urn:paddock:munich:" + probe})
+              token = read(url, os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
+              stage = "receipt"
+              start = time.monotonic_ns()
+              row = read(origin + "/v1/ci-receipt", token, probe)
+              stage = "verification"
+              require(set(row) == {"at", "facts"} and row["at"] == 1797562724832)
+              require(hashlib.sha256(row["facts"].encode()).hexdigest() ==
+                      "f3302300880af5773d0b1c58a0f5656a499a1350e4b093dd384fef4a008b66d2")
+              require(time.time() < 1798129800)
+              elapsed = (time.monotonic_ns() - start) // 1000000
+              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                  print("facts=" + row["facts"], file=f)
+              print("CLOUD_RECEIPT_VERIFIED", row["at"], "read_ms", elapsed)
+          except Exception as exc:
+              sys.exit(f"Cloud read stopped during {stage} (status {getattr(exc, 'code', 0)}).")
+          PY
+  simulator:
+    needs: receipt
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/codex/muse-staging' &&
       !(inputs.direct && (inputs.booking_replay || inputs.attachment)) &&
       !(inputs.attachment && inputs.booking_replay) &&
-      (inputs.attachment && inputs.public_export != '' ||
-       !inputs.attachment && (inputs.public_export == '' || inputs.booking_replay))
+      ((inputs.cloud_origin != '' && needs.receipt.result == 'success' && needs.receipt.outputs.facts != '') ||
+       (inputs.cloud_origin == '' && needs.receipt.result == 'skipped' &&
+        (inputs.attachment && inputs.public_export != '' ||
+         !inputs.attachment && (inputs.public_export == '' || inputs.booking_replay))))
     runs-on: macos-26
     timeout-minutes: 45
     env:
@@ -192,7 +268,7 @@ jobs:
             'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION' build-for-testing
       - name: Verify the native Discover flow
         env:
-          PADDOCK_PUBLIC_EXPORT: ${{ inputs.public_export }}
+          PADDOCK_PUBLIC_EXPORT: ${{ needs.receipt.outputs.facts || inputs.public_export }}
         shell: bash
         run: |
           set -euo pipefail
