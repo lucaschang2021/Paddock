@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Paddock · 2026 赛车图鉴</title>
+<style>
+:root{color-scheme:dark;--red:#e10600;--ink:#f5f5f7;--muted:#aaa9ad;--line:#383839;--edge:clamp(18px,5vw,86px);font-family:Arial,"Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+body{background:#141417;color:var(--ink);font-size:15px;margin:0}
+a{color:inherit;text-decoration:none}
+button{color:inherit;font:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+a:focus-visible,button:focus-visible{outline:3px solid #05dfca;outline-offset:3px}
+.wrap{margin:auto;max-width:1640px;padding:0 var(--edge)}
+nav,header,.title,.finish,.file,.navActions,.switch,.edition,.collection{display:flex;align-items:center}
+nav,.title,.finish,.edition,.collection{justify-content:space-between}
+nav{min-height:85px;gap:14px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;font:900 16px Arial,sans-serif;letter-spacing:.19em}
+.mark{width:36px;height:29px;fill:var(--red)}
+.navActions{gap:clamp(10px,3vw,34px);font-size:14px}
+.navActions a{padding:15px 0}
+.mono{font-family:Consolas,monospace;letter-spacing:.05em;font-variant-numeric:tabular-nums}
+.quiet{color:var(--muted)}
+header{gap:4.4%;margin:42px 0 62px}
+.cover{flex:0 0 65%;display:block;overflow:hidden;border-radius:5px;position:relative;order:2;background:black}
+img{display:block;width:100%;height:auto;aspect-ratio:1.6;object-fit:cover}
+h1,h2,h3,p{margin:0}
+header h1{font-size:clamp(58px,8.8vw,142px);letter-spacing:-.07em;font-weight:950;font-style:italic;line-height:.96}
+header .eyebrow{font-weight:bold;letter-spacing:.03em;font-size:clamp(16px,1.45vw,24px)}
+header .copy{min-width:0;flex:1}
+header .caption{font-size:clamp(13px,1.15vw,20px);line-height:1.75;margin:20px 0 26px}
+header .caption p{margin-top:2px;color:var(--muted);font-size:.87em}
+header .mono{display:block;font-size:12px;color:#aaa9ad;margin-bottom:36px}
+.cta{display:inline-flex;align-items:center;height:48px;border-radius:30px;padding:0 22px;font-weight:bold;background:var(--ink);color:#141417;gap:19px}
+.cta svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.thumbs{display:flex;gap:9px;margin:21px 0 0}
+.thumbs button{width:min(27%,102px);padding:4px 0 0;position:relative;opacity:.62}
+.thumbs button[aria-pressed=true]{opacity:1}
+.thumbs button[aria-pressed=true]:before{content:"";position:absolute;inset:0 0 auto;background:white;height:2px}
+.thumbs img{border-radius:3px}
+.collection{gap:18px;padding-top:28px;border-top:1px solid var(--line);margin-bottom:26px}
+h2{font-size:clamp(27px,3.2vw,48px);letter-spacing:-.05em}
+.collection .mono{font-size:13px;color:var(--muted);margin-left:16px;letter-spacing:.08em;font-weight:400}
+.switch{padding:4px;background:#29292d;gap:2px;border-radius:30px;flex-shrink:0}
+.switch button{height:40px;padding:0 21px;border-radius:40px;font-size:14px}
+.switch [aria-pressed=true]{background:var(--ink);color:#141417;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:42px clamp(18px,2.4vw,42px)}
+article{display:flex;flex-direction:column;min-width:0}
+.frame{display:block;position:relative;overflow:hidden;background:#09090a;border-radius:5px}
+.frame img,.cover img{transition:transform .44s cubic-bezier(.2,.7,.15,1)}
+.title{margin:16px 0 10px;align-items:baseline;gap:9px;flex-wrap:wrap}
+h3{font-size:clamp(21px,2.2vw,32px);letter-spacing:-.034em;font-weight:800}
+.code{font-size:clamp(17px,1.75vw,26px);font-weight:950;font-style:italic;letter-spacing:-.05em}
+.finish{margin-bottom:18px;gap:5px 13px;color:var(--muted);font-size:14px;flex-wrap:wrap;line-height:1.6}
+.paint{display:flex;align-items:center;gap:8px;color:#e2e2e4}
+.chip{width:30px;height:13px;display:block;background:linear-gradient(111deg,var(--base) 0 51%,var(--second) 52% 77%,var(--trim) 78%);border-radius:2px;transform:skew(-14deg);margin-left:2px;flex-shrink:0}
+.file{font-size:14px;gap:clamp(12px,2.2vw,30px);border-top:1px solid var(--line);margin-top:auto}
+.file a{display:grid;place-items:center;min-height:44px;white-space:nowrap}
+.file .viewer{margin-right:auto;font-weight:bold;display:flex;gap:6px}
+.file .viewer::after{content:'↗';font-size:16px}
+.file .format{color:#b9b8bd;font-size:13px}
+.legend{background:#242427;justify-content:space-between;padding:clamp(25px,3.5vw,60px);border-radius:5px;display:flex;flex-direction:column}
+.legend h3{line-height:1.23;font-size:clamp(23px,2.15vw,36px);margin:30px 0}
+.legend dl{display:grid;grid-template-columns:max-content 1fr;gap:19px;margin:0;font-size:14px;line-height:1.65}
+.legend dt{font-weight:bold}
+.legend dd{margin:0;color:#bcbcc0}
+.details{margin-top:62px}
+.plates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(15px,2vw,28px)}
+.plates figure{margin:0}
+.plates figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:16px;flex-wrap:wrap;margin-top:5px}
+.plates figcaption a{color:#b9b8bd;font-size:13px;padding:14px 0}
+.plates p{color:var(--muted);font-size:14px;line-height:1.7}
+.sheet .details{display:none}
+footer{font-size:13px;line-height:1.7;color:var(--muted);margin-top:60px;padding:26px 0 48px;border-top:1px solid var(--line)}
+footer .edition{gap:24px}
+footer a{color:var(--ink);flex-shrink:0}
+@media(hover:hover){.frame:hover img,.cover:hover img{transform:scale(1.022)}a:not(.frame,.cover,.cta):hover{color:white;text-decoration:underline;text-underline-offset:5px}.cta:hover{background:#dedee2}.thumbs button:hover{opacity:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:920px){header .mono{margin-bottom:15px}.navActions{font-size:13px}.file{gap:14px}.file .format{font-size:12px}.title{margin-top:12px}.finish{font-size:13px}.cover{flex-basis:61%}.thumbs button{width:31%}}
+@media(max-width:740px){
+.plates{grid-template-columns:1fr;gap:24px}.details{margin-top:36px}.navActions .detailsLink{display:none}
+nav{min-height:68px}.brand{font-size:13px;gap:8px}.mark{width:27px}.navActions a:first-child,header .mono{display:none}
+header{display:block;position:relative;margin:21px 0 38px}header .copy{padding-top:18px}
+header h1{font-size:clamp(56px,17vw,89px)}.cover{margin-inline:calc(-1*var(--edge));border-radius:0}
+.cta{height:44px;font-size:14px;padding:0 16px;gap:8px}header .caption{margin:12px 0 19px;font-size:15px}
+.thumbs{position:absolute;bottom:0;right:0;width:min(46%,209px);margin:0;gap:6px;justify-content:flex-end}
+.collection{padding-top:24px;margin-bottom:19px;gap:9px}.collection .mono{margin-left:10px}.switch button{padding:0 12px;height:36px;font-size:13px}
+.grid{grid-template-columns:1fr;gap:28px}.finish{margin-bottom:12px}.file{gap:22px}.legend h3{margin:19px 0}footer{margin-top:36px}.legend dl{font-size:13px}
+}
+@media(max-width:480px){.collection .mono{display:none}h2{font-size:24px}.legend dl{gap:13px}.file{gap:16px}}
+@media(max-width:355px){.brand{letter-spacing:.11em}.navActions{font-size:12px}.switch button{padding:0 9px}h2{font-size:21px}.file{gap:13px}.file .format{font-size:11px}.cta{padding:0 13px;font-size:13px}}
+.sheet nav,.sheet header,.sheet .collection,.sheet .file,.sheet footer,.sheet .legend,.sheet .signature{display:none}
+.sheet .wrap{padding:0;max-width:none}.sheet .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:#242426}
+.sheet .frame{border-radius:0}
+.sheet article{position:relative;display:block}
+.sheet .title{position:absolute;inset:6.3% 5.3% auto;margin:0;align-items:baseline;pointer-events:none}
+.sheet h3{font-size:1.42vw;letter-spacing:-.01em}
+.sheet .code{font-size:1.54vw;color:#e3e3e5}
+.sheet .finish{position:absolute;left:5.3%;bottom:5.2%;margin:0;font-weight:600}
+.sheet .paint{color:#fff;font-size:.92vw;font-weight:600}
+.sheet .chip{width:1.8vw;height:.72vw}
+.sheet .frame::after{content:"";position:absolute;inset:auto 0 0;height:17%;background:linear-gradient(transparent,#101011aa);pointer-events:none}
+.sheet .coverType{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;background:#101012;padding:2.2vw}
+.coverType{display:none}.coverType .brand{font-size:1.08vw}.coverType .mark{width:2.5vw}
+.coverType strong{font:italic 1000 5.55vw/.95 Arial;letter-spacing:-.07em}
+.coverType .mono{font-size:1.04vw;color:#a3a3a8}
+</style>
+</head>
+<body><main class="wrap">
+<nav aria-label="图鉴"><a class="brand" href="#top">__MARK__PADDOCK</a><div class="navActions">
+<a href="#collection">全部车队</a><a class="detailsLink" href="#details">W17 特写</a><a href="Grid-2026.png">全阵容大图</a><a href="Paddock-Atelier.html">三维展厅 ↗</a></div></nav>
+<header id="top">
+<a class="cover" href="Studio/W17-front.png"><img src="Studio/W17-front.png" alt="W17 正面，打开原尺寸光追图"></a>
+<div class="copy"><span class="mono">2026　/　NO. 63</span><div class="eyebrow">Mercedes-AMG</div><h1>W17</h1>
+<div class="caption">铃鹿 · 狼纹<p>金属银粉　黑色清漆　碳纤维斜纹</p></div>
+<a class="cta" href="Paddock-Atelier.html?team=mercedes&amp;view=5">查看三维车模<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17 17 3M4 3h13v13"/></svg></a>
+<div class="thumbs" role="group" aria-label="W17 摄影机位">
+<button aria-label="正面" aria-pressed="true" data-angle="front"><img src="Studio/W17-front.png" alt=""></button>
+<button aria-label="座舱" aria-pressed="false" data-angle="cockpit"><img src="Studio/W17-cockpit.png" alt=""></button>
+<button aria-label="全车" aria-pressed="false" data-angle="hero"><img src="Studio/W17-hero.png" alt=""></button></div>
+</div></header>
+<div class="collection" id="collection"><h2>赛车图鉴<span class="mono">2026 / 11 TEAMS</span></h2>
+<div class="switch" role="group" aria-label="全车队机位"><button data-angle="hero" aria-pressed="true">全车</button>
+<button data-angle="front" aria-pressed="false">正面</button><button data-angle="cockpit" aria-pressed="false">座舱</button></div></div>
+<div class="grid"><div class="coverType"><div class="brand">__MARK__PADDOCK</div><strong>2026</strong><div class="mono">11 TEAMS　/　赛车图鉴</div></div>
+__ENTRIES__
+<aside class="legend"><div class="brand">__MARK__ATELIER</div><h3>图鉴使用说明</h3>
+<dl><dt>光追图</dt><dd>点照片可查看原尺寸。切换上方机位，比较各车队的鼻锥、座舱与进气口。</dd>
+<dt>三维展厅</dt><dd>可旋转、拆解和调漆。相机按钮打开原漆光追图，保留你的配色。</dd>
+<dt>STEP</dt><dd>毫米制曲面与实体，按部件分组。适合用 CAD 软件量取模型尺寸。</dd>
+<dt>GLB</dt><dd>内置贴图的三维模型。支持材质变体的查看器可切换赛季与分站涂装。</dd>
+<dt>Blender</dt><dd>可编辑的 Cycles 场景，包含车模、贴图、机位和灯光。</dd></dl></aside>
+</div>
+<section id="details" class="details" aria-labelledby="detailTitle">
+<div class="collection"><h2 id="detailTitle">W17 特写<span class="mono">MERCEDES-AMG</span></h2></div>
+<div class="plates">
+<figure><a class="frame" href="Studio/Details/W17-wing.png"><img src="Studio/Details/W17-wing.png" alt="W17 前翼，打开原尺寸光追图"></a>
+<figcaption><strong>前翼</strong><a href="Studio/Details/W17-wing.blend" download>Blender ↓</a></figcaption>
+<p>沿着翼面看清漆下的碳布斜纹和分站狼眼图案。</p></figure>
+<figure><a class="frame" href="Studio/Details/W17-wheel.png"><img src="Studio/Details/W17-wheel.png" alt="W17 轮圈与刹车，打开原尺寸光追图"></a>
+<figcaption><strong>轮组与制动盘</strong><a href="Studio/Details/W17-wheel.blend" download>Blender ↓</a></figcaption>
+<p>放大看轮圈上的窄高光、轮胎的颗粒和制动盘的同心纹。</p></figure>
+<figure><a class="frame" href="Studio/Details/W17-side.png"><img src="Studio/Details/W17-side.png" alt="W17 侧面，打开原尺寸光追图"></a>
+<figcaption><strong>侧面涂装</strong><a href="Studio/Details/W17-side.blend" download>Blender ↓</a></figcaption>
+<p>从侧面看银漆、青绿色饰边和黑色清漆在曲面上的衔接。</p></figure>
+</div></section>
+<footer><div class="edition"><span>非官方车模，造型与涂装依据公开资料及参考照片独立制作。尺寸为建模估值，仅供展示。</span><a href="#top">回到顶部 ↑</a></div></footer>
+</main>
+<script>
+const here=new URLSearchParams(location.search);
+if(here.has('sheet'))document.body.classList.add('sheet');
+function choice(where,apply){
+ const buttons=document.querySelectorAll(where+' button');
+ buttons.forEach(button=>button.addEventListener('click',()=>{
+    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    apply(button.dataset.angle,button.getAttribute('aria-label')||button.textContent)
+ }))
+}
+function display(link,stem,angle,label){
+ const image=link.querySelector('img');
+ link.href='Studio/'+stem+'-'+angle+'.png';
+ image.src=link.href;
+ image.alt=stem+' '+label+'，打开原尺寸光追图'
+}
+choice('.thumbs',(angle,label)=>{
+ display(document.querySelector('.cover'),'W17',angle,label);
+ const view={hero:0,front:5,cockpit:4}[angle];
+ document.querySelector('.cta').href='Paddock-Atelier.html?team=mercedes&view='+view;
+});
+choice('.switch',(angle,label)=>document.querySelectorAll('article').forEach(el=>{
+ display(el.querySelector('.frame'),el.dataset.stem,angle,label);
+ el.querySelector('.viewer').href='Paddock-Atelier.html?team='+el.dataset.team+'&view='+({hero:0,front:5,cockpit:4}[angle]);
+}));
+</script>
+</body></html>

@@ -143,7 +143,7 @@ def colour(car,m):
         0:'282a2f',1:car.base,2:car.base,3:car.second,4:car.trim,5:'17171a',6:'373943',
         7:'c4c4be',8:'0c0c0f',9:car.second,10:car.second,11:car.second,12:'ff190b',
         13:car.second,15:car.base,17:car.base,18:car.trim,19:'27292e',20:'c7e914',21:'927059',
-        23:'70868e',24:'5a5755',25:car.trim,26:'313135',27:'152224'
+        23:'70868e',24:'6d6b68',25:'885d46',26:'313135',27:'152224',28:'918479'
     }[m]
     return Quantity_Color(*(x/255 for x in bytes.fromhex(rgb)),Quantity_TOC_sRGB)
 

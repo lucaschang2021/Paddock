@@ -58,15 +58,18 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
  .teamSwitch .step{width:37px}.step svg{width:16px}.teamSwitch .dot{width:8px;height:8px}.round{width:41px}
  h1{font-size:clamp(36px,11vw,62px);letter-spacing:-.07em}#signature{font-size:11px;margin-top:5px}
  .heading{padding-top:8px}.edition{font-size:13px}.kicker{font-size:11px}
- .stage{bottom:240px}footer{grid-template-columns:1fr auto;grid-template-rows:auto auto auto;height:240px;column-gap:18px;row-gap:8px;padding-block:10px 15px}
+ .stage{bottom:240px}footer{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;height:240px;column-gap:18px;row-gap:8px;padding-block:10px 15px}
  footer section{gap:5px}footer section:nth-child(2),footer section:last-child{grid-column:1/-1}
  .material{grid-column:2;grid-row:1;width:110px}.material label.select{height:52px}
- .swatches button,.swatches label{width:44px;max-width:12.5%}.swatches button:before,.swatches label:before{inset:6px}
+ footer section:nth-child(2),.swatches{min-width:0;max-width:100%}
+ .swatches{display:grid;grid-template-columns:repeat(8,minmax(0,44px))}
+ .swatches button,.swatches label{width:100%;min-width:0;padding:0}
+ .swatches button:before,.swatches label:before{inset:auto;width:min(72%,32px);aspect-ratio:1}
  footer section:last-child{grid-template-columns:7.1em 1fr;width:100%;gap:15px}
  .options button{height:44px}.controls button{padding:0 12px}
 }
 @media(max-width:403px){.brand{font-size:0;gap:0}.brand svg{width:32px}.teamSwitch .step{width:40px}}
-@media(max-width:361px){.teamSwitch .step{width:34px}.swatches button:before,.swatches label:before{inset:9px 5px}footer{column-gap:11px}.options button{padding-inline:6px}.edition{font-size:12px;max-width:34vw}}
+@media(max-width:361px){.teamSwitch .step{width:34px}footer{column-gap:11px}.options button{padding-inline:6px}.edition{font-size:12px;max-width:34vw}}
 @media(prefers-reduced-motion:reduce){#spin{display:none}button:active{scale:1}}
 .clean .stage{inset:0}.clean header,.clean footer,.clean .heading,.clean .bar{visibility:hidden;pointer-events:none}
 .clean .bar *{pointer-events:none}.clean #expand{visibility:visible;position:fixed;right:18px;top:18px;pointer-events:auto;opacity:.69}
@@ -74,10 +77,29 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 .clean main{min-height:0}.clean .stage canvas{outline-offset:-3px}
 .clean.dark .stage{background:radial-gradient(ellipse at 51% 38%,#8c8274 0,#514b46 32%,#242222 64%,#100f10 100%)}
 @media(max-width:760px){.controls{max-width:calc(92vw - 145px)}}
+#prints{background:var(--surface);font-size:13px}
+#prints[hidden]{display:none}
+#gallery{background:#101011;color:#fff;padding:0;border:0;max-width:none;max-height:none;width:100dvw;height:100dvh}
+#gallery[open]{display:grid;grid-template-rows:auto 1fr auto}
+.printBar,.printTools{display:flex;align-items:center;justify-content:space-between;padding:14px clamp(14px,4vw,54px);gap:12px;background:#101011}
+.printBar strong{display:block;line-height:1.5;font-size:17px;letter-spacing:.01em}
+.printBar small,.printTools small{color:#bdbdc2;line-height:1.45}
+.printBar button,.printTools button{color:white;background:#2b2b2e}
+.printTools{justify-content:center;position:relative;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+#printAngles{background:#262628;padding:4px;display:flex;border-radius:50px}
+#printAngles button{background:none}
+#printAngles [aria-pressed=true]{background:white;color:#121213}
+#lightTable{background:#09090a;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:zoom-in}
+#lightTable.enlarged{cursor:grab}#lightTable.enlarged:active{cursor:grabbing}
+#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+@media(max-width:760px){#prints span,.printTools small{display:none}#prints{width:41px;padding:0}.brand{font-size:0;gap:0}}
+@media(max-width:430px){header>.cluster{gap:6px}.teamSwitch .step{width:34px}.brand svg{width:28px}}
+@media(max-width:366px){header .brand{display:none}header>.cluster{width:100%;justify-content:space-between}.teamSwitch{max-width:calc(100% - 94px)}#team{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(max-height:490px){.printBar,.printTools{padding-block:3px}.printBar small{display:none}}
 </style></head><body><main>
 <div class="stage"><canvas tabindex="0" aria-label="三维赛车。拖动旋转，滚轮或捏合缩放，双击复位"></canvas></div>
 <header><div class="brand"><svg viewBox="0 0 38 30"><path fill-rule="evenodd" d="M0 29 12 1H30Q40 1 36 10L33 16Q31 20 25 20H14L10 29ZM17 13H25L27 8H19Z"/></svg>PADDOCK<small>车模馆</small></div>
-<div class="cluster"><div class="teamSwitch">
+<div class="cluster"><button id="prints" hidden aria-label="原漆光追样片" title="原漆光追样片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.7"/><path d="m14 2.5 4 10 M21 8l-6 8M19.7 18H9M10 21.5 6 11M3 16l6-8M4.3 6H15"/></svg><span>光追样片</span></button><div class="teamSwitch">
 <button id="previous" class="step" aria-label="上一车队"><svg viewBox="0 0 24 24"><path d="M15 6 9 12 15 18"/></svg></button>
 <label class="select"><span class="dot"></span><span id="team"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="选择车队" id="teams"></select></label>
 <button id="next" class="step" aria-label="下一车队"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div><button class="round" id="theme" aria-label="切换展厅明暗"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button></div></header>
@@ -88,7 +110,15 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 <section><div class="caption">车身色<span id="hex"></span></div><div class="swatches"><label title="自选颜色"><input type="color" aria-label="自选色"></label></div></section>
 <section class="material"><label class="caption" for="recipe">漆面</label><label class="select"><span id="material"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="漆面" id="recipe"></select></label></section>
 <section><label class="caption" for="finish">光泽<span id="value"></span></label><input type="range" min="0" max="100" id="finish"></section></footer>
-<div class="warn" role="alert">正在载入车模…</div></main><script>
+<div class="warn" role="alert">正在载入车模…</div></main>
+<dialog id="gallery" aria-labelledby="printName">
+<div class="printBar"><div><strong id="printName"></strong><small id="printFinish"></small></div>
+<button class="round" id="closePrint" aria-label="关闭样片" autofocus><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<div id="lightTable"><img id="still" draggable="false" alt=""></div>
+<div class="printTools"><div id="printAngles" aria-label="样片视角"><button>全车</button><button>正面</button><button>座舱</button></div>
+<button class="round" id="magnify" aria-label="放大样片"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg></button>
+<small>双击放大，拖动查看细节</small></div></dialog>
+<script type="application/json" id="printData">__STILLS__</script><script>
 const grid=__GRID__,studioMap='__PROBE__',mesh='__MESH__',src='data:image/png;base64,__ATLAS__';
 const $=s=>document.querySelector(s),canvas=$('canvas'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
 const vs=`#version 300 es
@@ -100,12 +130,18 @@ out vec3 position,normal;
 out vec2 surface;
 __ASSEMBLY__
 void main(){
+    if(stage.z>1.5){
+        vec2 ndc=vec2(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0);
+        gl_Position=vec4(ndc,0.0,1.0);position=vec3(ndc,0.0);
+        normal=vec3(0.0);surface=vec2(0.0);return;
+    }
     float group=floor(b.z/32.0);
     vec3 p=a.xyz/8000.0;
+    if(b.z==16.0)p.xz*=2.0;
     if(group==8.0 || group==9.0)p.x+=geometry.x;
     vec3 forward=normalize(eye.xyz-focus.xyz);
     vec3 local=assemble(p,group,geometry.z);
-    if(stage.z>.5)local.y=-local.y;
+    if(stage.z>.5)local.y=.005-local.y;
     vec3 q=local-eye.xyz;
     float z=-dot(q,forward);
     float w=mix(z,length(eye.xyz-focus.xyz),geometry.w);
@@ -116,18 +152,24 @@ void main(){
 precision highp float;
 in vec3 position,normal;
 in vec2 surface;
-uniform vec4 eye,settings,geometry,base,second,trim,stage;
-uniform highp sampler2D atlas,probe,mirror;
+uniform vec4 eye,focus,axis,settings,geometry,base,second,trim,stage;
+uniform highp sampler2D atlas,probe,mirror,plateImage,contact;
+#define CONTACT(uv) textureLod(contact,uv,0.0).r
 #define REFLECTED(uv,layer) textureLod(mirror,uv,layer)
 #define PROBE(uv,layer) textureLod(probe,uv,layer).rgb
 out vec4 color;
 #define READ(uv) texture(atlas,(uv)/2048.0)
 __SURFACE__
+__PLATE__
 void main(){
-    vec3 camera=eye.xyz;
-    if(stage.z>.5)camera.y=-camera.y;
+    if(stage.z>1.5){
+        vec3 p=stageProjection(position.xy,eye,focus,axis.xyz,stage.w);
+        color=vec4(texture(plateImage,p.xy).rgb,1.0)*p.z;
+        return;
+    }
+    vec3 camera=viewpoint(position,eye,focus,geometry,stage);
     float tag=floor(surface.x+.5);
-    vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz);
+    vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz,vec2(second.w,trim.w));
     color=reflection(result,position,camera,tag,gl_FragCoord.xy*stage.xy,stage);
 }`;
 async function load(){
@@ -184,6 +226,29 @@ async function load(){
  }
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ const shadow64='__SHADE__';
+ const shadowBytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(shadow64):Uint8Array.from(atob(shadow64),c=>c.charCodeAt(0));
+ const shadeStream=new Blob([shadowBytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const shadows=new Uint8Array(await new Response(shadeStream).arrayBuffer());
+ if(shadows.length!==512*256*grid.length)throw Error('地面光照数据不完整');
+ gl.activeTexture(gl.TEXTURE4);
+ gl.uniform1i(gl.getUniformLocation(program,'contact'),4);
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,512,256*grid.length,0,gl.RED,gl.UNSIGNED_BYTE,shadows);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ for(const axis of [gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_S])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+ gl.activeTexture(gl.TEXTURE3);
+ gl.uniform1i(gl.getUniformLocation(program,'plateImage'),3);
+ const sets=[];
+ for(const jpeg of ['__HERO_SET__','__FRONT_SET__']){
+    if(!jpeg){sets.push(null);continue}
+    const plate=new Image();plate.src='data:image/jpeg;base64,'+jpeg;await plate.decode();
+    const t=gl.createTexture();sets.push(t);gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,plate);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    for(const axis of [gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_S])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+ }
  gl.activeTexture(gl.TEXTURE0);
  let reflectionPass;
  function reflector(w,h){
@@ -208,7 +273,7 @@ async function load(){
  const presets=[
   [-.733,.318,1.015,-.268,.408,0],[0,0,1.05,-.08,.46,0],[0,Math.PI/2,1.045,-.08,.38,0],
   [-Math.PI/2,1.034,3.87,-2.356,.172,0],[0,Math.PI/2,2.89,.448,.555,0],
-  [-Math.PI/2,-.006,2.17,-1.18,.433,0],[Math.PI/2,.136,1.895,.3,.41,0],[0,-Math.PI/2,1.01,-.08,.4,0],
+  [-Math.PI/2,-.00285,2.67,-1.62,.468,0],[Math.PI/2,.136,1.895,.3,.41,0],[0,-Math.PI/2,1.01,-.08,.4,0],
   [-1.03,.448,3.85,-.32,.477,.449],[-.27,.116,5.25,-1.645,.348,.86],[-.68,.45,.71,-.18,.49,0]
  ];
  let [yaw,pitch,zoom,cx,cy,cz]=presets[0],view=0,free=false;
@@ -222,7 +287,7 @@ async function load(){
  function span(aspect) {
     let h=2.93+1.88*Math.abs(Math.sin(pitch)*Math.sin(yaw));
     if(!free && (view===4||view===9))h=view===4?4.27:5.24;
-    if(!free && (view===5||view===6))h=view===5?3.06:3.32;
+    if(!free && (view===5||view===6))h=view===5?3.44:3.32;
     return Math.max(5.96,aspect*h)/zoom;
  }
  function draw(){
@@ -230,7 +295,7 @@ async function load(){
     if(!W||!H)return;
     if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
     document.body.classList.toggle('detail',zoom>1.35||view===10||Math.abs(Math.sin(pitch))>.89);
-    const aspect=W/H,d=view===5?6.0:9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
+    const aspect=W/H,d=view===5?9.5:9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
     const lens=2*d/span(aspect),car=grid[idx];
     gl.clearColor(0,0,0,0);
     gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
@@ -238,7 +303,8 @@ async function load(){
     gl.uniform4f(u.settings,car.row,mode,finish,recipe);
     gl.uniform4f(u.geometry,(3390-car.wheelbase)/1000,car.sweep/1000,view===10?1:0,[1,2,4,7].includes(view)?1:0);
     for(let [n,h] of [['base',col],['second',car.second],['trim',car.trim]]){
-        const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);gl.uniform4f(u[n],...rgb,1)
+        const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);
+        gl.uniform4f(u[n],...rgb,n==='second'?car.wingHeight/1000:n==='trim'?car.wingBow/1000:1)
     }
     function render(w,h,below,mirror) {
         gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -263,7 +329,16 @@ async function load(){
         gl.activeTexture(gl.TEXTURE0);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    render(W,H,0,mirrored);
+    render(W,H,0,view===5?2*mirrored:mirrored);
+    const wet=view===5, scene=sets[wet?1:0];
+    if(scene&&(wet||document.body.classList.contains('dark'))&&![1,2,4,7,10].includes(view)){
+        gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,scene);
+        gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE);
+        gl.uniform4f(u.stage,1/W,1/H,2,wet?1:0);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+        gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.activeTexture(gl.TEXTURE0);
+    }
  }
  const active=(s,i)=>document.querySelectorAll(s+' button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
  const palette=['','f1eee6','373b42','cf2033','ee752a','04bda1','2558cd'];
@@ -274,6 +349,7 @@ async function load(){
  function update(){
     const car=grid[idx];
     $('#team').textContent=car.team;$('#teams').value=car.id;$('h1').textContent=car.code;
+    $('#prints').hidden=!portraits[car.id];
     $('#signature').textContent=car.signature;$('#number').textContent='NO. '+car.number;
     $('#year').textContent=car.year;$('#title').textContent=mode?car.special:'赛季涂装';
     $('#sub').textContent='非官方车模 · '+(col===car.base?materials[recipe]:'自定义车漆');
@@ -338,7 +414,7 @@ async function load(){
  };
  reduced.onchange=stop;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
- $('#theme').onclick=()=>document.body.classList.toggle('dark');
+ $('#theme').onclick=()=>{document.body.classList.toggle('dark');draw()};
  const pointers=new Map(),distance=()=>{let [a,b]=pointers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])};
  function dolly(f){zoom=Math.max(.54,Math.min(8,zoom*f));draw()}
  function unlock(){
@@ -384,8 +460,11 @@ async function load(){
  }
  $('#expand').onclick=()=>fullScreen(!document.body.classList.contains('clean'));
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('clean'))fullScreen(false)});
+ __LIGHTBOX__
  team(idx);
  const initial=Number(requested.get('view'));choose(Number.isInteger(initial)&&presets[initial]?initial:0);
+ const printView=['hero','front','cockpit'].indexOf(requested.get('photo'));
+ if(printView!==-1 && portraits[grid[idx].id])showPhoto(printView);
  $('.warn').textContent='';canvas.dataset.ready='true';
 }
 load().catch(e=>{$('.warn').textContent=e.message;console.error(e)});

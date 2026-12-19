@@ -14,6 +14,20 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(stage.waitForExistence(timeout: 25), app.debugDescription)
         XCTAssertTrue(app.staticTexts["W17"].waitForExistence(timeout: 8))
         keepScreen("Atelier-W17")
+        app.buttons["atelier-photos"].tap()
+        let proof = app.descendants(matching: .any).matching(identifier: "atelier-print").firstMatch
+        XCTAssertTrue(proof.waitForExistence(timeout: 10))
+        keepScreen("Atelier-PrintHero")
+        let angles = app.segmentedControls["atelier-print-views"]
+        angles.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(proof.waitForExistence(timeout: 10))
+        keepScreen("Atelier-PrintFront")
+        proof.doubleTap()
+        keepScreen("Atelier-Print")
+        angles.buttons.element(boundBy: 2).tap()
+        XCTAssertTrue(proof.waitForExistence(timeout: 10))
+        keepScreen("Atelier-PrintCockpit")
+        app.buttons["atelier-close-print"].tap()
         app.buttons["atelier-view-4"].tap()
         keepScreen("Atelier-Cockpit")
         app.buttons["atelier-view-3"].tap()
@@ -65,6 +79,10 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(front.isHittable)
         front.tap()
         keepScreen("Atelier-Front")
+        app.buttons["atelier-photos"].tap()
+        XCTAssertTrue(proof.waitForExistence(timeout: 10))
+        XCTAssertTrue(angles.buttons.element(boundBy: 1).isSelected)
+        app.buttons["atelier-close-print"].tap()
         let exploded = app.buttons["atelier-view-10"]
         for _ in 0..<4 where !exploded.isHittable { strip.swipeLeft() }
         XCTAssertTrue(exploded.isHittable)

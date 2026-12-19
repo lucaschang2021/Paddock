@@ -3,7 +3,7 @@ import Foundation
 /// Local display studies only. The row is shared by the mesh directory, print atlas and shaders.
 struct CarStudy: Decodable, Identifiable {
     let id, team, year, code, base, second, trim, special, number, signature: String
-    let row, wheelbase, sweep, finish, gloss: Int
+    let row, wheelbase, sweep, wingHeight, wingBow, finish, gloss: Int
     static let finishes = ["高光清漆", "丝缎哑光", "金属银粉", "珍珠釉", "双色变色漆", "液态铬"]
 
     static func decode(_ data: Data) throws -> [CarStudy] {
@@ -12,6 +12,7 @@ struct CarStudy: Decodable, Identifiable {
               cars.enumerated().allSatisfy({ index, car in
                   car.row == index && finishes.indices.contains(car.finish) &&
                   (0...100).contains(car.gloss) && (3000...3400).contains(car.wheelbase) &&
+                  (500...800).contains(car.wingHeight) && (0...150).contains(car.wingBow) &&
                   (0...500).contains(car.sweep) && [car.base, car.second, car.trim].allSatisfy {
                       $0.count == 6 && UInt32($0, radix: 16) != nil
                   }

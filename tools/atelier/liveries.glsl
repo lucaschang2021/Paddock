@@ -202,7 +202,15 @@ vec3 livery(vec3 p,vec3 n,float mat,float team,bool race,vec3 base,vec3 second,v
         float width=(team==5.0||team==7.0||team==8.0||team==9.0)?.514:.764;
         uv=vec2(.5+(x-.203)*side/width,(height+.056-y)/.113);
         float cover=mask(vec2(7.0,row+8.0),vec2(740.0,64.0),uv);
-        if(team==8.0)label=dark;
+        if(team==8.0){
+            float field=sat(min(.30-abs(x-.203),.067-abs(y-height))/.013);
+            hue=mix(hue,base,field);
+            label=dark;
+        }
+        if(team==9.0){
+            hue=mix(hue,second,sat(min(.31-abs(x-.203),.078-abs(y-height))/.015));
+            label=pearl;
+        }
         if(team==7.0)label=vec3(.07,.13,.35);
         hue=mix(hue,label,cover);
     }

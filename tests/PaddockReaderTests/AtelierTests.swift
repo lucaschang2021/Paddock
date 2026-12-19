@@ -32,6 +32,44 @@ final class AtelierTests: XCTestCase {
         }
     }
 
+    func testStudioLightingAndFactoryPaintGallery() throws {
+        let ibl = try Data(contentsOf: resources.appendingPathComponent("Atelier.ibl"))
+        var byteCount = 0
+        for level in 0..<8 {
+            byteCount += (1024 >> level) * (512 >> level) * 4
+        }
+        XCTAssertEqual(ibl.count, byteCount)
+        let studies = try CarStudy.decode(Data(contentsOf: resources.appendingPathComponent("Atelier.json")))
+        let shadows = try Data(contentsOf: resources.appendingPathComponent("Atelier.shade"))
+        let tile = 512 * 256
+        guard shadows.count == tile * studies.count else { return XCTFail("Missing light field") }
+        var fields = Set<Data>()
+        for row in studies.indices {
+            let light = shadows.subdata(in: row * tile ..< (row + 1) * tile)
+            XCTAssertTrue(fields.insert(light).inserted)
+            XCTAssertEqual(light.first, 0)
+            XCTAssertGreaterThan(light.max() ?? 0, 238)
+        }
+        let directory = resources.appendingPathComponent("AtelierStills")
+        var images = Set<Data>()
+        for car in studies {
+            for angle in ["hero", "front", "cockpit"] {
+                let stem = car.code.replacingOccurrences(of: " ", with: "-")
+                let filename = "\(stem)-\(angle).jpg"
+                let jpeg = try Data(contentsOf: directory.appendingPathComponent(filename), options: .mappedIfSafe)
+                XCTAssertTrue(jpeg.starts(with: [0xff, 0xd8, 0xff]), filename)
+                XCTAssertEqual(Array(jpeg.suffix(2)), [0xff, 0xd9], filename)
+                XCTAssertTrue(images.insert(jpeg).inserted, "Duplicate render for \(filename)")
+            }
+        }
+        XCTAssertEqual(images.count, 33)
+        for set in ["front-stage.jpg", "hero-stage.jpg"] {
+            let jpeg = try Data(contentsOf: directory.appendingPathComponent(set))
+            XCTAssertTrue(jpeg.starts(with: [0xff, 0xd8, 0xff]))
+            XCTAssertTrue(images.insert(jpeg).inserted, "Sets must be empty")
+        }
+    }
+
     func testInvalidDirectoryAndIndicesFailSafely() throws {
         let mesh = try Data(contentsOf: resources.appendingPathComponent("Atelier.mesh"))
         XCTAssertThrowsError(try MeshBlock.directory(in: Data(), models: 11))

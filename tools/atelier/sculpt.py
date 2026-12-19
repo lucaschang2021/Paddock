@@ -130,8 +130,9 @@ def occlusion(common,variant,car,first,samples,shadow_mask):
 def encode(mesh,ao,ground=False):
     v,f = mesh
     if ground:
-        pad = np.array([[-4020,-9,-2210,0,1,0,16],[-4020,-9,2210,0,1,0,16],
-                        [4020,-9,2210,0,1,0,16],[4020,-9,-2210,0,1,0,16]])
+        # The same loaded contact plane as the Cycles concrete, in mm.
+        pad = np.array([[-4020,2.5,-2210,0,1,0,16],[-4020,2.5,2210,0,1,0,16],
+                        [4020,2.5,2210,0,1,0,16],[4020,2.5,-2210,0,1,0,16]])
         v,f = combine((mesh,(pad,np.array([[0,1,2],[2,3,0]]))))
         ao = np.r_[ao,np.ones(4)]
     assert np.max(np.abs(v[:,:3]))<=4095 and f.max()<len(v)

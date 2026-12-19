@@ -320,3 +320,10 @@
 "矩形入口与陡降长侧箱" = "Rectangular inlets and steep ramps";
 "竖置进气口与外扩腹线" = "Vertical intakes and flared belly";
 "宽扁入口与前拉杆" = "Wide inlets and front pull rods";
+
+"光追样片" = "Ray-traced stills";
+"原漆光追样片" = "Factory finish · Ray traced";
+"关闭样片" = "Close stills";
+"样片视角" = "Camera";
+"双击或捏合查看细节" = "Double-tap or pinch to see details";
+"样片暂时无法显示" = "Preview unavailable";

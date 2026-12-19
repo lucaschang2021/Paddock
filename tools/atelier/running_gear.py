@@ -1,6 +1,7 @@
 """Uprights, wheel assemblies, cockpit fittings and thermal hardware."""
 import math
 import numpy as np
+from geometry import section
 
 # Common parts are uploaded once. Only the front axle needs a longitudinal
 # translation on the shorter display chassis. These are model dimensions.
@@ -21,6 +22,19 @@ def corners(a,c=None):
                 suspension(a,c,x,y,z,width/2,s,axle)
 
 
+def brake_ducts(a,x,y,z,d,s):
+    """The two friction faces are bridged by swept vanes, open at both ends."""
+    for i in range(28):
+        theta = math.tau*i/28
+        c,sn = math.cos(theta), math.sin(theta)
+        rows = []
+        for r,u,w in [(87,-2,4.2),(114,0,4.9),(142,9,4.3),(162,19,2.8)]:
+            row = section(r,u-w,u+w,11.65,s*(z+d-83),power=.35,n=8)
+            row[:,:2] = row[:,:2] @ np.array([[c,sn],[-sn,c]]) + [x,y]
+            rows.append(row)
+        a.skin('Rotor cooling vane',6,rows,steps=3,around=1)
+
+
 def wheel(a,x,y,z,d,s):
     def turn(name,mat,profile,n=72,smooth=False):
         a.lathe(name,mat,x,y,z*s,s,profile,n,smooth)
@@ -29,33 +43,61 @@ def wheel(a,x,y,z,d,s):
         (y-27,-d-1),(y-11,-d+6),(y-3,-d+17),(y,-d+33),(y,-d+67),(y,0),
         (y,d-67),(y,d-33),(y-3,d-17),(y-11,d-6),(y-27,d+1),(y-49,d+6),
         (269,d+6),(241,d+2),(226,d-9),(226,0)],112,True)
-    for r,lip in [(243,d+3.15),(255,d+5.38),(306,d+5.56),(312,d+4.32)]:
+    # Leave an uninterrupted print band across the outboard sidewall.
+    for r,lip in [(243,d+.88),(255,d+3.83),(320,d+2.22),(323,d+1.39)]:
         turn('Tyre sidewall rib',5,[(r-1.2,lip-2.8),(r-1.1,lip+.36),
             (r,lip+1.11),(r+1.1,lip+.45),(r+1.35,lip-2.9)],96,True)
     turn('Rim barrel',6,[(205,-d),(229,-d),(231,-d+13),(226,-d+25),
         (226,d-12),(231,d-8),(230,d+3),(218,d+7),(207,d+3),(202,d-10),
         (201,d-22),(213,d-30),(216,-d+8)],80)
-    turn('Rim bright lip',7,[(212,d+3),(218,d+7.5),(223,d+6.6),(222,d+2)],88)
+    turn('Rim bright lip',7,[(212,d+3),(215,d+7.3),(217,d+8.2),(221,d+7.6),
+         (223,d+6.6),(222,d+2)],104)
+    turn('Bead register',6,[(218,d+6.8),(218.4,d+8.3),(219.3,d+8.3),(219.7,d+6.6)],96)
     turn('Rim seat',6,[(183,d-26),(191,d-9),(204,d-5),(208,d-21),(202,d-33),(185,d-34)])
     turn('Brake shroud',0,[(47,d-104),(180,d-104),(199,d-111),(200,-d+1),(44,-d+1)])
-    turn('Brake rotor',24,[(65,d-104),(160,d-104),(164,d-100),(164,d-67),(157,d-62),(65,d-62)])
+    turn('Rotor inboard face',24,[(65,d-104),(161,d-104),(164,d-101),(164,d-94),(65,d-94)])
+    turn('Rotor outboard face',24,[(65,d-72),(164,d-72),(164,d-65),
+        (161,d-62),(155,d-62),(154,d-62.85),(112,d-62.85),(111,d-62),(65,d-62)],88)
+    brake_ducts(a,x,y,z,d,s)
     turn('Brake rotor bell',6,[(33,d-69),(104,d-69),(99,d-56),(58,d-51),(54,d-34),(33,d-32)],48)
     turn('Hub',7,[(24,d+8),(45,d+9),(53,d+4),(56,d-28),(47,d-48),(24,d-49)],48)
     turn('Hub recess',6,[(16,d+11),(29,d+13),(36,d+7),(34,d-16),(16,d-17)],36)
     turn('Centre lock',20,[(16,d+12),(19,d+17),(29,d+17),(35,d+13),(35,d+8),(16,d+8)],12)
-    a.rod('Wheel spindle',8,(x,y,s*(z+d-62)),(x,y,s*(z+d+13)),17,n=16)
+    turn('Spindle ferrule',7,[(12,d+11),(12,d+16),(14,d+17),(16,d+16),(16,d+11)],32)
+    a.rod('Wheel spindle',8,(x,y,s*(z+d-62)),(x,y,s*(z+d+12)),16,n=24)
+    turn('Rotor retaining lip',7,[(98,d-58),(99,d-55),(102,d-56),(103,d-62),(98,d-62)],72)
+    # A service valve seated against the inside of the barrel.
+    a.rod('Tyre valve',6,(x-159,y+113,s*(z+d-21)),(x-158,y+112,s*(z+d+3)),5,4,n=10)
+    a.rod('Valve cap',7,(x-158,y+112,s*(z+d+2)),(x-158,y+112,s*(z+d+7)),4.7,n=8)
+    for i in range(6):
+        angle = math.tau*i/6
+        px,py = x+23*math.cos(angle),y+23*math.sin(angle)
+        a.rod('Axle nut socket',8,(px,py,s*(z+d+14)),(px,py,s*(z+d+17.17)),2.85,n=8)
     for i in range(10):
         t = math.tau*i/10
         px,py = x+41*math.cos(t),y+41*math.sin(t)
         a.rod('Wheel drive pin',6,(px,py,s*(z+d+5)),(px,py,s*(z+d+13)),5,n=6)
         px,py = x+88*math.cos(t),y+88*math.sin(t)
-        a.rod('Rotor fixing',7,(px,py,s*(z+d-65)),(px,py,s*(z+d-52)),5,n=6)
+        a.rod('Rotor fixing',7,(px,py,s*(z+d-65)),(px,py,s*(z+d-52)),6.7,n=8)
+        a.rod('Rotor hex socket',8,(px,py,s*(z+d-54)),(px,py,s*(z+d-51.4)),3.6,n=6)
     # Visible through wheel apertures in wheel inspection.
     a.loft('Brake caliper',25,[(y-104,x+72,x+135,18,s*(z+d-82)),
         (y-62,x+97,x+184,37,s*(z+d-78)),(y+76,x+89,x+182,35,s*(z+d-78)),
         (y+116,x+73,x+131,18,s*(z+d-81))],.37,12,axis=1,steps=6)
     for i in (-1,0,1):
-        a.rod('Caliper piston cap',6,(x+141,y+41*i,s*(z+d-61)),(x+141,y+41*i,s*(z+d-40)),13)
+        px,py = x+136-3*abs(i),y+43*i
+        a.rod('Caliper piston housing',25,(px,py,s*(z+d-69)),(px,py,s*(z+d-38)),20,17,n=16)
+        a.rod('Piston retaining ring',7,(px,py,s*(z+d-42)),(px,py,s*(z+d-37)),13,12,n=14)
+        a.rod('Caliper piston cap',6,(px,py,s*(z+d-39)),(px,py,s*(z+d-36)),10,n=14)
+        a.rod('Caliper cap drive',8,(px,py,s*(z+d-37)),(px,py,s*(z+d-35.6)),4,n=6)
+    for k in (-1,1):
+        a.rod('Caliper bridge bolt',7,(x+123,y+k*73,s*(z+d-66)),
+              (x+123,y+k*73,s*(z+d-41)),6.6,n=8)
+        a.rod('Caliper bridge socket',8,(x+123,y+k*73,s*(z+d-43)),
+              (x+123,y+k*73,s*(z+d-40.6)),3.4,n=6)
+    a.pipe('Brake crossover',7,[(x+102,y-90,s*(z+d-61)),(x+161,y-64,s*(z+d-44)),
+        (x+169,y,s*(z+d-39)),(x+162,y+67,s*(z+d-45)),(x+106,y+96,s*(z+d-66))],
+        3.1,n=8,steps=5)
 
 
 def spokes(a,c,x,y,z,d,s):
@@ -189,8 +231,15 @@ def cockpit(a):
 def tail(a):
     a.group = 0
     a.rod('Exhaust heat shield',6,(1890,375,0),(2111,387,0),71,67,n=48)
-    a.rod('Tail pipe',7,(2078,386,0),(2171,394,0),62,56,n=48)
-    a.rod('Exhaust bore',8,(2168,394,0),(2173,394,0),49,n=48)
+    # Start inside the exhaust, turn around the rolled lip and return on
+    # the outside. A single closed shell leaves the mouth genuinely recessed.
+    profile = [(2114,389,46),(2138,391,48),(2160,393,50),(2172,394,51),
+               (2175,394,52),(2175,394,54),(2173,394,55),(2167,393,55),
+               (2155,392,56),(2110,388,63),(2084,386,64)]
+    a.skin('Exhaust outlet',28,[section(x,y-r,y+r,r,power=1,n=24) for x,y,r in profile],
+           steps=4,around=2,lining=((2,8),))
+    for s in (-1,1):
+        a.rod('Exhaust stay',6,(2044,282,58*s),(2121,357,42*s),6,4,n=10)
     a.box('Crash box',0,2102,237,0,240,176,121)
     a.box('Rain light housing',6,2223,236,0,17,136,91)
     for i in range(5):

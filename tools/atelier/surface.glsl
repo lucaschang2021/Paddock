@@ -13,8 +13,20 @@ float card(vec3 r, vec3 axis,float w, float h,float blur) {
 #define ink(color,origin,size,coord) mix(color,sampleMark(origin,size,coord).rgb,mask(origin,size,coord))
 #include "finishes.glsl"
 #include "liveries.glsl"
+// Orthographic inspection uses parallel view and reflection rays. The
+// livery stays in part space even when the assemblies are pulled apart.
+vec3 viewpoint(vec3 p,vec4 eye,vec4 focus,vec4 geometry,vec4 stage) {
+    if(geometry.w>.5){
+        vec3 ray=eye.xyz-focus.xyz;
+        if(stage.z>.5)ray.y=-ray.y;
+        return p+ray;
+    }
+    vec3 camera=eye.xyz;
+    if(stage.z>.5)camera.y=.005-camera.y;
+    return camera;
+}
 vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometry,
-           vec3 base,vec3 second,vec3 trim,TEX_ARG) {
+           vec3 base,vec3 second,vec3 trim,vec2 rear,TEX_ARG) {
     vec3 v=normalize(eye-p);
     if(dot(n,v)<0.0)n=-n;
     float x=p.x;
@@ -27,6 +39,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     float rough=.13;
     float metalness=.0;
     float footprint=length(fwidth(p));
+    float angular=min(.245,length(fwidth(n))*.476);
     float dx=geometry.x;
     float spread=geometry.z;
     vec3 albedo=base;
@@ -34,17 +47,16 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     vec3 carbon=vec3(.075,.079,.088);
     if(mat==16.0) {
         if(eye.y<=0.0 || spread>.03) discard;
-        float shade=0.0;
-        float rise=smoothstep(.0,.027,normalize(eye).y);
-        vec2 floorPoint=vec2(x,z);
-        float longAxis=x<0.0?-1.645+dx:1.745;
-        vec2 tyrePatch=floorPoint-vec2(longAxis,x<0.0?.79:.744);
-        shade+=1.5*exp(-sq(tyrePatch.x/.182)-sq(tyrePatch.y/.148));
-        shade+=.44*exp(-sq(tyrePatch.x/.446)-sq(tyrePatch.y/.286));
-        shade+=.84*exp(-pow(abs(x-.04)/1.66,4.0)-sq(z/.51));
-        shade+=.41*exp(-sq(x/2.19)-sq(z/.84));
-        shade+=.54*exp(-sq((x+2.36-dx)/.226)-pow(z/.84,6.0));
-        return vec4(0.0,0.0,0.0,min(.98,shade)*rise);
+#ifdef BAKE_PIGMENT
+        return vec4(0.0);
+#else
+        // One precomputed soft light field per assembly. Clamp in the
+        // team's tile before sampling to keep adjacent shadows independent.
+        vec2 st=clamp(.5+p.xz/vec2(7.04,3.52),vec2(.002),vec2(.998));
+        float shade=CONTACT(vec2(st.x,(st.y+team)/11.0));
+        float rise=smoothstep(.0,.025,normalize(eye).y);
+        return vec4(0.0,0.0,0.0,min(.992,shade)*rise);
+#endif
     }
     vec2 uv=vec2(0.0);
     bool race=settings.y>.5;
@@ -62,7 +74,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
                 albedo=mix(second,base,smoothstep(.0,.003,margin)*smoothstep(.14,.42,n.y));
                 albedo=mix(albedo,trim,stripe(margin,-.006,.006)*smoothstep(-2.32,-2.24,x)*step(.04,n.y));
                 if(n.y>.3){
-                    uv=vec2(.5+p.z/.135,(-x-2.37)/.144);
+                    uv=vec2(.5+p.z/.129,(-x-2.36)/.162);
                     albedo=ink(albedo,vec2(1648.0,900.0),vec2(156.0),uv);
                     uv=vec2(.5+p.z/.15,(-x-2.227)/.077);
                     albedo=ink(albedo,vec2(1490.0,921.0),vec2(134.0,86.0),uv);
@@ -122,6 +134,15 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
                 albedo=mix(albedo,pearl,mask(vec2(315.0,1133.0),vec2(412.0,46.0),uv));
                 uv=vec2(.5+side*(x-.395)/.429,(.693-y)/.057);
                 albedo=mix(albedo,pearl,mask(vec2(315.0,893.0),vec2(412.0,46.0),uv));
+                if(mat==3.0 && x>.14 && x<.433 && z>.086 && y>.62){
+                    vec2 badge=vec2(x-.277,(z-.202)+(.761-y)*.66);
+                    float ring=length(badge);
+                    vec3 signal=vec3(.96,.143,.049);
+                    albedo=mix(albedo,pearl,stripe(ring,.032,.0017));
+                    float stem=stripe(badge.x,-.011,.0024)*step(abs(badge.y),.018);
+                    float strokes=(stripe(abs(badge.y),.016,.0021)+stripe(badge.y,.0,.0021))*step(abs(badge.x),.013);
+                    albedo=mix(albedo,signal,sat(stem+strokes));
+                }
             }
             if(mat==2.0 && z>.398 && n.z*side>.05){
                 uv=vec2(.5+(x-.295)*side/.798,(.453-y-.024*x)/.084);
@@ -130,6 +151,12 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
             if(mat==1.0 && !nose && z>.18 && n.y>.52){
                 uv=vec2(.5+side*(x+.139)/.319,(z-.219)/.034);
                 albedo=mix(albedo,pearl,mask(vec2(315.0,893.0),vec2(412.0,46.0),uv));
+            }
+            if(mat==2.0 && n.y>.23 && x>-.25 && x<.678 && z>.53){
+                float border=.648-.326*smoothstep(.026,1.72,x);
+                uv=vec2(.5+side*(x-.152)/.635,(z-border+.021)/.042);
+                albedo=mix(albedo,second,smoothstep(border-.028,border-.023,z)*step(z,border+.022));
+                albedo=mix(albedo,pearl,mask(vec2(7.0,row+8.0),vec2(740.0,64.0),uv));
             }
         }else{
             albedo=livery(p,n,mat,team,race,base,second,trim,dx,TEX_PASS);
@@ -197,7 +224,9 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     }else if(mat==9.0){albedo=carbon;}
     else if(mat==10.0){
         albedo=team==1.0?base:second;
-        uv=vec2(.5+(n.x<0.0?p.z:-p.z)/.851,(.891-y+.064*z)/.088);
+        float span=team==0.0 && n.x<0.0?.647:.814;
+        float wingTop=rear.x+.214+.5*rear.y*sq(z/.531);
+        uv=vec2(.5+(n.x<0.0?p.z:-p.z)/span,(wingTop-y)/.071);
         float lettering=mask(vec2(1330.0,row+11.0),vec2(446.0,58.0),uv);
         vec3 tint=dot(albedo,vec3(.3,.59,.11))>.62?black:pearl;
         if(z>.441 && z<.464)albedo=trim;
@@ -227,7 +256,18 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
             }
          }else{
             albedo=mat==18.0?trim:base;
-            if(mat==19.0)albedo=second;
+            if(mat==19.0){
+                albedo=second;
+                float strake=y+.084*(x+.766);
+                bool split=team==2.0 || team==3.0 || team==5.0 || team==6.0 || team==9.0;
+                if(race && !split)albedo=mix(albedo,trim,stripe(strake,.184,.009));
+                if(side*n.z>.32){
+                    uv=vec2(.5+side*(x+.687)/.316,(.321-y-.024*(x+.617))/.053);
+                    if(team==1.0)uv.x=.5+side*(x+.682)/.202;
+                    vec3 printInk=dot(second,vec3(.27,.61,.12))>.53?black:pearl;
+                    albedo=mix(albedo,printInk,mask(vec2(983.0,893.0+team*34.0),vec2(211.0,25.0),uv));
+                }
+            }
             if(mat==17.0 && y<.157)albedo=trim;
             if(mat==15.0 && y<.72)albedo=second;
             if(side*n.z>.45 && (mat==15.0||(mat==17.0&&z<.716))){
@@ -262,18 +302,26 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
         float axle=x<0.0?-1.645+dx:1.745;
         vec2 q=vec2(x-axle,y-(x<0.0?.353:.355));
         float rad=length(q);
-        float rings=.04*sin(rad*3661.0);
-        vec2 cell=fract(vec2(atan(q.y,q.x)*6.3662+rad*17.0,rad*66.0))-.5;
-        albedo=mix(vec3(.33+rings),black,1.0-smoothstep(.13,.21,length(cell)));
-        rough=.245;
-        metalness=.83;
+        float marks=.056*sin(rad*6180.)*(1.0-smoothstep(.00044,.0018,footprint))
+                    +.037*sin(rad*937.)*(1.0-smoothstep(.002,.005,footprint));
+        albedo=vec3(.43,.42,.41)+marks;
+        rough=.319-.6*marks;
+        metalness=.63;
     }
-    else if(mat==25.0){albedo=mix(trim,vec3(.22,.181,.14),.45);rough=.27;metalness=.65;}
+    else if(mat==25.0){albedo=vec3(.532,.365,.275);rough=.249;metalness=.80;}
     else if(mat==26.0){albedo=vec3(.121,.117,.124)+.023*sin(p.z*2442.0);rough=.55;}
     else if(mat==27.0){
         uv=vec2((p.z+.045)/.09,(.616-y)/.033);
         float glyph=mask(vec2(1488.0,1231.0),vec2(310.0,40.0),uv);
         return vec4(mix(vec3(.016,.025,.035),vec3(.43,.97,.76),glyph),1.0);
+    }
+    else if(mat==28.0){
+        float heat=sat((x-2.104)/.071);
+        albedo=mix(vec3(.625,.422,.232),vec3(.297,.214,.328),smoothstep(.02,.52,heat));
+        albedo=mix(albedo,vec3(.247,.353,.52),smoothstep(.57,.88,heat));
+        albedo=mix(albedo,vec3(.716,.674,.567),smoothstep(.91,.98,heat));
+        rough=.249+.028*sin(x*1467.0);
+        metalness=.94;
     }
     else if(mat==0.0 || mat==8.0){
         albedo=mat==8.0?vec3(.009):carbon;
@@ -283,7 +331,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
 #ifdef BAKE_PIGMENT
     return vec4(albedo,1.0);
 #else
-    return vec4(finishPaint(p,n,v,albedo,occ,mat,gloss,settings.w,footprint,rough,metalness,IBL_PASS),1.0);
+    return vec4(finishPaint(p,n,v,albedo,base,occ,mat,gloss,settings.w,footprint,angular,rough,metalness,IBL_PASS),1.0);
 #endif
 }
 
@@ -291,18 +339,25 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
 // The first pass looks up from the other side of the stage. Keep the
 // reflected height in its premultiplied alpha to soften distant contours.
 vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_ARG) {
-    if(stage.z>.5)return color*(1.0-smoothstep(.026,.86,p.y));
+    if(stage.z>.5)return color*(1.0-smoothstep(.08,1.14,p.y));
     if(tag!=16.0 || stage.w<.5)return color;
     vec3 view=normalize(eye-p);
     float grazing=1.0-sat(view.y);
-    float edge=(1.0-smoothstep(2.88,3.98,abs(p.x)))*(1.0-smoothstep(1.42,2.16,abs(p.z)));
+    float wet=step(1.5,stage.w);
+    float edge=(1.0-smoothstep(4.35,7.9,abs(p.x)))*(1.0-smoothstep(2.0,4.26,abs(p.z)));
     float grain=grain3(floor(p*453.0));
     float scuff=grain3(floor(p*81.0));
-    vec2 ripple=vec2(grain-.5,scuff-.5)*.004;
-    float blur=1.53+.76*grain+.47*scuff;
+    vec2 ripple=vec2(grain-.5,scuff-.5)*vec2(.004,.007);
+    float blur=1.77+.41*grain+.53*scuff;
     vec4 returnLight=REFLECTED(uv+ripple,blur);
-    float levelOfLight=(.117+.451*pow(grazing,3.4))*(.77+.34*grain)*edge;
-    float transmission=levelOfLight*(1.0-color.a);
-    return vec4(returnLight.rgb*transmission*vec3(.973,.941,.907),color.a+returnLight.a*transmission);
+    // The near-horizontal view sees a much brighter specular lobe from the
+    // water film. Keep the floor's own reflections in uncovered pixels.
+    float satin=.115+.512*pow(grazing,3.4);
+    float water=.038+.962*pow(grazing,2.42);
+    float levelOfLight=mix(satin,water,wet)*(.969+.048*grain)*edge;
+    // Ground occlusion darkens concrete, while the specular lobe on the
+    // water film can still return light under an overhanging front wing.
+    float reflected=levelOfLight*returnLight.a;
+    return vec4(returnLight.rgb*levelOfLight*vec3(.973,.941,.907),mix(color.a,1.0,reflected));
 }
 #endif
