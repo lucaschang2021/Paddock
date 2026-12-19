@@ -225,7 +225,24 @@ final class RadarFlowTests: XCTestCase {
         let original = try XCTUnwrap(identity)
         if pushes {
             XCUIDevice.shared.press(.home)
-            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 3) || app.state == .runningBackgroundSuspended)
+            // On a loaded runner Home can take several seconds, or the app
+            // can go straight to suspended. Observe either state before
+            // allowing the service to publish. A crash is never background.
+            let deadline = ProcessInfo.processInfo.systemUptime + 30
+            var state = app.state
+            while state == .runningForeground && ProcessInfo.processInfo.systemUptime < deadline {
+                try await Task.sleep(for: .milliseconds(150))
+                state = app.state
+            }
+            guard state == .runningBackground || state == .runningBackgroundSuspended else {
+                let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                diagnostic.name = "Notification-background-failed"
+                diagnostic.lifetime = .keepAlways
+                add(diagnostic)
+                XCTFail("Expected Paddock in background before delivery, state \(state.rawValue)")
+                return
+            }
+            print("PUSH_BACKGROUND_MS", Int64(Date().timeIntervalSince1970 * 1000), state.rawValue)
         }
         let popupKey = try await trigger(4)
         if pushes {

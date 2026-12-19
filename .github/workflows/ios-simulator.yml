@@ -98,7 +98,23 @@ jobs:
           export PGDATA="$RUNNER_TEMP/muse-postgres" PGPORT=55483 PGUSER=muse_local
           initdb -D "$PGDATA" -U "$PGUSER" -A trust --locale=C -E UTF8
           pg_ctl -l "$RUNNER_TEMP/pg.log" -o "-p 55483 -h 127.0.0.1 -k /tmp" -w start
-          finish() { touch "$RUNNER_TEMP/muse-done"; pg_ctl -m fast -w stop || true; }
+          finish() {
+            touch "$RUNNER_TEMP/muse-done"
+            # A failed XCTest can exit before the Python harness finishes
+            # unregistering its isolated test token. Keep PostgreSQL alive.
+            if [[ -n "${pid:-}" ]]; then
+              for n in {1..12}; do
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 1
+              done
+              # Only the test process started by this step may be waiting
+              # for an XCTest request that will no longer arrive.
+              if jobs -pr | grep -Fxq "$pid"; then kill -TERM "$pid" 2>/dev/null || true; fi
+              wait "$pid" || true
+            fi
+            pg_ctl -m fast -w stop || true
+          }
+          pid=""
           trap finish EXIT
           createdb -h 127.0.0.1 paddock_test
           (
@@ -117,7 +133,7 @@ jobs:
               export PADDOCK_REPLAY_RETRY=503
               export PADDOCK_PUBLIC_EXPORT="$(cat tests/fixtures/munich-reviewed-public.json)"
             fi
-            python -m pytest -qs "tests/$PY_CASE.py" --tb=short
+            exec python -m pytest -qs "tests/$PY_CASE.py" --tb=short
           ) &
           pid=$!
           for n in {1..60}; do
@@ -131,7 +147,10 @@ jobs:
             -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/"$IOS_CASE" \
             -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
           touch "$RUNNER_TEMP/muse-done"
-          wait "$pid"
+          outcome=0
+          wait "$pid" || outcome=$?
+          pid=""
+          if (( outcome != 0 )); then exit "$outcome"; fi
           data_dir="$(xcrun simctl get_app_container "$UDID" app.paddock.ios data)"
           if [[ "$IOS_CASE" == testSandboxPushReplay ]]; then
             checks=(PUSH_AUTHORIZED PUSH_DELEGATE_FOREGROUND PUSH_1 PUSH_2 PUSH_3 PUSH_DELEGATE_TAP PUSH_TAP PUSH_COMPLETION_MAIN)
