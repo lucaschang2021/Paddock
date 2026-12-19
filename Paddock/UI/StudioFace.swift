@@ -50,10 +50,12 @@ struct StudioFace: View {
                     if let cut = print.cut, let car = cut.mount.vehicle {
                         VehicleStock(cut: cut, car: car, light: light, live: inspecting || visible)
                     } else if let cut = print.cut {
-                        InlayStock(cut: cut, theme: print.theme)
+                        let grating = cut.grating
+                        InlayStock(cut: cut, pair: print.thumbnailPlate)
                             .equatable()
                             .layerEffect(ShaderLibrary.studioVarnish(.float2(g.size),
-                                .float3(light.x, light.y, light.z), .float(print.foilPlate)),
+                                .float3(light.x, light.y, light.z), .float(print.foilPlate),
+                                .float3(grating.x, grating.y, grating.z)),
                                 maxSampleOffset: CGSize(width: 1.4, height: 1.4),
                                 isEnabled: inspecting || visible)
                     } else if let art = photograph {
@@ -61,7 +63,7 @@ struct StudioFace: View {
                             .frame(width: w, height: h)
                             .clipped()
                             .layerEffect(ShaderLibrary.studioVarnish(.float2(g.size),
-                                .float3(light.x, light.y, light.z), .float(print.foilPlate)),
+                                .float3(light.x, light.y, light.z), .float(print.foilPlate), .float3(0, 1, 0)),
                                 maxSampleOffset: CGSize(width: 1.4, height: 1.4), isEnabled: inspecting || visible)
                             .scaleEffect(bleed)
                             .offset(x: CGFloat(light.x) * w * parallax, y: CGFloat(light.y) * h * parallax)
@@ -456,15 +458,7 @@ private struct CornerInlay: View {
 
 private struct InlayStock: View, Equatable {
     let cut: SlabCut
-    let theme: StudioTheme
-
-    private var pair: String {
-        switch theme {
-        case .appearance, .fan: "slab-pair0-v3"
-        case .exhibition, .collaboration: "slab-pair1-v3"
-        case .popup, .watch, .sponsor: "slab-pair2-v3"
-        }
-    }
+    let pair: String
 
     var body: some View {
         GeometryReader { g in
@@ -789,16 +783,29 @@ struct StudioGallery: View {
 struct StudioReverse: View {
     let edition: StudioPrint
     let light: SIMD3<Float>
+
+    private var engraving: Float {
+        if let cut = edition.cut { return Float(cut.register) }
+        if let plate = edition.plate { return plate.varnish / 12 }
+        return Float(edition.phase)
+    }
+
+    private var details: String {
+        if edition.caption == "设计样张" { return edition.printedDay ?? "" }
+        return AppLanguage.text(edition.caption)
+    }
+
     var body: some View {
         GeometryReader { g in
             let w = g.size.width
             ZStack(alignment: .leading) {
                 Rectangle().fill(.white).colorEffect(ShaderLibrary.reverseStock(.float2(g.size),
-                    .float3(light.x, light.y, light.z), .color(Color(paddockHex: edition.direction.foil)), .float(Float(edition.phase))))
+                    .float3(light.x, light.y, light.z), .color(Color(paddockHex: edition.direction.foil)), .float(engraving)))
                 Text(verbatim: edition.serial)
-                    .font(.custom(edition.direction.font, fixedSize: w * 0.36))
-                    .lineLimit(1).minimumScaleFactor(0.31)
-                    .foregroundStyle(Color(paddockHex: edition.foil).opacity(0.24))
+                    .font(.custom(edition.direction.font, fixedSize: w * 0.245))
+                    .lineLimit(1).minimumScaleFactor(0.21)
+                    .foregroundStyle(Color(paddockHex: edition.direction.foil).opacity(0.16))
+                    .frame(width: w * 0.31).padding(.trailing, w * 0.055)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 VStack(alignment: .leading, spacing: w * 0.019) {
                     HStack {
@@ -811,8 +818,10 @@ struct StudioReverse: View {
                         .lineLimit(1).minimumScaleFactor(0.72)
                     Text(edition.title.replacingOccurrences(of: "\n", with: " "))
                         .font(.custom(edition.direction.font, fixedSize: w * 0.082)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(AppLanguage.text(edition.caption)).font(.system(size: w * 0.035))
-                        .timingType().lineLimit(3).minimumScaleFactor(0.7)
+                    if !details.isEmpty {
+                        Text(verbatim: details).font(.system(size: w * 0.035))
+                            .timingType().lineLimit(3).minimumScaleFactor(0.7)
+                    }
                     Spacer()
                     Text(AppLanguage.text(edition.theme.rawValue) + " · " + AppLanguage.text("设计样张")).font(.system(size: w * 0.03))
                 }.foregroundStyle(.white).padding(w * 0.052)

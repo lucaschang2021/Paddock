@@ -123,6 +123,31 @@ struct IntelligenceAlertLedger: Codable {
 
     func revision(for id: UUID) -> Int { records[id]?.revision ?? 0 }
 
+    /// Only a fresh, complete index can withdraw an existing timed reminder.
+    /// A missing card is not a cancellation announcement. Keep its revision
+    /// in the ledger so a replayed listing won't produce a second alert.
+    func withdrawnReminders(in snapshot: RadarSnapshot, for reader: String, requestedAt: Date,
+                            watching: Set<UUID>,
+                            pending: (UUID) -> (timing: String, revision: Int)?) -> Set<UUID> {
+        guard reader == readerKey, !watching.isEmpty, snapshot.mappingVersion == 2,
+              let read = snapshot.lastFullRead, read >= requestedAt, !snapshot.pages.isEmpty
+        else { return [] }
+        var cursor: String?
+        var visited = Set<String>()
+        var absent = watching
+        for page in snapshot.pages {
+            guard page.cursor == cursor, visited.insert(cursor ?? "").inserted else { return [] }
+            absent.subtract(page.events.map(\.id))
+            cursor = page.nextCursor
+        }
+        guard cursor == nil else { return [] }
+        return absent.filter { id in
+            guard let request = pending(id), ["booking", "occurrence"].contains(request.timing),
+                  request.revision > 0, request.revision <= revision(for: id) else { return false }
+            return true
+        }
+    }
+
     func plan(_ events: [DropEvent], watched: Set<UUID>, reminded: Set<UUID> = [],
               now: Date = .now) -> [IntelligenceAlert] {
         guard checkedAt != nil else { return [] }

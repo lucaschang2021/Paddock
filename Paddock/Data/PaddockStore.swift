@@ -177,6 +177,54 @@ extension Garage {
     }
 }
 
+/// Extend the existing snapshot in place so the studio and background reader
+/// can still decode RadarSnapshot directly. Only IDs and revisions survive
+/// for delisted events without a personal plan, reminder or memory.
+private struct StoredRadarEdition: Codable {
+    private enum Keys: String, CodingKey { case retiredThrough }
+    var snapshot: RadarSnapshot
+    var retiredThrough: [UUID: Int]
+
+    init(_ snapshot: RadarSnapshot, retiredThrough: [UUID: Int]) {
+        self.snapshot = snapshot
+        self.retiredThrough = retiredThrough
+    }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: Keys.self)
+        let cached = try RadarSnapshot(from: decoder)
+        var retired = try fields.decodeIfPresent([UUID: Int].self, forKey: .retiredThrough) ?? [:]
+        // Older editions only distinguished an archive by its absence from the index.
+        let listed = Set(cached.pages.flatMap { $0.events.map(\.id) })
+        for event in cached.saved where !listed.contains(event.id) {
+            retired[event.id] = max(retired[event.id] ?? 0, event.revision ?? 0)
+        }
+        self.init(cached, retiredThrough: retired)
+        suppressRetired()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try snapshot.encode(to: encoder)
+        if !retiredThrough.isEmpty {
+            var fields = encoder.container(keyedBy: Keys.self)
+            try fields.encode(retiredThrough, forKey: .retiredThrough)
+        }
+    }
+
+    mutating func suppressRetired() {
+        let retired = retiredThrough
+        guard !retired.isEmpty else { return }
+        for index in snapshot.pages.indices {
+            let count = snapshot.pages[index].events.count
+            snapshot.pages[index].events.removeAll { retired[$0.id] != nil }
+            if count != snapshot.pages[index].events.count { snapshot.pages[index].tag = nil }
+        }
+        for index in snapshot.saved.indices where retired[snapshot.saved[index].id] != nil {
+            snapshot.saved[index].officialBooking = nil
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class PaddockStore {
@@ -188,7 +236,18 @@ final class PaddockStore {
     private(set) var offline = false
     private(set) var refreshedAt: Date?
     @ObservationIgnored private var lastSnapshot: RadarSnapshot?
+    @ObservationIgnored private var retiredThrough: [UUID: Int] = [:]
+    @ObservationIgnored private var detailReads: [UUID: UUID] = [:]
+    @ObservationIgnored private var installedData: Data?
     @ObservationIgnored private var retryAfter: [String: Date] = [:]
+    @ObservationIgnored private var livePulse = RadarHint()
+    private(set) var offersLiveChanges = false
+
+    func coveredByStream(_ endpoint: RadarEndpoint) -> Bool {
+        guard errorMessage == nil, garage?.key == endpoint.cacheKey else { return false }
+        return livePulse.covers(endpoint.cacheKey, through: lastSnapshot?.changeSequence,
+                                lastIndex: lastSnapshot?.lastFullRead, now: .now)
+    }
 
     var revisionIndex: [UUID: Int] {
         RadarSnapshot.latest(events + savedEvents).mapValues { $0.revision ?? 0 }
@@ -240,6 +299,7 @@ final class PaddockStore {
                 for try await line in bytes.lines {
                     try Task.checkCancellation()
                     if ProcessInfo.processInfo.isLowPowerModeEnabled { break }
+                    livePulse.received(line, readerKey: endpoint.cacheKey, now: .now)
                     guard let sequence = RadarHint.sequence(line) else { continue }
                     while isRefreshing { try await Task.sleep(for: .milliseconds(80)) }
                     try Task.checkCancellation()
@@ -247,14 +307,18 @@ final class PaddockStore {
                     guard sequence > (lastSnapshot?.changeSequence ?? 0) else { continue }
                     #if MUSE_INTEGRATION && targetEnvironment(simulator)
                     ArrivalClock.mark("HINT")
+                    if sequence <= 16 { ArrivalClock.mark("HINT_" + String(sequence)) }
                     #endif
                     await refresh(in: context, from: client, incremental: true)
-                    if errorMessage != nil { break }
+                    // A stale read cannot acknowledge a hint. Reconnecting
+                    // fetches the current head even if no later event appears.
+                    if errorMessage != nil || (lastSnapshot?.changeSequence ?? 0) < sequence { break }
                 }
             } catch {
                 if Task.isCancelled { return }
                 // Stream errors must not discard cached cards or mark REST offline.
             }
+            livePulse = RadarHint()
             if Date.now.timeIntervalSince(started) >= 30 { delay = 1 }
             delay = RadarHint.backoff(delay)
             let pause = max(retry, Double(delay) + Double.random(in: 0...1))
@@ -307,19 +371,24 @@ final class PaddockStore {
         defer { isRefreshing = false }
         do {
             let reader = try reader(in: context, key: client.endpoint.cacheKey)
-            if garage?.key != reader.key {
+            if garage !== reader || installedData != reader.editionData {
                 lastSnapshot = nil
+                retiredThrough = [:]
+                detailReads = [:]
                 events = []
                 savedEvents = []
                 refreshedAt = nil
                 garage = reader
+                installedData = reader.editionData
                 if !reader.editionData.isEmpty,
-                   let cached = try? JSONDecoder().decode(RadarSnapshot.self, from: reader.editionData) {
-                    show(cached)
+                   let cached = try? JSONDecoder().decode(StoredRadarEdition.self, from: reader.editionData) {
+                    retiredThrough = cached.retiredThrough
+                    show(cached.snapshot)
                     try reader.restoreLegacyMemories(events: events + savedEvents)
                     try context.save()
                 }
             }
+            let original = reader.editionData
             var next: RadarSnapshot
             if incremental, let previous = lastSnapshot, reader.key == garage?.key,
                let full = previous.lastFullRead, (0..<1800).contains(Date.now.timeIntervalSince(full)) {
@@ -327,9 +396,43 @@ final class PaddockStore {
                 catch RadarError.http(404) { next = try await client.snapshot(previous: previous) }
                 catch RadarError.pagination { next = try await client.snapshot(previous: previous) }
             } else {
-                next = try await client.snapshot(previous: lastSnapshot)
+                do { next = try await client.snapshot(previous: lastSnapshot) }
+                catch RadarError.invalidResponse where lastSnapshot?.lastFullRead == nil && !retiredThrough.isEmpty {
+                    // A proxy may answer an unconditional request with a stale 304.
+                    // Retry once without any local page, retaining the durable cursor.
+                    let cursor = lastSnapshot?.changeSequence
+                    next = try await client.snapshot(previous: nil)
+                    next.changeSequence = cursor
+                }
             }
             try Task.checkCancellation()
+            // A newer detail read or another scene may have retired an event
+            // while this list request was in flight, even on a 304 response.
+            guard garage === reader, reader.editionData == original else { return }
+            var retired = retiredThrough
+            let listed = RadarSnapshot.latest(next.pages.flatMap(\.events))
+            for event in events where listed[event.id] == nil {
+                retired[event.id] = max(retired[event.id] ?? 0, event.revision ?? 0)
+            }
+            // A replayed listing alone cannot undo a withdrawal. A higher,
+            // publicly listed revision must also be readable on its own.
+            for (id, floor) in retiredThrough {
+                guard let revision = listed[id]?.revision, revision > floor else { continue }
+                do {
+                    let confirmed = try await client.event(id: id)
+                    guard (confirmed.revision ?? 0) >= revision else { continue }
+                    retired[id] = nil
+                    next.saved.removeAll { $0.id == id }
+                    next.saved.append(confirmed)
+                } catch RadarError.http(404) {
+                    retired[id] = revision
+                }
+            }
+            try Task.checkCancellation()
+            guard garage === reader, reader.editionData == original else { return }
+            var edition = StoredRadarEdition(next, retiredThrough: retired)
+            edition.suppressRetired()
+            next = edition.snapshot
             let prior = RadarSnapshot.latest(events + savedEvents)
             let incoming = RadarSnapshot.latest(next.events + next.saved)
             let retained = reader.retainedIDs
@@ -340,9 +443,12 @@ final class PaddockStore {
             }
             offline = false
             next.refreshedAt = .now
-            try commit(next, reader: reader, context: context)
+            try commit(next, reader: reader, context: context, retired: retired)
             #if MUSE_INTEGRATION && targetEnvironment(simulator)
             if !next.events.isEmpty { ArrivalClock.mark("STORE") }
+            for event in next.events {
+                ArrivalClock.mark("STORE_\(next.events.count)_\(event.revision ?? 0)")
+            }
             #endif
             errorMessage = nil
         } catch {
@@ -355,23 +461,56 @@ final class PaddockStore {
     }
 
     func refreshDetail(_ id: UUID, in context: ModelContext, from client: HTTPFlowTracerClient) async {
-        guard canRead(client.endpoint), let reader = garage, reader.key == client.endpoint.cacheKey, lastSnapshot != nil else { return }
+        guard canRead(client.endpoint), let reader = garage, reader.key == client.endpoint.cacheKey,
+              installedData == reader.editionData, lastSnapshot != nil,
+              let listed = events.first(where: { $0.id == id }) else { return }
+        let request = UUID()
+        detailReads[id] = request
+        defer { if detailReads[id] == request { detailReads[id] = nil } }
+        @MainActor func current() -> Bool {
+            !Task.isCancelled && garage === reader && detailReads[id] == request
+                && installedData == reader.editionData
+                && events.contains { $0.id == id && $0.revision == listed.revision }
+        }
         do {
             let new = try await client.event(id: id)
-            try Task.checkCancellation()
-            guard var snapshot = lastSnapshot else { return }
+            guard current(), var snapshot = lastSnapshot else { return }
             let latest = (events + savedEvents).filter { $0.id == id }.compactMap(\.revision).max() ?? 0
             guard let revision = new.revision, revision > latest else { return }
             snapshot.saved.removeAll { $0.id == id }
             snapshot.saved.append(new)
             try commit(snapshot, reader: reader, context: context)
+        } catch RadarError.http(404) {
+            guard current(), var snapshot = lastSnapshot else { return }
+            var retired = retiredThrough
+            retired[id] = listed.revision ?? 0
+            snapshot.saved.removeAll { $0.id == id }
+            if reader.retainedIDs.contains(id) { snapshot.saved.append(listed) }
+            // First revoke live actions synchronously, including the studio's
+            // persisted membership. Then re-read every page unconditionally.
+            snapshot.lastFullRead = nil
+            for index in snapshot.pages.indices { snapshot.pages[index].tag = nil }
+            var edition = StoredRadarEdition(snapshot, retiredThrough: retired)
+            edition.suppressRetired()
+            do {
+                try commit(edition.snapshot, reader: reader, context: context, retired: retired)
+            } catch {
+                // Storage failure must not leave the old ticket action on screen.
+                retiredThrough = retired
+                show(edition.snapshot)
+                errorMessage = error.localizedDescription
+                return
+            }
+            await refresh(in: context, from: client)
         } catch {
+            guard current() else { return }
             rememberCooldown(error, endpoint: client.endpoint)
-            if !Task.isCancelled { errorMessage = error.localizedDescription }
+            errorMessage = error.localizedDescription
         }
     }
 
-    private func commit(_ snapshot: RadarSnapshot, reader: Garage, context: ModelContext) throws {
+    private func commit(_ snapshot: RadarSnapshot, reader: Garage, context: ModelContext,
+                        retired: [UUID: Int]? = nil) throws {
         try reader.restoreLegacyMemories(events: events + savedEvents + snapshot.events + snapshot.saved)
         var baselines = reader.planBaselines
         let priorEvents = RadarSnapshot.latest(events + savedEvents)
@@ -381,18 +520,23 @@ final class PaddockStore {
         }
         if baselines != reader.planBaselines { reader.planBaselines = baselines }
         let previousData = reader.editionData
-        reader.editionData = try JSONEncoder().encode(snapshot)
+        var edition = StoredRadarEdition(snapshot, retiredThrough: retired ?? retiredThrough)
+        edition.suppressRetired()
+        reader.editionData = try JSONEncoder().encode(edition)
         do { try context.save() }
         catch {
             context.rollback()
             reader.editionData = previousData
             throw error
         }
-        show(snapshot)
+        installedData = reader.editionData
+        retiredThrough = edition.retiredThrough
+        show(edition.snapshot)
     }
 
     private func show(_ snapshot: RadarSnapshot) {
         lastSnapshot = snapshot
+        offersLiveChanges = snapshot.hintsAvailable == true
         events = snapshot.events
         savedEvents = snapshot.saved
         refreshedAt = snapshot.refreshedAt

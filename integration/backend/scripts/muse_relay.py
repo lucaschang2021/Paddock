@@ -836,6 +836,27 @@ def input_stamp(paths: tuple[Path, ...]) -> tuple[tuple[int, int, int] | None, .
     return tuple(result)
 
 
+def retry_deadline(ledger_path: Path, deadline: float) -> float:
+    """Wake at the first eligible retry, without moving any job or producer cooldown."""
+    # Keep wall-clock eligibility in SQLite. Convert a single delay to monotonic
+    # time only for sleeping. flush() rechecks eligibility after every wake.
+    with closing(readonly(ledger_path)) as db:
+        row = db.execute(
+            """SELECT min(due), (SELECT paused FROM config LIMIT 1)
+                 FROM jobs WHERE state IN ('queued','retry')
+                    OR (state='blocked' AND reason IN ('http_401','http_403'))"""
+        ).fetchone()
+    if not row or row[0] is None:
+        return deadline
+    due = max(float(row[0]), float(row[1] or 0))
+    if not math.isfinite(due):
+        return deadline
+    # Keep a short floor for a full batch with more than 25 jobs, and a small
+    # guard against an early OS timer. A later retry never delays a normal scan.
+    delay = max(0.5, due - time.time() + 0.025)
+    return min(deadline, time.monotonic() + delay)
+
+
 def wait_for_input(
     paths: tuple[Path, ...], before: tuple[tuple[int, int, int] | None, ...], deadline: float
 ) -> None:
@@ -883,11 +904,14 @@ def main() -> int:
     while True:
         started = time.monotonic()
         before = input_stamp(inputs)
+        deadline = started + args.interval
         try:
             cycle(args)
+            if args.wake_on_change and args.send and args.ledger is not None:
+                deadline = retry_deadline(args.ledger, deadline)
         except (OSError, sqlite3.Error, KeyError, TypeError, ValueError) as exc:
             print(json.dumps({"error": type(exc).__name__}), flush=True)
-        wait_for_input(inputs, before, started + args.interval)
+        wait_for_input(inputs, before, deadline)
 
 
 if __name__ == "__main__":

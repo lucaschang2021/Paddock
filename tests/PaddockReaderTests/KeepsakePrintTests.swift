@@ -147,6 +147,8 @@ final class KeepsakePrintTests: XCTestCase {
         XCTAssertNil(SlabEdition.photograph(for: "https://example.invalid/unreviewed.png"))
         XCTAssertEqual(SlabCut.Mount.ink.vehicle, "slab-ink-car-v3")
         XCTAssertEqual(SlabCut.Mount.lava.vehicle, "slab-lava-car-v3")
+        XCTAssertEqual(Set(SlabCut.Pair.allCases.map(\.rawValue)),
+                       Set(["slab-pair0-v3", "slab-pair1-v3", "slab-pair2-v3"]))
     }
 
     func testVehicleColourUsesEventEnamelAndOlderPrintsKeepTheOriginalPaint() throws {
@@ -213,6 +215,8 @@ final class KeepsakePrintTests: XCTestCase {
     func testCutsIncludeTheUUIDSuffixAndSurviveOfflineDecoding() throws {
         var keys = Set<String>()
         var seeds = Set<Double>()
+        var subjects = Set<SlabCut.Pair>()
+        var gratings = Set<SIMD3<Float>>()
         for n in 0..<256 {
             let id = try XCTUnwrap(UUID(uuidString: String(format: "764E2901-D46A-4B48-95D2-7E8B2DB1%04X", n)))
             var row = DropEvent(id: id, title: "Garage", team: nil, category: .other, location: "",
@@ -220,6 +224,8 @@ final class KeepsakePrintTests: XCTestCase {
                 coverTitle: "", edition: "", timeZoneID: "", announcedAt: nil, revision: 1)
             let cut = SlabCut(event: row)
             XCTAssertEqual(cut.mount, .double)
+            subjects.insert(try XCTUnwrap(cut.pair))
+            gratings.insert(cut.grating)
             keys.insert(cut.key)
             seeds.insert(cut.tilt)
             let archived = try JSONEncoder().encode(cut)
@@ -233,6 +239,27 @@ final class KeepsakePrintTests: XCTestCase {
         }
         XCTAssertEqual(keys.count, 256)
         XCTAssertGreaterThan(seeds.count, 240)
+        XCTAssertEqual(subjects, Set(SlabCut.Pair.allCases))
+        XCTAssertEqual(gratings.count, 256)
+    }
+
+    func testOlderInlaysAndDesignProofsRetainTheOriginalGrating() throws {
+        var event = DropEvent(id: UUID(), title: "Paddock", team: nil, category: .other, location: "",
+            bookingStartTime: nil, bookingChannel: "", posterURL: "", accentHex: "77777D", summary: "",
+            coverTitle: "", edition: "", timeZoneID: "", announcedAt: nil)
+        let proof = SlabCut(event: event)
+        XCTAssertNil(proof.pair)
+        XCTAssertEqual(proof.grating, SIMD3<Float>(0, 1, 0))
+        event.revision = 1
+        let issued = SlabCut(event: event)
+        XCTAssertNotNil(issued.pair)
+        let data = try JSONEncoder().encode(issued)
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        old.removeValue(forKey: "pair")
+        let restored = try JSONDecoder().decode(SlabCut.self, from: JSONSerialization.data(withJSONObject: old))
+        XCTAssertEqual(restored, proof)
+        event.activityCategory = "f1_arcade_event"
+        XCTAssertNil(SlabCut(event: event).pair)
     }
 
     func testEachPhotographHasItsOwnRegisteredPrintIncludingBothPopups() async throws {

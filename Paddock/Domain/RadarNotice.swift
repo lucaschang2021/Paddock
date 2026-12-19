@@ -17,7 +17,7 @@ enum RadarEnrollmentResponse: Equatable {
 /// from a notification. An authenticated service read supplies the event and its actions.
 struct RadarNotice: Equatable, Sendable {
     let eventID: UUID
-    let revision: Int
+    private(set) var revision: Int
     let readerKey: String
     let opened: Bool
 
@@ -40,6 +40,14 @@ struct RadarNotice: Equatable, Sendable {
         self.revision = revision
         self.readerKey = readerKey
         self.opened = opened
+    }
+
+    /// An earlier banner can be tapped after a later cancellation. Carry the
+    /// highest known revision through both the service read and the UI route.
+    fileprivate func requiring(atLeast latest: Int) -> Self {
+        var copy = self
+        copy.revision = max(revision, latest)
+        return copy
     }
 
     func visibleEvent(in events: [DropEvent], currentReader: String) -> DropEvent? {
@@ -86,19 +94,30 @@ struct RadarNoticeInbox {
     mutating func receive(_ notice: RadarNotice) -> Bool {
         if reader == nil { reader = notice.readerKey }
         guard reader == notice.readerKey else { return false }
+        let previous = presented[notice.eventID] ?? 0
         if notice.opened {
-            guard pendingOpen != notice, next?.notice != notice else { return false }
-            presented[notice.eventID] = max(presented[notice.eventID] ?? 0, notice.revision)
+            let tap = notice.requiring(atLeast: previous)
+            guard pendingOpen != tap, next?.notice != tap else { return false }
+            presented[notice.eventID] = tap.revision
             pendingOpen = nil
             unverifiedTap = nil
-            enqueueTap(notice)
+            enqueueTap(tap)
             return true
         }
 
-        let previous = presented[notice.eventID] ?? 0
         guard notice.revision >= previous,
               !requests.contains(where: { $0.notice.eventID == notice.eventID &&
                   $0.notice.revision >= notice.revision }) else { return false }
+        // Invalidate an in-flight tap, failed read, or unconsumed route for
+        // this event. A late reply to the earlier request cannot confirm it.
+        if notice.revision > previous, let tap = pendingOpen ?? unverifiedTap ?? next?.notice,
+           tap.opened, tap.eventID == notice.eventID {
+            pendingOpen = nil
+            unverifiedTap = nil
+            presented[notice.eventID] = notice.revision
+            enqueueTap(tap.requiring(atLeast: notice.revision))
+            return true
+        }
         requests.removeAll { !$0.notice.opened && $0.notice.eventID == notice.eventID }
         requests.append(Request(notice: notice))
         presented[notice.eventID] = notice.revision
@@ -123,8 +142,9 @@ struct RadarNoticeInbox {
     /// Called after a successful service read, never just because a cached
     /// edition was decoded. A late result cannot redirect a different reader.
     mutating func confirm(_ events: [DropEvent], readerKey: String) {
-        guard readerKey == reader, let tap = unverifiedTap,
-              tap.visibleEvent(in: events, currentReader: readerKey) != nil else { return }
+        guard readerKey == reader, let outstanding = unverifiedTap else { return }
+        let tap = outstanding.requiring(atLeast: presented[outstanding.eventID] ?? 0)
+        guard tap.visibleEvent(in: events, currentReader: readerKey) != nil else { return }
         unverifiedTap = nil
         pendingOpen = tap
     }

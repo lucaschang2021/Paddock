@@ -228,6 +228,48 @@ final class IntelligenceAlertsTests: XCTestCase {
         XCTAssertNil(inbox.pendingOpen)
     }
 
+    func testOldBannerAfterCancellationCannotOpenLaggingReplica() throws {
+        var inbox = RadarNoticeInbox()
+        let old = try notice(1, tap: true)
+        let updated = try notice(3, tap: true)
+        XCTAssertTrue(inbox.receive(try notice(3)))
+        XCTAssertTrue(inbox.receive(old))
+        let tap = try XCTUnwrap(inbox.next)
+        XCTAssertEqual(tap.notice, updated)
+        XCTAssertFalse(inbox.receive(old))
+        inbox.finish(tap, confirmedEvents: [activity(1)])
+        XCTAssertNil(inbox.next)
+        XCTAssertNil(inbox.pendingOpen)
+        inbox.confirm([activity(2)], readerKey: source)
+        XCTAssertNil(inbox.pendingOpen)
+        inbox.confirm([activity(3, lifecycle: .cancelled)], readerKey: source)
+        XCTAssertEqual(inbox.pendingOpen, updated)
+        XCTAssertNil(inbox.pendingOpen?.visibleEvent(in: [activity(1)], currentReader: source))
+    }
+
+    func testSameEventUpdateSupersedesInFlightFailedAndUnconsumedTap() throws {
+        for state in ["reading", "failed", "ready"] {
+            var inbox = RadarNoticeInbox()
+            inbox.receive(try notice(1, tap: true))
+            let old = try XCTUnwrap(inbox.next)
+            if state == "failed" { inbox.finish(old, confirmedEvents: nil) }
+            if state == "ready" {
+                inbox.finish(old, confirmedEvents: [activity(1)])
+                XCTAssertNotNil(inbox.pendingOpen)
+            }
+            XCTAssertTrue(inbox.receive(try notice(3)))
+            let retry = try XCTUnwrap(inbox.next)
+            XCTAssertNotEqual(old.id, retry.id)
+            XCTAssertTrue(retry.notice.opened)
+            XCTAssertEqual(retry.notice.revision, 3)
+            inbox.finish(old, confirmedEvents: [activity(1)])
+            XCTAssertNil(inbox.pendingOpen)
+            inbox.finish(retry, confirmedEvents: [activity(3, lifecycle: .cancelled)])
+            XCTAssertEqual(inbox.pendingOpen, retry.notice)
+            XCTAssertNil(inbox.next)
+        }
+    }
+
     func testRepeatedForegroundNoticeDoesNotRestartOrPresentTwice() throws {
         var inbox = RadarNoticeInbox()
         let foreground = try notice(2)
@@ -299,5 +341,60 @@ final class IntelligenceAlertsTests: XCTestCase {
         inbox.bind(source)
         XCTAssertNil(inbox.next)
         XCTAssertNil(inbox.pendingOpen)
+    }
+
+    func testDelistingWithdrawsOnlyMissingTimersAndDoesNotReplayAnAlert() {
+        let stillListed = UUID()
+        let other = activity(2, id: stillListed)
+        var ledger = baseline([opened(), other])
+        let first = RadarPage(cursor: nil, nextCursor: "tail", tag: nil, events: [])
+        let last = RadarPage(cursor: "tail", nextCursor: nil, tag: nil, events: [other])
+        let snapshot = RadarSnapshot(pages: [first, last], saved: [], mappingVersion: 2, lastFullRead: now)
+        for kind in ["booking", "occurrence"] {
+            let removed = ledger.withdrawnReminders(in: snapshot, for: source, requestedAt: now,
+                                                    watching: [id, stillListed]) { _ in (kind, 2) }
+            XCTAssertEqual(removed, [id])
+        }
+        XCTAssertTrue(ledger.plan(snapshot.events, watched: [id], now: now).isEmpty)
+        ledger.record(snapshot.events, at: now)
+        XCTAssertTrue(ledger.plan([opened(), other], watched: [id], now: now).isEmpty)
+        XCTAssertTrue(ledger.withdrawnReminders(in: snapshot, for: source, requestedAt: now,
+                                               watching: [id]) { _ in nil }.isEmpty)
+    }
+
+    func testOnlyFreshCompleteSuccessfulIndexCanWithdrawTimers() {
+        let ledger = baseline([activity()])
+        let empty = RadarPage(cursor: nil, nextCursor: nil, tag: nil, events: [])
+        let first = RadarPage(cursor: nil, nextCursor: "tail", tag: nil, events: [])
+        let gap = RadarPage(cursor: "wrong", nextCursor: nil, tag: nil, events: [])
+        func removed(_ pages: [RadarPage], read: Date?) -> Set<UUID> {
+            let snapshot = RadarSnapshot(pages: pages, saved: [], mappingVersion: 2, lastFullRead: read)
+            return ledger.withdrawnReminders(in: snapshot, for: source, requestedAt: now,
+                                             watching: [id]) { _ in ("booking", 1) }
+        }
+        XCTAssertTrue(removed([], read: now).isEmpty)
+        XCTAssertTrue(removed([empty], read: nil).isEmpty)
+        XCTAssertTrue(removed([empty], read: now.addingTimeInterval(-60)).isEmpty)
+        XCTAssertTrue(removed([first], read: now).isEmpty)
+        XCTAssertTrue(removed([first, gap], read: now).isEmpty)
+        XCTAssertTrue(removed([empty, empty], read: now).isEmpty)
+        XCTAssertEqual(removed([empty], read: now), [id])
+    }
+
+    func testOtherReaderUntrackedAndNewerTimersAreNeverWithdrawn() {
+        let ledger = baseline([activity(2)])
+        let page = RadarPage(cursor: nil, nextCursor: nil, tag: nil, events: [])
+        let snapshot = RadarSnapshot(pages: [page], saved: [], mappingVersion: 2, lastFullRead: now)
+        let foreign = ledger.withdrawnReminders(in: snapshot, for: source + "/other", requestedAt: now,
+                                                watching: [id]) { _ in ("booking", 2) }
+        XCTAssertTrue(foreign.isEmpty)
+        let unknown = UUID()
+        for (timing, revision) in [("booking", 0), ("occurrence", 3), ("event_created", 1)] {
+            let withdrawn = ledger.withdrawnReminders(in: snapshot, for: source, requestedAt: now,
+                                                      watching: [id, unknown]) { eventID in
+                eventID == unknown ? ("booking", 1) : (timing, revision)
+            }
+            XCTAssertTrue(withdrawn.isEmpty)
+        }
     }
 }

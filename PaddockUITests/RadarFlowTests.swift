@@ -12,7 +12,9 @@ final class RadarFlowTests: XCTestCase {
         if pushes {
             app.launchEnvironment["PADDOCK_SIMULATED_PUSH"] = "1"
         }
-        else { app.launchEnvironment["PADDOCK_LIVE_HINTS"] = "1" }
+        // The replay must negotiate live updates on the same list endpoint as
+        // the app. No injected feature flag may hide a missing server capability.
+        else if !replay { app.launchEnvironment["PADDOCK_LIVE_HINTS"] = "1" }
         if replay { app.launchEnvironment["PADDOCK_PUSH_REPLAY_DAY"] = "2026-12-19" }
         #endif
         app.launch()
@@ -391,7 +393,7 @@ final class RadarFlowTests: XCTestCase {
             reveal(studio, in: app)
             studio.tap()
             XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 8))
-            for code in ["001", "004", "005", "006", "007", "008", "009", "010"] {
+            for code in ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"] {
                 let proof = app.descendants(matching: .any).matching(identifier: "studio-" + code).firstMatch
                 let scroll = app.scrollViews.firstMatch
                 for _ in 0..<14 {

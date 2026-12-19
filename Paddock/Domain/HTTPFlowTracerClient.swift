@@ -77,6 +77,7 @@ struct RadarSnapshot: Codable {
     var mappingVersion: Int?
     var changeSequence: Int?
     var lastFullRead: Date?
+    var hintsAvailable: Bool?
 
     var events: [DropEvent] {
         let ids = pages.flatMap { $0.events.map(\.id) }
@@ -114,6 +115,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
 
     func snapshot(previous: RadarSnapshot?) async throws -> RadarSnapshot {
         var pages: [RadarPage] = []
+        var hintsAvailable = false
         var cursor: String?
         var seen = Set<String>()
         var cachedPages: [String: RadarPage] = [:]
@@ -131,6 +133,11 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             guard let url = parts.url else { throw RadarError.pagination }
             let cached = cachedPages[cursor ?? ""]
             let (data, response) = try await get(url, tag: cached?.tag)
+            if cursor == nil {
+                // Capability only. The service cannot supply an alternate host or URL.
+                hintsAvailable = response.url == url &&
+                    response.value(forHTTPHeaderField: "X-Paddock-Live") == "events-v1"
+            }
             let page: RadarPage
             if response.statusCode == 304 {
                 guard let cached, cached.tag != nil else { throw RadarError.invalidResponse }
@@ -147,7 +154,8 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             cursor = page.nextCursor
         } while cursor != nil
         return RadarSnapshot(pages: pages, saved: [], mappingVersion: 2,
-                             changeSequence: previous?.changeSequence, lastFullRead: .now)
+                             changeSequence: previous?.changeSequence, lastFullRead: .now,
+                             hintsAvailable: hintsAvailable)
     }
 
     // Conditional pages remain authoritative for membership. Never alter the contents
@@ -382,6 +390,27 @@ private struct WireEvent: Decodable {
 
 /// The stream can wake a reader. Only a committed REST snapshot advances its cursor.
 struct RadarHint {
+    // One confirmed pulse per 12 s on a healthy stream. A missed heartbeat
+    // alone is not a reason to download the index, two misses restore polling.
+    private var reader: String?
+    private var pulse: Date?
+    private var pending = 0
+
+    mutating func received(_ line: String, readerKey: String, now: Date) {
+        let sequence = Self.sequence(line)
+        guard line == ": keepalive" || sequence != nil else { return }
+        if reader != readerKey { pending = 0 }
+        pending = max(pending, sequence ?? 0)
+        reader = readerKey
+        pulse = now
+    }
+
+    func covers(_ readerKey: String, through sequence: Int?, lastIndex: Date?, now: Date) -> Bool {
+        guard readerKey == reader, let pulse, let lastIndex else { return false }
+        return (0..<27).contains(now.timeIntervalSince(pulse)) &&
+            (0..<1800).contains(now.timeIntervalSince(lastIndex)) && pending <= (sequence ?? 0)
+    }
+
     static func sequence(_ line: String) -> Int? {
         guard line.hasPrefix("data: "), (7...25).contains(line.utf8.count) else { return nil }
         let value = line.dropFirst(6)

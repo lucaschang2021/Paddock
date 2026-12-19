@@ -184,6 +184,12 @@ enum SlabEdition: String, Codable, CaseIterable {
 /// A stored cut is independent of the network, current catalog and attendance ID.
 /// The entire UUID is also engraved, so even identical colour/shape choices differ.
 struct SlabCut: Codable, Equatable {
+    enum Pair: String, Codable, CaseIterable {
+        case engineering = "slab-pair0-v3"
+        case heritage = "slab-pair1-v3"
+        case aerodynamics = "slab-pair2-v3"
+    }
+
     enum Mount: String, Codable {
         case double, gold, graphite, ink, lava
         var vehicle: String? {
@@ -202,6 +208,16 @@ struct SlabCut: Codable, Equatable {
     // Archive the colour decision so future palette changes cannot repaint
     // a collected car. Pre-colour prints and the two sample photos use nil.
     let paintRotation: Double?
+    // Older cuts have neither this photograph key nor a custom grating.
+    // Preserve the original pairing by theme for those prints and samples.
+    let pair: Pair?
+
+    /// Shear, line density and phase of the diffraction grating. These are
+    /// fixed to the cut. Motion changes only its illumination.
+    var grating: SIMD3<Float> {
+        guard pair != nil else { return SIMD3(0, 1, 0) }
+        return SIMD3(Float((tilt - 0.5) * 0.6), Float(0.78 + 0.44 * pitch), Float(register))
+    }
 
     init(event: DropEvent) {
         key = event.id.uuidString.replacingOccurrences(of: "-", with: "")
@@ -224,6 +240,19 @@ struct SlabCut: Codable, Equatable {
         pitch = Double(v.y)
         register = Double(v.z)
         mirrored = v.y > 0.5
+        // Select from three still-life plates, with an extra impression of
+        // the category's signature subject. Low bits decouple the choice from
+        // the continuous slant and the handedness of the image.
+        if event.isSample || mount.vehicle != nil {
+            pair = nil
+        } else {
+            switch Int((v.x * 65535).rounded()) % 4 {
+            case 0: pair = .engineering
+            case 1: pair = .heritage
+            case 2: pair = .aerodynamics
+            default: pair = mount == .gold ? .heritage : (mount == .graphite ? .aerodynamics : .engineering)
+            }
+        }
         let finishes = [
             ("CAF2E6", "096B61"), ("B6CEF3", "234AA3"), ("F5D8A2", "AD511C"),
             ("FFD0BC", "A81E30"), ("DBCDF8", "624886"), ("DCF1B9", "3E7049"),

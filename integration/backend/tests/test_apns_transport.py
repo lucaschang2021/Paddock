@@ -193,7 +193,7 @@ async def test_apns_dispositions(
     result = await _send(client)
     assert result.disposition == disposition and result.reason == reason
     assert result.retry_after == delay
-    assert result.invalidated_at == (1_710_000_000 if status == 410 else None)
+    assert result.invalidated_at_ms == (1_710_000_000_001 if status == 410 else None)
     assert len(sandbox.sent) == 1
 
 
@@ -227,7 +227,7 @@ async def test_wrong_or_ambiguous_receipt_never_accepted_or_revoked(
 ) -> None:
     sandbox.response = lambda _: response
     result = await _send(client)
-    assert result.disposition == "blocked" and result.invalidated_at is None
+    assert result.disposition == "blocked" and result.invalidated_at_ms is None
     assert _DEVICE not in repr(result)
     assert len(sandbox.sent) == 1
 

@@ -135,9 +135,11 @@ jobs:
           data_dir="$(xcrun simctl get_app_container "$UDID" app.paddock.ios data)"
           if [[ "$IOS_CASE" == testSandboxPushReplay ]]; then
             checks=(PUSH_AUTHORIZED PUSH_DELEGATE_FOREGROUND PUSH_1 PUSH_2 PUSH_3 PUSH_DELEGATE_TAP PUSH_TAP)
+            triggers=(PUSH_1 PUSH_2 PUSH_3 PUSH_TAP)
             [[ ! -e "$data_dir/tmp/arrival-HINT" ]] || exit 1
           else
             checks=(HINT DELTA_READ LIST_READ STORE FEATURE)
+            triggers=(HINT_1 HINT_2 HINT_3 HINT_4)
             [[ ! -e "$data_dir/tmp/arrival-PUSH_1" ]] || exit 1
           fi
           for phase in "${checks[@]}"; do
@@ -145,11 +147,21 @@ jobs:
             [[ "$value" =~ ^[0-9]{13}$ ]] || exit 1
             echo "IOS_${phase}_MS $value"
           done
+          # Refuse evidence from a polling fallback or a stale first frame.
+          states=(1_1 1_2 1_3 2_1)
+          for i in 0 1 2 3; do
+            signal=$(cat "$data_dir/tmp/arrival-${triggers[$i]}")
+            stored=$(cat "$data_dir/tmp/arrival-STORE_${states[$i]}")
+            shown=$(cat "$data_dir/tmp/arrival-FEATURE_${states[$i]}")
+            for t in "$signal" "$stored" "$shown"; do [[ "$t" =~ ^[0-9]{13}$ ]] || exit 1; done
+            echo "IOS_TIMING ${triggers[$i]} $signal $stored $shown service_ms=$((stored-signal)) view_ms=$((shown-stored))"
+            (( signal <= stored && stored <= shown )) || exit 1
+          done
       - name: Inspect receipt timestamps even on failure
         if: always() && !cancelled() && steps.build.outcome == 'success'
         run: |
           data_dir=$(xcrun simctl get_app_container "$UDID" app.paddock.ios data) || exit 0
-          for key in PUSH_AUTHORIZED PUSH_DENIED PUSH_DELEGATE_FOREGROUND PUSH_DELEGATE_TAP PUSH_1 PUSH_2 PUSH_3 PUSH_TAP HINT DELTA_READ LIST_READ STORE FEATURE; do
+          for key in PUSH_AUTHORIZED PUSH_DENIED PUSH_DELEGATE_FOREGROUND PUSH_DELEGATE_TAP PUSH_1 PUSH_2 PUSH_3 PUSH_TAP HINT HINT_{1..4} DELTA_READ LIST_READ STORE FEATURE {STORE,FEATURE}_{1_1,1_2,1_3,2_1}; do
             value=$(cat "$data_dir/tmp/arrival-$key" 2>/dev/null || true)
             if [[ "$value" =~ ^[0-9]{13}$ ]]; then echo "DEVICE_${key}_MS $value"; fi
           done

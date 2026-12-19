@@ -157,11 +157,6 @@ static float3 cardStock(float2 position, float2 size, float3 motion, float3 acce
          + grain * (0.025 + satin * 0.016);
 }
 
-[[ stitchable ]] half4 reverseStock(float2 position, half4 ink, float2 size, float3 motion,
-                                   half4 accent, float seed) {
-    return half4(half3(cardStock(position, size, motion, float3(accent.rgb), seed)) * ink.a, ink.a);
-}
-
 [[ stitchable ]] half4 posterFoil(float2 position, SwiftUI::Layer artwork, float2 size, float3 motion,
                                  half4 accent, float style, float registered, float3 seed) {
     half4 ink = artwork.sample(position);
@@ -206,6 +201,36 @@ static float3 diffract(float coordinate, float3 light, float facet) {
     float order = coordinate + 0.54 * light.x - 0.81 * light.y + 0.18 * light.z + facet;
     float3 bands = 0.5 + 0.5 * cos(6.2831853 * (order + float3(0, 0.33, 0.66)));
     return 0.14 + 0.86 * bands * (1.5 - 0.5 * bands);
+}
+
+// Engine-turned foil under the serial number. The two families of fine
+// engraved curves are fixed to the reverse, with a separate glint on each.
+[[ stitchable ]] half4 reverseStock(float2 position, half4 ink, float2 size, float3 motion,
+                                    half4 accent, float seed) {
+    if (ink.a < 0.001h || any(size < 1.0)) return ink;
+    float3 stock = cardStock(position, size, motion, float3(accent.rgb), seed);
+    float2 uv = position / size;
+    float2 q = (uv - float2(0.79, 0.50)) * float2(1.586, 1.0);
+    float r = length(q);
+    if (r > 0.09 && r < 0.55) {
+        float angle = atan2(q.y, q.x);
+        float phase = 6.2831853 * seed;
+        float lobes = 7.0 + floor(seed * 4.0);
+        float lobe = lobes * angle + phase;
+        float2 radii = r * (1.0 + float2(0.112*sin(lobe), 0.089*cos(lobe + 3.4*r)));
+        float pitch = min(225.0, size.y*1.2);
+        float2 grooves = 0.5 + 0.5*cos(radii*pitch + phase);
+        float2 ridges = grooves*grooves*grooves;
+        float paper = window(r, 0.11, 0.50, 0.14) * smoothstep(0.49, 0.74, uv.x);
+        float sweep = angle * 2.0 + phase - 3.6*motion.x + 2.4*motion.y;
+        float2 gleam = max(float2(0), float2(sin(sweep), cos(sweep + 4.0*r)));
+        float strength = dot(ridges, 0.28 + 0.72*gleam*gleam);
+        float3 hue = diffract(r*2.4 + seed, motion, 0.16*sin(3.0*angle));
+        float incidence = saturate(max(length(motion.xy), motion.z));
+        float3 nickel = mix(float3(0.67, 0.73, 0.82), hue, 0.43 + 0.52*incidence);
+        stock += (1.0 - stock) * nickel * paper * strength * (0.073 + 0.16*incidence);
+    }
+    return half4(half3(saturate(stock)) * ink.a, ink.a);
 }
 
 // The car is a separate RGBA plate. Shade the exposed substrate only.
@@ -292,7 +317,7 @@ static float3 diffract(float coordinate, float3 light, float facet) {
 // Registered spot varnishes for the Studio masters. Work in artwork space,
 // before parallax and lettering, so metallic ink stays attached to printed features.
 [[ stitchable ]] half4 studioVarnish(float2 pos, SwiftUI::Layer artwork, float2 size,
-                                     float3 light, float plate) {
+                                     float3 light, float plate, float3 grating) {
     half4 pixel = artwork.sample(pos);
     if (pixel.a < 0.001h || any(size < 1.0)) return pixel;
     float2 p = pos / size;
@@ -370,7 +395,7 @@ static float3 diffract(float coordinate, float3 light, float facet) {
             metal = float3(1, 0.91, 0.70);
         } else {
             // Die-cut graphite and polished frame; leave the recessed swatches dark.
-            axis = p.x - 0.5 + (p.y - 0.5) * 0.42;
+            axis = p.x - 0.5 + (p.y - 0.5) * (0.42 + grating.x);
             float mount = window(p.x, 0.32, 0.68, 0.07);
             coverage = saturate(0.74 * relief + (0.23 + 0.7 * mount) * window(lum, 0.1, 0.88, 0.17));
             metal = float3(0.83, 0.9, 1);
@@ -385,7 +410,8 @@ static float3 diffract(float coordinate, float3 light, float facet) {
         metal = mix(float3(0.32, 0.69, 1.0), float3(1.0, 0.69, 0.37), smoothstep(-0.08, 0.16, ink.r - ink.b));
     }
     float incidence = saturate(max(light.z, length(light.xy)));
-    float axis = p.x + 0.34 * p.y - 0.67 + 0.055 * sin(5.0*p.y + light.y*2.1);
+    float axis = p.x + 0.34 * p.y - 0.67 + 0.055 * sin(5.0*p.y + light.y*2.1)
+               + grating.x * (p.y - 0.5);
     float d = axis - dot(light.xy, float2(0.69, -0.29));
     float satin = exp(-14.0*d*d);
     float glint = exp(-430.0*d*d);
@@ -395,7 +421,7 @@ static float3 diffract(float coordinate, float3 light, float facet) {
     float grain = fract((h.x + h.y) * h.z) - 0.5;
     float facet = floor((p.x - p.y * 0.36) * 24.0) * 0.019;
     float groove = sin(6.2831853 * (axis + p.y * 0.25) * min(88.0, size.x * 0.19));
-    float3 spectrum = diffract(axis*1.76 + 0.34*p.y + 0.11*plate, light, facet + grain*0.055);
+    float3 spectrum = diffract(axis*1.76 + 0.34*p.y + 0.11*plate, light, facet + grain*0.055 + grating.z);
     float energy = coverage * saturate(peak*0.83 + satin*0.52 + glint*0.48)
                  * (0.33 + 0.64*incidence) * (0.94 + 0.06*groove);
     float3 coated = mix(ink, mix(metal, spectrum, 0.72 + 0.24*incidence), energy);
@@ -431,7 +457,10 @@ static float3 diffract(float coordinate, float3 light, float facet) {
     }
     // Tiny separately oriented facets in the gold leaf and pearl substrate.
     if (plate > 11.5) {
-        float2 tile = float2(p.x + 0.21*p.y, p.y + 0.12*sin(7*p.x)) * float2(42, 27);
+        // A different die for each event. Shear around the optical centre
+        // without moving the image, its recesses or the matte lettering.
+        float2 die = float2(p.x + grating.x*(p.y - 0.5), p.y) * grating.y;
+        float2 tile = float2(die.x + 0.21*die.y, die.y + 0.12*sin(7*die.x)) * float2(42, 27);
         float2 at = floor(tile);
         float3 f = fract(at.xyx * float3(0.1031, 0.11369, 0.13787));
         f += dot(f, f.yzx + 31.32);
@@ -445,22 +474,22 @@ static float3 diffract(float coordinate, float3 light, float facet) {
         coated = mix(coated, flake, leaf * (0.27 + flash*0.5));
         if (plate < 12.5) {
             // Alternating silver checks, each cut along a diagonal.
-            float2 grid = p * float2(28, 18);
-            float parity = fmod(floor(grid.x) + floor(grid.y), 2.0);
+            float2 grid = die * float2(28, 18);
+            float parity = abs(fmod(floor(grid.x) + floor(grid.y), 2.0));
             float split = step(fract(grid.x), fract(grid.y));
-            float3 prism = diffract(p.x*1.23 - p.y*0.44, light, parity*0.28 + split*0.09);
+            float3 prism = diffract(die.x*1.23 - die.y*0.44, light, parity*0.28 + split*0.09 + grating.z);
             float check = window(p.y, 0.06, 0.8, 0.08) * smoothstep(0.63, 0.94, lum);
             float strength = (0.18 + 0.21*parity + 0.12*split) * (0.62 + incidence);
             coated = mix(coated, prism, check * strength * (0.35 + 0.65*satin));
         } else if (plate < 13.5) {
-            float flutes = p.x * min(142.0, size.x * 0.21);
+            float flutes = die.x * min(142.0, size.x * 0.21);
             float flute = 0.5 + 0.5 * cos(flutes*6.2831853 + light.x*3.8);
             float gold = window(p.y, 0.05, 0.8, 0.14) * smoothstep(0.55, 0.9, lum);
             float flare = exp(-48.0 * d*d);
             float3 wire = mix(float3(1, 0.73, 0.21), spectrum, 0.5*incidence);
             coated = mix(coated, wire, gold * flute * (0.19 + 0.64*flare));
         } else {
-            float2 shard = float2(p.x + p.y*0.31, p.y) * float2(11, 7);
+            float2 shard = float2(die.x + die.y*0.31, die.y) * float2(11, 7);
             float side = step(fract(shard.x), fract(shard.y));
             float bearing = dot(floor(shard), float2(2.91, 5.61)) + side*1.8;
             float fire = pow(saturate(cos(bearing - light.x*3.6 + light.y*2.8)), 5.0);

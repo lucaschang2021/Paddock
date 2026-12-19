@@ -35,6 +35,39 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(RadarHint.backoff(60), 60)
     }
 
+    func testLiveStreamSuppressesOnlyRedundantReadsAndRequiresACurrentCursor() {
+        var hint = RadarHint()
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        hint.received(": connected", readerKey: "A", now: t)
+        hint.received("data: oops", readerKey: "A", now: t)
+        XCTAssertFalse(hint.covers("A", through: 0, lastIndex: t, now: t))
+        hint.received(": keepalive", readerKey: "A", now: t)
+        XCTAssertTrue(hint.covers("A", through: nil, lastIndex: t, now: t.addingTimeInterval(12)))
+        hint.received("data: 2", readerKey: "A", now: t)
+        hint.received(": keepalive", readerKey: "A", now: t)
+        XCTAssertFalse(hint.covers("A", through: 1, lastIndex: t, now: t))
+        XCTAssertTrue(hint.covers("A", through: 2, lastIndex: t, now: t))
+        XCTAssertFalse(hint.covers("B", through: 3, lastIndex: t, now: t))
+        XCTAssertFalse(hint.covers("A", through: 2, lastIndex: t, now: t.addingTimeInterval(27)))
+        XCTAssertFalse(hint.covers("A", through: 2, lastIndex: t.addingTimeInterval(-1800), now: t))
+        XCTAssertFalse(hint.covers("A", through: 2, lastIndex: nil, now: t))
+        XCTAssertFalse(hint.covers("A", through: 2, lastIndex: t, now: t.addingTimeInterval(-1)))
+    }
+
+    func testHalfHourOfHealthyPulsesNeedsOneRepairReadOnly() {
+        var hint = RadarHint()
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        var reads: [Int] = []
+        for second in 0...1800 {
+            let now = t.addingTimeInterval(Double(second))
+            if second % 12 == 0 { hint.received(": keepalive", readerKey: "A", now: now) }
+            if second % 10 == 0 && !hint.covers("A", through: 0, lastIndex: t, now: now) {
+                reads.append(second)
+            }
+        }
+        XCTAssertEqual(reads, [1800])
+    }
+
     private let id = UUID(uuidString: "A0000000-0000-4000-8000-000000000001")!
     private let source = ["source_id": "fixture", "source_url": "https://example.invalid/source", "observed_at": "2026-12-01T06:01:23.6944965Z"]
 
@@ -613,6 +646,207 @@ final class RadarTests: XCTestCase {
         let bad = try page([row])
         StubTransport.reply = { _ in (200, [:], bad) }
         do { _ = try await api.events(); XCTFail("Expected invalid civil date") } catch RadarError.invalidEvent {}
+    }
+
+    private func bookable(_ revision: Int = 1) -> [String: Any] {
+        var row = record(revision: revision)
+        row["booking_status"] = "open"
+        row["booking_url"] = "https://tickets.invalid/reserve"
+        row["start_date"] = "2099-01-01"
+        row["end_date"] = "2099-01-02"
+        return row
+    }
+
+    @MainActor
+    func testDetail404DisablesBookingBeforeRecheckAndKeepsPersonalArchive() async throws {
+        let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let api = try client()
+        let initial = try page([bookable()])
+        let empty = try page([])
+        let store = PaddockStore()
+        StubTransport.reply = { _ in (200, ["ETag": "listed"], initial) }
+        await store.refresh(in: context, from: api)
+        let reader = try XCTUnwrap(store.garage)
+        let event = try XCTUnwrap(store.events.first)
+        XCTAssertNotNil(event.bookingURL)
+        reader.planned = [id]
+        reader.collectedPosters = [id]
+        reader.markAttended(id, at: Date(timeIntervalSince1970: 1_800_000_000), event: event)
+        try context.save()
+        let memory = reader.attendanceData
+        var reads = 0
+        StubTransport.reply = { request in
+            if request.url?.path != "/api/v1/events" { return (404, [:], Data()) }
+            reads += 1
+            XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+            return reads == 1 ? (304, [:], Data()) : (200, [:], empty)
+        }
+        await store.refreshDetail(id, in: context, from: api)
+        XCTAssertEqual(reads, 2)
+        XCTAssertTrue(store.events.isEmpty)
+        XCTAssertNil(store.errorMessage)
+        XCTAssertEqual(store.savedEvents.map(\.id), [id])
+        XCTAssertNil(store.savedEvents.first?.bookingURL)
+        XCTAssertEqual(reader.attendanceData, memory)
+        XCTAssertEqual(reader.planned, [id])
+        XCTAssertEqual(reader.collectedPosters, [id])
+        let snapshot = try JSONDecoder().decode(RadarSnapshot.self, from: reader.editionData)
+        XCTAssertTrue(snapshot.events.isEmpty)
+        XCTAssertTrue(try PublishedSlab.read(editionData: reader.editionData, source: reader.key).isEmpty)
+
+        let reopened = PaddockStore()
+        StubTransport.reply = nil
+        await reopened.refresh(in: context, from: api)
+        XCTAssertTrue(reopened.events.isEmpty)
+        XCTAssertNil(reopened.savedEvents.first?.bookingURL)
+        StubTransport.reply = { _ in (200, ["ETag": "listed"], initial) }
+        await reopened.refresh(in: context, from: api)
+        XCTAssertTrue(reopened.events.isEmpty)
+        XCTAssertEqual(reopened.savedEvents.map(\.id), [id])
+        XCTAssertNil(reopened.savedEvents.first?.bookingURL)
+        XCTAssertEqual(reader.attendanceData, memory)
+    }
+
+    @MainActor
+    func testUnretainedWithdrawalNeedsANewerListingAndAReadableDetail() async throws {
+        let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let api = try client()
+        let initial = try page([bookable()])
+        let empty = try page([])
+        let store = PaddockStore()
+        StubTransport.reply = { _ in (200, [:], initial) }
+        await store.refresh(in: context, from: api)
+        StubTransport.reply = { _ in (200, [:], empty) }
+        await store.refresh(in: context, from: api)
+        XCTAssertTrue(store.events.isEmpty && store.savedEvents.isEmpty)
+        let reopened = PaddockStore()
+        StubTransport.reply = { _ in (200, [:], initial) }
+        await reopened.refresh(in: context, from: api)
+        XCTAssertTrue(reopened.events.isEmpty && reopened.savedEvents.isEmpty)
+        let stale = try page([bookable(2)])
+        StubTransport.reply = { request in
+            request.url?.path == "/api/v1/events" ? (200, [:], stale) : (404, [:], Data())
+        }
+        await reopened.refresh(in: context, from: api)
+        XCTAssertTrue(reopened.events.isEmpty && reopened.savedEvents.isEmpty)
+        let current = try page([bookable(3)])
+        let detail = try JSONSerialization.data(withJSONObject: bookable(3))
+        StubTransport.reply = { request in
+            (200, [:], request.url?.path == "/api/v1/events" ? current : detail)
+        }
+        await reopened.refresh(in: context, from: api)
+        XCTAssertEqual(reopened.events.first?.revision, 3)
+        XCTAssertNotNil(reopened.events.first?.bookingURL)
+    }
+
+    @MainActor
+    func testLegacyPersonalArchiveCannotBecomeBookableFromAStalePage() async throws {
+        let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let api = try client()
+        let initial = try page([bookable()])
+        StubTransport.reply = { _ in (200, [:], initial) }
+        var legacy = try await api.snapshot(previous: nil)
+        let archived = try XCTUnwrap(legacy.events.first)
+        XCTAssertNotNil(archived.bookingURL)
+        legacy.pages[0].events.removeAll()
+        legacy.saved = [archived]
+        let reader = Garage(editionData: try JSONEncoder().encode(legacy), key: api.endpoint.cacheKey)
+        reader.planned = [id]
+        context.insert(reader)
+        try context.save()
+        let store = PaddockStore()
+        await store.refresh(in: context, from: api)
+        XCTAssertTrue(store.events.isEmpty)
+        XCTAssertEqual(store.savedEvents.map(\.id), [id])
+        XCTAssertNil(store.savedEvents.first?.bookingURL)
+        XCTAssertEqual(reader.planned, [id])
+        let saved = try JSONDecoder().decode(RadarSnapshot.self, from: reader.editionData)
+        XCTAssertTrue(saved.events.isEmpty)
+        XCTAssertNil(saved.saved.first?.bookingURL)
+    }
+
+    @MainActor
+    func testTransientDetailFailureDoesNotClaimAWithdrawal() async throws {
+        let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let api = try client()
+        let initial = try page([bookable()])
+        let store = PaddockStore()
+        StubTransport.reply = { _ in (200, [:], initial) }
+        await store.refresh(in: container.mainContext, from: api)
+        let data = store.garage?.editionData
+        StubTransport.reply = { _ in (503, [:], Data()) }
+        await store.refreshDetail(id, in: container.mainContext, from: api)
+        XCTAssertTrue(store.errorMessage?.contains("503") == true)
+        XCTAssertNotNil(store.events.first?.bookingURL)
+        XCTAssertEqual(store.garage?.editionData, data)
+    }
+
+    @MainActor
+    func testOlderList304CannotUndoDetailWithdrawal() async throws {
+        let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let api = try client()
+        let initial = try page([bookable()])
+        let store = PaddockStore()
+        StubTransport.reply = { _ in (200, ["ETag": "prior"], initial) }
+        await store.refresh(in: context, from: api)
+        let started = expectation(description: "Old list is waiting to retry")
+        let gate = AsyncStream<Void>.makeStream()
+        let delayed = HTTPFlowTracerClient(endpoint: api.endpoint, session: api.session) { _ in
+            started.fulfill()
+            for await _ in gate.stream { break }
+        }
+        StubTransport.reply = { _ in (503, [:], Data()) }
+        let oldRead = Task { await store.refresh(in: context, from: delayed) }
+        await fulfillment(of: [started], timeout: 5)
+        StubTransport.reply = { _ in (404, [:], Data()) }
+        await store.refreshDetail(id, in: context, from: api)
+        XCTAssertTrue(store.events.isEmpty)
+        StubTransport.reply = { request in
+            XCTAssertEqual(request.value(forHTTPHeaderField: "If-None-Match"), "prior")
+            return (304, [:], Data())
+        }
+        gate.continuation.finish()
+        await oldRead.value
+        XCTAssertTrue(store.events.isEmpty && store.savedEvents.isEmpty)
+        let reopened = PaddockStore()
+        StubTransport.reply = nil
+        await reopened.refresh(in: context, from: api)
+        XCTAssertTrue(reopened.events.isEmpty)
+    }
+
+    @MainActor
+    func testDelayedDetailCannotResurrectOrRetireAnotherRevision() async throws {
+        let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let api = try client()
+        let store = PaddockStore()
+        let initial = try page([bookable()])
+        StubTransport.reply = { _ in (200, [:], initial) }
+        await store.refresh(in: context, from: api)
+        for stale404 in [true, false] {
+            let started = expectation(description: "Detail read is waiting to retry")
+            let gate = AsyncStream<Void>.makeStream()
+            let delayed = HTTPFlowTracerClient(endpoint: api.endpoint, session: api.session) { _ in
+                started.fulfill()
+                for await _ in gate.stream { break }
+            }
+            StubTransport.reply = { _ in (503, [:], Data()) }
+            let oldRead = Task { await store.refreshDetail(self.id, in: context, from: delayed) }
+            await fulfillment(of: [started], timeout: 5)
+            let replacement = try page(stale404 ? [bookable(2)] : [])
+            StubTransport.reply = { _ in (200, [:], replacement) }
+            await store.refresh(in: context, from: api)
+            let late = try JSONSerialization.data(withJSONObject: bookable(4))
+            StubTransport.reply = { _ in stale404 ? (404, [:], Data()) : (200, [:], late) }
+            gate.continuation.finish()
+            await oldRead.value
+            if stale404 { XCTAssertEqual(store.events.first?.revision, 2) }
+            else { XCTAssertTrue(store.events.isEmpty && store.savedEvents.isEmpty) }
+        }
     }
 
     @MainActor

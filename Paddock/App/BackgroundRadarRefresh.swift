@@ -154,10 +154,11 @@ enum BackgroundRadarRefresh {
                                  delegateQueue: nil)
         defer { session.invalidateAndCancel() }
 
-        let latest: [DropEvent]
+        let requestedAt = Date.now
+        let snapshot: RadarSnapshot
         do {
             let client = HTTPFlowTracerClient(endpoint: source, session: session)
-            latest = try await client.snapshot(previous: previous).events
+            snapshot = try await client.snapshot(previous: previous)
         } catch RadarError.retryLater(_, let until) {
             if current() {
                 ledger.retryAfter = until
@@ -174,6 +175,21 @@ enum BackgroundRadarRefresh {
         let reminderIDs = Set(garage.reminderIDs ?? [])
         let pendingByID = Dictionary(pending.map { ($0.identifier, $0) },
                                      uniquingKeysWith: { _, new in new })
+        let withdrawn = ledger.withdrawnReminders(in: snapshot, for: garage.key,
+                                                   requestedAt: requestedAt, watching: reminderIDs) { id in
+            guard let request = pendingByID[LocalEventReminder.identifier(id, garage: garage)],
+                  request.trigger is UNCalendarNotificationTrigger,
+                  let timing = request.content.userInfo["timing"] as? String,
+                  let revision = request.content.userInfo["revision"] as? Int else { return nil }
+            return (timing, revision)
+        }
+        // Remove only this reader's pending timers. Foreground reconciliation
+        // owns Garage membership, and a delisting alone never sends an alert.
+        for id in withdrawn {
+            guard current() else { return false }
+            LocalEventReminder.remove(id, garage: garage)
+        }
+        let latest = snapshot.events
         let recent = Set(delivered.filter {
             $0.date >= Date.now.addingTimeInterval(-15 * 60)
                 && $0.request.content.userInfo["timing"] as? String == "booking"

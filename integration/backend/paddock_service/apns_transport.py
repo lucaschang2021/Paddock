@@ -60,7 +60,9 @@ class PushResult:
     disposition: Literal["accepted", "retry", "unregistered", "blocked", "invalid"]
     reason: str
     retry_after: int = 0
-    invalidated_at: int | None = None
+    # APNs' 410 timestamp is an epoch value in milliseconds. Keep the unit
+    # explicit so a re-registration in the same second is not revoked.
+    invalidated_at_ms: int | None = None
 
 
 def _outside_push(record: logging.LogRecord) -> bool:
@@ -130,7 +132,7 @@ def _classify(status: int, data: bytes, retry: str) -> PushResult:
     if status == 410 and reason in {"ExpiredToken", "Unregistered"}:
         stamp = error.get("timestamp")
         if type(stamp) is int and 0 < stamp <= int(time.time() * 1000) + 60_000:
-            return PushResult("unregistered", reason, invalidated_at=stamp // 1000)
+            return PushResult("unregistered", reason, invalidated_at_ms=stamp)
         return PushResult("blocked", "InvalidRevocationTimestamp")
     if status == 400:
         if reason == "BadDeviceToken":

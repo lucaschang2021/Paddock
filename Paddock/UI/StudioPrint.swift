@@ -153,11 +153,14 @@ struct StudioPrint: Identifiable, Codable {
         self.proof = proof
     }
 
+    /// Use the same reviewed photograph for a new event in the directory
+    /// and behind the foil, including after a subsequent offline launch.
     var thumbnailPlate: String {
+        if let photo = cut?.pair { return photo.rawValue }
         switch theme {
-        case .appearance, .fan: "slab-pair0-v3"
-        case .exhibition, .collaboration: "slab-pair1-v3"
-        case .popup, .watch, .sponsor: "slab-pair2-v3"
+        case .appearance, .fan: return SlabCut.Pair.engineering.rawValue
+        case .exhibition, .collaboration: return SlabCut.Pair.heritage.rawValue
+        case .popup, .watch, .sponsor: return SlabCut.Pair.aerodynamics.rawValue
         }
     }
 
@@ -204,6 +207,9 @@ struct StudioPrint: Identifiable, Codable {
         switch plan ?? SlabPlan(event: event) {
         case .commissioned(let edition):
             plate = edition
+            // The same event mark appears before and after attendance. A
+            // generic PREVIEW label otherwise stamps just two identical Es.
+            fingerprint = code
             customDirection = edition.direction(for: theme)
         case .generated(let stamp):
             applyCut(stamp)

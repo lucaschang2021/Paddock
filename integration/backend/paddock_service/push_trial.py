@@ -61,15 +61,33 @@ _SCHEMA = (
          paused_at timestamptz NOT NULL DEFAULT clock_timestamp())""",
 )
 
-# Never checkpoint MAX(seq). PostgreSQL sequence allocation is not commit order.
-# Latest visible revision wins. One alert per device/revision, even when several
-# notification types exist. No generic metadata-only schedule alerts or past backlog.
-_ENQUEUE = """
+# Keep the triggering revision as the dedupe key, enrollment cutoff and expiry
+# anchor. A title edit can update the rendered card but must not erase a pending
+# alert or resurrect one already delivered. Check every intermediate revision:
+# comparing just the endpoints could replay a cancellation after a reopening.
+_STILL_CURRENT = """
+r.revision <= e.current_revision
+AND NOT EXISTS (
+  SELECT 1 FROM paddock.event_revision newer
+  WHERE newer.event_id=r.event_id
+    AND newer.revision>r.revision AND newer.revision<=e.current_revision
+    AND (newer.decided_by='admin-withdraw' OR newer.conflict_evidence<>'[]'::jsonb
+      OR (newer.kind,newer.activity_category,newer.lifecycle,newer.start_date,newer.end_date,
+          newer.starts_at,newer.ends_at,newer.time_zone,newer.location,newer.venue,newer.region,
+          newer.booking_status,newer.booking_at,newer.booking_channel,newer.booking_url)
+      IS DISTINCT FROM
+         (r.kind,r.activity_category,r.lifecycle,r.start_date,r.end_date,
+          r.starts_at,r.ends_at,r.time_zone,r.location,r.venue,r.region,
+          r.booking_status,r.booking_at,r.booking_channel,r.booking_url))
+)
+"""
+
+_ENQUEUE = f"""
 WITH changes AS (
   SELECT DISTINCT ON (n.event_id)
     n.event_id, n.revision, n.notification_type AS kind, n.created_at
   FROM paddock.event_notification n
-  JOIN paddock.event e ON e.id=n.event_id AND e.current_revision=n.revision
+  JOIN paddock.event e ON e.id=n.event_id
   JOIN paddock.event_revision r ON r.event_id=n.event_id AND r.revision=n.revision
   LEFT JOIN paddock.event_revision old
     ON old.event_id=n.event_id AND old.revision=n.revision-1
@@ -77,6 +95,7 @@ WITH changes AS (
     AND r.decided_by <> 'admin-withdraw'
     AND r.kind <> 'race_weekend' AND r.activity_category <> 'race_weekend'
     AND r.conflict_evidence = '[]'::jsonb
+    AND ({_STILL_CURRENT})
     AND (
       (n.notification_type='event_cancelled' AND r.lifecycle='cancelled') OR
       (n.notification_type='event_postponed' AND r.lifecycle='postponed') OR
@@ -101,7 +120,7 @@ SELECT d.owner,c.event_id,c.revision,c.kind,c.created_at+interval '6 hours'
 FROM changes c JOIN paddock_push.device d ON c.created_at >= d.since
 ON CONFLICT (owner,event_id,revision) DO NOTHING
 """
-_CLAIM = """
+_CLAIM = f"""
 WITH ready AS (
  SELECT j.id FROM paddock_push.job j
  WHERE j.status IN ('ready','retry','sending') AND j.due<=clock_timestamp()
@@ -112,11 +131,14 @@ WITH ready AS (
    lease=gen_random_uuid(),due=clock_timestamp()+interval '60 seconds'
  FROM ready WHERE j.id=ready.id RETURNING j.*
 )
-SELECT c.*,d.sealed,d.locale,d.updated,d.generation,r.title,r.location,r.venue,
-       r.time_zone,r.start_date,r.end_date,r.ends_at,r.decided_by,e.current_revision
+SELECT c.*,d.sealed,d.locale,d.updated,d.generation,shown.title,shown.location,shown.venue,
+       shown.time_zone,shown.start_date,shown.end_date,shown.ends_at,shown.decided_by,
+       shown.revision AS display_revision,e.current_revision
 FROM claimed c JOIN paddock_push.device d ON d.owner=c.owner
 LEFT JOIN paddock.event e ON e.id=c.event_id
 LEFT JOIN paddock.event_revision r ON r.event_id=c.event_id AND r.revision=c.revision
+LEFT JOIN paddock.event_revision shown
+  ON shown.event_id=c.event_id AND shown.revision=e.current_revision AND ({_STILL_CURRENT})
 """
 
 
@@ -134,7 +156,7 @@ def _digest(value: str) -> str:
 def _visible(job: Mapping[str, Any], now: datetime) -> bool:
     if (
         job["expires"] <= now
-        or job["revision"] != job["current_revision"]
+        or job["display_revision"] != job["current_revision"]
         or not job["title"]
         or job["decided_by"] == "admin-withdraw"
     ):
@@ -169,7 +191,7 @@ def alert_payload(job: Mapping[str, Any]) -> bytes:
             "sound": "default",
         },
         "event_id": event,
-        "revision": job["revision"],
+        "revision": job["display_revision"],
         "kind": kind,
         "paddock": 1,
     }
@@ -193,6 +215,8 @@ class PushTrial:
         self.dirty = asyncio.Event()
         self.worker: asyncio.Task[None] | None = None
         self.listener: TrialWakeup | None = None
+        self.stopping = False
+        self.on_pause: Callable[[str, datetime], None] | None = None
         self.db: AsyncEngine
         self.started = False
 
@@ -205,11 +229,18 @@ class PushTrial:
             await conn.execute(text("SELECT pg_advisory_xact_lock(14051926)"))
             for ddl in _SCHEMA:
                 await conn.execute(text(ddl))
+            if self.on_pause:
+                pause = (
+                    await conn.execute(
+                        text("SELECT reason, paused_at FROM paddock_push.pause WHERE singleton")
+                    )
+                ).first()
+                if pause is not None:
+                    self.on_pause(pause.reason, pause.paused_at)
+        self.stopping = False
         self.started = True
 
-    async def start(
-        self, engine: AsyncEngine, hint: Callable[[], None] | None = None
-    ) -> None:
+    async def start(self, engine: AsyncEngine, hint: Callable[[], None] | None = None) -> None:
         await self.initialize(engine)
 
         def wake() -> None:
@@ -222,12 +253,21 @@ class PushTrial:
         self.worker = asyncio.create_task(self.run())
 
     async def close(self) -> None:
+        # Stop taking leases first. Give an in-flight provider request and its
+        # receipt transaction time to complete before falling back to recovery.
+        self.stopping = True
+        self.dirty.set()
         if self.listener:
             await self.listener.close()
             self.listener = None
         if self.worker:
-            self.worker.cancel()
-            await asyncio.gather(self.worker, return_exceptions=True)
+            worker, self.worker = self.worker, None
+            _, pending = await asyncio.wait(
+                {worker}, timeout=max(0, min(17, self.until - time.time()))
+            )
+            if pending:
+                worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
         self.started = False
         await self.sender.aclose()
 
@@ -348,7 +388,7 @@ class PushTrial:
             await conn.execute(text(_ENQUEUE))
 
     async def send_one(self) -> str | None:
-        if time.time() >= self.until:
+        if self.stopping or time.time() >= self.until:
             return None
         async with self.db.begin() as conn:
             row = (await conn.execute(text(_CLAIM))).mappings().first()
@@ -395,8 +435,10 @@ class PushTrial:
             if registration is None:
                 return "stale"
             if status == "unregistered":
-                if result.invalidated_at is None or result.invalidated_at >= int(
-                    registration.timestamp()
+                invalidation = result.invalidated_at_ms
+                if (
+                    invalidation is None
+                    or datetime.fromtimestamp(invalidation / 1000, UTC) >= registration
                 ):
                     await conn.execute(
                         text("""
@@ -406,11 +448,12 @@ class PushTrial:
                     )
                     return status
                 status = "invalid"
+            paused_at = None
             if status == "blocked":
-                await conn.execute(
+                paused_at = await conn.scalar(
                     text("""
                     INSERT INTO paddock_push.pause(singleton,reason) VALUES(true,:reason)
-                    ON CONFLICT DO NOTHING"""),
+                    ON CONFLICT DO NOTHING RETURNING paused_at"""),
                     {"reason": result.reason},
                 )
             await conn.execute(
@@ -420,10 +463,12 @@ class PushTrial:
                 WHERE id=:id AND lease=:lease"""),
                 {**args, "status": "retry" if status == "blocked" else status, "delay": delay},
             )
+        if paused_at is not None and self.on_pause:
+            self.on_pause(result.reason, paused_at)
         return status
 
     async def run(self) -> None:
-        while True:
+        while not self.stopping:
             self.dirty.clear()
             try:
                 await self.enqueue()
@@ -436,6 +481,8 @@ class PushTrial:
                     self.dirty.set()
             except Exception:
                 _log.warning("push_trial_iteration_failed")
+            if self.stopping:
+                break
             try:
                 await asyncio.wait_for(
                     self.dirty.wait(), max(0.1, min(10, self.until - time.time()))

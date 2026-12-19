@@ -20,6 +20,11 @@ async def test_stream_and_offline_recovery(
             base_url=h.remote.origin, verify=h.remote.context, trust_env=False, timeout=20
         ) as reader:
             url = "/v1/live/events"
+            index = await reader.get("/v1/events")
+            assert index.status_code == 200
+            assert index.headers["x-paddock-live"] == "events-v1"
+            cached = await reader.get("/v1/events", headers={"If-None-Match": index.headers["etag"]})
+            assert cached.status_code == 304 and cached.headers["x-paddock-live"] == "events-v1"
             async with reader.stream("GET", url) as response:
                 assert response.status_code == 200
                 assert response.headers["content-type"].startswith("text/event-stream")

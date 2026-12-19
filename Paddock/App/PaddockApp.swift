@@ -120,6 +120,10 @@ private struct EditionReader: View {
 
     var body: some View {
         let request = phase == .active && store.garage != nil ? RadarNotices.shared.incoming : nil
+        let useStream = phase == .active && store.refreshedAt != nil &&
+            !RadarNotices.simulatorRehearsal &&
+            (store.offersLiveChanges || ProcessInfo.processInfo.environment["PADDOCK_LIVE_HINTS"] == "1"
+             || (endpoint != nil && RadarNotices.shared.origin?.endpoint == endpoint))
         Group {
             if let garage = store.garage {
                 PaddockHome(events: store.events, garage: garage, configureSource: configure,
@@ -170,12 +174,9 @@ private struct EditionReader: View {
                   let endpoint, store.garage?.key == endpoint.cacheKey else { return }
             RadarNotices.shared.confirmed(store.events, readerKey: endpoint.cacheKey)
         }
-        .task(id: phase == .active && store.refreshedAt != nil) {
+        .task(id: useStream) {
             // Don't let a long-lived HTTPS stream contend with the first list read.
-            guard phase == .active, store.refreshedAt != nil, let endpoint,
-                  !RadarNotices.simulatorRehearsal,
-                  (ProcessInfo.processInfo.environment["PADDOCK_LIVE_HINTS"] == "1"
-                    || RadarNotices.shared.origin?.endpoint == endpoint) else { return }
+            guard useStream, let endpoint else { return }
             await store.followPublishedChanges(in: context, endpoint: endpoint)
         }
         .task(id: phase) {
@@ -188,6 +189,12 @@ private struct EditionReader: View {
                 do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
                 guard !Task.isCancelled, phase == .active else { return }
                 if seconds < 300 && (ProcessInfo.processInfo.isLowPowerModeEnabled || store.errorMessage != nil) {
+                    continue
+                }
+                // A healthy, caught-up stream already watches this index. Keep
+                // the clock as a watchdog, without an extra HTTP call or disk write.
+                if store.coveredByStream(endpoint) {
+                    cadence = RadarRefreshCadence()
                     continue
                 }
                 await store.refresh(in: context, from: HTTPFlowTracerClient(endpoint: endpoint),
@@ -221,7 +228,9 @@ private struct EditionReader: View {
             }
             if next == .active && returningFromBackground {
                 returningFromBackground = false
-                if endpoint != nil { Task { await load() } }
+                if endpoint != nil && !RadarNotices.simulatorRehearsal {
+                    Task { await load() }
+                }
             }
         }
     }

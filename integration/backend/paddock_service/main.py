@@ -89,6 +89,9 @@ def create_app(
             if push:
                 push.dirty.set()
         response.headers["X-API-Version"] = resolved_settings.api_version
+        if hints and request.method == "GET" and request.url.path == "/v1/events":
+            # Advertise one fixed same-origin path, including on conditional hits.
+            response.headers["X-Paddock-Live"] = "events-v1"
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
         logger.info(
             "http_request",

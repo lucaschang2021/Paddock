@@ -118,6 +118,9 @@ struct DiscoverView: View {
                                 .accessibilityIdentifier("feature-\(event.displayID)")
                                 #if MUSE_INTEGRATION && targetEnvironment(simulator)
                                 .onAppear { ArrivalClock.mark("FEATURE") }
+                                .onChange(of: event.revision, initial: true) { _, revision in
+                                    ArrivalClock.mark("FEATURE_\(features.count)_\(revision ?? 0)")
+                                }
                                 #endif
                                 .id(event.id)
                             }
