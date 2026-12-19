@@ -54,6 +54,15 @@ struct PaddockHome: View {
         let ids: [UUID]
     }
 
+    private func openNotice() {
+        guard let notice = RadarNotices.shared.pendingOpen,
+              let event = notice.visibleEvent(in: events, currentReader: garage.key) else { return }
+        tab = .discover
+        selectedCity = nil
+        path = [DropRoute(event, .notification)]
+        RadarNotices.shared.consumed(notice)
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             Group {
@@ -100,7 +109,7 @@ struct PaddockHome: View {
                         guard path.last == route else { return }
                         path.removeLast()
                     }
-                    Group { if reduceMotion {
+                    Group { if reduceMotion || route.entrance == .notification {
                         detail
                     } else {
                         detail.navigationTransition(.zoom(sourceID: route, in: zoom))
@@ -109,6 +118,8 @@ struct PaddockHome: View {
             }
         }
         .modifier(PosterMotionScope())
+        .onChange(of: RadarNotices.shared.pendingOpen, initial: true) { _, _ in openNotice() }
+        .onChange(of: events) { _, _ in openNotice() }
         .task(id: ReminderInputs(events: library, ids: garage.reminderIDs ?? [])) {
             guard !(garage.reminderIDs ?? []).isEmpty else { return }
             let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()

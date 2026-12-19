@@ -421,7 +421,7 @@ final class RadarTests: XCTestCase {
         }
     }
 
-    func testMappingPreservesPrecisionProvenanceAndSuppliedBookingURL() async throws {
+    func testMappingPreservesPrecisionProvenanceAndSeparatesChannelFromEntry() async throws {
         var row = record()
         row["booking_channel"] = "https://example.invalid/ticket?date=2026"
         let first = try page([row])
@@ -435,7 +435,19 @@ final class RadarTests: XCTestCase {
         XCTAssertNil(event.bookingStartTime)
         XCTAssertNil(event.team)
         XCTAssertNotNil(event.lastObservedAt)
-        XCTAssertEqual(event.bookingURL?.absoluteString, row["booking_channel"] as? String)
+        XCTAssertEqual(event.bookingChannel, row["booking_channel"] as? String)
+        XCTAssertNil(event.bookingURL)
+        row["start_date"] = "2099-02-03"
+        row["booking_url"] = "https://example.invalid/verified"
+        for status in ["unknown", "announced", "closed", "open", "waitlist", "reopened"] {
+            row["booking_status"] = status
+            let bytes = try page([row])
+            StubTransport.reply = { _ in (200, [:], bytes) }
+            let updated = try await client().events()
+            let entry = try XCTUnwrap(updated.first)
+            XCTAssertEqual(entry.bookingURL?.absoluteString,
+                           ["open", "waitlist", "reopened"].contains(status) ? "https://example.invalid/verified" : nil)
+        }
         for text in ["请前往官网", "前往 https://example.invalid/tickets", "http://example.invalid", "javascript:alert(1)", "https://name@site.invalid/"] {
             XCTAssertNil(DropEvent.webURL(text))
         }

@@ -16,6 +16,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 import uvicorn
@@ -31,6 +32,9 @@ from scripts.muse_intake import Approval, PublicFacts, admit
 from tests.conftest import SeedSourceFn
 from tests.relay_support import cert, queued
 from tests.test_muse_discover import Harness
+
+if TYPE_CHECKING:
+    from paddock_service.push_trial import PushTrial
 
 # Independent check of public fields, separate from the hash of the actual
 # wire bytes held by the cloud producer. The direct CI test must receive the
@@ -109,6 +113,7 @@ async def isolated_service(
     *, trigger: asyncio.Queue[tuple[int, asyncio.Future[str]]] | None = None,
     first_list: asyncio.Event | None = None,
     hint_read: asyncio.Event | None = None,
+    push: "PushTrial | None" = None,
 ) -> AsyncIterator[tuple[Harness, Path]]:
     _, token = await seed_source(
         source_id=relay.OFFICIAL,
@@ -129,7 +134,7 @@ async def isolated_service(
         log_level="WARNING",
         muse_review_key=SecretStr(secret),
     )
-    app = create_app(settings=settings, db_manager=db_manager)
+    app = create_app(settings=settings, db_manager=db_manager, push=push)
     if first_list is not None:
         # Synchronize the isolated import with a normal list read. This adds no
         # trigger route to the reader, nor any writes to the production API.

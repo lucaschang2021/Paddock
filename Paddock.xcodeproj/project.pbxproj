@@ -6,6 +6,14 @@
 	};
 	objectVersion = 56;
 	objects = {
+		000000000000000000000060 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/RadarNotices.swift; sourceTree = "<group>"; };
+		000000000000000000000061 = {isa = PBXBuildFile; fileRef = 000000000000000000000060; };
+		000000000000000000000062 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BackgroundRadarRefresh.swift; sourceTree = "<group>"; };
+		000000000000000000000063 = {isa = PBXBuildFile; fileRef = 000000000000000000000062; };
+		000000000000000000000064 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/RadarNotice.swift; sourceTree = "<group>"; };
+		000000000000000000000065 = {isa = PBXBuildFile; fileRef = 000000000000000000000064; };
+		000000000000000000000066 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/IntelligenceAlerts.swift; sourceTree = "<group>"; };
+		000000000000000000000067 = {isa = PBXBuildFile; fileRef = 000000000000000000000066; };
 		000000000000000000000059 = {isa = PBXVariantGroup; name = InfoPlist.strings; children = (00000000000000000000005B, 00000000000000000000005C, 00000000000000000000005D,); sourceTree = "<group>"; };
 		00000000000000000000005A = {isa = PBXBuildFile; fileRef = 000000000000000000000059; };
 		00000000000000000000005B = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
@@ -171,6 +179,10 @@
 				000000000000000000000046,
 				00000000000000000000004C,
 				00000000000000000000004E,
+				000000000000000000000060,
+				000000000000000000000062,
+				000000000000000000000064,
+				000000000000000000000066,
 				000000000000000000000050,
 				000000000000000000000048,
 				00000000000000000000004A,
@@ -273,6 +285,7 @@
 		000000000000000000000017 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Paddock/PushTrial.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				MARKETING_VERSION = 0.1.0;
@@ -416,6 +429,10 @@
 				000000000000000000000047,
 				00000000000000000000004D,
 				00000000000000000000004F,
+				000000000000000000000061,
+				000000000000000000000063,
+				000000000000000000000065,
+				000000000000000000000067,
 				000000000000000000000051,
 				000000000000000000000049,
 				000000000000000000000043,

@@ -4,12 +4,13 @@ final class RadarFlowTests: XCTestCase {
     private let id = "82966a76-4601-4ebb-b95c-32aeebdb601a"
 
     @MainActor
-    private func launch(_ base: String) -> XCUIApplication {
+    private func launch(_ base: String, pushes: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
         app.launchEnvironment["PADDOCK_API_BASE_URL"] = base
         #if MUSE_INTEGRATION
-        app.launchEnvironment["PADDOCK_LIVE_HINTS"] = "1"
+        if pushes { app.launchEnvironment["PADDOCK_SIMULATED_PUSH"] = "1" }
+        else { app.launchEnvironment["PADDOCK_LIVE_HINTS"] = "1" }
         #endif
         app.launch()
         return app
@@ -90,8 +91,24 @@ final class RadarFlowTests: XCTestCase {
 
     @MainActor
     func testReviewedBookingReplay() async throws {
+        try await verifyReplay(pushes: false)
+    }
+
+    @MainActor
+    func testSandboxPushReplay() async throws {
+        try await verifyReplay(pushes: true)
+    }
+
+    @MainActor
+    private func verifyReplay(pushes: Bool) async throws {
         let base = "https://127.0.0.1:19443"
-        let app = launch(base)
+        let app = launch(base, pushes: pushes)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if pushes {
+            let allow = springboard.alerts.buttons.matching(NSPredicate(
+                format: "label IN %@", ["Allow", "允许", "允許"])).firstMatch
+            if allow.waitForExistence(timeout: 18) { allow.tap() }
+        }
         let empty = app.descendants(matching: .any).matching(identifier: "discover-empty").firstMatch
         guard empty.waitForExistence(timeout: 35) else {
             XCTFail("Replay must start from an empty account")
@@ -171,7 +188,36 @@ final class RadarFlowTests: XCTestCase {
 
         // A second real announcement has no verified standalone booking.
         let original = try XCTUnwrap(identity)
+        if pushes {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 3) || app.state == .runningBackgroundSuspended)
+        }
         let popupKey = try await trigger(4)
+        if pushes {
+            let banner = springboard.descendants(matching: .any).matching(
+                NSPredicate(format: "label CONTAINS %@", "Silverstone")).firstMatch
+            guard banner.waitForExistence(timeout: 8) else {
+                let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                diagnostic.name = "Simulator-notification-missing"
+                diagnostic.lifetime = .keepAlways
+                add(diagnostic)
+                XCTFail("No simulator notification with the Silverstone title")
+                return
+            }
+            let notice = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            notice.name = "Simulator-Silverstone-notification"
+            notice.lifetime = .keepAlways
+            add(notice)
+            banner.tap()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
+            let close = app.buttons["close-detail"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Silverstone"))
+                .firstMatch.exists, "Notification must open the published popup, not the old exhibition")
+            print("PUSH_OPENED_MS", Int64(Date().timeIntervalSince1970 * 1000), popupKey)
+            capture("Push-Opened")
+            close.tap()
+        }
         let popup = app.buttons.matching(identifier: popupKey).firstMatch
         let firstCard = app.buttons[original]
         if !popup.waitForExistence(timeout: 28), firstCard.isHittable {

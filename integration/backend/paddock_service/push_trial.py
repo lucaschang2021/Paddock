@@ -1,0 +1,415 @@
+"""Opt-in Apple sandbox only. A companion outbox for an isolated PostgreSQL trial.
+
+No production migration or change to the canonical event schema. The notification
+ledger is authoritative. Overlapping reads tolerate late commits and restarts.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import json
+import logging
+import re
+import secrets
+import time
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from typing import Any, Protocol
+from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import FastAPI, HTTPException, Request, Response
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from paddock_service.apns_transport import PushResult
+
+_log = logging.getLogger(__name__)
+_TOPIC = "app.paddock.ios"
+_TITLES = {
+    "event_created": ("新 F1 活动", "新 F1 活動", "New F1 event"),
+    "event_postponed": ("活动已延期", "活動已延期", "Event postponed"),
+    "event_cancelled": ("活动已取消", "活動已取消", "Event cancelled"),
+    "schedule_revised": ("活动时间或场地有变", "活動時間或場地有變", "Event details changed"),
+    "booking_opened": ("活动预约已开放", "活動預約已開放", "Booking is open"),
+    "booking_reopened": ("重新开放预约", "重新開放預約", "Booking has reopened"),
+}
+_SCHEMA = (
+    "CREATE SCHEMA IF NOT EXISTS paddock_push",
+    """CREATE TABLE IF NOT EXISTS paddock_push.pairing (
+         digest text PRIMARY KEY, used_at timestamptz NOT NULL DEFAULT clock_timestamp())""",
+    """CREATE TABLE IF NOT EXISTS paddock_push.device (
+         owner text PRIMARY KEY, token_id text NOT NULL UNIQUE, sealed bytea NOT NULL,
+         locale text NOT NULL, since timestamptz NOT NULL DEFAULT clock_timestamp(),
+         updated timestamptz NOT NULL DEFAULT clock_timestamp(), generation uuid NOT NULL
+         DEFAULT gen_random_uuid())""",
+    """CREATE TABLE IF NOT EXISTS paddock_push.job (
+         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+         owner text NOT NULL REFERENCES paddock_push.device(owner) ON DELETE CASCADE,
+         event_id uuid NOT NULL, revision integer NOT NULL, kind text NOT NULL,
+         status text NOT NULL DEFAULT 'ready', attempts integer NOT NULL DEFAULT 0,
+         due timestamptz NOT NULL DEFAULT clock_timestamp(), lease uuid,
+         expires timestamptz NOT NULL, UNIQUE (owner, event_id, revision))""",
+    """CREATE INDEX IF NOT EXISTS push_pending ON paddock_push.job (due)
+        WHERE status IN ('ready','retry','sending')""",
+    """CREATE TABLE IF NOT EXISTS paddock_push.pause (
+         singleton boolean PRIMARY KEY CHECK(singleton), reason text NOT NULL,
+         paused_at timestamptz NOT NULL DEFAULT clock_timestamp())""",
+)
+
+# Never checkpoint MAX(seq). PostgreSQL sequence allocation is not commit order.
+# Latest visible revision wins. One alert per device/revision, even when several
+# notification types exist. No generic metadata-only schedule alerts or past backlog.
+_ENQUEUE = """
+WITH changes AS (
+  SELECT DISTINCT ON (n.event_id)
+    n.event_id, n.revision, n.notification_type AS kind, n.created_at
+  FROM paddock.event_notification n
+  JOIN paddock.event e ON e.id=n.event_id AND e.current_revision=n.revision
+  JOIN paddock.event_revision r ON r.event_id=n.event_id AND r.revision=n.revision
+  LEFT JOIN paddock.event_revision old
+    ON old.event_id=n.event_id AND old.revision=n.revision-1
+  WHERE n.created_at > now()-interval '6 hours' AND n.created_at <= now()
+    AND r.decided_by <> 'admin-withdraw'
+    AND r.kind <> 'race_weekend' AND r.activity_category <> 'race_weekend'
+    AND r.conflict_evidence = '[]'::jsonb
+    AND (
+      (n.notification_type='event_cancelled' AND r.lifecycle='cancelled') OR
+      (n.notification_type='event_postponed' AND r.lifecycle='postponed') OR
+      (r.lifecycle='scheduled' AND (
+        (n.notification_type='event_created' AND r.revision=1) OR
+        (n.notification_type IN ('booking_opened','booking_reopened')
+          AND r.booking_status IN ('open','reopened') AND r.booking_url LIKE 'https://%') OR
+        (n.notification_type='schedule_revised' AND old.revision IS NOT NULL
+          AND (old.lifecycle,old.start_date,old.end_date,old.starts_at,old.ends_at,
+               old.time_zone,old.location,old.venue,old.region)
+           IS DISTINCT FROM
+              (r.lifecycle,r.start_date,r.end_date,r.starts_at,r.ends_at,
+               r.time_zone,r.location,r.venue,r.region))
+      )))
+  ORDER BY n.event_id, CASE n.notification_type
+    WHEN 'event_cancelled' THEN 1 WHEN 'event_postponed' THEN 2
+    WHEN 'booking_reopened' THEN 3 WHEN 'booking_opened' THEN 4
+    WHEN 'schedule_revised' THEN 5 ELSE 6 END, n.seq DESC
+)
+INSERT INTO paddock_push.job(owner,event_id,revision,kind,expires)
+SELECT d.owner,c.event_id,c.revision,c.kind,c.created_at+interval '6 hours'
+FROM changes c JOIN paddock_push.device d ON c.created_at >= d.since
+ON CONFLICT (owner,event_id,revision) DO NOTHING
+"""
+_CLAIM = """
+WITH ready AS (
+ SELECT j.id FROM paddock_push.job j
+ WHERE j.status IN ('ready','retry','sending') AND j.due<=clock_timestamp()
+ AND NOT EXISTS(SELECT 1 FROM paddock_push.pause)
+ ORDER BY j.due,j.id LIMIT 1 FOR UPDATE SKIP LOCKED
+), claimed AS (
+ UPDATE paddock_push.job j SET status='sending', attempts=attempts+1,
+   lease=gen_random_uuid(),due=clock_timestamp()+interval '60 seconds'
+ FROM ready WHERE j.id=ready.id RETURNING j.*
+)
+SELECT c.*,d.sealed,d.locale,d.updated,d.generation,r.title,r.location,r.venue,
+       r.time_zone,r.start_date,r.end_date,r.ends_at,r.decided_by,e.current_revision
+FROM claimed c JOIN paddock_push.device d ON d.owner=c.owner
+LEFT JOIN paddock.event e ON e.id=c.event_id
+LEFT JOIN paddock.event_revision r ON r.event_id=c.event_id AND r.revision=c.revision
+"""
+
+
+class Sender(Protocol):
+    async def send(
+        self, token: str, payload: bytes, *, collapse_id: str, expiration: int, request_id: str
+    ) -> PushResult: ...
+    async def aclose(self) -> None: ...
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def _visible(job: Mapping[str, Any], now: datetime) -> bool:
+    if (
+        job["expires"] <= now
+        or job["revision"] != job["current_revision"]
+        or not job["title"]
+        or job["decided_by"] == "admin-withdraw"
+    ):
+        return False
+    if job["kind"] in ("event_cancelled", "event_postponed"):
+        return True
+    if job["ends_at"]:
+        return bool(job["ends_at"] > now)
+    last_day = job["end_date"] or job["start_date"]
+    if not last_day:
+        return True
+    try:
+        return bool(last_day >= now.astimezone(ZoneInfo(job["time_zone"] or "UTC")).date())
+    except (ValueError, ZoneInfoNotFoundError):
+        return False
+
+
+def alert_payload(job: Mapping[str, Any]) -> bytes:
+    """Only public display text and navigation identifiers. Never put a URL in a push."""
+    event = str(UUID(str(job["event_id"])))
+    kind = job["kind"]
+    language = ("zh-Hans", "zh-Hant", "en").index(job["locale"])
+    summary = " · ".join(
+        " ".join(field.split())[:110]
+        for field in (job["title"], job["venue"] or job["location"])
+        if field
+    )
+    payload = {
+        "aps": {
+            "alert": {"title": _TITLES[kind][language], "body": summary},
+            "thread-id": event,
+            "sound": "default",
+        },
+        "event_id": event,
+        "revision": job["revision"],
+        "kind": kind,
+        "paddock": 1,
+    }
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+class PushTrial:
+    """One service per trial. Caller supplies the transport, deadline and enrollment capability."""
+
+    def __init__(
+        self, sender: Sender, *, sealed_key: bytes, pairing_digest: str, until: int
+    ) -> None:
+        if not re.fullmatch(r"[a-f0-9]{64}", pairing_digest):
+            raise ValueError("invalid trial pairing digest")
+        if not time.time() < until <= time.time() + 7 * 86400:
+            raise ValueError("trial deadline must be within seven days")
+        self.sender = sender
+        self.cipher = Fernet(sealed_key)
+        self.pairing_digest = pairing_digest
+        self.until = until
+        self.dirty = asyncio.Event()
+        self.worker: asyncio.Task[None] | None = None
+        self.db: AsyncEngine
+        self.started = False
+
+    async def initialize(self, engine: AsyncEngine) -> None:
+        url = engine.url
+        if (
+            url.host not in ("127.0.0.1", "::1", "localhost")
+            or url.query
+            or not (url.database or "").endswith("_test")
+            or url.drivername != "postgresql+asyncpg"
+        ):
+            raise RuntimeError("push rehearsal requires disposable loopback PostgreSQL")
+        self.db = engine
+        async with engine.begin() as conn:
+            await conn.execute(text("SELECT pg_advisory_xact_lock(14051926)"))
+            for ddl in _SCHEMA:
+                await conn.execute(text(ddl))
+        self.started = True
+
+    async def start(self, engine: AsyncEngine) -> None:
+        await self.initialize(engine)
+        self.worker = asyncio.create_task(self.run())
+
+    async def close(self) -> None:
+        if self.worker:
+            self.worker.cancel()
+            await asyncio.gather(self.worker, return_exceptions=True)
+        self.started = False
+        await self.sender.aclose()
+
+    def install(self, app: FastAPI) -> None:
+        if app.state.settings.environment != "test":
+            raise RuntimeError("push rehearsal is test only")
+        app.add_api_route(
+            "/v1/push/device", self.device, methods=["POST", "DELETE"], include_in_schema=False
+        )
+
+    async def device(self, request: Request) -> Response:
+        if not self.started or request.url.scheme != "https":
+            raise HTTPException(status_code=503)
+        header = request.headers.get("authorization", "")
+        if not re.fullmatch(r"Bearer [0-9a-f]{64}", header):
+            raise HTTPException(status_code=401)
+        owner = _digest(header[7:])
+        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+        async with self.db.begin() as conn:
+            if request.method == "DELETE":
+                await conn.execute(
+                    text("DELETE FROM paddock_push.device WHERE owner=:owner"), {"owner": owner}
+                )
+                return response
+            if time.time() >= self.until:
+                raise HTTPException(status_code=410)
+            if request.headers.get("content-type", "").split(";")[0] != "application/json":
+                raise HTTPException(status_code=415)
+            length = request.headers.get("content-length", "")
+            if not re.fullmatch("[0-9]{1,4}", length) or int(length) > 2048:
+                raise HTTPException(status_code=413)
+            try:
+                data = json.loads(await request.body())
+            except (ValueError, RecursionError):
+                raise HTTPException(status_code=422) from None
+            if (
+                not isinstance(data, dict)
+                or set(data) != {"token", "locale"}
+                or data["locale"] not in ("zh-Hans", "zh-Hant", "en")
+                or not isinstance(data["token"], str)
+                or not re.fullmatch(r"(?:[0-9a-f]{2}){16,256}", data["token"])
+            ):
+                raise HTTPException(status_code=422)
+            # Serialize pairing and rotation. Pairing is one-use, even after deletion.
+            await conn.execute(text("SELECT pg_advisory_xact_lock(14051927)"))
+            known = await conn.scalar(
+                text("SELECT 1 FROM paddock_push.device WHERE owner=:owner"), {"owner": owner}
+            )
+            if not known:
+                code = request.headers.get("x-paddock-pairing", "")
+                if not (
+                    re.fullmatch(r"[a-zA-Z0-9_-]{20,64}", code)
+                    and hmac.compare_digest(_digest(code), self.pairing_digest)
+                ):
+                    raise HTTPException(status_code=403)
+                used = await conn.scalar(
+                    text("""
+                    INSERT INTO paddock_push.pairing(digest) VALUES(:digest)
+                    ON CONFLICT DO NOTHING RETURNING 1"""),
+                    {"digest": self.pairing_digest},
+                )
+                if not used:
+                    raise HTTPException(status_code=403)
+            token = data["token"]
+            token_id = _digest(token)
+            if await conn.scalar(
+                text("""
+                SELECT 1 FROM paddock_push.device WHERE token_id=:token AND owner<>:owner"""),
+                {"token": token_id, "owner": owner},
+            ):
+                raise HTTPException(status_code=409)
+            await conn.execute(
+                text("""
+                INSERT INTO paddock_push.device(owner,token_id,sealed,locale)
+                  VALUES(:owner,:token_id,:sealed,:locale)
+                ON CONFLICT(owner) DO UPDATE SET token_id=EXCLUDED.token_id,
+                  sealed=EXCLUDED.sealed,locale=EXCLUDED.locale,updated=clock_timestamp(),
+                  generation=gen_random_uuid()"""),
+                {
+                    "owner": owner,
+                    "token_id": token_id,
+                    "locale": data["locale"],
+                    "sealed": self.cipher.encrypt(token.encode()),
+                },
+            )
+        self.dirty.set()
+        return response
+
+    async def enqueue(self) -> None:
+        async with self.db.begin() as conn:
+            if time.time() >= self.until:
+                # The trial schema contains only opt-in test devices. Revoke and forget them.
+                await conn.execute(text("DELETE FROM paddock_push.device"))
+                return
+            await conn.execute(
+                text("""
+                DELETE FROM paddock_push.job WHERE expires<now()-interval '1 day'""")
+            )
+            await conn.execute(text(_ENQUEUE))
+
+    async def send_one(self) -> str | None:
+        if time.time() >= self.until:
+            return None
+        async with self.db.begin() as conn:
+            row = (await conn.execute(text(_CLAIM))).mappings().first()
+        if row is None:
+            return None
+        args = {
+            "id": row["id"],
+            "lease": row["lease"],
+            "owner": row["owner"],
+            "generation": row["generation"],
+        }
+        job = dict(row)
+        now = datetime.now(UTC)
+        expiration = min(self.until, int(job["expires"].timestamp()))
+        if not _visible(job, now) or expiration <= now.timestamp() or job["attempts"] > 6:
+            result = PushResult("invalid", "Superseded")
+        else:
+            try:
+                token = self.cipher.decrypt(job["sealed"]).decode("ascii")
+                result = await self.sender.send(
+                    token,
+                    alert_payload(job),
+                    collapse_id=str(job["event_id"]),
+                    expiration=expiration,
+                    request_id=str(job["id"]),
+                )
+            except InvalidToken:
+                result = PushResult("blocked", "TrialStorageKey")
+            except (TimeoutError, OSError):
+                result = PushResult("retry", "Unavailable")
+        status = result.disposition
+        delay = max(result.retry_after, min(900, 2 ** job["attempts"]) + secrets.randbelow(5))
+        if status == "retry" and (job["attempts"] >= 6 or time.time() + delay >= expiration):
+            status = "invalid"
+        async with self.db.begin() as conn:
+            # A late reply cannot revoke a new installation or complete another worker's lease.
+            valid = await conn.scalar(
+                text("""
+                SELECT 1 FROM paddock_push.job j JOIN paddock_push.device d USING (owner)
+                WHERE j.id=:id AND j.lease=:lease AND d.generation=:generation
+                FOR UPDATE OF d,j"""),
+                args,
+            )
+            if not valid:
+                return "stale"
+            if status == "unregistered":
+                if result.invalidated_at is None or result.invalidated_at >= int(
+                    job["updated"].timestamp()
+                ):
+                    await conn.execute(
+                        text("""
+                        DELETE FROM paddock_push.device WHERE owner=:owner
+                        AND generation=:generation"""),
+                        args,
+                    )
+                    return status
+                status = "invalid"
+            if status == "blocked":
+                await conn.execute(
+                    text("""
+                    INSERT INTO paddock_push.pause(singleton,reason) VALUES(true,:reason)
+                    ON CONFLICT DO NOTHING"""),
+                    {"reason": result.reason},
+                )
+            await conn.execute(
+                text("""
+                UPDATE paddock_push.job SET status=:status, lease=NULL,
+                    due=clock_timestamp()+make_interval(secs=>:delay)
+                WHERE id=:id AND lease=:lease"""),
+                {**args, "status": "retry" if status == "blocked" else status, "delay": delay},
+            )
+        return status
+
+    async def run(self) -> None:
+        while True:
+            self.dirty.clear()
+            try:
+                await self.enqueue()
+                if time.time() >= self.until:
+                    return
+                for _ in range(32):
+                    if await self.send_one() in (None, "blocked"):
+                        break
+                else:
+                    self.dirty.set()
+            except Exception:
+                _log.warning("push_trial_iteration_failed")
+            try:
+                await asyncio.wait_for(
+                    self.dirty.wait(), max(0.1, min(10, self.until - time.time()))
+                )
+            except TimeoutError:
+                pass

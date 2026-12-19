@@ -144,14 +144,12 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var lifecycle: EventLifecycle { publishedLifecycle ?? .scheduled }
     var isSample: Bool { revision == nil }
     var bookingURL: URL? {
-        guard !isSample, lifecycle == .scheduled else { return nil }
-        if sources.contains(where: { $0.sourceID.hasPrefix("muse-") && $0.sourceID.hasSuffix("-cloud") }) {
-            guard ["open", "reopened", "waitlist"].contains(bookingStatus ?? ""),
-                  !hasFinished(at: .now), let officialBooking else { return nil }
-            return Self.webURL(officialBooking)
-        }
-        guard !["closed", "sold_out", "cancelled", "announced"].contains(bookingStatus ?? "") else { return nil }
-        return Self.webURL(officialBooking ?? bookingChannel)
+        // A source's channel can point to an announcement or a social profile.
+        // Only the dedicated booking URL may be used for a ticket action.
+        guard !isSample, lifecycle == .scheduled, !hasFinished(at: .now),
+              ["open", "reopened", "waitlist"].contains(bookingStatus ?? ""),
+              let officialBooking else { return nil }
+        return Self.webURL(officialBooking)
     }
     var remotePosterURL: URL? { isSample ? nil : Self.webURL(posterURL) }
 

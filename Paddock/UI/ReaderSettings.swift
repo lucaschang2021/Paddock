@@ -69,6 +69,11 @@ struct ReaderSettings: View {
                         Text(verbatim: language.name).foregroundStyle(.secondary)
                     }
                 }.accessibilityIdentifier("settings-language")
+                NavigationLink {
+                    RadarNotificationSettings()
+                } label: {
+                    Label("活动提醒", systemImage: "bell.badge")
+                }.accessibilityIdentifier("settings-activity-alerts")
             }
             .navigationTitle(Text(verbatim: language.localized("设置")))
             .toolbar {

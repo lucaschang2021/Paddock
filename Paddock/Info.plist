@@ -11,6 +11,12 @@
     </array>
     <key>PaddockAPIBaseURL</key>
     <string>$(PADDOCK_API_BASE_URL)</string>
+    <key>PaddockPushTrialOrigin</key>
+    <string>$(PADDOCK_PUSH_TRIAL_ORIGIN)</string>
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array><string>com.paddock.radar.refresh</string></array>
+    <key>UIBackgroundModes</key>
+    <array><string>fetch</string></array>
     <key>NSMotionUsageDescription</key>
     <string>轻轻转动或晃动手机，收藏墙上的参与纪念卡会随动作泛起彩色反光。</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>

@@ -257,3 +257,25 @@
 "参加 %lld 场 · 到访 %lld 城" = "%1$lld events attended · %2$lld cities visited";
 "即将开始" = "Starting soon";
 "确认删除" = "Confirm deletion";
+
+"新 F1 活动" = "New F1 event";
+"活动预约已开放" = "Booking is open";
+"活动时间或场地有变" = "Event time or venue changed";
+"活动已取消" = "Event cancelled";
+"活动已延期" = "Event postponed";
+"活动提醒" = "Event alerts";
+"后台活动提醒" = "Background alerts";
+"由 iOS 安排后台检查，提醒新活动、预约与行程变更。检查时间可能延后。" = "iOS schedules checks for new events, bookings and schedule changes. Alerts can be delayed.";
+"本机示例不发送活动提醒" = "Sample events don’t send alerts.";
+"关闭云端提醒" = "Turn Off Push Alerts";
+"测试配对码" = "Test pairing code";
+"开启云端提醒" = "Turn On Push Alerts";
+"云端推送测试" = "Push notification test";
+"仅将推送令牌和语言发给指定测试服务。随时可退订。" = "Your device token and language are sent to the designated test service. You can unsubscribe at any time.";
+"在系统设置中允许通知" = "Allow Notifications in Settings";
+"无法取得通知权限" = "Couldn’t request notification permission.";
+"请检查测试配对码" = "Check the test pairing code.";
+"设备未取得推送权限，请检查开发签名" = "Push registration failed. Check the development signature.";
+"未能确认云端订阅，请重试" = "Couldn’t confirm your subscription. Try again.";
+"已关闭设备推送，将重试云端退订" = "Push is off on this device. Paddock will retry unsubscribing.";
+"重试退订" = "Retry Unsubscribe";

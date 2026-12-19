@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING
 
 import structlog
 from fastapi import FastAPI, Request, Response
@@ -20,12 +21,17 @@ from paddock_service.live_hints import install_hints
 from paddock_service.logging_config import configure_logging
 from paddock_service.service import ServiceError
 
+if TYPE_CHECKING:
+    from paddock_service.push_trial import PushTrial
+
 logger = structlog.get_logger(__name__)
 
 
 def create_app(
     settings: Settings | None = None,
     db_manager: DatabaseManager | None = None,
+    *,
+    push: PushTrial | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI v1.1-rc1 application instance."""
     resolved_settings = settings or get_settings()
@@ -44,8 +50,12 @@ def create_app(
             environment=resolved_settings.environment,
         )
         try:
+            if push:
+                await push.start(app.state.db_manager.engine)
             yield
         finally:
+            if push:
+                await push.close()
             if owns_db and app.state.db_manager is not None:
                 await app.state.db_manager.dispose()
             logger.info("paddock_service_stopped", service=resolved_settings.service_name)
@@ -59,6 +69,8 @@ def create_app(
     app.state.settings = resolved_settings
     app.state.db_manager = db_manager
     hints = install_hints(app) if resolved_settings.live_hints else None
+    if push is not None:
+        push.install(app)
 
     @app.middleware("http")
     async def attach_api_version_and_log(
@@ -67,9 +79,15 @@ def create_app(
     ) -> Response:
         started = time.perf_counter()
         response = await call_next(request)
-        if (hints and request.method == "POST" and request.url.path == "/v1/observations"
+        if (request.method in ("POST", "PATCH", "DELETE")
+                and (request.url.path == "/v1/observations"
+                     or request.url.path.startswith("/v1/admin/"))
                 and 200 <= response.status_code < 300):
-            hints.signal()  # Subscribers re-read committed state only.
+            # A wake-up carries no event data. Both workers read committed state.
+            if hints:
+                hints.signal()
+            if push:
+                push.dirty.set()
         response.headers["X-API-Version"] = resolved_settings.api_version
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
         logger.info(

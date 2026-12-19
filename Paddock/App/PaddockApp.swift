@@ -4,10 +4,25 @@ import Network
 
 @main
 struct PaddockApp: App {
+    @UIApplicationDelegateAdaptor(PaddockAppDelegate.self) private var delegate
+    private let container: ModelContainer?
+
+    init() {
+        let args = ProcessInfo.processInfo.arguments
+        let transient = args.contains("-ephemeral-edition") || args.contains("-ephemeral-radar")
+        let config = ModelConfiguration(isStoredInMemoryOnly: transient)
+        container = try? ModelContainer(for: Garage.self, MemoryPhoto.self, configurations: config)
+        if let container { BackgroundRadarRefresh.register(container: container) }
+    }
+
     var body: some Scene {
-        WindowGroup { LibraryView() }
-            .modelContainer(for: [Garage.self, MemoryPhoto.self], inMemory: ProcessInfo.processInfo.arguments.contains("-ephemeral-edition")
-                             || ProcessInfo.processInfo.arguments.contains("-ephemeral-radar"))
+        WindowGroup {
+            if let container {
+                LibraryView().modelContainer(container)
+            } else {
+                ContentUnavailableView("无法打开围场", systemImage: "externaldrive.badge.exclamationmark")
+            }
+        }
     }
 }
 
@@ -139,15 +154,33 @@ private struct EditionReader: View {
                 ProgressView("正在读取围场")
             }
         }
-        .task { await load() }
+        .task(id: phase == .active) {
+            guard phase == .active else { return }
+            if store.garage == nil || store.refreshedAt == nil { await load() }
+            if !Task.isCancelled { await RadarNotices.shared.activate(endpoint) }
+        }
+        .task(id: RadarNotices.shared.incoming) {
+            guard let notice = RadarNotices.shared.incoming, let endpoint,
+                  endpoint.cacheKey == notice.readerKey else { return }
+            while store.isRefreshing && !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+            guard !Task.isCancelled else { return }
+            if (store.revisionIndex[notice.eventID] ?? 0) < notice.revision || notice.opened {
+                await store.refresh(in: context, from: HTTPFlowTracerClient(endpoint: endpoint),
+                                    incremental: !notice.opened)
+            }
+        }
         .task(id: phase == .active && store.refreshedAt != nil) {
             // Don't let a long-lived HTTPS stream contend with the first list read.
             guard phase == .active, store.refreshedAt != nil, let endpoint,
-                  ProcessInfo.processInfo.environment["PADDOCK_LIVE_HINTS"] == "1" else { return }
+                  !RadarNotices.simulatorRehearsal,
+                  (ProcessInfo.processInfo.environment["PADDOCK_LIVE_HINTS"] == "1"
+                    || RadarNotices.shared.origin?.endpoint == endpoint) else { return }
             await store.followPublishedChanges(in: context, endpoint: endpoint)
         }
         .task(id: phase) {
-            guard phase == .active, let endpoint else { return }
+            guard phase == .active, let endpoint, !RadarNotices.simulatorRehearsal else { return }
             var cadence = RadarRefreshCadence()
             var known = store.revisionIndex
             while !Task.isCancelled {
@@ -183,7 +216,10 @@ private struct EditionReader: View {
             }
         }
         .onChange(of: phase) { _, next in
-            if next == .background { returningFromBackground = true }
+            if next == .background {
+                returningFromBackground = true
+                BackgroundRadarRefresh.scheduleNext()
+            }
             if next == .active && returningFromBackground {
                 returningFromBackground = false
                 if endpoint != nil { Task { await load() } }
