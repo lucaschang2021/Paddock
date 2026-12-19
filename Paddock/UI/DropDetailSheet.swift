@@ -42,6 +42,7 @@ struct DropDetailSheet: View {
     let current: Bool
     let onClose: () -> Void
     @Environment(\.modelContext) private var context
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var type
     @State private var saving = false
     @State private var message: String?
@@ -235,11 +236,38 @@ struct DropDetailSheet: View {
                     } else {
                         if current && !event.bookingChannel.isEmpty && DropEvent.webURL(event.bookingChannel) == nil { Text(event.displayBookingChannel) }
                         if current, let url = event.bookingURL {
-                            Link("前往预约", destination: url).frame(minHeight: 44)
-                                .accessibilityIdentifier("booking-link")
-                                #if MUSE_INTEGRATION
-                                .accessibilityValue(Text(verbatim: url.absoluteString))
+                            Button {
+                                #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                                ArrivalClock.mark("BOOKING_TAP")
                                 #endif
+                                openURL(url) { accepted in
+                                    #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                                    ArrivalClock.mark(accepted ? "BOOKING_ACCEPTED" : "BOOKING_REJECTED")
+                                    #endif
+                                    if !accepted { message = "未能打开预约页面，请稍后再试。" }
+                                }
+                            } label: {
+                                ViewThatFits(in: .horizontal) {
+                                    HStack {
+                                        Label("前往预约", systemImage: "arrow.up.right.square")
+                                            .fontWeight(.semibold).fixedSize()
+                                        Spacer(minLength: 12)
+                                        Text(verbatim: url.host() ?? "").font(.caption).fixedSize()
+                                    }
+                                    VStack(spacing: 2) {
+                                        Label("前往预约", systemImage: "arrow.up.right.square")
+                                            .fontWeight(.semibold)
+                                        Text(verbatim: url.host() ?? "").font(.caption)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.glassProminent)
+                            .accessibilityIdentifier("booking-link")
+                            #if MUSE_INTEGRATION
+                            .accessibilityValue(Text(verbatim: url.absoluteString))
+                            #endif
                         } else {
                             Text("暂无可用预约入口").foregroundStyle(.secondary)
                         }
@@ -247,7 +275,7 @@ struct DropDetailSheet: View {
                         Text("信息来源").font(.headline)
                         ForEach(Array(event.sources.enumerated()), id: \.offset) { _, source in
                             Link(destination: source.sourceURL) {
-                                Label(source.sourceID, systemImage: "arrow.up.right.square")
+                                Label(source.sourceURL.host() ?? source.sourceID, systemImage: "arrow.up.right.square")
                                     .frame(minHeight: 44)
                             }
                         }

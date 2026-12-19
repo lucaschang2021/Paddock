@@ -383,21 +383,40 @@ final class PaddockAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificat
         RadarNotices.shared.registrationFailed()
     }
 
+    // UIKit may immediately restore a scene in the completion block. The async
+    // ObjC bridge can invoke it on a cooperative executor even after an await
+    // on MainActor. Finish on main, without waiting for an event fetch.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        let request = notification.request
-        // Scheduled reminders are independent of opt-in activity updates.
-        if request.trigger is UNCalendarNotificationTrigger { return [.list] }
-        let present = await RadarNotices.shared.accept(request.content.userInfo,
-            remote: request.trigger is UNPushNotificationTrigger, opened: false)
-        return present ? [.list] : []
+                                            willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
+        Task { @MainActor in
+            let request = notification.request
+            // Scheduled reminders are independent of opt-in activity updates.
+            if request.trigger is UNCalendarNotificationTrigger {
+                completionHandler([.list])
+                return
+            }
+            let present = RadarNotices.shared.accept(request.content.userInfo,
+                remote: request.trigger is UNPushNotificationTrigger, opened: false)
+            completionHandler(present ? [.list] : [])
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        let request = response.notification.request
-        await RadarNotices.shared.accept(request.content.userInfo, remote: request.trigger is UNPushNotificationTrigger, opened: true)
+                                            didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
+        Task { @MainActor in
+            defer {
+                #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                if Thread.isMainThread { ArrivalClock.mark("PUSH_COMPLETION_MAIN") }
+                #endif
+                completionHandler()
+            }
+            guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+            let request = response.notification.request
+            RadarNotices.shared.accept(request.content.userInfo,
+                remote: request.trigger is UNPushNotificationTrigger, opened: true)
+        }
     }
 }
 

@@ -82,6 +82,16 @@ AND NOT EXISTS (
 )
 """
 
+# One bounded lookup instead of scanning the notification ledger per timer,
+# subscriber or connected phone. This cursor is an in-process optimisation.
+_QUEUE_STATE = """
+SELECT EXISTS(SELECT FROM paddock_push.device) AS active,
+       EXISTS(SELECT FROM paddock_push.pause) AS paused,
+       COALESCE((SELECT max(seq) FROM paddock.event_notification),0) AS head,
+       (SELECT extract(epoch FROM min(due)-clock_timestamp())
+        FROM paddock_push.job WHERE status IN ('ready','retry','sending')) AS delay
+"""
+
 _ENQUEUE = f"""
 WITH changes AS (
   SELECT DISTINCT ON (n.event_id)
@@ -91,7 +101,12 @@ WITH changes AS (
   JOIN paddock.event_revision r ON r.event_id=n.event_id AND r.revision=n.revision
   LEFT JOIN paddock.event_revision old
     ON old.event_id=n.event_id AND old.revision=n.revision-1
-  WHERE n.created_at > now()-interval '6 hours' AND n.created_at <= now()
+  WHERE n.seq <= :head
+    AND n.created_at > now()-interval '6 hours' AND n.created_at <= clock_timestamp()
+    AND (:audit OR n.event_id IN (
+      SELECT event_id FROM paddock.event_notification
+      WHERE seq > :since AND seq <= :head
+    ))
     AND r.decided_by <> 'admin-withdraw'
     AND r.kind <> 'race_weekend' AND r.activity_category <> 'race_weekend'
     AND r.conflict_evidence = '[]'::jsonb
@@ -217,6 +232,9 @@ class PushTrial:
         self.listener: TrialWakeup | None = None
         self.stopping = False
         self.on_pause: Callable[[str, datetime], None] | None = None
+        self._head: int | None = None
+        self._audit_at = 0.0
+        self._enrollment = 0
         self.db: AsyncEngine
         self.started = False
 
@@ -238,6 +256,7 @@ class PushTrial:
                 if pause is not None:
                     self.on_pause(pause.reason, pause.paused_at)
         self.stopping = False
+        self._head = None
         self.started = True
 
     async def start(self, engine: AsyncEngine, hint: Callable[[], None] | None = None) -> None:
@@ -369,23 +388,47 @@ class PushTrial:
                     "sealed": self.cipher.encrypt(token.encode()),
                 },
             )
+        if not known:
+            self._enrollment += 1
+            self._head = None
         self.dirty.set()
         return response
 
-    async def enqueue(self) -> None:
+    async def enqueue(self) -> float:
+        """Return seconds to the next lease, zero when work could be ready."""
+        since, generation = self._head, self._enrollment
         async with self.db.begin() as conn:
             if time.time() >= self.until:
                 # The trial schema contains only opt-in test devices. Revoke and forget them.
                 await conn.execute(text("SELECT pg_advisory_xact_lock(14051927)"))
                 await conn.execute(text("DELETE FROM paddock_push.device"))
-                return
-            if not await conn.scalar(text("SELECT EXISTS(SELECT 1 FROM paddock_push.device)")):
-                return
-            await conn.execute(
-                text("""
-                DELETE FROM paddock_push.job WHERE expires<now()-interval '1 day'""")
-            )
-            await conn.execute(text(_ENQUEUE))
+                return 10.0
+            state = (await conn.execute(text(_QUEUE_STATE))).one()
+            if not state.active or state.paused:
+                self._head = None
+                return 10.0
+            head = int(state.head)
+            audit = since is None or head < since or time.monotonic() >= self._audit_at
+            delay = 10.0 if state.delay is None else max(0.0, min(float(state.delay), 10.0))
+            if not audit and head == since:
+                return delay
+            if audit:
+                await conn.execute(
+                    text("DELETE FROM paddock_push.job WHERE expires<now()-interval '1 day'")
+                )
+            # Recheck the history of affected events, not only their last
+            # notification. A title-only edit may follow a pending cancellation.
+            if head:
+                await conn.execute(
+                    text(_ENQUEUE), {"since": since or 0, "head": head, "audit": audit}
+                )
+        # Never move past a rolled-back insert. A registration racing this
+        # transaction needs its own read. Restart also begins with a full audit.
+        if generation == self._enrollment:
+            self._head = head
+            if audit:
+                self._audit_at = time.monotonic() + 300
+        return 0.0 if head else delay
 
     async def send_one(self) -> str | None:
         if self.stopping or time.time() >= self.until:
@@ -470,22 +513,29 @@ class PushTrial:
     async def run(self) -> None:
         while not self.stopping:
             self.dirty.clear()
+            wait = 10.0
             try:
-                await self.enqueue()
+                delay = await self.enqueue()
                 if time.time() >= self.until:
                     return
-                for _ in range(32):
-                    if await self.send_one() in (None, "blocked"):
-                        break
+                if delay > 0:
+                    wait = delay
                 else:
-                    self.dirty.set()
+                    for i in range(32):
+                        if await self.send_one() in (None, "blocked"):
+                            # SKIP LOCKED may return nothing while another
+                            # worker commits. Never hot-loop on a held lease.
+                            wait = 0.25 if i == 0 else 0.1
+                            break
+                    else:
+                        self.dirty.set()
             except Exception:
                 _log.warning("push_trial_iteration_failed")
             if self.stopping:
                 break
             try:
                 await asyncio.wait_for(
-                    self.dirty.wait(), max(0.1, min(10, self.until - time.time()))
+                    self.dirty.wait(), max(0.1, min(wait, self.until - time.time()))
                 )
             except TimeoutError:
                 pass

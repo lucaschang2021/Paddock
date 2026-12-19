@@ -96,6 +96,13 @@ struct RadarSnapshot: Codable {
 }
 
 struct HTTPFlowTracerClient: FlowTracerClient {
+    // A valid removal survives a failed or stale index read. Its sequence has
+    // not been acknowledged, so retry the index before resuming deltas.
+    struct PendingWithdrawal: Error {
+        let ids: Set<UUID>
+        let cause: Error
+    }
+
     let endpoint: RadarEndpoint
     let session: URLSession
     private let fromHint: Bool
@@ -205,7 +212,11 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 // the canonical list before acknowledging their final sequence.
                 guard feed.next_seq >= seq, feed.next_seq > start else { throw RadarError.pagination }
                 for id in removed { required.removeValue(forKey: id) }
-                return try await reconcileIndex(previous, required: required, through: feed.next_seq, removed: removed)
+                do {
+                    return try await reconcileIndex(previous, required: required, through: feed.next_seq, removed: removed)
+                } catch {
+                    throw PendingWithdrawal(ids: removed, cause: error)
+                }
             }
             guard feed.next_seq == seq else { throw RadarError.pagination }
             next.changeSequence = seq

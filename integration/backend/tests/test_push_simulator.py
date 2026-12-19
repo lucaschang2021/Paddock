@@ -63,6 +63,7 @@ def test_push_replay_cutoff() -> None:
         kind="event_created",
         title="Silverstone Museum Pop-Up",
         revision=1,
+        display_revision=1,
         current_revision=1,
         decided_by="review",
         expires=now + timedelta(hours=1),
@@ -73,6 +74,7 @@ def test_push_replay_cutoff() -> None:
     assert not push_trial._visible(job, now)
     replay = _ReplayCalendar.fromtimestamp(now.timestamp(), UTC)
     assert push_trial._visible(job, replay)
+    assert not push_trial._visible({**job, "current_revision": 2}, replay)
     assert not push_trial._visible({**job, "expires": now}, replay)
 
 
@@ -251,6 +253,7 @@ async def test_push_simulator(
         root,
     ):
         assert trial.started and trial.worker and not trial.worker.done()
+        worker = trial.worker
         assert h.remote.host == "127.0.0.1"
         async with httpx.AsyncClient(
             base_url=h.remote.origin, verify=h.remote.context, trust_env=False
@@ -308,5 +311,5 @@ async def test_push_simulator(
                     while not (root / "muse-done").exists():
                         await asyncio.sleep(0.2)
             assert (await client.delete(DEVICE, headers=auth)).status_code == 204
-    assert not trial.started and trial.worker.done() and sink.closed
+    assert not trial.started and trial.worker is None and worker.done() and sink.closed
     assert trigger.empty() and sink.captured.empty()

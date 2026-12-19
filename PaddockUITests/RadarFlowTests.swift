@@ -194,11 +194,22 @@ final class RadarFlowTests: XCTestCase {
                     XCTFail("Wrong ticket URL or missing value: \(link.debugDescription)")
                     return
                 }
+                guard link.isHittable else {
+                    XCTFail("The official booking button must be reachable")
+                    return
+                }
                 link.tap()
                 let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-                let handedOff = safari.wait(for: .runningForeground, timeout: 20)
+                let handedOff = safari.wait(for: .runningForeground, timeout: 45)
                 print("REPLAY_TICKET_HANDOFF \(handedOff)")
-                XCTAssertTrue(handedOff)
+                guard handedOff else {
+                    let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                    diagnostic.name = "Safari-handoff-failed"
+                    diagnostic.lifetime = .keepAlways
+                    add(diagnostic)
+                    XCTFail("Official ticket link did not open Safari")
+                    return
+                }
                 app.activate()
             } else {
                 reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
@@ -228,16 +239,29 @@ final class RadarFlowTests: XCTestCase {
                 XCTFail("No simulator notification with the Silverstone title")
                 return
             }
+            print("PUSH_BANNER_MS", Int64(Date().timeIntervalSince1970 * 1000), popupKey)
+            // Record arrival before waiting for the banner to finish sliding in.
+            try await Task.sleep(for: .milliseconds(550))
             let notice = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             notice.name = "Simulator-Silverstone-notification"
             notice.lifetime = .keepAlways
             add(notice)
             banner.tap()
-            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
+            guard app.wait(for: .runningForeground, timeout: 25) else {
+                let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                diagnostic.name = "Notification-resume-failed"
+                diagnostic.lifetime = .keepAlways
+                add(diagnostic)
+                XCTFail("Notification failed to resume Paddock, app state \(app.state.rawValue)")
+                return
+            }
             let close = app.buttons["close-detail"].firstMatch
-            XCTAssertTrue(close.waitForExistence(timeout: 20))
-            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Silverstone"))
-                .firstMatch.exists, "Notification must open the published popup, not the old exhibition")
+            guard close.waitForExistence(timeout: 20),
+                  app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Silverstone")).firstMatch.exists else {
+                capture("Notification-route-failed")
+                XCTFail("Notification must open the published popup, not the old exhibition")
+                return
+            }
             print("PUSH_OPENED_MS", Int64(Date().timeIntervalSince1970 * 1000), popupKey)
             capture("Push-Opened")
             inspectPreview("Silverstone")

@@ -393,6 +393,12 @@ final class PaddockStore {
             if incremental, let previous = lastSnapshot, reader.key == garage?.key,
                let full = previous.lastFullRead, (0..<1800).contains(Date.now.timeIntervalSince(full)) {
                 do { next = try await client.incremental(previous: previous) }
+                catch let pending as HTTPFlowTracerClient.PendingWithdrawal {
+                    if garage === reader, reader.editionData == original {
+                        try retire(pending.ids, reader: reader, context: context)
+                    }
+                    throw pending.cause
+                }
                 catch RadarError.http(404) { next = try await client.snapshot(previous: previous) }
                 catch RadarError.pagination { next = try await client.snapshot(previous: previous) }
             } else {
@@ -481,31 +487,41 @@ final class PaddockStore {
             snapshot.saved.append(new)
             try commit(snapshot, reader: reader, context: context)
         } catch RadarError.http(404) {
-            guard current(), var snapshot = lastSnapshot else { return }
-            var retired = retiredThrough
-            retired[id] = listed.revision ?? 0
-            snapshot.saved.removeAll { $0.id == id }
-            if reader.retainedIDs.contains(id) { snapshot.saved.append(listed) }
-            // First revoke live actions synchronously, including the studio's
-            // persisted membership. Then re-read every page unconditionally.
-            snapshot.lastFullRead = nil
-            for index in snapshot.pages.indices { snapshot.pages[index].tag = nil }
-            var edition = StoredRadarEdition(snapshot, retiredThrough: retired)
-            edition.suppressRetired()
-            do {
-                try commit(edition.snapshot, reader: reader, context: context, retired: retired)
-            } catch {
-                // Storage failure must not leave the old ticket action on screen.
-                retiredThrough = retired
-                show(edition.snapshot)
-                errorMessage = error.localizedDescription
-                return
-            }
+            guard current() else { return }
+            do { try retire([id], reader: reader, context: context) }
+            catch { errorMessage = error.localizedDescription; return }
             await refresh(in: context, from: client)
         } catch {
             guard current() else { return }
             rememberCooldown(error, endpoint: client.endpoint)
             errorMessage = error.localizedDescription
+        }
+    }
+
+    // Revoke live actions and studio membership together. Keep only the
+    // personal archive, strip its link, and preserve the durable cursor.
+    private func retire(_ ids: Set<UUID>, reader: Garage, context: ModelContext) throws {
+        guard var snapshot = lastSnapshot else { return }
+        let known = RadarSnapshot.latest(events + savedEvents)
+        var retired = retiredThrough
+        let retained = reader.retainedIDs
+        snapshot.saved.removeAll { ids.contains($0.id) }
+        for id in ids {
+            guard let event = known[id] else { continue }
+            retired[id] = max(retired[id] ?? 0, event.revision ?? 0)
+            if retained.contains(id) { snapshot.saved.append(event) }
+        }
+        snapshot.lastFullRead = nil
+        for index in snapshot.pages.indices { snapshot.pages[index].tag = nil }
+        var edition = StoredRadarEdition(snapshot, retiredThrough: retired)
+        edition.suppressRetired()
+        do {
+            try commit(edition.snapshot, reader: reader, context: context, retired: retired)
+        } catch {
+            // A storage failure must not leave the old ticket action on screen.
+            retiredThrough = retired
+            show(edition.snapshot)
+            throw error
         }
     }
 

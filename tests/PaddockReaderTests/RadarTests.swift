@@ -168,7 +168,12 @@ final class RadarTests: XCTestCase {
         do {
             _ = try await api.incremental(previous: prior)
             XCTFail("A stale listing must not acknowledge withdrawal")
-        } catch RadarError.invalidResponse {}
+        } catch let pending as HTTPFlowTracerClient.PendingWithdrawal {
+            XCTAssertEqual(pending.ids, [id])
+            guard case RadarError.invalidResponse = pending.cause else {
+                return XCTFail("The index error must be preserved")
+            }
+        }
         XCTAssertEqual(prior.changeSequence, 42)
         var result = try await api.incremental(previous: prior)
         result.saved.append(event)
@@ -655,6 +660,57 @@ final class RadarTests: XCTestCase {
         row["start_date"] = "2099-01-01"
         row["end_date"] = "2099-01-02"
         return row
+    }
+
+    @MainActor
+    func testValidRemovalSurvivesStaleListingOrRateLimitWithoutAdvancingCursor() async throws {
+        let initial = try page([bookable()])
+        let redacted = try JSONSerialization.data(withJSONObject: [
+            "items": [], "next_seq": 48, "head_seq": 48, "has_more": false,
+            "removed_event_ids": [id.uuidString]
+        ] as [String: Any])
+        let api = try client()
+        for limited in [false, true] {
+            let container = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            let context = container.mainContext
+            let store = PaddockStore()
+            StubTransport.reply = { _ in (200, ["ETag": "listed"], initial) }
+            await store.refresh(in: context, from: api)
+            let reader = try XCTUnwrap(store.garage)
+            let current = try XCTUnwrap(store.events.first)
+            XCTAssertNotNil(current.bookingURL)
+            reader.markAttended(id, at: Date(timeIntervalSince1970: 1_800_000_000), event: current)
+            try context.save()
+            let memory = reader.attendanceData
+            var indexReads = 0
+            StubTransport.reply = { request in
+                if request.url?.path.hasSuffix("/changes") == true { return (200, [:], redacted) }
+                indexReads += 1
+                if limited { return (429, ["Retry-After": "90"], Data()) }
+                return (200, [:], initial)
+            }
+            await store.refresh(in: context, from: api, incremental: true)
+            XCTAssertNotNil(store.errorMessage)
+            XCTAssertTrue(store.events.isEmpty)
+            XCTAssertEqual(store.savedEvents.map(\.id), [id])
+            XCTAssertNil(store.savedEvents.first?.bookingURL)
+            let snapshot = try JSONDecoder().decode(RadarSnapshot.self, from: reader.editionData)
+            XCTAssertNil(snapshot.changeSequence)
+            XCTAssertNil(snapshot.lastFullRead)
+            XCTAssertTrue(snapshot.pages.allSatisfy { $0.tag == nil })
+            XCTAssertTrue(try PublishedSlab.read(editionData: reader.editionData, source: reader.key).isEmpty)
+            XCTAssertEqual(indexReads, limited ? 1 : 2)
+            if limited {
+                await store.refresh(in: context, from: api)
+                XCTAssertEqual(indexReads, 1, "The withdrawal must preserve Retry-After")
+            }
+            let reopened = PaddockStore()
+            StubTransport.reply = { _ in (200, [:], initial) }
+            await reopened.refresh(in: context, from: api)
+            XCTAssertTrue(reopened.events.isEmpty)
+            XCTAssertNil(reopened.savedEvents.first?.bookingURL)
+            XCTAssertEqual(reader.attendanceData, memory)
+        }
     }
 
     @MainActor
