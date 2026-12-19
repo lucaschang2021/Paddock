@@ -62,6 +62,7 @@ async function verify(browser){
         assert.equal(new Set(pictures).size,11);
         assert(pictures.every(x=>x.endsWith(key+'.png')));
     }
+    await require('./comparison-check.cjs')(page,checks,false);
     await page.setViewportSize({width:2304,height:1920});
     await page.goto(url+'?sheet=1');
     assert(await ready());

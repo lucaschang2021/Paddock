@@ -2,11 +2,12 @@
 const {chromium} = require('playwright-core');
 const fs = require('node:fs');
 const path = require('node:path');
-const [folder,index,size] = process.argv.slice(2);
+const [folder,index,size,colour,finish,gloss] = process.argv.slice(2);
 const assets = path.resolve(__dirname,'../../Paddock/Resources');
 const source = name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 const base64 = file=>fs.readFileSync(file).toString('base64');
 const car = JSON.parse(fs.readFileSync(path.join(assets,'Atelier.json'),'utf8'))[+index];
+if (colour) Object.assign(car,{base:colour,finish:Number(finish),gloss:Number(gloss)});
 const shader = source('surface.glsl')
     .replace(/#include "([^"]+)"/g,(_,file)=>source(file))
     .replaceAll(',TEX_ARG','').replaceAll(',TEX_PASS','').replaceAll(',IBL_ARG','').replaceAll(',IBL_PASS','');
@@ -116,7 +117,7 @@ async function prepare({shader,car,size,vbo,ebo,marks}) {
     const browser=await chromium.launch({channel:process.env.ATELIER_BROWSER||'msedge',headless:true,
         args:['--disable-background-networking','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     try{
-        const page=await browser.newPage();
+        const page=await browser.newPage({offline:true});
         await page.evaluate(prepare,{shader,car,size:+size,vbo:base64(path.join(folder,'vertices.bin')),
             ebo:base64(path.join(folder,'faces.bin')),marks:base64(path.join(assets,'Insignia.png'))});
         for(const [name,mode] of [['circuit',1],['season',0]]){

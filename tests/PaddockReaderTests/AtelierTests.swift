@@ -63,6 +63,14 @@ final class AtelierTests: XCTestCase {
             }
         }
         XCTAssertEqual(images.count, 33)
+        XCTAssertEqual(CarStudy.finishSamples.count, CarStudy.finishes.count)
+        for sample in CarStudy.finishSamples {
+            let url = directory.appendingPathComponent("Finish-\(sample).jpg")
+            let jpeg = try Data(contentsOf: url, options: .mappedIfSafe)
+            XCTAssertTrue(jpeg.starts(with: [0xff, 0xd8, 0xff]))
+            XCTAssertEqual(Array(jpeg.suffix(2)), [0xff, 0xd9])
+            XCTAssertTrue(images.insert(jpeg).inserted, "Duplicate finish \(sample)")
+        }
         for set in ["front-stage.jpg", "hero-stage.jpg"] {
             let jpeg = try Data(contentsOf: directory.appendingPathComponent(set))
             XCTAssertTrue(jpeg.starts(with: [0xff, 0xd8, 0xff]))

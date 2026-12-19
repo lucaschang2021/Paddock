@@ -27,6 +27,13 @@ final class DiscoverFlowTests: XCTestCase {
         angles.buttons.element(boundBy: 2).tap()
         XCTAssertTrue(proof.waitForExistence(timeout: 10))
         keepScreen("Atelier-PrintCockpit")
+        app.buttons["atelier-compare"].tap()
+        let divider = app.sliders["atelier-compare-slider"]
+        XCTAssertTrue(divider.waitForExistence(timeout: 10))
+        divider.adjust(toNormalizedSliderPosition: 0.35)
+        keepScreen("Atelier-Finishes")
+        app.buttons["atelier-compare-close"].tap()
+        XCTAssertTrue(angles.buttons.element(boundBy: 2).isSelected)
         app.buttons["atelier-close-print"].tap()
         app.buttons["atelier-view-4"].tap()
         keepScreen("Atelier-Cockpit")
@@ -78,6 +85,7 @@ final class DiscoverFlowTests: XCTestCase {
         for _ in 0..<3 where !front.isHittable { strip.swipeLeft(velocity: .slow) }
         XCTAssertTrue(front.isHittable)
         front.tap()
+        XCTAssertTrue(front.isSelected)
         keepScreen("Atelier-Front")
         app.buttons["atelier-photos"].tap()
         XCTAssertTrue(proof.waitForExistence(timeout: 10))

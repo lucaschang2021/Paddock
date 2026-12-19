@@ -5,9 +5,11 @@ the surface travel so the printed text has adequate texel density on curves.
 No photometric lighting or AO is baked into the paint. Renderers can relight it.
 """
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 import argparse
 import json
+import re
 import struct
 import subprocess
 import tempfile
@@ -148,7 +150,7 @@ def pack(items, size):
     print(f'  {len(charts)} charts, {lo:.3f} pixels/mm',flush=True)
 
 
-def bake(folder,index,items,size):
+def bake(folder,index,items,size,car):
     vs,fs,cursor = [],[],0
     for p in items:
         if p.uv is None:
@@ -158,7 +160,8 @@ def bake(folder,index,items,size):
         cursor += len(p.v)
     np.vstack(vs).astype('<f4').tofile(folder/'vertices.bin')
     np.vstack(fs).astype('<u4').tofile(folder/'faces.bin')
-    subprocess.run(['node',str(Path(__file__).with_name('bake.cjs')),str(folder),str(index),str(size)],
+    subprocess.run(['node',str(Path(__file__).with_name('bake.cjs')),str(folder),str(index),str(size),
+                    car.base,str(car.finish),str(car.gloss)],
                    check=True)
 
 
@@ -274,7 +277,7 @@ def export(index,car,root,folder,size):
     print(car.code,flush=True)
     items = list(panels(car))
     pack(items,size)
-    bake(folder,index,items,size)
+    bake(folder,index,items,size,car)
     binary = Binary(car)
     for layer in ('circuit','circuit-rm','season','season-rm'):
         binary.image(folder/f'{layer}.png')
@@ -290,9 +293,19 @@ if __name__=='__main__':
     parser.add_argument('output',type=Path)
     parser.add_argument('--team',nargs='+',choices=[c.id for c in GRID])
     parser.add_argument('--size',type=int,default=4096)
+    parser.add_argument('--colour',help='Primary paint in sRGB hex, as shown in the viewer')
+    parser.add_argument('--finish',type=int,choices=range(6),help='Enamel, satin, metal, pearl, flip or chrome')
+    parser.add_argument('--gloss',type=int,metavar='0-100')
     args = parser.parse_args()
+    if args.colour and not re.fullmatch(r'#?[a-fA-F0-9]{6}',args.colour):
+        parser.error('Use six sRGB hex digits for --colour')
+    if args.gloss is not None and not 0<=args.gloss<=100:
+        parser.error('Use a percentage from 0 to 100 for --gloss')
     args.output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as folder:
         for i,car in enumerate(GRID):
             if not args.team or car.id in args.team:
+                car=replace(car,base=args.colour.lstrip('#').lower() if args.colour else car.base,
+                            finish=args.finish if args.finish is not None else car.finish,
+                            gloss=args.gloss if args.gloss is not None else car.gloss)
                 export(i,car,args.output,Path(folder),args.size)

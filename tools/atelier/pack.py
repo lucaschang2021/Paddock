@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 from zipfile import ZipFile, ZIP_STORED, ZIP_DEFLATED
+from comparison import KEYS
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -20,7 +21,8 @@ def package(folder, hdr, evidence):
         members[name] = file
 
     for name in ('Index.html','Paddock-Atelier.html','Grid-2026.png','README.md',
-                 'GLB/Validation.json','STEP/Grid.json','Checks/Geometry.json','Checks/Blender.json'):
+                 'GLB/Validation.json','STEP/Grid.json','Checks/Geometry.json','Checks/Blender.json',
+                 'Checks/Parts.csv','Checks/Models.csv'):
         add(folder/name)
     cars = json.loads((ASSETS/'Atelier.json').read_text(encoding='utf-8'))
     for car in cars:
@@ -35,6 +37,10 @@ def package(folder, hdr, evidence):
     for view in ['wing','wheel','side']:
         for extension in ('.png','.blend'):
             add(folder/'Studio/Details'/('W17-'+view+extension))
+    for key in KEYS:
+        add(folder/'Finishes'/(key+'.png'))
+        add(folder/'Finishes'/(key+'.glb'))
+    add(folder/'Finishes/Validation.json')
     for file in sorted((folder/'Checks').glob('*.png')):
         if file.name.startswith(('Index-','Viewer-','Stills-','Live-')):
             add(file)

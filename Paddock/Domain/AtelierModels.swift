@@ -5,6 +5,7 @@ struct CarStudy: Decodable, Identifiable {
     let id, team, year, code, base, second, trim, special, number, signature: String
     let row, wheelbase, sweep, wingHeight, wingBow, finish, gloss: Int
     static let finishes = ["高光清漆", "丝缎哑光", "金属银粉", "珍珠釉", "双色变色漆", "液态铬"]
+    static let finishSamples = ["enamel", "satin", "metal", "pearl", "flip", "chrome"]
 
     static func decode(_ data: Data) throws -> [CarStudy] {
         let cars = try JSONDecoder().decode([CarStudy].self, from: data)

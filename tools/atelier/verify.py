@@ -1,6 +1,7 @@
 """Offline regression checks for the parametric assembly and its exports."""
 import argparse
 from collections import Counter
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -8,8 +9,10 @@ import struct
 
 import numpy as np
 import trimesh
+from OCP.Bnd import Bnd_Box
+from OCP.BRepBndLib import BRepBndLib
 from OCP.IFSelect import IFSelect_RetDone
-from OCP.Quantity import Quantity_Color
+from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
 from OCP.STEPCAFControl import STEPCAFControl_Reader
 from OCP.TCollection import TCollection_ExtendedString
 from OCP.TDataStd import TDataStd_Name
@@ -143,19 +146,41 @@ def reimport(file,car,parts):
         numbers[piece.name]+=1
         title = f'{piece.name} {numbers[piece.name]:02d}'
         expected[GROUPS[piece.group]][title] = colour(car,piece.material)
-    checked = 0
+    def corners(box):
+        return np.array([(pt.X(),pt.Y(),pt.Z()) for pt in (box.CornerMin(),box.CornerMax())])
+
+    measured = []
+    tyres = {}
+    envelope = Bnd_Box()
     for group,items in expected.items():
         labels = children(groups[group])
         assert labels.keys()==items.keys(), (car.code,group,labels.keys() ^ items.keys())
         for key,label in labels.items():
             solids = list(shapes(tree.GetShape_s(label),TopAbs_SOLID))
-            assert len(solids)==1 and check(solids[0])>0, (car.code,group,key)
+            assert len(solids)==1, (car.code,group,key)
+            volume = check(solids[0])
+            box = Bnd_Box()
+            # Work on the reimported analytic solid in the STEP assembly's
+            # Z-up coordinates. No tessellation tolerance enters this box.
+            BRepBndLib.AddOptimal_s(solids[0],box,False,False)
+            extents=corners(box)
+            assert np.all(extents[1]>extents[0]) and np.isfinite(extents).all()
+            envelope.Add(box)
+            if key.startswith('Slick '):
+                tyres[group]=extents.mean(axis=0)
             actual = Quantity_Color()
             assert colours.GetColor_s(label,XCAFDoc_ColorSurf,actual), (car.code,key)
             assert actual.Distance(items[key])<1e-5, (car.code,key,actual.Distance(items[key]))
-            checked+=1
-    assert checked==len(parts)
-    return checked
+            rgb='#'+''.join(f'{round(c*255):02X}' for c in actual.Values(Quantity_TOC_sRGB))
+            measured.append((car.code,group,key,rgb,*np.round(extents.ravel(),3),round(volume,4)))
+    assert len(measured)==len(parts) and len(tyres)==4
+    fl,fr,rl,rr=[tyres[g] for g in GROUPS[8:]]
+    assert abs(fl[0]-fr[0])<.01 and abs(rl[0]-rr[0])<.01
+    assert abs((rl[0]-fl[0])-car.wheelbase)<.01
+    lower,upper = corners(envelope)
+    dimensions=(car.team,car.code,len(measured),*np.round(upper-lower,2),
+                round(rl[0]-fl[0],2),round(abs(fl[1]-fr[1]),2),round(abs(rl[1]-rr[1]),2))
+    return measured,dimensions
 
 
 def glb(file,car,total):
@@ -210,6 +235,7 @@ def validate(folder,with_step,with_glb):
     common=shared()
     common_data=geometry(common,blocks[0])
     rows=[]
+    parts_table,dimensions_table=[],[]
     for i,car in enumerate(GRID):
         parts=specific(car)
         ident=car.code.replace(' ','-')
@@ -219,7 +245,10 @@ def validate(folder,with_step,with_glb):
         solids=len(parts)+len(common)
         named=0
         if with_step:
-            named=reimport(folder/'STEP'/(ident+'.step'),car,common+parts)
+            records,dimensions=reimport(folder/'STEP'/(ident+'.step'),car,common+parts)
+            named=len(records)
+            parts_table.extend(records)
+            dimensions_table.append(dimensions)
         if with_glb:
             glb(folder/'GLB'/(ident+'.glb'),car,own['raw']+common_data['raw'])
         summary=dict(model=car.code,solids=solids,displayTriangles=common_data['display']+own['display'],
@@ -231,6 +260,17 @@ def validate(folder,with_step,with_glb):
     if folder:
         (folder/'Checks').mkdir(exist_ok=True)
         (folder/'Checks'/'Geometry.json').write_text(json.dumps(rows,indent=2),encoding='utf8')
+        if with_step:
+            for target,headers,table in [
+                    ('Parts.csv',['车型','装配组','STEP 零件名','零件颜色 sRGB',
+                                  'X 最小 mm','Y 最小 mm','Z 最小 mm','X 最大 mm','Y 最大 mm',
+                                  'Z 最大 mm','单件几何体积 mm³'],parts_table),
+                    ('Models.csv',['车队','车型','实体数','模型总长 mm','模型总宽 mm','模型总高 mm',
+                                   '模型轴距 mm','模型前轮距 mm','模型后轮距 mm'],dimensions_table)]:
+                with (folder/'Checks'/target).open('w',encoding='utf-8-sig',newline='') as stream:
+                    export=csv.writer(stream)
+                    export.writerow(headers)
+                    export.writerows(table)
 
 
 if __name__=='__main__':

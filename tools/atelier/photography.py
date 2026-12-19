@@ -407,6 +407,7 @@ def camera(view):
     locations = {
         'front':((-11.12,0,.441),(-1.62,0,.468),2.102),
         'cockpit':((.44,0,5.71),(.44,0,.51),2.37),
+        'paint':((-1.39,-2.22,2.76),(.013,-.421,.589),1.43),
         'hero':((-6.97,-7.44,3.04),(-.388,0,.389),5.56),
         'wing':((-3.96,-1.28,1.44),(-2.24,0,.185),1.887),
         'wheel':((-2.23,-2.49,.63),(-1.65,-.86,.342),1.226),
@@ -542,7 +543,7 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('car',type=Path)
     parser.add_argument('out',type=Path)
-    parser.add_argument('--view',nargs='+',choices=['hero','front','cockpit','side','wing','wheel'],default=['hero'])
+    parser.add_argument('--view',nargs='+',choices=['hero','front','cockpit','side','wing','wheel','paint'],default=['hero'])
     parser.add_argument('--width',type=int,default=1920)
     parser.add_argument('--samples',type=int,default=64)
     parser.add_argument('--format',choices=['PNG','JPEG'],default='PNG')

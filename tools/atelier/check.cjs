@@ -116,6 +116,8 @@ async function run(b){
     await draw('view',4);
     await page.locator('#prints').click();
     await checkPhoto(manifest[0],2);
+    await require('./comparison-check.cjs')(page,saved,true);
+    await checkPhoto(manifest[0],2);
     await page.locator('#magnify').click();
     await page.locator('#lightTable.enlarged').waitFor();
     await page.mouse.move(340,250);await page.mouse.down();await page.mouse.move(385,310);await page.mouse.up();

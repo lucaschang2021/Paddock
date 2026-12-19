@@ -2,7 +2,9 @@
 
 在 iOS 的车模馆或独立文件 `Paddock-Atelier.html` 里选车。默认展示分站设计，也可切换赛季涂装。拖动旋转，双指捏合缩放，双指平移，双击复位。电脑上用滚轮缩放，按住 Shift 拖动平移。每台车分别保存漆色、涂装、漆种与光泽。相机按钮打开原漆全车、正面或座舱样片，双击或捏合可放大。关掉样片会回到原先的调漆状态。
 
-`Index.html` 是包含外部文件的离线图鉴，与 `Studio`、`STEP`、`GLB` 放在同一个目录。照片可点开看原图，切换上方机位可以横向比较 11 台车。三维展厅本身是单个 HTML，含全部实时资源和 33 张样片，可独立复制。它需要 WebGL 2 和 DecompressionStream，全程无外部请求。浏览器限制 file URL 存储时，当前会话仍可调漆。可直接使用 `?team=mercedes&view=5` 查看正面，或用 `?team=mercedes&photo=cockpit` 打开座舱样片。
+`Index.html` 是包含外部文件的离线图鉴，与 `Studio`、`STEP`、`GLB`、`Finishes` 和 `Checks` 放在同一个目录。照片可点开看原图，切换上方机位可以横向比较 11 台车。三维展厅本身是单个 HTML，含全部实时资源、33 张样片和 6 张车漆对照，可独立复制。它需要 WebGL 2 和 DecompressionStream，全程无外部请求。浏览器限制 file URL 存储时，当前会话仍可调漆。可直接使用 `?team=mercedes&view=5` 查看正面，或用 `?team=mercedes&photo=cockpit` 打开座舱样片。
+
+在光追样片内打开「同色试漆」。六次独立渲染都采用 W17 的同一侧箱、同一组灯、79% 光泽和蓝灰色底漆 `#7294A7`。左、右选单可自由组合，拖动图中分界线即可比较。试漆时保留各队的调色设置。图鉴页另有各配方的 PNG 和 GLB 下载链接。
 
 ## 造型与涂装
 
@@ -29,7 +31,7 @@
 - **STEP** 采用 Open CASCADE 写出的 AP214 装配体，毫米制，Z 向上。保留 12 组部件名、实体、曲面和基本颜色。按零件量取尺寸时以 STEP 为准。赛车图案、反光与织物纹理属于显示材质。
 - **GLB** 采用 glTF 2.0，米制，Y 向上。嵌入两套 4096 像素见方的颜色及金属度、粗糙度纹理，附清漆扩展。支持 [材质变体](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_variants/README.md) 的查看器可以切换分站和赛季涂装。珍珠釉与双色漆用 [薄膜干涉扩展](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_iridescence/README.md)，外部查看器的扩展支持和环境光会影响外观。
 - **Studio** 存放原始 PNG 和可编辑的 Blender 5.0 场景。每个场景内嵌环境光和车漆贴图，已设好 Cycles 机位与实体灯光。工程可独立打开。投影、灯阵、相机和底漆可在工程中继续修改。
-- **Checks** 存放曲面一致性检查、场景回读记录与离线界面截图。每个 STEP 的零件清单见 `STEP/Grid.json`，glTF 标准检查结果见 `GLB/Validation.json`。
+- **Checks** 存放曲面一致性检查、场景回读记录与离线界面截图。`Models.csv` 是从装配后的 STEP 外廓与四个轮胎中心读出的模型尺寸，`Parts.csv` 记录各实体的颜色、三轴范围和几何体积。带搭接的实体体积不应用来估算车重。各装配组的数量见 `STEP/Grid.json`。glTF 标准检查结果见 `GLB/Validation.json` 与 `Finishes/Validation.json`。
 
 ## 几何边界与渲染
 
@@ -82,13 +84,43 @@ Get-ChildItem "$out/GLB" -Filter "*.glb" -File |
 & $py tools/atelier/catalogue.py $out
 ```
 
-单车试制时可在 `step.py`、`glb.py` 后加 `--team mercedes`。光追设备可指定 `--device CUDA`、`--device METAL` 或 `--device CPU`。指定 `--season` 渲染赛季涂装。另支持 `--view wing wheel side`、`--no-haze` 与仅生成工程的 `--save --no-render`。
+单车试制时可在 `step.py`、`glb.py` 后加 `--team mercedes`。光追设备可指定 `--device CUDA`、`--device METAL` 或 `--device CPU`。指定 `--season` 渲染赛季涂装。另支持 `--view wing wheel side paint`、`--no-haze` 与仅生成工程的 `--save --no-render`。
+
+## 调漆与同色样片
+
+要把自选漆色交给 Cycles，记下车模馆的六位颜色、漆种和光泽百分比，使用单独的目录。漆种按展厅菜单从 0 到 5 依次为高光清漆、丝缎哑光、金属银粉、珍珠釉、双色变色漆和液态铬。以下命令可生成自定颜色的 GLB、整车光追图和可编辑工程。
+
+```powershell
+& $py tools/atelier/glb.py "$work/custom" --team mercedes --colour 7294A7 --finish 4 --gloss 79
+& $bpy tools/atelier/photography.py "$work/custom/W17.glb" "$work/custom" --hdri $hdr --view hero --save
+```
+
+重建完整的六组对照时使用以下命令。重新运行 `build.py` 将新图嵌入独立展厅。
+
+```powershell
+$proofs = Join-Path $out "Finishes"
+New-Item -ItemType Directory -Force -Path $proofs | Out-Null
+$names = @("enamel","satin","metal","pearl","flip","chrome")
+for ($i = 0; $i -lt $names.Count; $i++) {
+    $name = $names[$i]
+    $dir = Join-Path "$work/comparison" $name
+    & $py tools/atelier/glb.py $dir --team mercedes --colour 7294A7 --finish $i --gloss 79
+    if ($LASTEXITCODE -ne 0) { throw "Baking failed for $name" }
+    & $bpy tools/atelier/photography.py "$dir/W17.glb" $dir --hdri $hdr --view paint --width 2048 --samples 72 --stills $dir
+    if ($LASTEXITCODE -ne 0) { throw "Rendering failed for $name" }
+    Copy-Item -LiteralPath "$dir/W17.glb" -Destination "$proofs/$name.glb"
+    Copy-Item -LiteralPath "$dir/W17-paint.png" -Destination "$proofs/$name.png"
+    Copy-Item -LiteralPath "$dir/W17-paint.jpg" -Destination "$stills/Finish-$name.jpg"
+}
+& $py tools/atelier/build.py "$out/Paddock-Atelier.html"
+```
 
 ## 验证
 
 ```powershell
 & $py tools/atelier/verify.py $out --step --glb
 node tools/atelier/glb-check.cjs "$out/GLB"
+node tools/atelier/glb-check.cjs "$out/Finishes" --finishes
 & $bpy tools/atelier/scene_check.py $out --test-render "$work/reopened.png"
 node tools/atelier/check.cjs $out
 node tools/atelier/catalogue-check.cjs $out

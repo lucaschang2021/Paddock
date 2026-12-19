@@ -106,6 +106,14 @@ float3 studio(float3 r,float3 p,float a,float front,float overhead,float angular
     float fog=smoothstep(.69,.98,r.x)*ribbon(r.y-.18,.238,.114+b);
     float3 bounce=float3(.026,.027,.030)+float3(.124,.116,.115)*floorLight;
     bounce+=float3(.265,.262,.261)*sky+float3(.214,.19,.173)*fog*(1.0-.12*front);
+    // Approximate spill from the two lamps in the scattering volume. A
+    // reflection sample follows the ray to the fog, not the screen pixel.
+    if(front>0.0 && r.x>.58){
+        float3 lightPoint=p+r*((4.46-p.x)/r.x);
+        float2 field=float2(abs(lightPoint.z)-.127,lightPoint.y-1.483);
+        float halo=exp2(-dot(field,field)/(1.5+b*19.));
+        bounce+=front*fog*halo*float3(.105,.019,.007);
+    }
     return panel+bounce+env*mix(.118,.053,front);
 }
 float twill(float3 p,float3 n) {
@@ -229,9 +237,23 @@ float3 finishPaint(float3 p,float3 n,float3 v,float3 pigment,float3 primary,floa
         float3 transmit=1.0-coat*fresnel;
         diffuse*=transmit*transmit;
         spec*=transmit*transmit;
-        film=studio(r,p,clear,front,overhead,angular,probe)*fresnel*coat;
-        float scatter=pow(noise1,14.0)*detail;
-        spec+=float3(.97,.927,.88)*flecks*scatter*(.045+.118*luma)*sat(r.y);
+        // Subtle surface slope from the clear layer, separate from the
+        // buried particles. Fade both with the projected pixel footprint.
+        float slope=1.0-smoothstep(.0015,.006,footprint);
+        float3 peel=float3(noise2,grain3(floor(p*352.0)),noise1)-.5;
+        float3 coatRay=normalize(r+(peel-n*dot(peel,n))*(.009*slope));
+        film=studio(coatRay,p,clear,front,overhead,angular,probe)*fresnel*coat;
+        if(flecks>.0){
+            // Individual, object-fixed flakes catch different light as the
+            // camera moves. Their variance tends to zero at a distance.
+            float area=min(1.,.00127/max(footprint,.00001));
+            float3 oriented=normalize(n+peel*.68);
+            float3 reflected=reflect(-v,oriented);
+            float alignment=max(sat(dot(reflected,key)),sat(dot(reflected,bounce)));
+            float scatter=pow(alignment,56.0)*pow(noise1,3.0)*detail;
+            spec*=1.0+(noise1+noise2-1.0)*flecks*.33*area;
+            spec+=float3(.97,.927,.88)*flecks*scatter*(.075+.235*luma);
+        }
     }
     if(rubber){
         float haze=grain3(floor(p*1438.0));
@@ -847,36 +869,9 @@ float4 reflection(float4 color,float3 p,float3 eye,float tag,float2 uv,float4 st
     return float4(returnLight.rgb*levelOfLight*float3(.973,.941,.907),mix(color.a,1.0,reflected));
 }
 #endif
-
-vertex SampleVertex paddockCarVertex(uint id [[vertex_id]], device const short4 *stream [[buffer(0)]],
-                                    constant Orbit &u [[buffer(1)]]) {
-    float4 a=float4(stream[id*2]),b=float4(stream[id*2+1]);
-    float group=floor(b.z/32.0);
-    float3 p=a.xyz/8000.0;
-    if(b.z==16.0)p.xz*=2.0;
-    if(group==8.0 || group==9.0)p.x+=u.geometry.x;
-    float3 forward=normalize(u.eye.xyz-u.focus.xyz);
-    float3 local=assemble(p,group,u.geometry.z);
-    if(u.stage.z>.5)local.y=.005-local.y;
-    float3 q=local-u.eye.xyz;
-    float z=-dot(q,forward);
-    float w=mix(z,length(u.eye.xyz-u.focus.xyz),u.geometry.w);
-    float4 clip=float4(dot(q,u.axis.xyz)*u.eye.w,dot(q,cross(forward,u.axis.xyz))*u.focus.w,
-                      mix(z*1.001-.1,z*.5,u.geometry.w),w);
-    return {clip,p,float3(a.w,b.xy)/32767.0,float2(b.z-group*32.0,b.w/32767.0)};
-}
-fragment float4 paddockCarFragment(SampleVertex in [[stage_in]],constant Orbit &u [[buffer(1)]],
-                                    texture2d<float> atlas [[texture(0)]], texture2d<float> probe [[texture(1)]],
-                                    texture2d<float> mirror [[texture(2)]], texture2d<float> contact [[texture(3)]]) {
-    float3 eye=viewpoint(in.p,u.eye,u.focus,u.geometry,u.stage);
-    float tag=round(in.surface.x);
-    float4 paintColor=paint(in.p,normalize(in.n),eye,tag,in.surface.y,u.settings,
-        u.geometry,u.base.xyz,u.secondary.xyz,u.trim.xyz,float2(u.secondary.w,u.trim.w),atlas,probe,contact);
-    return reflection(paintColor,in.p,eye,tag,in.clip.xy*u.stage.xy,u.stage,mirror);
-}
 // Project empty Cycles sets onto the floor and the fog volume's centre plane.
-// The shader never samples a photograph of a car. Shadow and mirror coverage
-// are already in the framebuffer when this backdrop is drawn behind them.
+// Only the empty set is sampled. Shadow and mirror coverage come from
+// the live geometry and are composited over this backdrop.
 float3 stageProjection(float2 ndc,float4 eye,float4 focus,float3 right,float front) {
     float3 forward=normalize(focus.xyz-eye.xyz);
     float3 up=cross(right,forward);
@@ -902,13 +897,39 @@ float3 stageProjection(float2 ndc,float4 eye,float4 focus,float3 right,float fro
     return float3(uv,vignette.x*vignette.y*facing*smoothstep(.02,.17,eye.y));
 }
 
-struct BackdropPoint {float4 clip [[position]];float2 ndc;};
-vertex BackdropPoint paddockBackdropVertex(uint id [[vertex_id]]) {
-    float2 xy=float2(id==1 ? 3.0 : -1.0,id==2 ? 3.0 : -1.0);
-    return {float4(xy,0.0,1.0),xy};
+vertex SampleVertex paddockCarVertex(uint id [[vertex_id]], device const short4 *stream [[buffer(0)]],
+                                    constant Orbit &u [[buffer(1)]]) {
+    if(u.stage.z<-.5) {
+        float2 xy=float2(id==1 ? 3.0 : -1.0,id==2 ? 3.0 : -1.0);
+        return {float4(xy,0.99999,1.0),float3(xy,0.0),float3(0.0,1.0,0.0),float2(0.0)};
+    }
+    float4 a=float4(stream[id*2]),b=float4(stream[id*2+1]);
+    float group=floor(b.z/32.0);
+    float3 p=a.xyz/8000.0;
+    if(b.z==16.0)p.xz*=2.0;
+    if(group==8.0 || group==9.0)p.x+=u.geometry.x;
+    float3 forward=normalize(u.eye.xyz-u.focus.xyz);
+    float3 local=assemble(p,group,u.geometry.z);
+    if(u.stage.z>.5)local.y=.005-local.y;
+    float3 q=local-u.eye.xyz;
+    float z=-dot(q,forward);
+    float w=mix(z,length(u.eye.xyz-u.focus.xyz),u.geometry.w);
+    float4 clip=float4(dot(q,u.axis.xyz)*u.eye.w,dot(q,cross(forward,u.axis.xyz))*u.focus.w,
+                      mix(z*1.001-.1,z*.5,u.geometry.w),w);
+    return {clip,p,float3(a.w,b.xy)/32767.0,float2(b.z,b.w/32767.0)};
 }
-fragment float4 paddockBackdropFragment(BackdropPoint in [[stage_in]],constant Orbit &u [[buffer(1)]],
-                                         texture2d<float> plate [[texture(0)]]) {
-    float3 samplePoint=stageProjection(in.ndc,u.eye,u.focus,u.axis.xyz,u.stage.w);
-    return float4(plate.sample(paintSampler,samplePoint.xy).rgb,1.0)*samplePoint.z;
+fragment float4 paddockCarFragment(SampleVertex in [[stage_in]],constant Orbit &u [[buffer(1)]],
+                                    texture2d<float> atlas [[texture(0)]], texture2d<float> probe [[texture(1)]],
+                                    texture2d<float> mirror [[texture(2)]], texture2d<float> contact [[texture(3)]]) {
+    if(u.stage.z<-.5) {
+        float3 samplePoint=stageProjection(in.p.xy,u.eye,u.focus,u.axis.xyz,u.stage.w);
+        return float4(atlas.sample(paintSampler,samplePoint.xy).rgb,1.0)*samplePoint.z;
+    }
+    float3 eye=viewpoint(in.p,u.eye,u.focus,u.geometry,u.stage);
+    float code=round(in.surface.x),group=floor(code/32.0);
+    if(u.geometry.z>.0)eye-=assemble(in.p,group,u.geometry.z)-in.p;
+    float tag=code-group*32.0;
+    float4 paintColor=paint(in.p,normalize(in.n),eye,tag,in.surface.y,u.settings,
+        u.geometry,u.base.xyz,u.secondary.xyz,u.trim.xyz,float2(u.secondary.w,u.trim.w),atlas,probe,contact);
+    return reflection(paintColor,in.p,eye,tag,in.clip.xy*u.stage.xy,u.stage,mirror);
 }

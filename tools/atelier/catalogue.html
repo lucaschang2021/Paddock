@@ -64,6 +64,7 @@ h3{font-size:clamp(21px,2.2vw,32px);letter-spacing:-.034em;font-weight:800}
 .legend dl{display:grid;grid-template-columns:max-content 1fr;gap:19px;margin:0;font-size:14px;line-height:1.65}
 .legend dt{font-weight:bold}
 .legend dd{margin:0;color:#bcbcc0}
+.legend a{display:inline-block;margin-right:14px;padding:8px 0;color:white;text-decoration:underline;text-underline-offset:4px}
 .details{margin-top:62px}
 .plates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(15px,2vw,28px)}
 .plates figure{margin:0}
@@ -71,6 +72,7 @@ h3{font-size:clamp(21px,2.2vw,32px);letter-spacing:-.034em;font-weight:800}
 .plates figcaption a{color:#b9b8bd;font-size:13px;padding:14px 0}
 .plates p{color:var(--muted);font-size:14px;line-height:1.7}
 .sheet .details{display:none}
+#finishes{max-width:1120px;margin-inline:auto}
 footer{font-size:13px;line-height:1.7;color:var(--muted);margin-top:60px;padding:26px 0 48px;border-top:1px solid var(--line)}
 footer .edition{gap:24px}
 footer a{color:var(--ink);flex-shrink:0}
@@ -78,7 +80,7 @@ footer a{color:var(--ink);flex-shrink:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:920px){header .mono{margin-bottom:15px}.navActions{font-size:13px}.file{gap:14px}.file .format{font-size:12px}.title{margin-top:12px}.finish{font-size:13px}.cover{flex-basis:61%}.thumbs button{width:31%}}
 @media(max-width:740px){
-.plates{grid-template-columns:1fr;gap:24px}.details{margin-top:36px}.navActions .detailsLink{display:none}
+.plates{grid-template-columns:1fr;gap:24px}.details{margin-top:36px}.navActions .detailsLink,.navActions .posterLink{display:none}
 nav{min-height:68px}.brand{font-size:13px;gap:8px}.mark{width:27px}.navActions a:first-child,header .mono{display:none}
 header{display:block;position:relative;margin:21px 0 38px}header .copy{padding-top:18px}
 header h1{font-size:clamp(56px,17vw,89px)}.cover{margin-inline:calc(-1*var(--edge));border-radius:0}
@@ -108,7 +110,7 @@ header h1{font-size:clamp(56px,17vw,89px)}.cover{margin-inline:calc(-1*var(--edg
 </head>
 <body><main class="wrap">
 <nav aria-label="图鉴"><a class="brand" href="#top">__MARK__PADDOCK</a><div class="navActions">
-<a href="#collection">全部车队</a><a class="detailsLink" href="#details">W17 特写</a><a href="Grid-2026.png">全阵容大图</a><a href="Paddock-Atelier.html">三维展厅 ↗</a></div></nav>
+<a href="#collection">全部车队</a><a href="#finishes">同色试漆</a><a class="detailsLink" href="#details">W17 特写</a><a class="posterLink" href="Grid-2026.png">全阵容大图</a><a href="Paddock-Atelier.html">三维展厅 ↗</a></div></nav>
 <header id="top">
 <a class="cover" href="Studio/W17-front.png"><img src="Studio/W17-front.png" alt="W17 正面，打开原尺寸光追图"></a>
 <div class="copy"><span class="mono">2026　/　NO. 63</span><div class="eyebrow">Mercedes-AMG</div><h1>W17</h1>
@@ -127,10 +129,14 @@ __ENTRIES__
 <aside class="legend"><div class="brand">__MARK__ATELIER</div><h3>图鉴使用说明</h3>
 <dl><dt>光追图</dt><dd>点照片可查看原尺寸。切换上方机位，比较各车队的鼻锥、座舱与进气口。</dd>
 <dt>三维展厅</dt><dd>可旋转、拆解和调漆。相机按钮打开原漆光追图，保留你的配色。</dd>
-<dt>STEP</dt><dd>毫米制曲面与实体，按部件分组。适合用 CAD 软件量取模型尺寸。</dd>
+<dt>STEP</dt><dd>毫米制曲面与实体，按部件分组。可下载两份实测模型清单。<br><a href="Checks/Models.csv" download>整车尺寸</a><a href="Checks/Parts.csv" download>零件明细</a></dd>
 <dt>GLB</dt><dd>内置贴图的三维模型。支持材质变体的查看器可切换赛季与分站涂装。</dd>
 <dt>Blender</dt><dd>可编辑的 Cycles 场景，包含车模、贴图、机位和灯光。</dd></dl></aside>
 </div>
+<section id="finishes" class="details" aria-labelledby="finishTitle">
+<div class="collection"><h2 id="finishTitle">同色试漆<span class="mono">W17 / 06 FINISHES</span></h2></div>
+__COMPARISON__
+</section>
 <section id="details" class="details" aria-labelledby="detailTitle">
 <div class="collection"><h2 id="detailTitle">W17 特写<span class="mono">MERCEDES-AMG</span></h2></div>
 <div class="plates">

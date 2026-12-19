@@ -81,6 +81,14 @@ vec3 studio(vec3 r,vec3 p,float a,float front,float overhead,float angular,IBL_A
     float fog=smoothstep(.69,.98,r.x)*ribbon(r.y-.18,.238,.114+b);
     vec3 bounce=vec3(.026,.027,.030)+vec3(.124,.116,.115)*floorLight;
     bounce+=vec3(.265,.262,.261)*sky+vec3(.214,.19,.173)*fog*(1.0-.12*front);
+    // Approximate spill from the two lamps in the scattering volume. A
+    // reflection sample follows the ray to the fog, not the screen pixel.
+    if(front>0.0 && r.x>.58){
+        vec3 lightPoint=p+r*((4.46-p.x)/r.x);
+        vec2 field=vec2(abs(lightPoint.z)-.127,lightPoint.y-1.483);
+        float halo=exp2(-dot(field,field)/(1.5+b*19.));
+        bounce+=front*fog*halo*vec3(.105,.019,.007);
+    }
     return panel+bounce+env*mix(.118,.053,front);
 }
 float twill(vec3 p,vec3 n) {
@@ -204,9 +212,23 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         vec3 transmit=1.0-coat*fresnel;
         diffuse*=transmit*transmit;
         spec*=transmit*transmit;
-        film=studio(r,p,clear,front,overhead,angular,IBL_PASS)*fresnel*coat;
-        float scatter=pow(noise1,14.0)*detail;
-        spec+=vec3(.97,.927,.88)*flecks*scatter*(.045+.118*luma)*sat(r.y);
+        // Subtle surface slope from the clear layer, separate from the
+        // buried particles. Fade both with the projected pixel footprint.
+        float slope=1.0-smoothstep(.0015,.006,footprint);
+        vec3 peel=vec3(noise2,grain3(floor(p*352.0)),noise1)-.5;
+        vec3 coatRay=normalize(r+(peel-n*dot(peel,n))*(.009*slope));
+        film=studio(coatRay,p,clear,front,overhead,angular,IBL_PASS)*fresnel*coat;
+        if(flecks>.0){
+            // Individual, object-fixed flakes catch different light as the
+            // camera moves. Their variance tends to zero at a distance.
+            float area=min(1.,.00127/max(footprint,.00001));
+            vec3 oriented=normalize(n+peel*.68);
+            vec3 reflected=reflect(-v,oriented);
+            float alignment=max(sat(dot(reflected,key)),sat(dot(reflected,bounce)));
+            float scatter=pow(alignment,56.0)*pow(noise1,3.0)*detail;
+            spec*=1.0+(noise1+noise2-1.0)*flecks*.33*area;
+            spec+=vec3(.97,.927,.88)*flecks*scatter*(.075+.235*luma);
+        }
     }
     if(rubber){
         float haze=grain3(floor(p*1438.0));

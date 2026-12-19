@@ -3,11 +3,11 @@ from html import escape
 import json
 from pathlib import Path
 import sys
+from comparison import FINISHES, insert_comparison
 
 HERE = Path(__file__).resolve().parent
 MARK = ('<svg class="mark" viewBox="0 0 38 30" aria-hidden="true">'
         '<path fill-rule="evenodd" d="M0 29 12 1H30Q40 1 36 10L33 16Q31 20 25 20H14L10 29ZM17 13H25L27 8H19Z"/></svg>')
-FINISHES = ('高光清漆','丝缎哑光','金属银粉','珍珠釉','双色变色漆','液态铬')
 
 
 def article(car):
@@ -28,6 +28,7 @@ def article(car):
 if __name__=='__main__':
     root = Path(sys.argv[1])
     template = (HERE/'catalogue.html').read_text(encoding='utf-8')
+    template = insert_comparison(template)
     grid = json.loads((HERE.parents[1]/'Paddock/Resources/Atelier.json').read_text(encoding='utf-8'))
     entries = '\n'.join(article(car) for car in grid)
     html = template.replace('__MARK__',MARK).replace('__ENTRIES__',entries)

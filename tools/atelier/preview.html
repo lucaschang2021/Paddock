@@ -113,11 +113,17 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 <div class="warn" role="alert">正在载入车模…</div></main>
 <dialog id="gallery" aria-labelledby="printName">
 <div class="printBar"><div><strong id="printName"></strong><small id="printFinish"></small></div>
+<button id="compareCoats" hidden aria-haspopup="dialog">同色试漆</button>
 <button class="round" id="closePrint" aria-label="关闭样片" autofocus><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
 <div id="lightTable"><img id="still" draggable="false" alt=""></div>
 <div class="printTools"><div id="printAngles" aria-label="样片视角"><button>全车</button><button>正面</button><button>座舱</button></div>
 <button class="round" id="magnify" aria-label="放大样片"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg></button>
 <small>双击放大，拖动查看细节</small></div></dialog>
+<dialog id="finishDialog" aria-label="同色试漆">
+<div class="printBar"><div><strong>W17 · 同色试漆</strong><small>同一机位和底色，六种光追漆面</small></div>
+<button class="round" aria-label="返回样片" autofocus><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+__COMPARISON__
+</dialog>
 <script type="application/json" id="printData">__STILLS__</script><script>
 const grid=__GRID__,studioMap='__PROBE__',mesh='__MESH__',src='data:image/png;base64,__ATLAS__';
 const $=s=>document.querySelector(s),canvas=$('canvas'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
@@ -147,7 +153,7 @@ void main(){
     float w=mix(z,length(eye.xyz-focus.xyz),geometry.w);
     gl_Position=vec4(dot(q,axis.xyz)*eye.w,dot(q,cross(forward,axis.xyz))*focus.w,
                      mix(z*1.002-.2,z-w,geometry.w),w);
-    position=p;normal=vec3(a.w,b.xy)/32767.0;surface=vec2(b.z-group*32.0,b.w/32767.0);
+    position=p;normal=vec3(a.w,b.xy)/32767.0;surface=vec2(b.z,b.w/32767.0);
 }`,fs=`#version 300 es
 precision highp float;
 in vec3 position,normal;
@@ -168,7 +174,9 @@ void main(){
         return;
     }
     vec3 camera=viewpoint(position,eye,focus,geometry,stage);
-    float tag=floor(surface.x+.5);
+    float code=floor(surface.x+.5),group=floor(code/32.0);
+    if(geometry.z>.0)camera-=assemble(position,group,geometry.z)-position;
+    float tag=code-group*32.0;
     vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz,vec2(second.w,trim.w));
     color=reflection(result,position,camera,tag,gl_FragCoord.xy*stage.xy,stage);
 }`;
@@ -459,7 +467,9 @@ async function load(){
    window.onresize();
  }
  $('#expand').onclick=()=>fullScreen(!document.body.classList.contains('clean'));
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('clean'))fullScreen(false)});
+ document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&document.body.classList.contains('clean'))fullScreen(false)
+ });
  __LIGHTBOX__
  team(idx);
  const initial=Number(requested.get('view'));choose(Number.isInteger(initial)&&presets[initial]?initial:0);

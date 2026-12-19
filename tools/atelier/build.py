@@ -4,6 +4,7 @@ from base64 import b64encode
 import gzip
 import json
 import sys
+from comparison import insert_comparison
 
 here = Path(__file__).resolve().parent
 app = here.parents[1]/'Paddock'
@@ -14,6 +15,7 @@ for module in ('finishes','liveries'):
 assembly = surface[surface.index('vec3 assemble'):surface.index('float grain3')]
 html = (here/'preview.html').read_text(encoding='utf-8')
 stills = assets/'AtelierStills'
+html = insert_comparison(html,stills)
 plate = (here/'plate.glsl').read_text(encoding='utf-8')
 html = html.replace('__PLATE__',plate)
 for view in ('front','hero'):
@@ -53,9 +55,14 @@ shader += surface.replace("vec","float").replace("atan(","atan2(").replace(
     "TEX_ARG","texture2d<float> atlas, texture2d<float> probe, texture2d<float> contact").replace("TEX_PASS","atlas,probe,contact").replace(
     "IBL_ARG","texture2d<float> probe").replace("IBL_PASS","probe").replace(
     "MIRROR_ARG","texture2d<float> mirror").replace("discard;","discard_fragment();")
+shader += plate.replace('vec','float')
 shader += """
 vertex SampleVertex paddockCarVertex(uint id [[vertex_id]], device const short4 *stream [[buffer(0)]],
                                     constant Orbit &u [[buffer(1)]]) {
+    if(u.stage.z<-.5) {
+        float2 xy=float2(id==1 ? 3.0 : -1.0,id==2 ? 3.0 : -1.0);
+        return {float4(xy,0.99999,1.0),float3(xy,0.0),float3(0.0,1.0,0.0),float2(0.0)};
+    }
     float4 a=float4(stream[id*2]),b=float4(stream[id*2+1]);
     float group=floor(b.z/32.0);
     float3 p=a.xyz/8000.0;
@@ -69,29 +76,22 @@ vertex SampleVertex paddockCarVertex(uint id [[vertex_id]], device const short4 
     float w=mix(z,length(u.eye.xyz-u.focus.xyz),u.geometry.w);
     float4 clip=float4(dot(q,u.axis.xyz)*u.eye.w,dot(q,cross(forward,u.axis.xyz))*u.focus.w,
                       mix(z*1.001-.1,z*.5,u.geometry.w),w);
-    return {clip,p,float3(a.w,b.xy)/32767.0,float2(b.z-group*32.0,b.w/32767.0)};
+    return {clip,p,float3(a.w,b.xy)/32767.0,float2(b.z,b.w/32767.0)};
 }
 fragment float4 paddockCarFragment(SampleVertex in [[stage_in]],constant Orbit &u [[buffer(1)]],
                                     texture2d<float> atlas [[texture(0)]], texture2d<float> probe [[texture(1)]],
                                     texture2d<float> mirror [[texture(2)]], texture2d<float> contact [[texture(3)]]) {
+    if(u.stage.z<-.5) {
+        float3 samplePoint=stageProjection(in.p.xy,u.eye,u.focus,u.axis.xyz,u.stage.w);
+        return float4(atlas.sample(paintSampler,samplePoint.xy).rgb,1.0)*samplePoint.z;
+    }
     float3 eye=viewpoint(in.p,u.eye,u.focus,u.geometry,u.stage);
-    float tag=round(in.surface.x);
+    float code=round(in.surface.x),group=floor(code/32.0);
+    if(u.geometry.z>.0)eye-=assemble(in.p,group,u.geometry.z)-in.p;
+    float tag=code-group*32.0;
     float4 paintColor=paint(in.p,normalize(in.n),eye,tag,in.surface.y,u.settings,
         u.geometry,u.base.xyz,u.secondary.xyz,u.trim.xyz,float2(u.secondary.w,u.trim.w),atlas,probe,contact);
     return reflection(paintColor,in.p,eye,tag,in.clip.xy*u.stage.xy,u.stage,mirror);
-}
-"""
-shader += plate.replace('vec','float')
-shader += """
-struct BackdropPoint {float4 clip [[position]];float2 ndc;};
-vertex BackdropPoint paddockBackdropVertex(uint id [[vertex_id]]) {
-    float2 xy=float2(id==1 ? 3.0 : -1.0,id==2 ? 3.0 : -1.0);
-    return {float4(xy,0.0,1.0),xy};
-}
-fragment float4 paddockBackdropFragment(BackdropPoint in [[stage_in]],constant Orbit &u [[buffer(1)]],
-                                         texture2d<float> plate [[texture(0)]]) {
-    float3 samplePoint=stageProjection(in.ndc,u.eye,u.focus,u.axis.xyz,u.stage.w);
-    return float4(plate.sample(paintSampler,samplePoint.xy).rgb,1.0)*samplePoint.z;
 }
 """
 (app/'UI'/'Atelier.metal').write_text(shader,encoding='utf-8',newline='\n')

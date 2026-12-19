@@ -85,7 +85,6 @@ private final class ModelStage: MTKView {
     private var queue: MTLCommandQueue?
     private var pipeline: MTLRenderPipelineState?
     private var reflectionPipeline: MTLRenderPipelineState?
-    private var backdropPipeline: MTLRenderPipelineState?
     private var backdropTextures: [MTLTexture?] = []
     var darkStudio = false
     private var reflectionTarget: MTLTexture?
@@ -171,22 +170,18 @@ private final class ModelStage: MTKView {
         descriptor.fragmentFunction = library.makeFunction(name: "paddockCarFragment")
         descriptor.colorAttachments[0].pixelFormat = colorPixelFormat
         descriptor.depthAttachmentPixelFormat = depthStencilPixelFormat
-        descriptor.rasterSampleCount = sampleCount
-        pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         descriptor.rasterSampleCount = 1
         reflectionPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
-        // The car and its reflection own the framebuffer's coverage. Draw the
-        // empty set behind both, leaving the gradient visible at its edges.
-        descriptor.vertexFunction = library.makeFunction(name: "paddockBackdropVertex")
-        descriptor.fragmentFunction = library.makeFunction(name: "paddockBackdropFragment")
+        // The main pass draws back to front. The empty set sits at the far
+        // depth and the floor carries premultiplied reflection and shadow.
         descriptor.rasterSampleCount = sampleCount
         let attachment = descriptor.colorAttachments[0]!
         attachment.isBlendingEnabled = true
-        attachment.sourceRGBBlendFactor = .oneMinusDestinationAlpha
-        attachment.destinationRGBBlendFactor = .one
-        attachment.sourceAlphaBlendFactor = .oneMinusDestinationAlpha
-        attachment.destinationAlphaBlendFactor = .one
-        backdropPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        attachment.sourceRGBBlendFactor = .one
+        attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        attachment.sourceAlphaBlendFactor = .one
+        attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         let loader = MTKTextureLoader(device: device)
         backdropTextures = ["hero-stage", "front-stage"].map { key in
             guard let url = Bundle.main.url(forResource: key, withExtension: "jpg",
@@ -342,25 +337,28 @@ private final class ModelStage: MTKView {
             guard let encoder = buffer.makeRenderCommandEncoder(descriptor: target) else { return false }
             encoder.setRenderPipelineState(state)
             encoder.setDepthStencilState(depthState)
-            encoder.setVertexBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
-            encoder.setFragmentBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
-            encoder.setFragmentTexture(atlas, index: 0)
             encoder.setFragmentTexture(probe, index: 1)
             encoder.setFragmentTexture(mirror ?? atlas, index: 2)
             encoder.setFragmentTexture(floorLight, index: 3)
-            common.encode(encoder)
-            model.encode(encoder)
+            // Use the same pipeline and depth state for the whole pass.
+            // stage.z selects the set (-1), body (0), or reflected body (1).
             let wet = camera == 5
-            if u.stage.z == 0, (wet || darkStudio), !ortho, camera != 10, let backdropPipeline,
+            if u.stage.z == 0, (wet || darkStudio), !ortho, camera != 10,
                let plate = backdropTextures[wet ? 1 : 0] {
                 var lighting = u
+                lighting.stage.z = -1
                 lighting.stage.w = wet ? 1 : 0
-                encoder.setRenderPipelineState(backdropPipeline)
-                encoder.setDepthStencilState(nil)
+                encoder.setVertexBuffer(common.buffer, offset: 0, index: 0)
+                encoder.setVertexBytes(&lighting, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
                 encoder.setFragmentTexture(plate, index: 0)
                 encoder.setFragmentBytes(&lighting, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
                 encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             }
+            encoder.setVertexBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
+            encoder.setFragmentBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
+            encoder.setFragmentTexture(atlas, index: 0)
+            common.encode(encoder)
+            model.encode(encoder)
             encoder.endEncoding()
             return true
         }
@@ -618,6 +616,7 @@ struct Atelier: View {
                                     .contentShape(Capsule())
                             }
                             .accessibilityIdentifier("atelier-view-\(index)")
+                            .accessibilityAddTraits(!free && index == preset ? .isSelected : [])
                         }
                     }.padding(.horizontal, 4)
                 }

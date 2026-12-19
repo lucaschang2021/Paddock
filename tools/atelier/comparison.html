@@ -1,0 +1,108 @@
+<style>
+#finishLab{margin:auto;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:16px;min-width:0;color:#f5f5f7;color-scheme:dark}
+#finishLab .compareArea{margin:auto;position:relative;width:100%;aspect-ratio:1.6;overflow:hidden;isolation:isolate;--x:50%;border-radius:5px;background:#0b0b0c}
+#finishLab .compareArea:has(:focus-visible){outline:2px solid #00e1cc;outline-offset:2px}
+#finishLab .compareArea img{position:absolute;inset:0;display:block;margin:0;object-fit:contain;width:100%;height:100%;pointer-events:none;user-select:none}
+#coatLeft{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+#finishLab .compareArea:after{content:"";position:absolute;left:var(--x);width:2px;top:0;bottom:0;transform:translateX(-50%);background:white;pointer-events:none}
+#finishLab .handle{position:absolute;left:var(--x);top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:44px;height:44px;background:white;color:black;border-radius:50%;pointer-events:none;z-index:1}
+#finishLab .handle svg{width:27px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#coatRange{position:absolute;inset:0;width:100%;height:100%;border:0;margin:0;opacity:0;touch-action:pan-y;cursor:ew-resize}
+#finishLab .pair{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#finishLab .choice{display:flex;align-items:center;gap:17px}
+#finishLab a{font-size:14px;color:#e8e8eb;white-space:nowrap;line-height:44px}
+#finishLab a:hover{text-decoration:underline;text-underline-offset:4px}
+#finishLab select{position:static;font:600 15px Arial,"Microsoft YaHei",sans-serif;color:#fafafa;background:#2d2d30;border:0;height:44px;min-width:135px;padding:0 15px;cursor:pointer;border-radius:28px}
+#finishLab select:focus-visible{outline:2px solid #00e1cc}
+#finishLab .compareNote{color:#babac0;text-align:center;font-size:13px;line-height:1.65}
+#finishLab .spec{font:13px Consolas,monospace;letter-spacing:.02em}
+#finishDialog{background:#101011;color:#fff;max-width:none;max-height:none;padding:0 12px 14px;margin:auto;border:0;width:100dvw;height:100dvh}
+#finishDialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#finishDialog .printBar{padding-inline:6px}
+#finishDialog #finishLab{margin:0 auto;width:100%;min-height:0}
+#finishDialog .compareHost{container-type:size;display:grid;place-items:center}
+#finishDialog .compareArea{width:min(100cqw,160cqh)}
+#finishDialog .pair{width:min(100%,1060px);margin:auto}
+#finishDialog .choice a{display:none}
+#compareCoats{margin-left:auto;flex-shrink:0;font-size:14px}
+#compareCoats[hidden]{display:none}
+@media(max-width:960px){
+#finishLab .choice{gap:10px}#finishLab .pair{gap:9px}
+#finishLab .pair{display:grid;grid-template-columns:1fr 1fr}#finishLab .compareNote{grid-row:2;grid-column:1/-1}
+#finishLab .choice:last-child{justify-self:end}
+}
+@media(max-width:640px){
+#finishLab .choice{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:0}
+#finishLab .choice select{grid-row:1;grid-column:1/-1;min-width:116px;font-size:14px;padding:0 9px}
+#finishLab .choice a{font-size:13px}#finishLab .pair{gap:2px}
+#finishLab{gap:12px}#finishLab .handle{width:34px;height:34px}
+#finishLab .compareNote{font-size:12px}#finishLab .spec{font-size:12px}
+#compareCoats{padding:0 11px;font-size:13px}
+}
+@media(max-aspect-ratio:4/5){
+#finishDialog .compareArea{width:min(100cqw,100cqh);aspect-ratio:1}
+#finishDialog .compareArea img{object-fit:cover}
+}
+@media(max-height:450px){#finishDialog #finishLab{gap:6px}#finishDialog{padding-bottom:5px}#finishDialog .compareNote{display:none}}
+</style>
+<!-- markup -->
+<div id="finishLab">
+<div class="compareHost">
+<div class="compareArea">
+<img id="coatRight" alt="" draggable="false"><img id="coatLeft" alt="" draggable="false">
+<div class="handle"><svg viewBox="0 0 28 22" aria-hidden="true"><path d="M10 6 5 11l5 5m8-10 5 5-5 5"/></svg></div>
+<input aria-label="拖动分界线比较车漆" id="coatRange" type="range" min="0" max="100" value="50">
+</div></div>
+<div class="pair">
+<div class="choice"><select id="finishA" aria-label="左侧漆面"></select><a>原图</a><a download>GLB</a></div>
+<div class="compareNote">拖动分界线，对照同一块侧箱上的两种车漆<br><span class="spec">W17　/　#7294A7　/　光泽 79%</span></div>
+<div class="choice"><a download>GLB</a><a>原图</a><select id="finishB" aria-label="右侧漆面"></select></div>
+</div>
+</div>
+<script>
+(()=>{
+ const paints=__COATS__;
+ const slider=document.getElementById('coatRange');
+ const modal=document.getElementById('finishDialog'),open=document.getElementById('compareCoats');
+ const controls=[document.getElementById('finishA'),document.getElementById('finishB')];
+ const area=slider.parentElement;
+ function showBalance(){
+   area.style.setProperty('--x',slider.value+'%');
+   slider.setAttribute('aria-valuetext',paints[controls[0].value][0]+' '+slider.value+'%，'+paints[controls[1].value][0]+' '+(100-slider.value)+'%');
+ }
+ function select(i){
+   const item=controls[i], [name,src]=paints[item.value];
+   const image=document.getElementById(i===0?'coatLeft':'coatRight');
+   image.src=src;image.alt='W17 · '+name;
+   if(!modal){
+     const original=item.parentElement.querySelector('a:not([download])');
+     const glb=item.parentElement.querySelector('a[download]');
+     original.href=src;glb.href=src.replace('.png','.glb');
+     original.setAttribute('aria-label',name+'原尺寸光追图');glb.setAttribute('aria-label',name+'三维模型');
+   }
+ }
+ controls.forEach((item,i)=>{
+   paints.forEach(([name],index)=>item.add(new Option(name,index)));
+   item.value=i===0?'1':'2';
+   item.onchange=()=>{select(i);showBalance()};
+ });
+ const load=()=>{select(0);select(1);showBalance()};
+ if(modal){
+   open.hidden=false;
+   open.onclick=()=>{modal.showModal();load()};
+   modal.querySelector('button').onclick=()=>modal.close();
+ }else load();
+ slider.oninput=showBalance;
+ function seek(event){
+    const rect=area.getBoundingClientRect();
+    slider.value=Math.round((event.clientX-rect.left)*100/rect.width);
+    showBalance();
+ }
+ slider.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    e.preventDefault();slider.focus({preventScroll:true});slider.setPointerCapture(e.pointerId);seek(e)
+ };
+ slider.onpointermove=e=>{if(slider.hasPointerCapture(e.pointerId))seek(e)};
+ slider.ondblclick=()=>{slider.value='50';showBalance()};
+})();
+</script>

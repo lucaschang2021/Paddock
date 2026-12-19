@@ -1,6 +1,6 @@
 // Project empty Cycles sets onto the floor and the fog volume's centre plane.
-// The shader never samples a photograph of a car. Shadow and mirror coverage
-// are already in the framebuffer when this backdrop is drawn behind them.
+// Only the empty set is sampled. Shadow and mirror coverage come from
+// the live geometry and are composited over this backdrop.
 vec3 stageProjection(vec2 ndc,vec4 eye,vec4 focus,vec3 right,float front) {
     vec3 forward=normalize(focus.xyz-eye.xyz);
     vec3 up=cross(right,forward);
