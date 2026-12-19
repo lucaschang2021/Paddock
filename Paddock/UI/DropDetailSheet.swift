@@ -60,11 +60,11 @@ struct DropDetailSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            detailHeader
+            detailHeader.padding(.bottom, 10)
             detailBody.clipped()
             actionBar
         }
-        .background { LiveryMist(accent: accent, companion: event.posterInk, immersive: true) }
+        .background { LiveryMist(accent: accent, companion: event.posterInk, immersive: true, showsMark: false) }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $editingMemory) { MemoryEditor(event: event, garage: garage) }
         .onChange(of: mayPreview) { _, available in

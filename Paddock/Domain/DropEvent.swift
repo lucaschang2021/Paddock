@@ -279,6 +279,31 @@ struct DropClock {
     }
 }
 
+/// A live addition may be on the last page of the index. Keep pagination
+/// untouched and use one in-memory ID to put it within reach on this visit.
+enum DiscoverHighlights {
+    static func added(previous: [DropEvent], visible: [DropEvent], selected: UUID?,
+                      current: UUID?, browsing: Bool, at time: Date) -> UUID? {
+        guard !previous.isEmpty, !browsing else { return nil }
+        if let selected, selected != current, selected != previous.first?.id,
+           previous.contains(where: { $0.id == selected && $0.lifecycle == .scheduled }) {
+            return nil
+        }
+        let known = Set(previous.map(\.id))
+        return visible.first {
+            !known.contains($0.id) && $0.revision == 1 && $0.publishedLifecycle == .scheduled &&
+            !$0.sources.isEmpty && $0.category != .raceWeekend && $0.activityCategory != "race_weekend" &&
+            !$0.hasFinished(at: time)
+        }?.id
+    }
+
+    static func picks(_ visible: [DropEvent], first id: UUID?) -> [DropEvent] {
+        guard let id, let event = visible.first(where: { $0.id == id && $0.lifecycle == .scheduled }),
+              let other = visible.first(where: { $0.id != id }) else { return Array(visible.prefix(2)) }
+        return [event, other]
+    }
+}
+
 protocol FlowTracerClient {
     func events() async throws -> [DropEvent]
 }

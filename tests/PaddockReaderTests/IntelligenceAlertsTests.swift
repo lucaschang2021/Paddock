@@ -35,6 +35,41 @@ final class IntelligenceAlertsTests: XCTestCase {
         return event
     }
 
+    func testVisibleArrivalFromLaterPageCanLeadWithoutRewritingTheIndex() {
+        let old = [activity(), activity(id: UUID()), activity(id: UUID())]
+        let fresh = activity(id: UUID())
+        let visible = old + [fresh]
+        let id = DiscoverHighlights.added(previous: old, visible: visible, selected: old[0].id,
+                                          current: nil, browsing: false, at: now)
+        XCTAssertEqual(id, fresh.id)
+        XCTAssertEqual(DiscoverHighlights.picks(visible, first: id).map(\.id), [fresh.id, old[0].id])
+        XCTAssertEqual(DiscoverHighlights.picks(old, first: id), Array(old.prefix(2)))
+        XCTAssertEqual(DiscoverHighlights.picks([fresh], first: id), [fresh])
+        XCTAssertEqual(visible.last?.id, fresh.id)
+        XCTAssertNil(DiscoverHighlights.added(previous: old, visible: visible, selected: old[1].id,
+                                              current: nil, browsing: false, at: now))
+        XCTAssertNil(DiscoverHighlights.added(previous: old, visible: visible, selected: old[0].id,
+                                              current: nil, browsing: true, at: now))
+    }
+
+    func testDiscoverDoesNotSpotlightReloadsRetiredRevisionsOrFilteredItems() {
+        let old = [activity()]
+        let freshID = UUID()
+        var unsupported = activity(id: freshID)
+        unsupported.attributions = []
+        var ended = activity(id: freshID)
+        ended.endDate = "2001-01-01"
+        let invalid = [activity(2), activity(nil, id: freshID), activity(2, id: freshID),
+                       activity(id: freshID, lifecycle: .cancelled),
+                       activity(id: freshID, category: .raceWeekend), unsupported, ended]
+        for visible in [old, [], old + invalid] {
+            XCTAssertNil(DiscoverHighlights.added(previous: old, visible: visible, selected: nil,
+                                                  current: nil, browsing: false, at: now))
+        }
+        XCTAssertNil(DiscoverHighlights.added(previous: [], visible: old, selected: nil,
+                                              current: nil, browsing: false, at: now))
+    }
+
     func testFirstSuccessfulReadIsQuietAndAnEmptyBaselineIsValid() {
         var ledger = IntelligenceAlertLedger(readerKey: source, enabledAt: now.addingTimeInterval(-10))
         XCTAssertTrue(ledger.plan([activity()], watched: [], now: now).isEmpty)

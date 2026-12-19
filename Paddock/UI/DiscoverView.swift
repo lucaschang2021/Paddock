@@ -24,15 +24,19 @@ struct DiscoverView: View {
     @State private var selectedKind = ""
     @State private var choosingCity = false
     @State private var featuredID: UUID?
+    @State private var addition: UUID?
+    @State private var browsing = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var type
 
     private var filtered: [DropEvent] {
         events.filter { (selectedKind.isEmpty || $0.typeTitle == selectedKind) &&
             (selectedCity?.matches(location: $0.location) ?? true) }
     }
-    private var features: [DropEvent] { Array(filtered.prefix(2)) }
-
     var body: some View {
+        let filtered = self.filtered
+        let features = DiscoverHighlights.picks(filtered, first: addition)
+        let showingAddition = addition != nil && featuredID == addition && features.first?.id == addition
         ScrollView {
             VStack(alignment: .leading, spacing: 25) {
                 HStack(alignment: .center) {
@@ -81,12 +85,13 @@ struct DiscoverView: View {
                 } else if !filtered.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("本期精选").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                        Text(LocalizedStringKey(showingAddition ? "新收录" : "本期精选"))
+                            .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Spacer()
                         if let index = features.firstIndex(where: { $0.id == featuredID }) {
-                            pageNumber(index + 1)
+                            pageNumber(index + 1, count: features.count)
                         } else if !features.isEmpty {
-                            pageNumber(1)
+                            pageNumber(1, count: features.count)
                         }
                     }
                     .padding(.horizontal, 22)
@@ -131,6 +136,7 @@ struct DiscoverView: View {
                     .scrollIndicators(.hidden)
                     .scrollTargetBehavior(.viewAligned)
                     .scrollPosition(id: $featuredID)
+                    .onScrollPhaseChange { _, phase in browsing = phase != .idle }
                 }
 
                 Divider().padding(.horizontal, 22)
@@ -170,6 +176,20 @@ struct DiscoverView: View {
             .padding(.bottom, 20)
         }
         .clipped()
+        .onChange(of: events) { previous, _ in
+            if let addition, !filtered.contains(where: { $0.id == addition && $0.lifecycle == .scheduled }) {
+                self.addition = nil
+            }
+            guard loadedIndex, garage.key != "reader",
+                  let id = DiscoverHighlights.added(previous: previous, visible: filtered, selected: featuredID,
+                                                    current: addition, browsing: browsing || choosingCity || voiceOver,
+                                                    at: DropEvent.displayDate) else { return }
+            addition = id
+            featuredID = id
+        }
+        .onChange(of: selectedCity?.id) { addition = nil }
+        .onChange(of: selectedKind) { addition = nil }
+        .onChange(of: garage.key) { addition = nil }
         .sheet(isPresented: $choosingCity) { CityPicker(selection: $selectedCity) }
     }
 
@@ -229,9 +249,9 @@ struct DiscoverView: View {
         }.font(.caption).foregroundStyle(.secondary)
     }
 
-    private func pageNumber(_ number: Int) -> some View {
-        Text(verbatim: String(format: "%02d / %02d", number, features.count))
+    private func pageNumber(_ number: Int, count: Int) -> some View {
+        Text(verbatim: String(format: "%02d / %02d", number, count))
             .font(.caption.weight(.medium)).timingType().foregroundStyle(.secondary)
-            .accessibilityLabel("精选第 \(number) 项，共 \(features.count) 项")
+            .accessibilityLabel("精选第 \(number) 项，共 \(count) 项")
     }
 }

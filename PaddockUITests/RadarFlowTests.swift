@@ -285,20 +285,20 @@ final class RadarFlowTests: XCTestCase {
             close.tap()
         }
         let popup = app.buttons.matching(identifier: popupKey).firstMatch
-        let firstCard = app.buttons[original]
-        if !popup.waitForExistence(timeout: 28), firstCard.isHittable {
-            firstCard.swipeLeft()
-        }
+        // A hidden second card is insufficient. No swiping, refresh, deep
+        // link or test-only selection is allowed to expose the foreground addition.
         guard popup.waitForExistence(timeout: 32) else {
             capture("Missing-4")
             XCTFail("Reviewed popup missing: \(app.debugDescription)")
             return
         }
-        for _ in 0..<3 {
-            let offset = popup.frame.midX - app.frame.midX
-            if abs(offset) < app.frame.width * 0.35 && popup.isHittable { break }
-            if offset > 0 { firstCard.swipeLeft() } else { firstCard.swipeRight() }
+        let layoutDeadline = ProcessInfo.processInfo.systemUptime + 8
+        while ProcessInfo.processInfo.systemUptime < layoutDeadline {
+            if popup.isHittable, abs(popup.frame.midX - app.frame.midX) < app.frame.width * 0.20 { break }
+            try await Task.sleep(for: .milliseconds(180))
         }
+        XCTAssertLessThan(abs(popup.frame.midX - app.frame.midX), app.frame.width * 0.20)
+        if !pushes { XCTAssertTrue(app.staticTexts["新收录"].firstMatch.waitForExistence(timeout: 5)) }
         let ms = Int64(Date().timeIntervalSince1970 * 1000)
         let observed = "POPUP_CARD_MS \(ms) \(popup.identifier)"
         print(observed)
