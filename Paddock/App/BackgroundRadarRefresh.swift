@@ -66,14 +66,16 @@ enum BackgroundRadarRefresh {
 
     private static func endpoint() -> RadarEndpoint? {
         let defaults = UserDefaults.standard
-        guard !isolatedLaunch, defaults.bool(forKey: "paddock.radar.local-alerts"),
+        guard !isolatedLaunch, defaults.bool(forKey: RadarNotices.localKey),
               !defaults.bool(forKey: "paddock.reader.sample") else { return nil }
         let saved = defaults.string(forKey: "paddock.reader.api-base") ?? ""
         let configured = Bundle.main.object(forInfoDictionaryKey: "PaddockAPIBaseURL") as? String
         let fallback = ProcessInfo.processInfo.environment["PADDOCK_API_BASE_URL"]
             ?? configured.flatMap { $0.isEmpty ? nil : $0 }
             ?? "https://paddock-api.vercel.app"
-        return try? RadarEndpoint(saved.isEmpty ? fallback : saved)
+        guard let reader = try? RadarEndpoint(saved.isEmpty ? fallback : saved),
+              defaults.string(forKey: RadarNotices.localOriginKey) == reader.cacheKey else { return nil }
+        return reader
     }
 
     private static func readLedger() -> IntelligenceAlertLedger? {

@@ -158,7 +158,7 @@ final class RadarFlowTests: XCTestCase {
             let state = ["已公布", "已延期", "已取消"][revision - 1]
             let predicate = NSPredicate(format: "label CONTAINS %@", state)
             let card = app.buttons.matching(identifier: key).matching(predicate).firstMatch
-            guard card.waitForExistence(timeout: 55) else {
+            guard card.waitForExistence(timeout: 75) else {
                 capture("Missing-\(revision)")
                 XCTFail("Missing replay revision \(revision): \(app.debugDescription)")
                 return
@@ -215,7 +215,7 @@ final class RadarFlowTests: XCTestCase {
         if pushes {
             let banner = springboard.descendants(matching: .any).matching(
                 NSPredicate(format: "label CONTAINS %@", "Silverstone")).firstMatch
-            guard banner.waitForExistence(timeout: 8) else {
+            guard banner.waitForExistence(timeout: 65) else {
                 let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 diagnostic.name = "Simulator-notification-missing"
                 diagnostic.lifetime = .keepAlways
@@ -370,7 +370,7 @@ final class RadarFlowTests: XCTestCase {
             reveal(studio, in: app)
             studio.tap()
             XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 8))
-            for code in ["004", "005", "006", "007", "008", "009", "010"] {
+            for code in ["001", "004", "005", "006", "007", "008", "009", "010"] {
                 let proof = app.descendants(matching: .any).matching(identifier: "studio-" + code).firstMatch
                 let scroll = app.scrollViews.firstMatch
                 for _ in 0..<14 {

@@ -48,7 +48,10 @@ final class RadarNoticeTests: XCTestCase {
         XCTAssertNil(PushTrialOrigin(nil, reader: endpoint))
         XCTAssertNil(PushTrialOrigin(u, reader: nil))
         XCTAssertNil(PushTrialOrigin(u, reader: try RadarEndpoint(u + ".other.invalid")))
-        for address in [u + "/untrusted", "https://paddock-api.vercel.app", "https://localhost"] {
+        for address in [u + "/untrusted", "https://paddock-api.vercel.app", "https://localhost",
+                        "https://paddock-api.vercel.app.", "https://127.0.0.2",
+                        "https://[::1]", "https://edge.local", "https://test.localhost",
+                        "https://reader.invalid:8443"] {
             XCTAssertNil(PushTrialOrigin(address, reader: try RadarEndpoint(address)))
         }
     }

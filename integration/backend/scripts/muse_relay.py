@@ -546,6 +546,18 @@ def flush(
                 db.execute("INSERT INTO attempts VALUES(?,?,?)", (fp, now, failure.code))
                 if failure.stop or consecutive_failures >= 2:
                     pause = due if failure.stop and not failure.permanent else failed_at + 60
+                    if failure.code in ("http_401", "http_403"):
+                        # One credential covers the entire receiver. Preserve the two
+                        # initial recovery probes, then back off across jobs/restarts.
+                        denied = 0
+                        for entry in db.execute(
+                            "SELECT outcome FROM attempts ORDER BY rowid DESC LIMIT 10"
+                        ):
+                            if entry[0] not in ("http_401", "http_403"):
+                                break
+                            denied += 1
+                        if denied >= 3:
+                            pause = max(pause, failed_at + min(21600, 300 * 2 ** (denied - 3)))
                     db.execute("UPDATE config SET paused=max(paused,?)", (pause,))
                     return
             else:
@@ -559,10 +571,11 @@ def flush(
 
 def record_scan(db: sqlite3.Connection, scan: Json) -> None:
     """Only invoked with a real collector result. Starting the relay is not a scan."""
+    now = time.time()
     start, end = (timestamp(scan[k]) for k in ("started_at", "finished_at"))
     count, accounts = scan["fetched_count"], scan["accounts_scanned"]
     if (
-        not start <= end <= time.time() + 300
+        not start <= end <= now + 300
         or type(count) is not int
         or count < 0
         or type(accounts) is not int
@@ -571,19 +584,66 @@ def record_scan(db: sqlite3.Connection, scan: Json) -> None:
     ):
         raise ValueError("invalid scan")
     status = scan["status"]
-    if count == 0 and status != "failed" and scan.get("empty_verified") is not True:
-        status = "failed"
+    # This file is also shipped on its own. Match the two Muse clients without
+    # importing the backend or copying any per-account data into the ledger.
+    expected, returned = scan.get("account_key"), scan.get("returned_account_key")
+    captured = scan.get("observed_at_epoch")
+    code = None
+    if status == "failed" or scan.get("error_code"):
+        code = scan.get("error_code")
+        if code not in ("auth_required", "platform_blocked", "rate_limited_429", "browser_timeout"):
+            code = "collection_failed"
+    elif scan.get("authenticated") is False:
+        code = "login_invalid"
+    elif scan.get("response_ok") is False:
+        code = "response_failed"
+    elif returned and returned != expected:
+        code = "account_mismatch"
+    elif not -60 <= now - end <= 3600:
+        code = "stale_scan"
+    elif captured is not None and (
+        type(captured) not in (int, float) or not 0 < captured < 253402300800
+    ):
+        code = "unverified_scan"
+    elif captured is not None and (not -60 <= now - captured <= 3600 or captured > end + 60):
+        code = "stale_scan"
+    elif (not count or any(k in scan for k in (
+        "authenticated", "response_ok", "complete", "reported_count", "observed_at_epoch",
+    ))) and (
+        accounts != 1 or not isinstance(expected, str)
+        or not re.fullmatch(r"instagram:[a-z0-9_.]{1,30}", expected) or expected != returned
+        or scan.get("authenticated") is not True or scan.get("response_ok") is not True
+        or scan.get("complete") is not True or type(scan.get("reported_count")) is not int
+        or scan["reported_count"] != count or captured is None
+        or (not count and scan.get("empty_verified") is not True)
+    ):
+        code = "unverified_scan"
+
+    assessment = "observed" if count else "quiet"
+    if code:
+        assessment = {"unverified_scan": "unverified", "stale_scan": "stale"}.get(code, "failed")
+        status, count = "failed", 0
+    elif not count:
+        status = "not_modified"
+    if captured is not None and type(captured) in (int, float) and 0 < captured < 253402300800:
+        end = min(captured, end)
     body = {
         "source_id": SOURCE,
-        "started_at": scan["started_at"],
-        "finished_at": scan["finished_at"],
+        "started_at": datetime.fromtimestamp(min(start, end), UTC).isoformat(),
+        "finished_at": datetime.fromtimestamp(end, UTC).isoformat(),
         "fetched_count": count,
         "status": status,
-        "checkpoint": {"accounts_scanned": accounts},
-        "error_code": "collection_failed" if status == "failed" else None,
+        "checkpoint": {"accounts_scanned": 0 if code else accounts, "scan_assessment": assessment},
+        "error_code": code,
     }
     fp = digest(body)
     with db:
+        # Re-reading the same scan file after its freshness window expires
+        # must not rewrite an existing job or create a second heartbeat.
+        if code == "stale_scan" and db.execute(
+            "SELECT 1 FROM jobs WHERE entity='scan' AND observed=?", (end,)
+        ).fetchone():
+            return
         db.execute(
             """INSERT INTO jobs(fingerprint,entity,observed,state,body)
             VALUES(?,?,?,'queued',?) ON CONFLICT(fingerprint) DO NOTHING""",

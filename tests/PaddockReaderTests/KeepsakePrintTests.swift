@@ -1,7 +1,21 @@
+import Foundation
 import XCTest
 @testable import PaddockReader
 
 final class KeepsakePrintTests: XCTestCase {
+    func testLightTracksTheScreenAxesAndPreservesImpulseInEveryOrientation() {
+        let v = SIMD3(0.14, -0.18, 0.36)
+        XCTAssertEqual(SlabAxes.homeLeft.screen(v), SIMD3(-0.18, -0.14, 0.36))
+        XCTAssertEqual(SlabAxes.homeRight.screen(v), SIMD3(0.18, 0.14, 0.36))
+        XCTAssertEqual(SlabAxes.homeRight.screen(SlabAxes.homeLeft.screen(v)), v)
+        XCTAssertEqual(SlabAxes.inverted.screen(SlabAxes.inverted.screen(v)), v)
+        for axes in SlabAxes.allCases {
+            let axis = axes.screen(v)
+            XCTAssertEqual(axis.z, v.z)
+            XCTAssertEqual(hypot(axis.x, axis.y), hypot(v.x, v.y), accuracy: 1e-12)
+        }
+    }
+
     private func snapshot(_ pages: [[DropEvent]], saved: [DropEvent] = []) throws -> Data {
         let index = pages.map { RadarPage(events: $0) }
         return try JSONEncoder().encode(RadarSnapshot(pages: index, saved: saved))
@@ -38,12 +52,56 @@ final class KeepsakePrintTests: XCTestCase {
         }
     }
 
+    @MainActor func testPushReconcilesNewArtworkAndWithdrawalWithoutAlteringMemories() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [CardReplay.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let endpoint = try RadarEndpoint("https://proofs.invalid")
+        let client = HTTPFlowTracerClient(endpoint: endpoint, session: session, fromHint: true)
+        let empty = RadarSnapshot(pages: [], saved: [], mappingVersion: 2, changeSequence: 0)
+        let garage = Garage(editionData: try JSONEncoder().encode(empty), key: endpoint.cacheKey)
+        func cards() throws -> [PublishedSlab] {
+            try PublishedSlab.read(editionData: garage.editionData, source: garage.key)
+        }
+        let first = try await client.incremental(previous: empty)
+        XCTAssertTrue(try cards().isEmpty)
+        garage.editionData = try JSONEncoder().encode(first)
+        let initial = try XCTUnwrap(cards().first)
+        XCTAssertEqual(initial.event.title, "Silver Current")
+        XCTAssertEqual(initial.event.revision, 2)
+        XCTAssertEqual(initial.plan, .generated(SlabCut(event: initial.event)))
+        XCTAssertEqual(SlabCut(event: initial.event).mount.vehicle, "slab-ink-car-v3")
+        XCTAssertNil(garage.attendanceData)
+
+        // Only explicit attendance creates a record. A later correction can
+        // change a preview but must leave the archived event and month intact.
+        garage.markAttended(initial.event.id, at: Date(timeIntervalSince1970: 1_767_225_600), event: initial.event)
+        let original = try XCTUnwrap(garage.attendanceData)
+        let revised = try await client.incremental(previous: first)
+        garage.editionData = try JSONEncoder().encode(revised)
+        let updated = try XCTUnwrap(cards().first)
+        XCTAssertEqual(initial.id, updated.id)
+        XCTAssertEqual(updated.event.title, "Apex Circuit")
+        XCTAssertEqual(SlabCut(event: updated.event).mount.vehicle, "slab-lava-car-v3")
+        XCTAssertNotEqual(updated.plan, initial.plan)
+        let withdrawn = try await client.incremental(previous: revised)
+        garage.editionData = try JSONEncoder().encode(withdrawn)
+        XCTAssertTrue(try cards().isEmpty)
+        XCTAssertEqual(garage.attendanceData, original)
+        let recalled = try XCTUnwrap(MemoryChapter.months(garage.attendance ?? [], sample: false).first)
+        XCTAssertEqual(recalled.id, "2026-01")
+        let frozen = try XCTUnwrap(recalled.records.first?.cardEvent)
+        XCTAssertEqual(frozen.title, "Silver Current")
+        XCTAssertEqual(SlabPlan(event: frozen), initial.plan)
+    }
+
     func testTwoSimilarCodesAreDifferentOfflineArtAndNotRemotePosters() throws {
         let source = try XCTUnwrap(URL(string: "https://source.invalid"))
-        func race(_ middle: String) throws -> DropEvent {
+        func race(_ middle: String, poster: String = "") throws -> DropEvent {
             let id = try XCTUnwrap(UUID(uuidString: "abcdef00-0000-4000-8\(middle)-000000abcdef"))
-            return DropEvent(id: id, title: "匿名车手体验日", team: nil, category: .other,
-                location: "Suzuka", bookingStartTime: nil, bookingChannel: "", posterURL: "",
+            return DropEvent(id: id, title: "赛车工程体验日", team: nil, category: .other,
+                location: "Suzuka", bookingStartTime: nil, bookingChannel: "", posterURL: poster,
                 accentHex: "#4433B4", summary: "", coverTitle: "", edition: "", timeZoneID: "Asia/Tokyo",
                 announcedAt: nil, revision: 1, attributions: [
                     EventSource(sourceID: "test", sourceURL: source, observedAt: .distantPast)
@@ -66,11 +124,53 @@ final class KeepsakePrintTests: XCTestCase {
         right.activityCategory = "f1_arcade_event"
         XCTAssertEqual(SlabCut(event: right).mount, .lava)
         right.activityCategory = "driver_appearance"
+        let vehiclePlan = SlabPlan(event: right)
+        XCTAssertNotNil(SlabCut(event: right).mount.vehicle)
         right.drivers = ["A", "B"]
-        XCTAssertEqual(SlabCut(event: right).mount, .double)
+        XCTAssertEqual(SlabPlan(event: right), vehiclePlan)
+        var remote = try race("002", poster: "https://example.invalid/unreviewed.png")
+        remote.activityCategory = "driver_appearance"
+        XCTAssertEqual(SlabPlan(event: remote), vehiclePlan)
         right.activityCategory = "race_weekend"
         let hidden = try snapshot([[right]])
         XCTAssertTrue(try PublishedSlab.read(editionData: hidden, source: "radar|https://source.invalid").isEmpty)
+    }
+
+    func testArchivedPlatesResolveOnlyReviewedStillLifeAndVehiclePhotos() {
+        for edition in SlabEdition.allCases {
+            XCTAssertNotNil(SlabEdition.photograph(for: edition.rawValue))
+        }
+        XCTAssertEqual(SlabEdition.photograph(for: SlabEdition.silver.rawValue), "slab-silver-v3")
+        XCTAssertEqual(SlabEdition.photograph(for: SlabEdition.klcc.rawValue), "slab-klcc-v3")
+        XCTAssertEqual(SlabEdition.photograph(for: "studio-city"), "slab-city-v3")
+        XCTAssertNil(SlabEdition.photograph(for: "unreviewed"))
+        XCTAssertNil(SlabEdition.photograph(for: "https://example.invalid/unreviewed.png"))
+        XCTAssertEqual(SlabCut.Mount.ink.vehicle, "slab-ink-car-v3")
+        XCTAssertEqual(SlabCut.Mount.lava.vehicle, "slab-lava-car-v3")
+    }
+
+    func testVehicleColourUsesEventEnamelAndOlderPrintsKeepTheOriginalPaint() throws {
+        let id = UUID()
+        func paint(_ team: TeamLivery?, accent: String = "00FF00", sample: Bool = false) -> SlabCut {
+            let row = DropEvent(id: id, title: "Apex", team: team, category: .other,
+                location: "", bookingStartTime: nil, bookingChannel: "", posterURL: "",
+                accentHex: accent, summary: "", coverTitle: "", edition: "", timeZoneID: "",
+                announcedAt: nil, revision: sample ? nil : 1, activityCategory: "f1_arcade_event")
+            return SlabCut(event: row)
+        }
+        let red = paint(.ferrari)
+        XCTAssertEqual(try XCTUnwrap(red.paintRotation), -28, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(paint(nil).paintRotation), 92, accuracy: 0.01)
+        XCTAssertNil(paint(nil, accent: "#AEAEAE").paintRotation)
+        XCTAssertNil(paint(nil, sample: true).paintRotation)
+        let data = try JSONEncoder().encode(red)
+        XCTAssertEqual(try JSONDecoder().decode(SlabCut.self, from: data), red)
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        old.removeValue(forKey: "paintRotation")
+        let frozen = try JSONDecoder().decode(SlabCut.self, from: JSONSerialization.data(withJSONObject: old))
+        XCTAssertNil(frozen.paintRotation)
+        XCTAssertEqual(frozen.mount, red.mount)
+        XCTAssertEqual(frozen.key, red.key)
     }
 
     private func exhibition(_ edition: SlabEdition) throws -> DropEvent {
@@ -165,5 +265,48 @@ final class KeepsakePrintTests: XCTestCase {
                                  title: "上海车迷周", summary: "车手夹克与比赛服展览。", poster: "https://example.invalid/wardrobe.jpg")
         XCTAssertFalse(KeepsakePrint(event: changedPhoto).registeredCover)
         XCTAssertEqual(KeepsakePrint(event: changedPhoto).subject, .textile)
+    }
+}
+
+/// A stateless, in-process transport for the production delta reader. An
+/// unknown ID must first be looked up in the index. Its first title and
+/// unreviewed remote poster must never supply a local plate.
+private final class CardReplay: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        do {
+            guard let url = request.url, url.host == "proofs.invalid",
+                  request.value(forHTTPHeaderField: "X-Paddock-Refresh") == "stream",
+                  let reply = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
+            else { throw URLError(.badURL) }
+            let index = url.path == "/v1/events"
+            let cursor = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                .first(where: { $0.name == "since_seq" })?.value
+            let version: Int
+            if index { version = 2 }
+            else if url.path == "/v1/events/changes", let cursor, let n = Int(cursor), (0...2).contains(n) {
+                version = [1, 3, 4][n]
+            } else { throw URLError(.unsupportedURL) }
+            let row: [String: Any] = [
+                "id": "DD2144AC-E4D7-45AF-9758-52BD139DC341", "revision": version, "kind": "other",
+                "title": version == 1 ? "Pending" : version == 2 ? "Silver Current" : "Apex Circuit",
+                "activity_category": version == 2 ? "themed_exhibition_collab" : "f1_arcade_event",
+                "poster_url": "https://art.invalid/unreviewed.jpg", "time_zone": "UTC",
+                "lifecycle": version == 4 ? "cancelled" : "scheduled",
+                "sources": [["source_id": "fixture", "source_url": "https://proofs.invalid/item",
+                             "observed_at": "2026-01-01T00:00:00Z"]]
+            ]
+            let seq = version == 1 ? 1 : version - 1
+            let change: [String: Any] = ["seq": seq, "event": row]
+            let body: [String: Any] = index ? ["items": [row], "next_cursor": NSNull()] :
+                ["items": [change], "next_seq": seq, "has_more": false]
+            let data = try JSONSerialization.data(withJSONObject: body)
+            client?.urlProtocol(self, didReceive: reply, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch { client?.urlProtocol(self, didFailWithError: error) }
     }
 }

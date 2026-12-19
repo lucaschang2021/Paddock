@@ -25,7 +25,8 @@ enum StudioTheme: String, CaseIterable, Identifiable, Codable {
 }
 
 struct StudioPrint: Identifiable, Codable {
-    var id: String { serial }
+    var id: String { previewID?.uuidString ?? serial }
+    private var previewID: UUID?
     let theme: StudioTheme
     let title: String
     let subject: String
@@ -72,6 +73,9 @@ struct StudioPrint: Identifiable, Codable {
             case .lava: return 16
             }
         }
+        // Register the trophy's curved contours independently of the
+        // localized category printed below the sample.
+        if direction.asset == "studio-champions" { return 0 }
         return switch direction.layout {
         case .appearance: 0
         case .popup: 1
@@ -87,7 +91,7 @@ struct StudioPrint: Identifiable, Codable {
     })
 
     static let concepts = [
-        Self(theme: .appearance, title: "Champions\nEdition", subject: "PETRONAS", caption: "George Russell\nKimi Antonelli\n时间待公布", serial: "001", image: "studio-champions", ink: "062C29", foil: "D9C496", phase: 0.25, proof: true),
+        Self(theme: .exhibition, title: "Champions\nEdition", subject: "PETRONAS", caption: "时间待公布", serial: "001", image: "studio-champions", ink: "062C29", foil: "D9C496", phase: 0.25, proof: true),
         Self(theme: .popup, title: "City\nPop-up", subject: "SHANGHAI", caption: "上海 · 概念场地：街角展亭\n活动时间待公布", serial: "002", image: "studio-city", ink: "F0E3C9", foil: "C5522D", phase: 0.58, proof: true),
         Self(theme: .watch, title: "Night Watch", subject: "WATCH PARTY", caption: "露天放映 · 共同观赛\n地点与日期待公布", serial: "003", image: "studio-night", ink: "111C34", foil: "8FB9F0", phase: 0.76, proof: true)
     ]
@@ -118,7 +122,7 @@ struct StudioPrint: Identifiable, Codable {
                   plate: .munich, day: "2026-07-31"),
             proof("005", "Silverstone Museum Pop-Up", .exhibition, "f1_exhibition",
                   plate: .silverstone, day: "2026-12-11"),
-            proof("006", "Driver Sessions", .fan, "team_fan_event"),
+            proof("006", "Race Engineering", .fan, "team_fan_event"),
             proof("007", "Heritage Collection", .exhibition, "f1_exhibition"),
             proof("008", "Grid After Dark", .sponsor, "sponsor_activation"),
             proof("009", "Silver Current", .collaboration, "themed_exhibition_collab"),
@@ -129,7 +133,7 @@ struct StudioPrint: Identifiable, Codable {
     private mutating func applyCut(_ stamp: SlabCut) {
         cut = stamp
         fingerprint = stamp.key
-        let font = stamp.mount.portrait ? "BarlowCondensed-BoldItalic" : Self.fonts[theme] ?? "SpaceMono-Bold"
+        let font = stamp.mount.vehicle != nil ? "BarlowCondensed-BoldItalic" : Self.fonts[theme] ?? "SpaceMono-Bold"
         customDirection = ArtDirection(layout: theme, asset: nil,
             font: font, ink: "101216",
             foil: stamp.foil, parallax: 0, reflection: 0.2)
@@ -182,6 +186,7 @@ struct StudioPrint: Identifiable, Codable {
                   serial: preview ? "PREVIEW" : issuedSerial,
                   image: image, ink: event.accentHex, foil: theme == .appearance ? "CDB585" : event.accentHex,
                   phase: Double(seed % 997) / 997, proof: preview)
+        previewID = preview ? event.id : nil
         // Already-issued v1 prints and reconstructed legacy records keep the old composition.
         guard (record?.renderVersion ?? (record == nil ? 2 : 1)) >= 2 else {
             customDirection = Self.masters[event.id]?.direction ?? direction

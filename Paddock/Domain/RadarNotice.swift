@@ -44,8 +44,10 @@ struct PushTrialOrigin: Equatable {
         guard let configured, !configured.isEmpty, let reader, let pin = try? RadarEndpoint(configured),
               pin == reader, pin.base.path.isEmpty || pin.base.path == "/",
               let host = pin.base.host, host != "paddock-api.vercel.app",
-              host != "localhost", host != "127.0.0.1", host != "::1",
-              !host.hasSuffix(".localhost"), pin.base.port == nil else { return nil }
+              host.contains("."), !host.hasSuffix("."), !host.hasSuffix(".localhost"),
+              !host.hasSuffix(".local"), !host.contains(":"),
+              host.split(separator: ".").last?.first?.isLetter == true,
+              pin.base.port == nil else { return nil }
         endpoint = pin
     }
 }

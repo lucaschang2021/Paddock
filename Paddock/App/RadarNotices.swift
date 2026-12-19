@@ -72,12 +72,15 @@ private enum Enrollment {
 final class RadarNotices {
     static let shared = RadarNotices()
     static let localKey = "paddock.radar.local-alerts"
+    static let localOriginKey = "paddock.radar.local-alerts.source"
     private let cloudKey = "paddock.radar.push.owner-origin"
+    private let confirmingKey = "paddock.radar.push.pending-confirmation"
     private let removeKey = "paddock.radar.push.pending-remove"
     private let defaults = UserDefaults.standard
     private(set) var endpoint: RadarEndpoint?
     private(set) var busy = false
     private(set) var remoteEnabled = false
+    private(set) var removalPending = false
     private(set) var permissionDenied = false
     private(set) var message: String?
     private(set) var incoming: RadarNotice?
@@ -86,6 +89,7 @@ final class RadarNotices {
     @ObservationIgnored private var activeOrigin: PushTrialOrigin?
     @ObservationIgnored private var timeout: Task<Void, Never>?
     private var started = false
+    private var waitingForToken = false
     private var lastRenewal: Date?
     private var lastLocale: String?
 
@@ -116,19 +120,24 @@ final class RadarNotices {
             incoming = nil
             if activeOrigin != nil || remoteEnabled { await disableRemote() }
             // A new service needs its own explicit opt-in.
-            defaults.set(false, forKey: Self.localKey)
-            BackgroundRadarRefresh.scheduleNext()
+            updateLocal(nil)
         }
         started = true
         endpoint = reader
+        if defaults.bool(forKey: Self.localKey),
+           reader == nil || defaults.string(forKey: Self.localOriginKey) != reader?.cacheKey {
+            updateLocal(nil)
+        }
         if Self.simulatorRehearsal {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             return
         }
+        if busy { return }
         if let previous = defaults.string(forKey: cloudKey), let previousEndpoint = try? RadarEndpoint(previous),
            let approved = PushTrialOrigin(pin, reader: previousEndpoint) {
             activeOrigin = approved
-            if defaults.bool(forKey: removeKey) || approved.endpoint != reader {
+            if defaults.bool(forKey: removeKey) || defaults.bool(forKey: confirmingKey)
+                || approved.endpoint != reader {
                 await disableRemote()
                 return
             }
@@ -137,8 +146,7 @@ final class RadarNotices {
         let state = await UNUserNotificationCenter.current().notificationSettings()
         permissionDenied = state.authorizationStatus == .denied
         if permissionDenied {
-            defaults.set(false, forKey: Self.localKey)
-            BackgroundRadarRefresh.scheduleNext()
+            updateLocal(nil)
             if remoteEnabled { await disableRemote() }
             return
         }
@@ -159,22 +167,30 @@ final class RadarNotices {
         }
     }
 
-    func setLocal(_ enabled: Bool) async {
-        guard !busy else { return }
-        if enabled {
-            guard !remoteEnabled, endpoint != nil, await authorized() else { return }
-        }
-        defaults.set(enabled, forKey: Self.localKey)
+    private func updateLocal(_ reader: RadarEndpoint?) {
+        defaults.set(reader?.cacheKey, forKey: Self.localOriginKey)
+        defaults.set(reader != nil, forKey: Self.localKey)
         BackgroundRadarRefresh.scheduleNext()
     }
 
+    func setLocal(_ enabled: Bool) async {
+        guard !busy else { return }
+        if enabled {
+            guard !remoteEnabled, let reader = endpoint, await authorized(),
+                  !busy, !remoteEnabled, endpoint == reader else { return }
+            updateLocal(reader)
+        } else {
+            updateLocal(nil)
+        }
+    }
+
     func enableRemote(_ pairing: String) async {
-        guard !busy, let approved = origin,
+        guard !busy, !removalPending, !remoteEnabled, let approved = origin,
               pairing.range(of: "^[A-Za-z0-9_-]{20,64}$", options: .regularExpression) != nil else {
             message = "请检查测试配对码"
             return
         }
-        guard await authorized(), approved == origin else { return }
+        guard await authorized(), approved == origin, !busy, !remoteEnabled else { return }
         activeOrigin = approved
         register(pairing)
     }
@@ -182,6 +198,7 @@ final class RadarNotices {
     private func register(_ pairing: String?) {
         guard activeOrigin == origin, origin != nil else { return }
         busy = true
+        waitingForToken = true
         code = pairing
         message = nil
         timeout?.cancel()
@@ -193,54 +210,83 @@ final class RadarNotices {
     }
 
     func registrationFailed() {
-        guard busy else { return }
+        guard waitingForToken else { return }
+        waitingForToken = false
         timeout?.cancel()
         code = nil
         busy = false
+        if !remoteEnabled { activeOrigin = nil }
         message = "设备未取得推送权限，请检查开发签名"
     }
 
     func receivedToken(_ token: Data) async {
         guard let target = activeOrigin, target == origin, !defaults.bool(forKey: removeKey),
-              busy || remoteEnabled else { return }
+              waitingForToken || (!busy && remoteEnabled) else { return }
+        waitingForToken = false
         timeout?.cancel()
         busy = true
         let pairing = code
         code = nil
+        let first = !remoteEnabled
         defer { busy = false }
         do {
-            try await Enrollment.send(target, token: token, code: pairing)
+            if first {
+                // If the app is killed after a successful POST, next activation
+                // must be able to revoke an enrollment that was never confirmed.
+                _ = try Enrollment.owner(target.endpoint, create: true)
+                defaults.set(true, forKey: confirmingKey)
+                defaults.set(target.endpoint.base.absoluteString, forKey: cloudKey)
+            }
+            do {
+                try await Enrollment.send(target, token: token, code: pairing)
+            } catch let error as URLError where [.timedOut, .networkConnectionLost].contains(error.code) {
+                guard activeOrigin == target, origin == target, !defaults.bool(forKey: removeKey),
+                      !Task.isCancelled else { throw error }
+                // One retry with the same owner. Never retry a denial.
+                try await Enrollment.send(target, token: token, code: pairing)
+            }
             guard activeOrigin == target, target == origin, !defaults.bool(forKey: removeKey) else {
                 try await Enrollment.send(target, token: nil)
                 return
             }
             defaults.set(target.endpoint.base.absoluteString, forKey: cloudKey)
-            defaults.set(false, forKey: Self.localKey)
-            BackgroundRadarRefresh.scheduleNext()
+            defaults.removeObject(forKey: confirmingKey)
+            updateLocal(nil)
             remoteEnabled = true
             lastRenewal = .now
             lastLocale = AppLanguage.selected.localization
             message = nil
         } catch {
-            message = "未能确认云端订阅，请重试"
+            if first, activeOrigin == target { await disableRemote() }
+            if !removalPending { message = "未能确认云端订阅，请重试" }
         }
     }
 
     func disableRemote() async {
+        waitingForToken = false
         timeout?.cancel()
         code = nil
         UIApplication.shared.unregisterForRemoteNotifications()
         remoteEnabled = false
         lastRenewal = nil
-        guard let previous = activeOrigin else { return }
+        let previous = activeOrigin
         activeOrigin = nil
+        busy = false
+        // An interrupted authorization prompt has no server-side subscription.
+        guard let saved = defaults.string(forKey: cloudKey),
+              let service = try? RadarEndpoint(saved),
+              let pinned = PushTrialOrigin(pin, reader: service),
+              previous == nil || previous == pinned else { return }
+        removalPending = true
         defaults.set(true, forKey: removeKey)
         busy = true
         defer { busy = false }
         do {
-            try await Enrollment.send(previous, token: nil)
+            try await Enrollment.send(pinned, token: nil)
             defaults.removeObject(forKey: cloudKey)
             defaults.removeObject(forKey: removeKey)
+            defaults.removeObject(forKey: confirmingKey)
+            removalPending = false
             message = nil
         } catch {
             message = "已关闭设备推送，将重试云端退订"
@@ -253,13 +299,15 @@ final class RadarNotices {
             if Self.simulatorRehearsal {
                 key = "radar|https://127.0.0.1:19443"
             } else {
-                guard !defaults.bool(forKey: removeKey), let pin,
+                guard !defaults.bool(forKey: removeKey), !defaults.bool(forKey: confirmingKey), let pin,
                       let saved = defaults.string(forKey: cloudKey), let url = try? RadarEndpoint(saved),
                       let allowed = PushTrialOrigin(pin, reader: url) else { return }
                 key = allowed.endpoint.cacheKey
             }
         } else {
-            guard defaults.bool(forKey: Self.localKey) else { return }
+            guard defaults.bool(forKey: Self.localKey),
+                  let reader = defaults.string(forKey: Self.localOriginKey),
+                  reader == fields["reader_key"] as? String else { return }
             key = fields["reader_key"] as? String
         }
         guard let key, !started || key == endpoint?.cacheKey,
@@ -330,7 +378,9 @@ struct RadarNotificationSettings: View {
                 }
                 if notices.origin != nil {
                     Section {
-                        if notices.remoteEnabled {
+                        if notices.removalPending {
+                            Button("重试退订") { Task { await notices.disableRemote() } }
+                        } else if notices.remoteEnabled {
                             Button("关闭云端提醒", role: .destructive) {
                                 Task { await notices.disableRemote() }
                             }

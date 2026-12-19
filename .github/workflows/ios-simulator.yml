@@ -56,7 +56,9 @@ jobs:
           python -m pip install -q -r "$RUNNER_TEMP/runtime.txt" 'httpx[http2]>=0.27' 'PyJWT[crypto]>=2.10.1' 'cryptography>=43' pytest pytest-asyncio
       - name: Verify drop receipt and retry behavior on loopback
         working-directory: integration/backend
-        run: python -m pytest -q tests/test_muse_dispatch.py tests/test_muse_attachment_watch.py tests/test_live_hints.py tests/test_muse_public_export.py tests/test_relay_wakeup.py tests/test_apns_transport.py --tb=short
+        run: python -m pytest -q tests/test_muse_dispatch.py tests/test_muse_attachment_watch.py tests/test_live_hints.py tests/test_muse_public_export.py tests/test_relay_wakeup.py tests/test_relay_guards.py tests/test_apns_transport.py --tb=short
+      - name: Check IPA inspection and ensure credentials are never required
+        run: python -B -m unittest scripts.test_verify_push_ipa
       - name: Check native reader and persistence offline
         run: swift test
       - name: Compile simulator only
@@ -72,6 +74,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           echo "Isolation: Apple HTTP captured locally. Only the booted simulator receives notifications."
           xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl help push
           "$(brew --prefix openssl@3)/bin/openssl" req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 \
             -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
             -addext 'extendedKeyUsage=serverAuth' \
@@ -113,6 +116,14 @@ jobs:
             value="$(cat "$data_dir/tmp/arrival-$phase")"
             [[ "$value" =~ ^[0-9]{13}$ ]] || exit 1
             echo "IOS_${phase}_MS $value"
+          done
+      - name: Inspect receipt timestamps even on failure
+        if: always() && !cancelled() && steps.build.outcome == 'success'
+        run: |
+          data_dir=$(xcrun simctl get_app_container "$UDID" app.paddock.ios data) || exit 0
+          for key in PUSH_1 PUSH_2 PUSH_3 PUSH_TAP STORE FEATURE; do
+            value=$(cat "$data_dir/tmp/arrival-$key" 2>/dev/null || true)
+            if [[ "$value" =~ ^[0-9]{13}$ ]]; then echo "DEVICE_${key}_MS $value"; fi
           done
       - name: Inspect the studio on both sides of the simulated light
         if: always() && !cancelled() && steps.build.outcome == 'success'

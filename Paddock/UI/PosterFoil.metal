@@ -208,8 +208,8 @@ static float3 diffract(float coordinate, float3 light, float facet) {
     return 0.14 + 0.86 * bands * (1.5 - 0.5 * bands);
 }
 
-// The upper portrait is a separate RGBA plate. Shade the exposed substrate only.
-[[ stitchable ]] half4 driverLacquer(float2 pos, half4 pixel, float2 size,
+// The car is a separate RGBA plate. Shade the exposed substrate only.
+[[ stitchable ]] half4 circuitLacquer(float2 pos, half4 pixel, float2 size,
                                      float3 light, float seed, float lava) {
     if (pixel.a < 0.001h || any(size < 1.0)) return pixel;
     float3 base = float3(pixel.rgb) / float(pixel.a);
@@ -239,9 +239,16 @@ static float3 diffract(float coordinate, float3 light, float facet) {
         float rim = 1.0 - smoothstep(0.02, 0.032, edge);
         float d = field - roll;
         glint = exp(-27.0*d*d) + 0.42*exp(-180.0*(d+0.39)*(d+0.39));
-        mask = mix(smoothstep(0.11, 0.45, lum), 0.54, rim);
-        base = mix(base, float3(0.99, 0.28, 0.68),
-                   rim*(0.16 + 0.16*cos(46.0*field - light.x*5.0)));
+        // The fuchsia border is stamped in a second direction. Narrow,
+        // discontinuous bright ridges sit between dark folds in the foil.
+        float warp = dot(p, float2(5.0, 6.6)) + 0.53*wave + 0.37*sin(phi + 18.0*p.y);
+        float vein = 0.5 + 0.5*cos(5.1*warp + 7.3*molten + 4.7*roll + phi);
+        float ridge = pow(vein, 10.0);
+        float3 ruby = mix(float3(0.22, 0.014, 0.13), float3(0.99, 0.2, 0.55), vein);
+        ruby += (1.0 - ruby) * ridge * (0.16 + 0.43*incidence);
+        base = mix(base, ruby, 0.83*rim);
+        glint += rim * ridge * 0.53;
+        mask = mix(smoothstep(0.11, 0.45, lum), 0.21 + 0.43*vein, rim);
     }
     float3 spectrum = diffract(1.31*field + seed, light, 0);
     float groove = 0.94 + 0.06*cos(min(490.0, 1.2*size.x) * (p.x + p.y*0.12));
@@ -249,6 +256,37 @@ static float3 diffract(float coordinate, float3 light, float facet) {
     float3 stock = mix(base, spectrum, weight);
     stock += (1.0-stock) * mask * glint * (0.12 + 0.33*incidence);
     return half4(half3(saturate(stock)) * pixel.a, pixel.a);
+}
+
+// A narrow die-cut edge is exposed around the silhouette, not over the
+// tyres or the cockpit. Interior reflections follow silver clear-coat only.
+[[ stitchable ]] half4 vehicleLacquer(float2 pos, SwiftUI::Layer artwork, float width,
+                                      float3 light, float seed) {
+    half4 pixel = artwork.sample(pos);
+    if (width < 1.0) return pixel;
+    float radius = clamp(width * 0.0047, 0.66, 2.4);
+    float2 x = float2(radius, 0), y = float2(0, radius);
+    float4 around = float4(artwork.sample(pos + x).a, artwork.sample(pos - x).a,
+                           artwork.sample(pos + y).a, artwork.sample(pos - y).a);
+    float a = float(pixel.a);
+    float outer = max(max(around.x, around.y), max(around.z, around.w));
+    if (outer + a < 0.001) return pixel;
+    float inner = min(min(around.x, around.y), min(around.z, around.w));
+    float2 p = pos / width;
+    float incidence = saturate(max(length(light.xy), light.z));
+    float axis = p.x + 0.38*p.y - 0.61 - 0.48*light.x + 0.25*light.y;
+    float shine = exp(-64.0*axis*axis) + 0.44*exp(-1230.0*(axis+0.09)*(axis+0.09));
+    float3 hue = diffract(1.7*p.x - 0.53*p.y + seed, light, 0);
+    float3 nickel = mix(float3(0.76, 0.81, 0.87), hue, 0.43 + incidence*0.54);
+    nickel += (1.0 - nickel) * saturate(shine * (0.68 + incidence));
+    float3 colour = saturate(float3(pixel.rgb) / max(0.001, a));
+    float silver = smoothstep(0.26, 0.8, luma(colour))
+                 * (1.0 - smoothstep(0.08, 0.34, abs(colour.r - colour.b)));
+    float bevel = saturate(a - inner);
+    float spec = saturate((0.52*bevel + 0.43*silver*shine) * (0.21 + incidence));
+    colour += (1.0 - colour) * nickel * spec;
+    float lip = outer * (1.0 - a) * 0.87;
+    return half4(half3(colour*a + nickel*lip), half(a + lip));
 }
 
 // Registered spot varnishes for the Studio masters. Work in artwork space,
@@ -314,16 +352,21 @@ static float3 diffract(float coordinate, float3 light, float facet) {
             float visor = window(p.x, 0.28, 0.72, 0.035)
                         * window(p.y - 0.85*x*x, 0.28, 0.56, 0.037);
             axis = x + 0.065 * sin(9.0 * p.y) + 0.11 * (p.y - 0.5);
-            coverage = saturate(0.92 * visor + relief + 0.57 * lum);
+            float stripe = smoothstep(0.16, 0.47, ink.r - ink.g);
+            coverage = saturate(0.85 * visor + 0.81 * relief + 0.48 * lum) * (1.0 - 0.76 * stripe);
             metal = mix(float3(1, 0.86, 0.72), float3(0.6, 0.8, 1), visor);
         } else if (plate < 11.5) {
             // Silverstone: eccentric reflections run around both spoke wheels.
             float2 hub = float2(p.x < 0.5 ? 0.156 : 0.804, 0.647);
             float2 q = (p - hub) * float2(1.586, 1);
-            float spokes = 1.0 - smoothstep(0.10, 0.158, length(q));
+            float spokes = 1.0 - smoothstep(0.102, 0.117, length(q));
             axis = mix(p.x - 0.5 + p.y * 0.14, q.x * 2.0 - q.y, spokes);
-            coverage = window(p.y, 0.36, 0.86, 0.06)
-                     * saturate(0.66 * spokes + relief + lum + 2.5 * (ink.g - ink.r));
+            // Only the wires are bright inside a wheel. Keep the tyre rubber
+            // and green enamel dark, even at the peak of a reflection.
+            float chrome = smoothstep(0.1, 0.61, lum);
+            float glaze = 1.0 - 0.65 * smoothstep(0.015, 0.09, ink.g - ink.r);
+            coverage = window(p.y, 0.35, 0.85, 0.045) * glaze
+                     * saturate((0.31 * spokes + 0.33 * relief + 0.42 * chrome) * (0.41 + chrome));
             metal = float3(1, 0.91, 0.70);
         } else {
             // Die-cut graphite and polished frame; leave the recessed swatches dark.
@@ -365,15 +408,26 @@ static float3 diffract(float coordinate, float3 light, float facet) {
         float floorLight = exp(-700.0 * caustic * caustic) * window(p.x, 0.05, 0.95, 0.18);
         float contour = saturate(relief*1.6) * body;
         float3 edgeTint = diffract(1.32*p.x + 0.13*sin(p.y*12), light, 0.0);
-        float mask = saturate(contour*0.76 + floorLight*0.53);
+        float mask = saturate(contour * (plate > 10.5 ? 0.29 : 0.57) + floorLight*0.69);
         coated += (1.0 - coated) * edgeTint * mask * (0.19 + 0.8*incidence);
         // Broad wave from the back foil, seen through the negative space only.
-        float clearance = plate > 10.5 ? window(p.y, 0.31, 0.49, 0.07)
+        float clearance = plate > 10.5 ? 0.25 * window(p.y, 0.20, 0.43, 0.08)
                                        : smoothstep(0.2, 0.29, abs(x)) * window(p.y, 0.06, 0.83, 0.12);
         float wave = sin(p.x * 15.0 + 1.3*light.x) * (0.13 + 0.055*light.y);
         float echo = p.y - 0.4 - wave - 0.19*light.y;
         float ribbon = exp(-240.0*echo*echo) + 0.32*exp(-920.0*(echo-0.073)*(echo-0.073));
         coated += (1.0 - coated) * spectrum * clearance * ribbon * (0.11 + 0.4*incidence);
+        if (plate > 10.5) {
+            // Reflected streaks in the lacquer behind the car. The letterpress
+            // at top centre and the cockpit opening both stay uncoated.
+            float sky = 1.0 - smoothstep(0.33, 0.412, p.y);
+            float fan = abs(x) + 0.24*p.y + 0.032*sin(6.0*p.y + 3.0*light.y);
+            float ray = fan - 0.41 - 0.24*light.x*sign(x) - 0.09*light.y;
+            float shine = exp(-92.0*ray*ray) + 0.33*exp(-530.0*(ray-0.15)*(ray-0.15));
+            float3 hue = diffract(fan*2.6 + 0.41*p.y, light, 0.21*step(0.0, x));
+            float foil = sky * shine * smoothstep(0.10, 0.32, abs(x)) * (0.057 + incidence*0.49);
+            coated += (1.0 - coated) * hue * foil;
+        }
     }
     // Tiny separately oriented facets in the gold leaf and pearl substrate.
     if (plate > 11.5) {

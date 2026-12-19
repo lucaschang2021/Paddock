@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import event
+
 from paddock_service.intelligence import (
     SHA256_RE,
     EventLifecycle,
@@ -18,6 +20,9 @@ from paddock_service.intelligence import (
 )
 from paddock_service.models import EventNotificationModel, EventRevisionModel
 from paddock_service.schemas import BookingStatus, ConflictEvidenceItem, NotificationType
+from paddock_service.trial_wakeup import notification_inserted
+
+event.listen(EventNotificationModel, "after_insert", notification_inserted)
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,6 +1,7 @@
 import CoreMotion
 import SwiftUI
 import SwiftData
+import UIKit
 
 /// Only visible attendance keepsakes subscribe to this motion stream.
 @MainActor @Observable
@@ -13,6 +14,26 @@ final class PosterMotionSource {
     @ObservationIgnored private var lastTime: TimeInterval?
     @ObservationIgnored private var filtered = PosterLight()
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored weak var windowAnchor: UIView?
+    @ObservationIgnored private var axes = SlabAxes.upright
+
+    private var screenAxes: SlabAxes {
+        guard let scene = windowAnchor?.window?.windowScene else { return axes }
+        switch scene.effectiveGeometry.interfaceOrientation {
+        case .landscapeLeft: return .homeLeft
+        case .landscapeRight: return .homeRight
+        case .portraitUpsideDown: return .inverted
+        case .portrait: return .upright
+        default: return axes
+        }
+    }
+
+    private func recenter() {
+        origin = nil
+        lastTime = nil
+        filtered = PosterLight()
+        if light != filtered { light = filtered }
+    }
 
     func configure(frequency: Int) {
         self.frequency = frequency
@@ -30,20 +51,22 @@ final class PosterMotionSource {
                 generation += 1
                 manager.stopDeviceMotionUpdates()
             }
-            origin = nil
-            lastTime = nil
-            filtered = PosterLight()
-            if light != filtered { light = filtered }
+            recenter()
             return
         }
         #if DEBUG && targetEnvironment(simulator)
         let process = ProcessInfo.processInfo
-        if process.arguments.contains("-ephemeral-edition"),
-           let pose = process.environment["PADDOCK_TEST_REFLECTION"], ["left", "right"].contains(pose) {
+        let poses: [String: SIMD3<Double>] = [
+            "left": [-0.34, 0.12, 0], "right": [0.34, 0.12, 0],
+            "tilt-left": [-0.14, 0, 0], "tilt-right": [0.14, 0, 0],
+            "up": [0, -0.14, 0], "down": [0, 0.14, 0], "shake": [0, 0, 0.47]
+        ]
+        if process.arguments.contains("-ephemeral-edition") || process.arguments.contains("-ephemeral-radar"),
+           let key = process.environment["PADDOCK_TEST_REFLECTION"], let pose = poses[key] {
             var sample = PosterLight()
             for _ in 0..<30 {
-                sample.update(roll: pose == "left" ? -0.34 : 0.34, pitch: 0.12,
-                              acceleration: .zero, elapsed: 1.0 / 30)
+                sample.update(roll: pose.x, pitch: pose.y,
+                              acceleration: SIMD3(0, 0, pose.z), elapsed: 1.0 / 30)
             }
             if light != sample { light = sample }
             return
@@ -65,6 +88,12 @@ final class PosterMotionSource {
     }
 
     private func receive(_ motion: CMDeviceMotion) {
+        if let lastTime, motion.timestamp <= lastTime { return }
+        let current = screenAxes
+        if current != axes || lastTime.map({ motion.timestamp - $0 > 0.6 }) == true {
+            axes = current
+            recenter()
+        }
         let attitude = motion.attitude
         if origin == nil { origin = attitude.copy() as? CMAttitude }
         guard let origin else { return }
@@ -72,8 +101,9 @@ final class PosterMotionSource {
         let a = motion.userAcceleration
         let interval = lastTime.map { motion.timestamp - $0 } ?? (1 / Double(frequency))
         lastTime = motion.timestamp
-        filtered.update(roll: attitude.roll, pitch: attitude.pitch,
-                        acceleration: SIMD3(a.x, a.y, a.z), elapsed: interval)
+        let tilt = axes.screen(SIMD3(attitude.pitch, attitude.roll, 0))
+        filtered.update(roll: tilt.y, pitch: tilt.x,
+                        acceleration: axes.screen(SIMD3(a.x, a.y, a.z)), elapsed: interval)
         // Suppress sub-pixel sensor noise when the phone is resting.
         if abs(filtered.horizontal - light.horizontal) > 0.003 ||
             abs(filtered.vertical - light.vertical) > 0.003 ||
@@ -81,6 +111,14 @@ final class PosterMotionSource {
             light = filtered
         }
     }
+}
+
+/// Use the presenting window, not the first connected scene or the raw
+/// physical orientation (which may be flat or locked).
+private struct MotionWindowAnchor: UIViewRepresentable {
+    let source: PosterMotionSource
+    func makeUIView(context: Context) -> UIView { UIView(frame: .zero) }
+    func updateUIView(_ view: UIView, context: Context) { source.windowAnchor = view }
 }
 
 extension EnvironmentValues {
@@ -99,6 +137,7 @@ struct PosterMotionScope: ViewModifier {
         content
             .environment(source)
             .environment(\.wallMotion, source)
+            .background { MotionWindowAnchor(source: source).allowsHitTesting(false).accessibilityHidden(true) }
             .onChange(of: rate, initial: true) { _, newRate in source.configure(frequency: newRate) }
             .onAppear { source.configure(frequency: rate) }
             .onDisappear { source.configure(frequency: 0) }
@@ -128,106 +167,30 @@ extension KeepsakePrint.Subject {
         case .tifosi, .letterpress: "ArchivoBlack-Regular"
         }
     }
-
-    var titleScale: CGFloat {
-        switch self {
-        case .espresso: 0.148
-        case .textile: 0.088
-        case .tifosi, .letterpress: 0.114
-        case .airflow, .track: 0.145
-        }
-    }
 }
 
-/// A fixed-aspect printed object. Its event information is also available as Dynamic Type
-/// in the inspector and as an explicit accessibility label on the wall.
+/// Every entry point, including unregistered demo events, uses the same
+/// reviewed local plates. Discovery posters are never embedded in a print.
 struct KeepsakeCard: View {
     nonisolated static let aspect = 1.586
     let event: DropEvent
     let record: AttendanceRecord?
     var inspectionLight: SIMD3<Float>?
-    @Environment(PosterMotionSource.self) private var source
-    @State private var id = UUID()
-    @State private var visible = false
 
     var body: some View {
-        let plate = KeepsakePrint(event: event)
-        let sensed = inspectionLight == nil && visible ? source.light : PosterLight()
-        let light = inspectionLight ?? SIMD3(Float(sensed.horizontal), Float(sensed.vertical), Float(sensed.highlight))
-        Color.clear.aspectRatio(Self.aspect, contentMode: .fit)
-            .overlay {
-                GeometryReader { geometry in
-                    let w = geometry.size.width
-                    ZStack(alignment: .bottomLeading) {
-                        if record != nil || !event.isSample || plate.registeredCover {
-                            StudioFace(print: StudioPrint(event: event, record: record),
-                                       light: light, inspecting: inspectionLight != nil)
-                        } else {
-                        KeepsakeArtwork(event: event, plate: plate, light: light)
-                        VStack(alignment: .leading, spacing: w * 0.012) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text("PADDOCK").tracking(w * 0.006)
-                                    .font(.custom("SpaceMono-Bold", fixedSize: w * 0.031))
-                                Spacer()
-                                Text(record == nil ? "示例纪念卡" : "参与纪念卡")
-                                    .font(.system(size: w * 0.033, weight: .medium))
-                            }
-                            Spacer(minLength: 0)
-                            let title = event.coverTitle.isEmpty ? event.displayTitle : event.coverTitle
-                            Text(verbatim: plate.subject == .espresso ? title : title.uppercased())
-                                .font(.custom(plate.subject.typeface, fixedSize: w * plate.subject.titleScale))
-                                .tracking(plate.subject == .textile ? w * 0.002 : -w * 0.003)
-                                .lineSpacing(-w * 0.018).lineLimit(3).minimumScaleFactor(0.52)
-                                .foregroundStyle(LinearGradient(
-                                    colors: [.white, Color(white: 0.91), Color(red: 0.76, green: 0.80, blue: 0.81), .white],
-                                    startPoint: UnitPoint(x: -0.12 + Double(light.x) * 0.35, y: 0),
-                                    endPoint: UnitPoint(x: 1.04 + Double(light.x) * 0.35, y: 0.86)))
-                            Text(verbatim: event.edition.isEmpty ? event.category.title : event.edition)
-                                .font(.custom("SpaceMono-Bold", fixedSize: w * 0.028))
-                                .tracking(w * 0.006).lineLimit(1).minimumScaleFactor(0.7)
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, w * 0.055).padding(.vertical, w * 0.042)
-                        }
-                    }
-                    .clipShape(.rect(cornerRadius: w * 0.042))
-                }
+        let master = StudioPrint(event: event, record: record)
+        Group {
+            if let inspectionLight {
+                StudioFace(print: master, light: inspectionLight, inspecting: true)
+            } else if master.proof {
+                StudioProof(edition: master)
+            } else {
+                StudioFace(print: master)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel([event.displayTitle, event.displayLocation, event.keepsakeDate(record: record)].filter { !$0.isEmpty }.joined(separator: "，"))
-            .onScrollVisibilityChange(threshold: 0.02) { isVisible in
-                guard inspectionLight == nil else { return }
-                visible = isVisible
-                source.show(id, isVisible)
-            }
-            .onDisappear { if inspectionLight == nil { visible = false; source.show(id, false) } }
-    }
-}
-
-private struct KeepsakeArtwork: View {
-    let event: DropEvent
-    let plate: KeepsakePrint
-    let light: SIMD3<Float>
-
-    var body: some View {
-        GeometryReader { geometry in
-            let size = geometry.size
-            let travel = min(1.8, min(size.width, size.height) * 0.008)
-            let x = CGFloat(light.x) * travel
-            let y = CGFloat(light.y) * travel
-            EventArtwork(event: event, relief: KeepsakePrint.imprint(for: event))
-                .frame(width: size.width, height: size.height)
-                .clipped()
-                .layerEffect(ShaderLibrary.posterFoil(
-                    .float2(size), .float3(light.x, light.y, light.z),
-                    .color(Color(paddockHex: event.accentHex)), .float(Float(plate.subject.rawValue)),
-                    .float(plate.registeredCover ? 1 : 0), .float3(plate.variation.x, plate.variation.y, plate.variation.z)),
-                    maxSampleOffset: CGSize(width: 1.25, height: 1.25))
-                .scaleEffect(1 + max(abs(x), abs(y)) * 2 / max(1, min(size.width, size.height)))
-                .offset(x: x, y: y)
-                .frame(width: size.width, height: size.height)
-                .clipped()
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([event.displayTitle, event.displayLocation, event.keepsakeDate(record: record)]
+            .filter { !$0.isEmpty }.joined(separator: "，"))
     }
 }
 
@@ -280,9 +243,24 @@ struct PublishedProofShelf: View {
     let garage: Garage
     @State private var items: [PublishedSlab] = []
     @State private var selection: PublishedSlab.ID?
+    @State private var displayed: Data?
+
+    private func refresh(_ data: Data) async {
+        guard !Task.isCancelled, data != displayed else { return }
+        let source = garage.key
+        let fresh = await Task.detached(priority: .userInitiated) {
+            (try? PublishedSlab.read(editionData: data, source: source)) ?? []
+        }.value
+        guard !Task.isCancelled, garage.key == source, garage.editionData == data else { return }
+        displayed = data
+        if let selection, !fresh.contains(where: { $0.id == selection }) { self.selection = nil }
+        if items != fresh { items = fresh }
+    }
 
     var body: some View {
-        let data = garage.editionData
+        // A full-screen presentation may suspend this shelf. While it is up,
+        // the reader owns reconciliation, including cancellation and delisting.
+        let data = selection == nil ? garage.editionData : nil
         VStack(alignment: .leading, spacing: 10) {
             if !items.isEmpty {
                 Text("在线活动").font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -305,17 +283,10 @@ struct PublishedProofShelf: View {
             }
         }
         .task(id: data) {
-            let source = garage.key
-            guard source != "reader" else { return }
-            let fresh = await Task.detached(priority: .userInitiated) {
-                (try? PublishedSlab.read(editionData: data, source: source)) ?? []
-            }.value
-            guard !Task.isCancelled, garage.key == source, garage.editionData == data else { return }
-            if let selection, !fresh.contains(where: { $0.id == selection }) { self.selection = nil }
-            if items != fresh { items = fresh }
+            if let data { await refresh(data) }
         }
         .fullScreenCover(item: $selection) { id in
-            PublishedProofReader(id: id, items: $items) { selection = nil }
+            PublishedProofReader(id: id, garage: garage, items: $items, refresh: refresh) { selection = nil }
                 .modifier(PosterMotionScope())
         }
     }
@@ -348,10 +319,13 @@ private struct PublishedProofButton: View {
 
 private struct PublishedProofReader: View {
     let id: PublishedSlab.ID
+    let garage: Garage
     @Binding var items: [PublishedSlab]
+    let refresh: @MainActor (Data) async -> Void
     let close: () -> Void
 
     var body: some View {
+        let data = garage.editionData
         if let item = items.first(where: { $0.id == id }) {
             let master = StudioPrint(preview: item)
             let label = [AppLanguage.text("设计样张"), item.event.title, item.event.displayLocation,
@@ -363,6 +337,7 @@ private struct PublishedProofReader: View {
             } actions: {
                 Text("设计样张").font(.caption)
             }
+            .task(id: data) { await refresh(data) }
         }
     }
 }

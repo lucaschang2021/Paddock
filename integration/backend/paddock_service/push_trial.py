@@ -14,7 +14,7 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID
@@ -26,6 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from paddock_service.apns_transport import PushResult
+from paddock_service.trial_wakeup import TrialWakeup, isolated
 
 _log = logging.getLogger(__name__)
 _TOPIC = "app.paddock.ios"
@@ -191,17 +192,13 @@ class PushTrial:
         self.until = until
         self.dirty = asyncio.Event()
         self.worker: asyncio.Task[None] | None = None
+        self.listener: TrialWakeup | None = None
         self.db: AsyncEngine
         self.started = False
 
     async def initialize(self, engine: AsyncEngine) -> None:
         url = engine.url
-        if (
-            url.host not in ("127.0.0.1", "::1", "localhost")
-            or url.query
-            or not (url.database or "").endswith("_test")
-            or url.drivername != "postgresql+asyncpg"
-        ):
+        if not isolated(url):
             raise RuntimeError("push rehearsal requires disposable loopback PostgreSQL")
         self.db = engine
         async with engine.begin() as conn:
@@ -210,11 +207,24 @@ class PushTrial:
                 await conn.execute(text(ddl))
         self.started = True
 
-    async def start(self, engine: AsyncEngine) -> None:
+    async def start(
+        self, engine: AsyncEngine, hint: Callable[[], None] | None = None
+    ) -> None:
         await self.initialize(engine)
+
+        def wake() -> None:
+            self.dirty.set()
+            if hint:
+                hint()
+
+        self.listener = TrialWakeup(engine.url, wake, self.until)
+        self.listener.start()
         self.worker = asyncio.create_task(self.run())
 
     async def close(self) -> None:
+        if self.listener:
+            await self.listener.close()
+            self.listener = None
         if self.worker:
             self.worker.cancel()
             await asyncio.gather(self.worker, return_exceptions=True)

@@ -51,7 +51,7 @@ def create_app(
         )
         try:
             if push:
-                await push.start(app.state.db_manager.engine)
+                await push.start(app.state.db_manager.engine, hints.signal if hints else None)
             yield
         finally:
             if push:

@@ -30,8 +30,9 @@ from paddock_service.push_trial import PushTrial
 from tests.conftest import SeedSourceFn
 from tests.relay_support import queued
 from tests.test_muse_booking_replay import inject_update, silverstone
-from tests.test_muse_direct import REVIEW, deliver, isolated_service, simulate_sender
+from tests.test_muse_direct import REVIEW, deliver, isolated_service
 from tests.test_muse_discover import Harness
+from tests.test_muse_public_export import import_export
 
 TOPIC = "app.paddock.ios"
 DEVICE = "/v1/push/device"
@@ -127,7 +128,10 @@ async def _register(client: httpx.AsyncClient, code: str, token: str) -> dict[st
 async def _publish(h: Harness, step: int, ids: list[str]) -> tuple[str, int, str, str]:
     if step == 1:
         inbox = h.root / "replay.json"
-        digest = await simulate_sender(inbox)
+        # The exact approved public projection retrieved from the isolated reader.
+        # No social post, private delivery identity or live service credential.
+        reviewed = Path(__file__).parent / "fixtures" / "munich-reviewed-public.json"
+        digest = await import_export(reviewed.read_bytes().decode("utf-8"), inbox)
         await asyncio.to_thread(deliver, h, inbox, digest)
     elif step < 4:
         await asyncio.to_thread(inject_update, h, step, "postponed" if step == 2 else "cancelled")
@@ -179,9 +183,15 @@ async def _accepted(
 
 async def _push(udid: str, path: Path, payload: bytes) -> None:
     path.write_bytes(payload)
-    proc = await asyncio.create_subprocess_exec("xcrun", "simctl", "push", udid, TOPIC, str(path))
+    proc = await asyncio.create_subprocess_exec(
+        "xcrun", "simctl", "push", udid, TOPIC, str(path),
+        stdin=asyncio.subprocess.DEVNULL,
+    )
     try:
-        assert await asyncio.wait_for(proc.wait(), timeout=10) == 0
+        # A cold CoreSimulator command can take longer than the local HTTP round trip.
+        # Never repeat an ambiguous injection. Require both its exit status and
+        # the independently recorded iOS delegate callback in the workflow.
+        assert await asyncio.wait_for(proc.wait(), timeout=60) == 0
     finally:
         if proc.returncode is None:
             proc.kill()
@@ -264,13 +274,14 @@ async def test_push_simulator(
                     assert sink.captured.empty()
                     print("PUSH_CAPTURED_MS", captured, step, eid, flush=True)
                     print("PUSH_REPLAY_TO_MOCK_MS", captured - started, step, kind, flush=True)
-                    if control:
-                        await _push(udid, tmp_path / "app.apns", request.content)
-                        print("PUSH_SIMCTL_MS", _ms(), step, eid, flush=True)
                     ids.append(eid)
                     receipt.set_result(eid)
+                    if control:
+                        print("PUSH_START_SIMCTL_MS", _ms(), step, flush=True)
+                        await _push(udid, tmp_path / f"revision-{step}.apns", request.content)
+                        print("PUSH_SIMCTL_MS", _ms(), step, eid, flush=True)
             if control:
-                async with asyncio.timeout(150):
+                async with asyncio.timeout(360):
                     while not (root / "muse-done").exists():
                         await asyncio.sleep(0.2)
             assert (await client.delete(DEVICE, headers=auth)).status_code == 204

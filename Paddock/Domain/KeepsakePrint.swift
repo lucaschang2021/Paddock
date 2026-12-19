@@ -1,5 +1,20 @@
 import Foundation
 
+/// Rotation around x is pitch, around y is roll. Transform the physical
+/// vector before extracting the two axes used by PosterLight.
+enum SlabAxes: CaseIterable {
+    case upright, homeLeft, homeRight, inverted
+
+    func screen(_ vector: SIMD3<Double>) -> SIMD3<Double> {
+        switch self {
+        case .upright: vector
+        case .homeLeft: SIMD3(vector.y, -vector.x, vector.z)
+        case .homeRight: SIMD3(-vector.y, vector.x, vector.z)
+        case .inverted: SIMD3(-vector.x, -vector.y, vector.z)
+        }
+    }
+}
+
 /// A hand-aligned print belongs to both an event and a specific photograph.
 /// Other editions derive their ink from their own artwork in the native card crop.
 struct KeepsakePrint: Equatable {
@@ -88,6 +103,21 @@ enum SlabEdition: String, Codable, CaseIterable {
     case munich = "slab-munich-v3"
     case silverstone = "slab-silverstone-v3"
 
+    /// Issued identifiers remain unchanged. Only reviewed local, photographic
+    /// plates can be drawn, including when an older master is opened offline.
+    static func photograph(for key: String) -> String? {
+        switch key {
+        case "slab-silver-v2", "slab-silver-v3": "slab-silver-v3"
+        case "slab-coffee-v2", "slab-coffee-v3": "slab-coffee-v3"
+        case "slab-monza-v2", "slab-monza-v3": "slab-monza-v3"
+        case "slab-klcc-v2", "slab-klcc-v3": "slab-klcc-v3"
+        case "slab-woking-v2", "slab-woking-v3": "slab-woking-v3"
+        case "studio-city", "slab-city-v3": "slab-city-v3"
+        case "studio-champions", "studio-night", "slab-kit-v2", "slab-munich-v3", "slab-silverstone-v3": key
+        default: nil
+        }
+    }
+
     static func commissioned(for event: DropEvent) -> Self? {
         if event.isSample {
             let registration = KeepsakePrint(event: event)
@@ -156,13 +186,22 @@ enum SlabEdition: String, Codable, CaseIterable {
 struct SlabCut: Codable, Equatable {
     enum Mount: String, Codable {
         case double, gold, graphite, ink, lava
-        var portrait: Bool { self == .ink || self == .lava }
+        var vehicle: String? {
+            switch self {
+            case .ink: "slab-ink-car-v3"
+            case .lava: "slab-lava-car-v3"
+            case .double, .gold, .graphite: nil
+            }
+        }
     }
     let mount: Mount
     let key: String
     let tilt, pitch, register: Double
     let foil, enamel: String
     let mirrored: Bool
+    // Archive the colour decision so future palette changes cannot repaint
+    // a collected car. Pre-colour prints and the two sample photos use nil.
+    let paintRotation: Double?
 
     init(event: DropEvent) {
         key = event.id.uuidString.replacingOccurrences(of: "-", with: "")
@@ -170,9 +209,7 @@ struct SlabCut: Codable, Equatable {
         switch event.activityCategory {
         case "f1_exhibition", "popup_store": mount = .gold
         case "themed_exhibition_collab": mount = .ink
-        case "driver_appearance":
-            if (event.drivers?.count ?? 0) > 1 { mount = .double }
-            else { mount = event.team == .mclaren || v.y > 0.68 ? .lava : .ink }
+        case "driver_appearance": mount = event.team == .mclaren || v.y > 0.68 ? .lava : .ink
         case "team_fan_event": mount = .double
         case "f1_arcade_event": mount = .lava
         case "sponsor_activation": mount = .graphite
@@ -195,9 +232,25 @@ struct SlabCut: Codable, Equatable {
         let pair = finishes[min(finishes.count - 1, Int(Double(v.z) * Double(finishes.count)))]
         foil = pair.0
         let accent = event.accentHex.trimmingCharacters(in: CharacterSet(charactersIn: "#")).uppercased()
-        let usable = accent.utf8.count == 6 && UInt32(accent, radix: 16) != nil &&
+        let usable = accent.utf8.count == 6 && accent.allSatisfy(\.isHexDigit) &&
             !["000000", "FFFFFF", "77777D"].contains(accent)
         enamel = event.team.flatMap { $0.hex == "77777D" ? nil : $0.hex } ?? (usable ? accent : pair.1)
+        if !event.isSample, mount.vehicle != nil, let target = Self.hue(enamel) {
+            // Only the orange body or the silver car's teal pinstripe holds
+            // appreciable chroma. Neutral rubber and carbon stay neutral.
+            paintRotation = target - (mount == .ink ? 174 : 28)
+        } else {
+            paintRotation = nil
+        }
+    }
+
+    private static func hue(_ enamel: String) -> Double? {
+        guard let rgb = UInt32(enamel, radix: 16) else { return nil }
+        let r = Double((rgb >> 16) & 255)
+        let g = Double((rgb >> 8) & 255)
+        let b = Double(rgb & 255)
+        guard max(r, g, b) - min(r, g, b) > 18 else { return nil }
+        return atan2(sqrt(3) * (g - b), 2 * r - g - b) * 180 / .pi
     }
 }
 

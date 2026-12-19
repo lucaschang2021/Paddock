@@ -22,13 +22,8 @@ struct StudioFace: View {
         return SIMD3(Float(value.horizontal), Float(value.vertical), Float(value.highlight))
     }
 
-    // Keep issued master keys and typography. Replacement photographs reserve
-    // the same quiet areas as the original illustrated backgrounds.
     private var photograph: String? {
-        guard let asset = print.direction.asset else { return nil }
-        return ["slab-coffee-v2": "slab-coffee-v3", "slab-monza-v2": "slab-monza-v3",
-                "slab-klcc-v2": "slab-klcc-v3", "slab-woking-v2": "slab-woking-v3",
-                "studio-city": "slab-city-v3"][asset] ?? asset
+        print.direction.asset.flatMap { SlabEdition.photograph(for: $0) }
     }
 
     private var bleed: CGFloat {
@@ -52,8 +47,8 @@ struct StudioFace: View {
                 let h = g.size.height
                 ZStack {
                     Color(paddockHex: print.direction.ink)
-                    if let cut = print.cut, cut.mount.portrait {
-                        DriverStock(cut: cut, light: light, live: inspecting || visible)
+                    if let cut = print.cut, let car = cut.mount.vehicle {
+                        VehicleStock(cut: cut, car: car, light: light, live: inspecting || visible)
                     } else if let cut = print.cut {
                         InlayStock(cut: cut, theme: print.theme)
                             .equatable()
@@ -73,14 +68,17 @@ struct StudioFace: View {
                     } else {
                         engravedField
                     }
+                    if source == nil && !inspecting && print.cut?.mount.vehicle == nil {
+                        TransferFoil(plate: print.plate, cut: print.cut)
+                    }
                     if !print.proof && print.plate == nil && print.fingerprint == nil { editionLines }
                     LinearGradient(colors: [.clear, .white.opacity(0.03), Color(paddockHex: print.direction.foil).opacity(0.32 + print.direction.reflection * Double(light.z)),
                                             .white.opacity(0.27), .clear],
                                    startPoint: UnitPoint(x: -0.38 + Double(light.x) * 0.85 + print.phase * 0.35, y: 0.72),
                                    endPoint: UnitPoint(x: 0.62 + Double(light.x) * 0.85 + print.phase * 0.35, y: Double(light.y) * 0.42))
                         .blendMode(.softLight)
-                    if let cut = print.cut, cut.mount.portrait {
-                        DriverLettering(master: print, width: w)
+                    if let cut = print.cut, cut.mount.vehicle != nil {
+                        VehicleLettering(master: print, width: w)
                     } else if let cut = print.cut {
                         if cut.mount == .gold {
                             CornerInlay(cut: cut, light: light, live: inspecting || visible)
@@ -230,6 +228,64 @@ struct StudioFace: View {
                 ctx.stroke(p, with: .color(foil.opacity(0.74)), lineWidth: w * 0.002)
             }
         }
+    }
+}
+
+/// A fixed print angle for ImageRenderer. Keep the main foil motifs when
+/// sharing a still, without relying on a live scene or a shader pass.
+private struct TransferFoil: View {
+    let plate: SlabEdition?
+    let cut: SlabCut?
+    static let tints = ["74B5E8", "8467AD", "E998B7", "F1C476", "5FCCBE", "8BB8FD"]
+        .map { Color(paddockHex: $0) }
+
+    var body: some View {
+        Canvas { context, size in
+            context.scaleBy(x: size.width, y: size.height)
+            let sheen = GraphicsContext.Shading.linearGradient(Gradient(colors: Self.tints),
+                startPoint: CGPoint(x: 0, y: 0.34), endPoint: CGPoint(x: 1, y: 0.66))
+            if plate == .munich || plate == .silverstone {
+                if plate == .munich {
+                    context.opacity = 0.19
+                    let visor = Path(roundedRect: CGRect(x: 0.277, y: 0.288, width: 0.446, height: 0.281),
+                        cornerSize: CGSize(width: 0.095, height: 0.083), style: .continuous)
+                    context.fill(visor, with: sheen)
+                }
+                for i in 1...7 {
+                    let dy = CGFloat(i) * 0.003
+                    let floor = Path(ellipseIn: CGRect(x: 0.14, y: 0.846 - dy, width: 0.72, height: 2 * dy))
+                    context.opacity = 0.03
+                    context.fill(floor, with: sheen)
+                }
+            } else if let cut, cut.mount.vehicle == nil {
+                let gold = cut.mount == .gold
+                let dark = cut.mount == .graphite
+                let columns = gold ? 42 : dark ? 11 : 28
+                let step = 1.0 / CGFloat(columns)
+                let height = step * CGFloat(KeepsakeCard.aspect)
+                let rows = Int(0.78 / height)
+                let finish = gold ? GraphicsContext.Shading.color(Color(paddockHex: "EAB452")) : sheen
+                for row in 0..<rows {
+                    for col in 0..<columns {
+                        let x = CGFloat(col) * step
+                        if dark && (0.23...0.68).contains(x) { continue }
+                        let y = CGFloat(row) * height
+                        let angle = Double(row) * 5.61 + Double(col) * 2.91 + cut.register * 6.28
+                        let glint = pow(max(0, cos(angle)), 4)
+                        let reverse = !gold && (row + col).isMultiple(of: 2)
+                        var shape = Path()
+                        shape.move(to: CGPoint(x: x, y: y))
+                        shape.addLine(to: CGPoint(x: x + step, y: y))
+                        if gold { shape.addLine(to: CGPoint(x: x + step * 0.81, y: y + step * 1.4)) }
+                        shape.addLine(to: CGPoint(x: reverse ? x + step : x, y: y + height))
+                        shape.closeSubpath()
+                        context.opacity = (gold ? 0.24 : 0.16) * (0.56 + glint)
+                        context.fill(shape, with: finish)
+                    }
+                }
+            }
+        }
+        .blendMode(cut?.mount == .double || cut?.mount == .gold ? .multiply : .screen)
     }
 }
 
@@ -471,10 +527,11 @@ private struct InlayLettering: View {
     }
 }
 
-/// The figure sits above the diffraction layer. No spectrum is projected
-/// across the suit, the visor or the printed event name.
-private struct DriverStock: View {
+/// The empty car is its own die cut. Background diffraction is confined
+/// to the exposed ink and chrome even where it shows through suspension.
+private struct VehicleStock: View {
     let cut: SlabCut
+    let car: String
     let light: SIMD3<Float>
     let live: Bool
 
@@ -482,20 +539,26 @@ private struct DriverStock: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             let ink = cut.mount == .ink
-            let zoom = (ink ? 1.25 : 1.17) + 0.09 * cut.pitch
-            ZStack(alignment: .top) {
-                DriverGround(cut: cut)
+            let span = (ink ? 0.79 : 0.73) + 0.045 * cut.pitch
+            ZStack {
+                VehicleGround(cut: cut)
                     .equatable()
-                    .colorEffect(ShaderLibrary.driverLacquer(.float2(g.size),
+                    .colorEffect(ShaderLibrary.circuitLacquer(.float2(g.size),
                         .float3(light.x, light.y, light.z), .float(Float(cut.register)), .float(ink ? 0 : 1)),
                         isEnabled: live)
-                Image(ink ? "slab-ink-driver-v3" : "slab-lava-driver-v3")
-                    .resizable().scaledToFit().frame(height: h * zoom)
+                if !live && !ink {
+                    LinearGradient(colors: TransferFoil.tints, startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .opacity(0.42).blendMode(.overlay)
+                }
+                vehicle(width: w * span)
+                    // The overhead car has a wider rear wing. Reserve room
+                    // for its raised corner under either serial stamp.
+                    .rotationEffect(.degrees(ink ? 0 : -4 - 3 * cut.tilt))
                     .scaleEffect(x: cut.mirrored ? -1 : 1, y: 1)
-                    .offset(x: w * (0.085 * (cut.tilt - 0.5) + CGFloat(light.x) * 0.008),
-                            y: h * ((ink ? 0.004 : 0.036) + CGFloat(light.y) * 0.005))
-                LinearGradient(stops: [.init(color: .clear, location: 0.63),
-                                       .init(color: .black.opacity(0.1), location: 0.74),
+                    .offset(x: w * (0.065 * (cut.tilt - 0.5) + CGFloat(light.x) * 0.008),
+                            y: h * ((ink ? -0.088 : -0.075) + CGFloat(light.y) * 0.005))
+                LinearGradient(stops: [.init(color: .clear, location: 0.67),
+                                       .init(color: .black.opacity(0.18), location: 0.74),
                                        .init(color: Color(paddockHex: "0A0B10"), location: 0.97)],
                                startPoint: .top, endPoint: .bottom)
                     .frame(width: w, height: h)
@@ -503,9 +566,28 @@ private struct DriverStock: View {
             .frame(width: w, height: h, alignment: .top).clipped()
         }
     }
+
+    private func vehicle(width: CGFloat) -> some View {
+        let image = Image(car)
+        let roll = cut.mirrored ? -light.x : light.x
+        return image.resizable().scaledToFit().frame(width: width)
+            .hueRotation(.degrees(cut.paintRotation ?? 0))
+            .padding(3)
+            .layerEffect(ShaderLibrary.vehicleLacquer(.float(Float(width)),
+                .float3(roll, light.y, light.z), .float(Float(cut.register))),
+                maxSampleOffset: CGSize(width: 2.4, height: 2.4), isEnabled: live)
+            .background {
+                if !live {
+                    image.renderingMode(.template).resizable().scaledToFit()
+                        .frame(width: width * 1.01)
+                        .foregroundStyle(LinearGradient(colors: [Color(paddockHex: cut.foil), .white,
+                            Color(paddockHex: "9EACDB"), .white], startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+            }
+    }
 }
 
-private struct DriverGround: View, Equatable {
+private struct VehicleGround: View, Equatable {
     let cut: SlabCut
 
     var body: some View {
@@ -565,7 +647,7 @@ private struct DriverGround: View, Equatable {
 }
 
 /// A pair of offset die-cut enamel nameplates, leaving the centre open.
-private struct DriverLettering: View {
+private struct VehicleLettering: View {
     let master: StudioPrint
     let width: CGFloat
 
