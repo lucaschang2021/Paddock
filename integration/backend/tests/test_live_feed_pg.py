@@ -23,8 +23,12 @@ async def test_stream_and_offline_recovery(
             index = await reader.get("/v1/events")
             assert index.status_code == 200
             assert index.headers["x-paddock-live"] == "events-v1"
+            assert index.headers["x-paddock-base-seq"] == "0"
             cached = await reader.get("/v1/events", headers={"If-None-Match": index.headers["etag"]})
             assert cached.status_code == 304 and cached.headers["x-paddock-live"] == "events-v1"
+            assert "x-paddock-base-seq" not in cached.headers
+            filtered = await reader.get("/v1/events", params={"has_booking": "false"})
+            assert filtered.status_code == 200 and "x-paddock-base-seq" not in filtered.headers
             async with reader.stream("GET", url) as response:
                 assert response.status_code == 200
                 assert response.headers["content-type"].startswith("text/event-stream")
@@ -38,7 +42,9 @@ async def test_stream_and_offline_recovery(
                 seq = int(marker[6:])
                 print("LIVE_FIRST_MS", round((time.monotonic() - start) * 1000))
                 assert seq > 0
-            items = (await reader.get("/v1/events")).json()["items"]
+            first = await reader.get("/v1/events")
+            assert first.headers["x-paddock-base-seq"] == str(seq)
+            items = first.json()["items"]
             assert len(items) == 1
             await asyncio.to_thread(inject_update, h, 2, "postponed")
             await asyncio.to_thread(inject_update, h, 3, "cancelled")

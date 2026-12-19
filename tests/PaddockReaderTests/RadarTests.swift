@@ -92,6 +92,62 @@ final class RadarTests: XCTestCase {
         return try JSONSerialization.data(withJSONObject: result)
     }
 
+    func testColdStartSkipsHistoryButKeepsChangesCommittedDuringPagination() async throws {
+        let api = try client()
+        let first = try page([record()], next: "page-two")
+        let second = try page([])
+        let revision = try delta(record(revision: 2, lifecycle: "cancelled"), seq: 50001)
+        var requests = 0
+        StubTransport.reply = { request in
+            requests += 1
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems
+            if request.url?.path.hasSuffix("/changes") == true {
+                XCTAssertEqual(query?.first(where: { $0.name == "since_seq" })?.value, "50000")
+                return (200, [:], revision)
+            }
+            let later = query?.contains(where: { $0.name == "cursor" }) == true
+            return (200, ["X-Paddock-Live": "events-v1", "X-Paddock-Base-Seq": later ? "50001" : "50000"],
+                    later ? second : first)
+        }
+        defer { StubTransport.reply = nil }
+        let loaded = try await api.snapshot(previous: nil)
+        XCTAssertEqual(loaded.changeSequence, 50000)
+        let caughtUp = try await api.incremental(previous: loaded)
+        XCTAssertEqual(requests, 3)
+        XCTAssertEqual(caughtUp.changeSequence, 50001)
+        XCTAssertEqual(caughtUp.events.first?.lifecycle, .cancelled)
+    }
+
+    func testOnlyCompleteInitialReadFromCapableServiceCanSeedCursor() async throws {
+        let api = try client()
+        let empty = try page([])
+        let interrupted = try page([], next: "next")
+        defer { StubTransport.reply = nil }
+        for raw in ["-1", "077", "1.5", "+3", "18446744073709551616", ""] {
+            StubTransport.reply = { _ in
+                (200, ["X-Paddock-Live": "events-v1", "X-Paddock-Base-Seq": raw], empty)
+            }
+            let invalid = try await api.snapshot(previous: nil)
+            XCTAssertNil(invalid.changeSequence)
+        }
+        StubTransport.reply = { _ in (200, ["X-Paddock-Base-Seq": "100"], empty) }
+        var existing = try await api.snapshot(previous: nil)
+        XCTAssertNil(existing.changeSequence)
+        existing.changeSequence = 7
+        let fields = ["X-Paddock-Live": "events-v1", "X-Paddock-Base-Seq": "200"]
+        StubTransport.reply = { _ in (200, fields, empty) }
+        let reloaded = try await api.snapshot(previous: existing)
+        XCTAssertEqual(reloaded.changeSequence, 7)
+        StubTransport.reply = { request in
+            if request.url?.query?.contains("cursor=") == true { return (403, [:], Data()) }
+            return (200, fields, interrupted)
+        }
+        do {
+            _ = try await api.snapshot(previous: nil)
+            XCTFail("Partial pages must not yield an initial sequence")
+        } catch RadarError.http(403) {}
+    }
+
     func testIncrementalPagesRetainHighestRevisionAndOldETag() async throws {
         let initial = try page([record()])
         StubTransport.reply = { _ in (200, ["ETag": "first"], initial) }
@@ -622,6 +678,35 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(attempts, 1)
         XCTAssertEqual(store.revisionIndex[id], 1)
         XCTAssertTrue(store.errorMessage?.contains("429") == true)
+    }
+
+    func testInitialTimeoutRecoversOnceWithoutExtraDetailOrAuthorizationRetries() async throws {
+        let api = try client()
+        let ok = try page([])
+        var attempts = 0
+        defer { StubTransport.reply = nil }
+        StubTransport.reply = { _ in
+            attempts += 1
+            if attempts <= 3 { throw URLError(.timedOut) }
+            return (200, [:], ok)
+        }
+        let initial = try await api.snapshot(previous: nil)
+        XCTAssertEqual(attempts, 4)
+        XCTAssertTrue(initial.events.isEmpty)
+        for cached in [false, true] {
+            attempts = 0
+            StubTransport.reply = { _ in attempts += 1; throw URLError(.timedOut) }
+            do {
+                _ = try await api.snapshot(previous: cached ? initial : nil)
+                XCTFail("Expected bounded timeouts")
+            } catch let error as URLError { XCTAssertEqual(error.code, .timedOut) }
+            XCTAssertEqual(attempts, cached ? 3 : 4)
+        }
+        attempts = 0
+        StubTransport.reply = { _ in attempts += 1; throw URLError(.serverCertificateUntrusted) }
+        do { _ = try await api.events(); XCTFail("TLS failures require a fix") }
+        catch let error as URLError { XCTAssertEqual(error.code, .serverCertificateUntrusted) }
+        XCTAssertEqual(attempts, 1)
     }
 
     func testRetriesTransientFailureButRejectsPermanentHTTPFailure() async throws {

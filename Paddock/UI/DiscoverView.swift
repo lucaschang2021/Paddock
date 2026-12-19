@@ -36,6 +36,9 @@ struct DiscoverView: View {
     var body: some View {
         let filtered = self.filtered
         let features = DiscoverHighlights.picks(filtered, first: addition)
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+        let _ = features.isEmpty ? () : ArrivalClock.mark("FEATURE_LAYOUT")
+        #endif
         let showingAddition = addition != nil && featuredID == addition && features.first?.id == addition
         ScrollView {
             VStack(alignment: .leading, spacing: 25) {

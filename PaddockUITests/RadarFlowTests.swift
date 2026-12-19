@@ -112,10 +112,16 @@ final class RadarFlowTests: XCTestCase {
         if pushes {
             let allow = springboard.alerts.buttons.matching(NSPredicate(
                 format: "label IN %@", ["Allow", "允许", "允許"])).firstMatch
-            if allow.waitForExistence(timeout: 18) { allow.tap() }
+            // iOS only presents this prompt after the reader's initial
+            // request finishes. Allow time for bounded transport retries.
+            if allow.waitForExistence(timeout: 75) { allow.tap() }
         }
         let empty = app.descendants(matching: .any).matching(identifier: "discover-empty").firstMatch
         guard empty.waitForExistence(timeout: 35) else {
+            let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            diagnostic.name = "Replay-initial-read-failed"
+            diagnostic.lifetime = .keepAlways
+            add(diagnostic)
             XCTFail("Replay must start from an empty account")
             return
         }

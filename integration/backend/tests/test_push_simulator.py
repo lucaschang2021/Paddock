@@ -282,9 +282,14 @@ async def test_push_simulator(
                     assert request.headers["apns-topic"] == TOPIC
                     assert request.headers["apns-push-type"] == "alert"
                     assert request.headers["apns-collapse-id"] == eid
+                    alert = {"title": headline, "body": f"{title} · {venue}"}
+                    if step == 1:
+                        alert["subtitle"] = "2026-07-31 – 2027-04-04"
+                    if step == 4:
+                        alert["subtitle"] = "2026-12-11 – 2026-12-31"
                     assert json.loads(request.content) == {
                         "aps": {
-                            "alert": {"title": headline, "body": f"{title} · {venue}"},
+                            "alert": alert,
                             "thread-id": eid,
                             "sound": "default",
                         },

@@ -4,11 +4,17 @@ import asyncio
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.types import Receive, Scope, Send
 
 from paddock_service.models import EventNotificationModel
+
+
+async def committed_sequence(session: AsyncSession) -> int:
+    return int(await session.scalar(select(func.max(EventNotificationModel.seq))) or 0)
 
 
 class EventHints:
@@ -17,6 +23,7 @@ class EventHints:
     def __init__(self, read: Callable[[], Awaitable[int]], *, limit: int = 256) -> None:
         self.read = read
         self.limit = limit
+        self.connections = 0
         self.on_emit: Callable[[int], None] | None = None
         self.slots: set[asyncio.Queue[int | None]] = set()
         self.dirty = asyncio.Event()
@@ -77,22 +84,41 @@ class EventHints:
                 await asyncio.gather(worker, return_exceptions=True)
 
 
+class LiveStream(StreamingResponse):
+    """Reserve capacity before writing headers, including slow or aborted handshakes."""
+
+    def __init__(self, hub: EventHints) -> None:
+        self.hub = hub
+        self.stream_body = hub.stream()
+        super().__init__(
+            self.stream_body, media_type="text/event-stream",
+            headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # No await between the limit check and reservation on this event loop.
+        if self.hub.connections >= self.hub.limit:
+            await Response(status_code=503, headers={"Retry-After": "30"})(scope, receive, send)
+            return
+        self.hub.connections += 1
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.hub.connections -= 1
+            await self.stream_body.aclose()
+
+
 def install_hints(app: FastAPI) -> EventHints:
     async def latest() -> int:
         async with app.state.db_manager.session_factory() as session:
-            return int(await session.scalar(select(func.max(EventNotificationModel.seq))) or 0)
+            return await committed_sequence(session)
 
     hub = EventHints(latest)
     if app.state.settings.environment == "test":
         hub.on_emit = lambda n: print("LIVE_EMIT_MS", time.time_ns() // 1_000_000, n, flush=True)
 
     @app.get("/v1/live/events", include_in_schema=False)
-    async def live(request: Request) -> Response:
-        if len(hub.slots) >= hub.limit:
-            return Response(status_code=503, headers={"Retry-After": "30"})
-        return StreamingResponse(
-            hub.stream(), media_type="text/event-stream",
-            headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
-        )
+    async def live() -> Response:
+        return LiveStream(hub)
 
     return hub

@@ -189,19 +189,40 @@ def _visible(job: Mapping[str, Any], now: datetime) -> bool:
         return False
 
 
+_CONTACT = re.compile(
+    r"(?:@|://|www\.|(?:mailto|tel|data|sms|javascript):|"
+    r"(?:[\w-]+\.)+[a-z]{2,}\b|[\u202a-\u202e\u2066-\u2069])", re.I,
+)
+
+
+def _public_label(text: str | None) -> str:
+    if not text or _CONTACT.search(text):
+        return ""
+    line = " ".join(text.split())
+    return line if len(line) <= 110 else line[:109] + "…"
+
+
 def alert_payload(job: Mapping[str, Any]) -> bytes:
     """Only public display text and navigation identifiers. Never put a URL in a push."""
     event = str(UUID(str(job["event_id"])))
     kind = job["kind"]
     language = ("zh-Hans", "zh-Hant", "en").index(job["locale"])
-    summary = " · ".join(
-        " ".join(field.split())[:110]
-        for field in (job["title"], job["venue"] or job["location"])
-        if field
-    )
+    title = _public_label(job["title"])
+    place = _public_label(job["venue"] or job["location"])
+    summary = " · ".join(part for part in (title, place) if part)
+    alert = {"title": _TITLES[kind][language]}
+    if summary:
+        alert["body"] = summary
+    # Civil dates are already in the venue's calendar. Don't invent
+    # midnight, use the article time, or repeat a withdrawn schedule.
+    first, last = job.get("start_date"), job.get("end_date")
+    if first and kind not in {"event_cancelled", "event_postponed"}:
+        alert["subtitle"] = first.isoformat()
+        if last and last > first:
+            alert["subtitle"] += " – " + last.isoformat()
     payload = {
         "aps": {
-            "alert": {"title": _TITLES[kind][language], "body": summary},
+            "alert": alert,
             "thread-id": event,
             "sound": "default",
         },

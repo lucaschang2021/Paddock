@@ -204,8 +204,8 @@ private struct EditionReader: View {
                 known = current
             }
         }
-        .task {
-            guard endpoint != nil else { return }
+        .task(id: phase == .active) {
+            guard endpoint != nil, phase == .active, !RadarNotices.simulatorRehearsal else { return }
             let monitor = NWPathMonitor()
             let updates = AsyncStream<Bool> { continuation in
                 monitor.pathUpdateHandler = { continuation.yield($0.status == .satisfied) }

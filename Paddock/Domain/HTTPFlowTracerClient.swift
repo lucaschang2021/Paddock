@@ -123,6 +123,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
     func snapshot(previous: RadarSnapshot?) async throws -> RadarSnapshot {
         var pages: [RadarPage] = []
         var hintsAvailable = false
+        var baseSequence = previous?.changeSequence
         var cursor: String?
         var seen = Set<String>()
         var cachedPages: [String: RadarPage] = [:]
@@ -139,11 +140,19 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             guard let url = parts.url else { throw RadarError.pagination }
             let cached = cachedPages[cursor ?? ""]
-            let (data, response) = try await get(url, tag: cached?.tag)
+            let (data, response) = try await get(url, tag: cached?.tag,
+                                                  coldStart: previous == nil && cursor == nil && !fromHint)
             if cursor == nil {
                 // Capability only. The service cannot supply an alternate host or URL.
                 hintsAvailable = response.url == url &&
                     response.value(forHTTPHeaderField: "X-Paddock-Live") == "events-v1"
+                // Only a first install's complete, unconditional index can
+                // establish this lower bound. Later pages can never move it.
+                if previous == nil, hintsAvailable, response.statusCode == 200,
+                   let raw = response.value(forHTTPHeaderField: "X-Paddock-Base-Seq"),
+                   raw.utf8.count <= 19, let number = Int(raw), number >= 0, String(number) == raw {
+                    baseSequence = number
+                }
             }
             let page: RadarPage
             if response.statusCode == 304 {
@@ -161,7 +170,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             cursor = page.nextCursor
         } while cursor != nil
         return RadarSnapshot(pages: pages, saved: [], mappingVersion: 2,
-                             changeSequence: previous?.changeSequence, lastFullRead: .now,
+                             changeSequence: baseSequence, lastFullRead: .now,
                              hintsAvailable: hintsAvailable)
     }
 
@@ -258,15 +267,16 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         return event
     }
 
-    private func get(_ url: URL, tag: String?) async throws -> (Data, HTTPURLResponse) {
+    private func get(_ url: URL, tag: String?, coldStart: Bool = false) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(tag, forHTTPHeaderField: "If-None-Match")
         if fromHint { request.setValue("stream", forHTTPHeaderField: "X-Paddock-Refresh") }
-        for attempt in 0...2 {
+        for attempt in 0...(coldStart ? 3 : 2) {
             try Task.checkCancellation()
             do {
                 #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                if coldStart { ArrivalClock.mark("COLD_START_\(attempt)") }
                 if fromHint && url.lastPathComponent == "events" {
                     ArrivalClock.mark(attempt == 0 ? "LIST_REQUEST" : "LIST_RETRY")
                 }
@@ -274,6 +284,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 let (data, result) = try await session.data(for: request)
                 guard let http = result as? HTTPURLResponse else { throw RadarError.invalidResponse }
                 #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                if coldStart && http.statusCode == 200 { ArrivalClock.mark("COLD_INDEX") }
                 if fromHint && http.statusCode == 200 {
                     ArrivalClock.mark(url.lastPathComponent == "changes" ? "DELTA_READ" : "LIST_READ")
                 }
@@ -296,6 +307,13 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 guard attempt < 2 else { throw RadarError.http(status) }
                 try await sleep(delay)
             } catch let error as URLError {
+                // No cached page or stream is available on first launch. One
+                // final timeout recovery avoids the five-minute error cadence.
+                // Server denials, cooldowns and certificate errors never enter here.
+                if coldStart, attempt == 2, error.code == .timedOut {
+                    try await sleep(3)
+                    continue
+                }
                 guard attempt < 2, [.timedOut, .networkConnectionLost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code)
                 else { throw error }
                 try await sleep(Double(attempt + 1) / 2)

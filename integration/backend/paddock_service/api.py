@@ -29,6 +29,7 @@ from paddock_service.intelligence import (
     TeamLivery,
     require_aware_datetime,
 )
+from paddock_service.live_hints import committed_sequence
 from paddock_service.schemas import (
     EventChangesFeedWire,
     EventPageWire,
@@ -119,6 +120,7 @@ async def get_readiness(
 async def list_events(
     response: Response,
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: Annotated[str | None, Query(min_length=1, max_length=512)] = None,
     kind: Annotated[EventKind | None, Query()] = None,
@@ -155,6 +157,14 @@ async def list_events(
         has_booking=has_booking,
         updated_since=updated_since,
     )
+    # A fresh reader can skip historical notices after it validates the whole
+    # list. Sample BEFORE page one. A concurrent commit must appear in changes
+    # even if it moves an item behind an already-consumed pagination cursor.
+    if settings.live_hints and all(value is None for value in (
+        cursor, if_none_match, kind, activity_category, lifecycle, team, organizer,
+        parent_event_id, starts_after, starts_before, has_booking, updated_since,
+    )):
+        response.headers["X-Paddock-Base-Seq"] = str(await committed_sequence(session))
     page, etag = await svc.list_events(params)
     if if_none_match_hit(if_none_match, etag):
         return Response(status_code=304, headers={"ETag": etag})

@@ -20,12 +20,36 @@ from paddock_service.apns_transport import PushResult
 from paddock_service.config import Settings
 from paddock_service.db import DatabaseManager
 from paddock_service.main import create_app
-from paddock_service.push_trial import PushTrial
+from paddock_service.push_trial import PushTrial, alert_payload
 from tests.conftest import SeedSourceFn
 from tests.test_muse_booking_replay import inject_update
 from tests.test_muse_direct import deliver, isolated_service, simulate_sender
 
 PATH = "/v1/push/device"
+
+
+def test_notification_only_uses_public_civil_dates_and_plain_display_fields() -> None:
+    from datetime import date
+
+    row: dict[str, Any] = {
+        "event_id": "00000000-0000-4000-8000-000000000001", "display_revision": 7,
+        "kind": "event_created", "locale": "zh-Hans", "title": "F1\nFan Day",
+        "venue": "Meeting hall https://example.invalid/?access=hidden",
+        "start_date": date(2027, 2, 18), "end_date": date(2027, 2, 18),
+    }
+    assert json.loads(alert_payload(row))["aps"]["alert"] == {
+        "title": "新 F1 活动", "body": "F1 Fan Day", "subtitle": "2027-02-18",
+    }
+    row.update(end_date=date(2027, 2, 19), venue="Hall A")
+    assert json.loads(alert_payload(row))["aps"]["alert"]["subtitle"] == "2027-02-18 – 2027-02-19"
+    for bad in ("www.example.invalid", "user@host.invalid", "sms:123", "\u202ehidden"):
+        row.update(title=bad, venue="Hall A", kind="event_postponed")
+        assert json.loads(alert_payload(row))["aps"]["alert"] == {
+            "title": "活动已延期", "body": "Hall A",
+        }
+    row.update(kind="event_created", locale="en", start_date=None, title="F1" * 2000)
+    result = json.loads(alert_payload(row))["aps"]["alert"]
+    assert "subtitle" not in result and len(result["body"]) < 130
 
 
 class Recorder:

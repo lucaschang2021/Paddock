@@ -182,7 +182,7 @@ jobs:
         if: always() && !cancelled() && steps.build.outcome == 'success'
         run: |
           data_dir=$(xcrun simctl get_app_container "$UDID" app.paddock.ios data) || exit 0
-          for key in BOOKING_TAP BOOKING_ACCEPTED BOOKING_REJECTED PUSH_AUTHORIZED PUSH_DENIED PUSH_DELEGATE_FOREGROUND PUSH_DELEGATE_TAP PUSH_COMPLETION_MAIN PUSH_1 PUSH_2 PUSH_3 PUSH_TAP HINT HINT_{1..4} DELTA_READ LIST_READ STORE FEATURE {STORE,FEATURE}_{1_1,1_2,1_3,2_1}; do
+          for key in COLD_START_{0..3} COLD_INDEX FEATURE_LAYOUT BOOKING_TAP BOOKING_ACCEPTED BOOKING_REJECTED PUSH_AUTHORIZED PUSH_DENIED PUSH_DELEGATE_FOREGROUND PUSH_DELEGATE_TAP PUSH_COMPLETION_MAIN PUSH_1 PUSH_2 PUSH_3 PUSH_TAP HINT HINT_{1..4} DELTA_READ LIST_READ STORE FEATURE {STORE,FEATURE}_{1_1,1_2,1_3,2_1}; do
             value=$(cat "$data_dir/tmp/arrival-$key" 2>/dev/null || true)
             if [[ "$value" =~ ^[0-9]{13}$ ]]; then echo "DEVICE_${key}_MS $value"; fi
           done
