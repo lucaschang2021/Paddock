@@ -1,10 +1,10 @@
-// Embedded into the standalone viewer. Original colours only. Viewing a still
+// Embedded into the standalone viewer. The two sets share one loupe. Viewing a still
 // does not reset framing or any team's saved paint.
-const portraits=JSON.parse($('#printData').textContent);
-$('#printData').remove();
 const gallery=$('#gallery'),table=$('#lightTable'),still=$('#still');
 const held=new Map();
 let magnification=1,tx=0,ty=0,shot=0;
+let paintStudy=false,lastAngle=0,lastPaint=0;
+const angles=Array.from($('#printAngles').children,b=>b.textContent);
 function positionStill(){
     if(!still.naturalWidth)return;
     const w=table.clientWidth,h=table.clientHeight;
@@ -17,26 +17,56 @@ function positionStill(){
     $('#magnify').setAttribute('aria-label',magnification>1?'适合窗口':'放大样片');
     $('#magnify path').setAttribute('d','M15 15l6 6M7 10h6'+(magnification>1?'':'M10 7v6'));
 }
-function showPhoto(i){
+function showPhoto(i,paints=false){
     stop();
     const car=grid[idx];
     if(!portraits[car.id])return;
-    if(!gallery.open)gallery.showModal();
-    shot=(i+3)%3;
+    const available=portraits[car.id].length===7;
+    const preserve=gallery.open&&paintStudy&&paints;
+    if(!gallery.open){
+        lastAngle=view===4?2:view===5?1:view===11?3:0;
+        lastPaint=Math.max(0,currentMix(car));
+        gallery.showModal();
+    }
+    paintStudy=paints&&available;
+    const labels=paintStudy?car.mixes.map(m=>m.name):angles.slice(0,portraits[car.id].length);
+    const count=labels.length;
+    $('#paintPhotos').hidden=!available;
+    $('#paintPhotos').textContent=paintStudy?'原漆样片':'车队特调';
+    $('#printAngles').setAttribute('aria-label',paintStudy?'车队特调':'样片视角');
+    Array.from($('#printAngles').children).forEach((button,index)=>{
+        button.hidden=index>=count;
+        button.textContent=labels[index]||'';
+    });
+    shot=(i+count)%count;
+    if(paintStudy)lastPaint=shot;else lastAngle=shot;
     const name=car.team+'  '+car.code;
     $('#printName').textContent=name;
-    $('#printFinish').textContent='原漆光追样片 · '+car.special;
+    const mix=car.mixes[shot];
+    $('#printFinish').textContent=paintStudy?
+        '赛季涂装 · '+materials[mix.recipe]+' '+mix.gloss+'% · #'+mix.color.toUpperCase():
+        '原漆光追样片 · '+(shot===3?car.signature:car.special);
+    const movie=$('#playMotion');
+    if(movie)movie.hidden=car.id!=='mercedes';
     still.alt=name+' · '+$('#printAngles').children[shot].textContent;
     still.onload=positionStill;
-    still.src='data:image/jpeg;base64,'+portraits[car.id][shot];
-    magnification=1;tx=ty=0;held.clear();
-    still.style.transform='';
+    still.src='data:image/jpeg;base64,'+portraits[car.id][shot+(paintStudy?4:0)];
+    if(!preserve){
+        magnification=1;tx=ty=0;
+        still.style.transform='';
+    }
+    held.clear();
     active('#printAngles',shot);
 }
-$('#prints').onclick=()=>showPhoto(view===4?2:view===5?1:0);
+$('#prints').onclick=()=>{
+    const car=grid[idx],mix=mode? -1:currentMix(car);
+    if(mix>=0&&portraits[car.id].length===7)showPhoto(mix,true);
+    else showPhoto(view===4?2:view===5?1:view===11?3:0);
+};
+$('#paintPhotos').onclick=()=>showPhoto(paintStudy?lastAngle:lastPaint,!paintStudy);
 $('#closePrint').onclick=()=>gallery.close();
 gallery.onclose=()=>{still.removeAttribute('src');held.clear()};
-document.querySelectorAll('#printAngles button').forEach((b,i)=>b.onclick=()=>showPhoto(i));
+document.querySelectorAll('#printAngles button').forEach((b,i)=>b.onclick=()=>showPhoto(i,paintStudy));
 function zoomStill(scale,e){
     const rect=table.getBoundingClientRect();
     const x=e?e.clientX-rect.left-rect.width/2:0,y=e?e.clientY-rect.top-rect.height/2:0;
@@ -63,8 +93,8 @@ table.onpointermove=e=>{
     }
 };
 gallery.onkeydown=e=>{
-    if(e.key==='ArrowRight')showPhoto(shot+1);
-    if(e.key==='ArrowLeft')showPhoto(shot-1);
+    if(shot>=0&&e.key==='ArrowRight')showPhoto(shot+1,paintStudy);
+    if(shot>=0&&e.key==='ArrowLeft')showPhoto(shot-1,paintStudy);
     if(e.key==='+'||e.key==='=')zoomStill(magnification*1.4);
     if(e.key==='-')zoomStill(magnification/1.4);
 };

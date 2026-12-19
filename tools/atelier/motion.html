@@ -1,0 +1,41 @@
+<style>
+#motion{padding:0;background:#080809;color:#fff;border:none;width:100dvw;height:100dvh;max-width:none;max-height:none}
+#motion[open]{display:grid;grid-template-rows:auto 1fr}
+#motion video{display:block;align-self:center;width:100%;height:100%;min-height:0;object-fit:contain}
+#motion .filmbar{display:flex;align-items:center;gap:16px;padding:12px clamp(14px,4vw,52px);background:#101011}
+#motion strong{font-size:16px;flex:1}
+#motion a{color:#ccc;font-size:14px}
+#motion svg,.watch svg{fill:none;stroke:currentColor;width:18px;height:18px;stroke-linecap:round;stroke-width:2}
+#closeMotion{border:none;display:grid;place-items:center;background:#2b2b2e;color:white;border-radius:50%;width:44px;height:44px;padding:0;cursor:pointer}
+.watch{display:inline-flex;align-items:center;gap:8px;font-weight:bold;font-size:14px;min-height:44px;padding:0 4px;margin:8px 0 0}
+.watch svg{fill:currentColor;stroke:none}
+.watch .duration{font:12px Consolas,monospace;color:#bdbdc1}
+#playMotion[hidden],.developed #playMotion{display:none}
+@media(max-width:415px){
+    #printAngles button{padding-inline:7px;min-width:42px;font-size:13px}
+    .printTools{gap:7px;padding-inline:10px}
+    .watch .duration{display:none}
+    #motion .filmbar{gap:8px}
+    #motion strong{font-size:14px}
+}
+@media(max-height:440px){#motion .filmbar{padding-block:2px}}
+</style>
+<!-- player -->
+<dialog id="motion" aria-label="W17 光追短片">
+<div class="filmbar"><strong>Mercedes-AMG　W17</strong>__DOWNLOAD__
+<button id="closeMotion" aria-label="关闭短片" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<video aria-label="正面湿地、座舱与整车的三段光追镜头，无声" controls playsinline muted preload="none" src="__FILM__"></video>
+</dialog>
+<script>
+(()=>{
+    const prompt=document.getElementById('playMotion'),panel=document.getElementById('motion');
+    const film=panel.querySelector('video');
+    prompt.onclick=()=>{
+        panel.showModal();
+        film.currentTime=0;
+        film.play().catch(()=>{});
+    };
+    panel.addEventListener('close',()=>film.pause());
+    document.getElementById('closeMotion').onclick=()=>panel.close();
+})();
+</script>

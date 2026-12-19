@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hans"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>车队特调 · Paddock</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#f5f5f7;background:#101012}
+body,h1,h2,p,figure{margin:0}body{padding:0 clamp(18px,4vw,72px)}
+header,main,footer{margin-inline:auto;max-width:1520px}
+a{text-decoration:none;color:inherit}a:focus-visible{outline:3px solid #79cbff;outline-offset:4px}
+nav,.links,.line,.caption,.pigment,footer{display:flex;align-items:center}
+nav,.line,.caption,footer{justify-content:space-between;gap:14px}
+nav{padding-block:22px;border-bottom:1px solid #ffffff2e;font-size:14px}
+.brand{font:italic 1000 17px/1 Arial;letter-spacing:.115em}
+.links{gap:clamp(10px,3vw,30px)}.links a{padding-block:8px}
+h1{font-size:clamp(38px,5.7vw,88px);line-height:1.08;letter-spacing:-.055em}
+header .line{align-items:flex-end;margin-top:clamp(30px,4vw,60px)}
+header p{max-width:38em;color:#b6b6bc;margin:16px 0 40px}
+.mono{font:14px/1.3 Consolas,"SFMono-Regular",monospace;color:#b2b2b9;font-variant-numeric:tabular-nums}
+section{border-top:1px solid #ffffff30;margin:0 0 clamp(27px,4vw,52px);scroll-margin-top:12px}
+section .line{padding:16px 0 14px}
+h2{font:italic 900 clamp(23px,2.1vw,34px)/1.17 Arial;letter-spacing:-.04em}
+h2 span{font:500 clamp(15px,1.4vw,20px)/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;color:#b9b9bf;margin-left:12px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.7vw,25px)}
+.option,.preview{position:relative}
+.trial,.preview{display:block;overflow:hidden;border-radius:4px}
+.preview{background:#242426}
+.preview img+img{position:absolute;inset:0;opacity:0}
+body.live .preview img:first-child{opacity:0}
+body.live .preview img+img{opacity:1}
+.original{position:absolute;right:0;bottom:-8px;padding:8px 0;color:#d5d5db;font-size:14px}
+.review{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:center;gap:2px;
+    padding:10px 0;background:#101012f5}
+.review button{cursor:pointer;min-height:42px;padding:0 22px;color:#d2d2d7;border:none;
+    background:#29292c;border-radius:28px;font:inherit;font-size:14px;font-weight:600}
+.review [aria-pressed=true]{background:#f5f5f7;color:#171719}
+img{display:block;width:100%;height:auto;aspect-ratio:8/5;transition:transform .35s ease}
+.caption{margin:13px 0 6px;flex-wrap:wrap;gap:0 10px}
+.pigment{font-weight:650;font-size:clamp(16px,1.4vw,21px);gap:9px}
+i{width:1.22em;height:1.22em;border-radius:50%;background:var(--color);outline:1px solid #ffffff30;outline-offset:-1px}
+.details{width:fit-content;color:#bdbdc3;font-size:14px;display:flex;gap:16px;align-items:baseline}
+footer{font-size:13px;color:#bdbdc3;padding:19px 0 34px;border-top:1px solid #ffffff2e}footer a{white-space:nowrap;padding-block:8px}
+@media(hover:hover){a:hover .pigment{color:#fff;text-decoration:underline;text-underline-offset:5px}nav a:hover,footer a:hover{text-decoration:underline;text-underline-offset:4px}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){a:hover img{transform:scale(1.025)}}
+@media(max-width:840px){.caption .mono{display:none}.details,.original,.details .mono{font-size:13px;gap:8px}header p{font-size:14px}}
+@media(max-width:620px){
+nav{padding:15px 0;font-size:13px}.brand{font-size:14px}.poster{display:none}
+header .mono{font-size:12px}.row{grid-template-columns:1fr;gap:22px}.caption .mono{display:inline}
+.caption{margin-top:8px}header p{margin-bottom:26px}.links{gap:14px}}
+@media(max-width:380px){header .mono{max-width:8em;text-align:right}.links{gap:9px;font-size:12px}}
+.sheet{padding-bottom:1px}.sheet main,.sheet header{max-width:none}
+.sheet nav,.sheet header p,.sheet footer,.sheet .original,.sheet .review{display:none}
+.sheet header .line{margin:38px 0 30px}.sheet h1{font-size:64px}
+.sheet section{margin-bottom:24px}.sheet section .line{padding:14px 0}
+.sheet .caption{margin:9px 0 5px;flex-wrap:nowrap}.sheet .details{font-size:18px}
+.sheet .mono{font-size:18px}.sheet header .line:before{content:"PADDOCK";font:italic 1000 39px/1 Arial;letter-spacing:.09em}
+</style></head><body id="top">
+<header>
+<nav><a class="brand" href="Index.html">PADDOCK</a>
+<div class="links"><a href="Index.html#collection">赛车图鉴</a><a class="poster" href="Team-Paints.png">色谱大图</a><a href="Paddock-Atelier.html">三维展厅 ↗</a></div></nav>
+<div class="line"><h1>车队特调</h1><span class="mono">2026 / 11 TEAMS / 33 PAINTS</span></div>
+<p>每队三款车漆，采用赛季涂装和相同的棚灯与机位。切换成片与预览可对照反光。点车进入三维展厅试色，继续调色时才会更新保存记录。</p>
+</header>
+<div class="review" role="group" aria-label="查看方式">
+<button type="button" id="cycles" aria-pressed="true">光追成片</button>
+<button type="button" id="live" aria-pressed="false">实时预览</button>
+</div>
+<main>__CONTENT__</main>
+<footer><span>非官方配色研究 · Cycles 与 WebGL 2 同机位对照。<a href="Checks/Paints.csv" download>下载配方表 ↓</a></span><a href="#top">回到顶部 ↑</a></footer>
+<script>
+const modes=document.querySelectorAll('.review button');
+for(const button of modes)button.onclick=()=>{
+    document.body.classList.toggle('live',button.id==='live');
+    for(const other of modes)other.setAttribute('aria-pressed',String(other===button));
+};
+</script>
+</body></html>

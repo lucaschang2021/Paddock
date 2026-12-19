@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>侧箱截面对照 · Paddock</title>
+<style>
+:root{color-scheme:dark;--a:#63e5cd;--b:#ffae62;--line:#39393c;--muted:#b5b5bc;--mono:"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1410px;background:#101012;color:#f5f5f7;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,"Microsoft YaHei",sans-serif;padding:0 clamp(18px,4.5vw,72px) 44px}
+nav,header,.row,footer,.readout{display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav{min-height:70px;border-bottom:1px solid var(--line)}
+nav .brand{font:bold italic 18px Arial;letter-spacing:.14em}
+nav div,footer div,.download{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+header{margin:26px 0 24px;align-items:baseline}
+h1{font-size:clamp(28px,3.4vw,46px);line-height:1.2;letter-spacing:-.045em;margin:0}
+.mono,table,output,.axis{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mono,.axis{font-size:13px;color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(390px,1fr);grid-template-areas:"plot teams" "plot readings";column-gap:clamp(32px,5vw,84px);align-items:start}
+.plot{grid-area:plot}
+.teams{grid-area:teams;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.team{min-width:0;display:flex;flex-direction:column;gap:6px}
+.team:first-child,.a{--ink:var(--a)}
+.team:last-child,.b{--ink:var(--b)}
+a.photo{display:block;background:#19191c;overflow:hidden;border-radius:4px}
+img{display:block;width:100%;height:auto;aspect-ratio:1.6;object-fit:cover}
+label{font-weight:bold}
+.team label{display:flex;align-items:center;gap:8px;color:var(--ink)}
+.team label:before{content:"";width:22px;border-top:3px solid var(--ink)}
+.team:last-child label:before{border-top-style:dashed}
+select{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:inherit;cursor:pointer;line-height:1.35;font-family:inherit;font-size:clamp(16px,1.4vw,21px);font-weight:bold;width:100%;height:42px;padding:0}
+select option{background:#141417;color:white;font:16px Arial}
+.summary{font-size:13px;color:var(--muted)}
+.download{gap:14px;font:14px/1.8 var(--mono)}
+.plot .row{margin:0 0 4px}
+output{color:white;font-size:20px;font-weight:600}
+#cut{display:block;width:100%;max-height:min(604px,61vh);aspect-ratio:956/926}
+.grid{fill:none;stroke:#333339;stroke-width:1}
+svg text{font:20px var(--mono);fill:#b9b9c1}
+svg .a,svg .b{stroke:var(--ink);fill:var(--ink);stroke-width:3.6;stroke-linejoin:round;fill-opacity:.085}
+svg .b{stroke-dasharray:13 8}
+#side{display:block;width:100%;height:70px;overflow:visible}
+#side path{stroke-width:1.6;vector-effect:non-scaling-stroke}
+#side .b{stroke-dasharray:6 4}
+#plane{stroke:white;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.track{margin:0 15px 0 40px}
+input{display:block;margin:0 -8px;accent-color:#fff;width:calc(100% + 16px);height:32px;cursor:ew-resize}
+.axis{display:flex;justify-content:space-between}
+.readout{margin-top:18px}
+h2{font-size:18px;margin:0}
+.readings{grid-area:readings;min-width:0}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:clamp(13px,1.16vw,16px);margin-top:8px}
+th,td{font-weight:400;border-bottom:1px solid var(--line);padding:9px 0}
+th:first-child{font-family:-apple-system,Arial,"Microsoft YaHei",sans-serif;text-align:left;color:var(--muted)}
+thead th.a,thead th.b{color:var(--ink);font-weight:700}
+p{color:var(--muted);font-size:14px;line-height:1.65}
+footer{align-items:baseline;border-top:1px solid var(--line);margin-top:32px;padding-top:20px;flex-wrap:wrap}
+footer p{max-width:67ch;margin:0}
+@media(max-width:880px){
+ main{grid-template-columns:minmax(0,1fr);grid-template-areas:"teams" "plot" "readings";gap:20px}
+ header{margin-top:18px;margin-bottom:18px}
+ body{max-width:670px}
+ .track{margin-left:28px}
+ .readout{margin-top:0}
+ nav div{gap:12px}
+ nav,footer{font-size:13px}
+ .teams{gap:12px}
+ #side{height:50px}
+ .plot .row{flex-wrap:wrap;gap:4px}
+ .team{gap:4px}
+ .summary{font-size:12px}
+ .download{font-size:12px;gap:12px}
+ nav .brand{font-size:15px}
+}
+@media(max-width:540px){
+ header span{display:none}
+ svg text{font-size:27px}
+ nav{min-height:56px}
+ th,td{font-size:clamp(11px,3vw,14px)}
+ .summary{min-height:32px}
+ #cut{margin-top:7px;max-height:none}
+ .mono,.axis{font-size:11px}
+}
+</style>
+</head>
+<body>
+<nav><a class="brand" href="Index.html">PADDOCK</a><div><a href="Index.html#collection">赛车图鉴</a><a href="Paddock-Atelier.html">三维展厅 ↗</a></div></nav>
+<header><h1>侧箱截面对照</h1><span class="mono">2026　/　11 TEAMS　/　715 SECTIONS</span></header>
+<main>
+<div class="teams"></div>
+<section class="plot" aria-label="两台车的左侧箱截面">
+ <div class="row"><output for="position" id="location"></output><span class="mono">左侧箱　/　Y–Z 平面　/　mm</span></div>
+ <svg id="cut" viewBox="-84 -64 956 926" role="img" aria-label="从车头看左侧箱，横向向外、竖向向上，大小比例相同">
+  <g class="grid"></g>
+  <g id="scale"></g>
+  <g transform="translate(0 800) scale(1 -1)">
+   <path class="a"/><path class="b"/>
+  </g>
+ </svg>
+ <div class="track">
+  <svg id="side" viewBox="25 0 1600 800" preserveAspectRatio="none" aria-label="左侧箱纵向外廓示意，白线指示切面的位置" role="img">
+   <path class="a"/><path class="b"/><line id="plane" y1="0" y2="800"/>
+  </svg>
+  <input id="position" type="range" min="25" max="1625" step="25" value="425" aria-label="沿车头到车尾移动截面，单位毫米">
+  <div class="axis"><span>靠近车头　25</span><span>1625　靠近车尾</span></div>
+ </div>
+</section>
+<section class="readings">
+ <div class="readout"><h2>同一位置</h2><span class="mono" id="index"></span></div>
+ <table aria-label="两车同一横截面的尺寸和差值">
+  <thead><tr><th scope="col">尺寸 mm</th><th class="a" scope="col"></th><th class="b" scope="col"></th><th scope="col">A − B</th></tr></thead>
+  <tbody></tbody>
+ </table>
+ <p>沿滑杆移动白线，观察两车从侧箱到车尾的收腰变化。主图每格 100 毫米，Y 从整车中心线向外，Z 从模型地面向上。下方纵向外廓仅用于定位。</p>
+ <a class="data" href="Checks/Sections.csv" download>下载 715 个截面尺寸　CSV ↓</a>
+</section>
+</main>
+<footer><p>截面取自非官方 STEP 模型的左侧箱。面积按实体的封闭外形计算，无法据此推算进气量。DXF 保留每台车的 65 条三维样条，每个 X 位置独立分层，间距 25 毫米。</p>
+<div><a href="Checks/Models.csv" download>整车尺寸 ↓</a><a href="Checks/Sections.json" download>校验记录 ↓</a></div></footer>
+<script type="application/json" id="cars">__SECTIONS__</script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), cars=JSON.parse($('#cars').textContent);
+const params=new URLSearchParams(location.search), slider=$('#position');
+const initial=Number(params.get('x'));
+if(initial>=25&&initial<=1625)slider.value=initial;
+const fields=[['width','宽度'],['height','高度'],['outer','外缘 Y'],['bottom','下缘 Z'],['top','上缘 Z'],['area','面积 mm²']];
+const number=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const labels=['a','b'],panels=[];
+const svg=(name,attrs,text='')=>{
+ const e=document.createElementNS('http://www.w3.org/2000/svg',name);
+ for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+ e.textContent=text;return e
+};
+for(let n=0;n<=800;n+=100){
+ $('#cut .grid').append(svg('path',{d:'M0 '+n+'H800 M'+n+' 0V800'}));
+ $('#scale').append(svg('text',{x:-16,y:807-n,'text-anchor':'end'},n));
+ $('#scale').append(svg('text',{x:n,y:836,'text-anchor':'middle'},n));
+}
+$('#scale').append(svg('text',{x:848,y:836,'text-anchor':'middle'},'Y'));
+$('#scale').append(svg('text',{x:-17,y:-30,'text-anchor':'end'},'Z'));
+for(const [i,side] of labels.entries()){
+ const panel=document.createElement('div');
+ panel.className='team';panels.push(panel);
+ panel.innerHTML='<label for="'+side+'">车队 '+side.toUpperCase()+'</label><a class="photo"><img alt=""></a><select id="'+side+'"></select><div class="summary"></div><div class="download"><a download>STEP ↓</a><a download>DXF ↓</a></div>';
+ $('.teams').append(panel);
+ const select=panel.querySelector('select');
+ for(const c of cars)select.add(new Option(c.team,c.id));
+ select.value=cars.some(c=>c.id===params.get(side))?params.get(side):cars[i?2:0].id;
+ select.addEventListener('change',()=>choose(i));
+}
+for(const [,caption] of fields){
+ const tr=document.createElement('tr');
+ tr.innerHTML='<th scope="row">'+caption+'</th><td></td><td></td><td></td>';
+ $('tbody').append(tr)
+}
+let pair=[];
+function choose(changed){
+ if($('#a').value===$('#b').value){
+    const other=changed===0?1:0;
+    $('#'+labels[other]).value=pair[changed]?.id||cars.find(c=>c.id!==$('#a').value).id;
+ }
+ pair=labels.map(id=>cars.find(c=>c.id===$('#'+id).value));
+ pair.forEach((c,i)=>{
+    const panel=panels[i], image=panel.querySelector('img'), side=labels[i];
+    panel.querySelector('label').textContent=side.toUpperCase()+'　'+c.code;
+    panel.querySelector('select').setAttribute('aria-label','选择车队 '+side.toUpperCase());
+    image.src='Studio/'+c.code.replaceAll(' ','-')+'-hero.png';image.alt=c.team+' '+c.code+'，打开三维特写';
+    panel.querySelector('.photo').href='Paddock-Atelier.html?team='+c.id+'&view=11';
+    panel.querySelector('.summary').textContent=c.signature;
+    panel.querySelectorAll('.download a').forEach((a,n)=>{
+      a.href=n?c.dxf:c.step;
+      a.setAttribute('aria-label',c.code+(n?' 侧箱截面 DXF':' 整车 STEP'));
+    });
+    $('thead .'+side).textContent=c.code;
+    const shape=c.sections.map(r=>[r.x,800-r.top]).concat([...c.sections].reverse().map(r=>[r.x,800-r.bottom]));
+    $('#side .'+side).setAttribute('d','M'+shape.join('L')+'Z')
+ });
+ plot();
+}
+function plot(){
+ const x=+slider.value, idx=(x-25)/25;
+ $('#location').textContent='X = '+x+' mm';
+ slider.setAttribute('aria-valuetext',x+' 毫米');
+ $('#index').textContent=String(idx+1).padStart(2,'0')+' / 65';
+ const samples=pair.map(c=>c.sections[idx]);
+ for(const key of ['x1','x2'])$('#plane').setAttribute(key,x);
+ labels.forEach((side,i)=>$('#cut .'+side).setAttribute('d','M'+samples[i].yz.join('L')+'Z'));
+ document.querySelectorAll('tbody tr').forEach((row,i)=>{
+    const [a,b]=samples.map(s=>s[fields[i][0]]);
+    row.children[1].textContent=number(a);
+    row.children[2].textContent=number(b);
+    row.children[3].textContent=(a>b?'+':'')+number(a-b);
+ });
+}
+slider.oninput=plot;
+choose(1);
+</script>
+</body></html>

@@ -16,6 +16,8 @@ import bpy
 from mathutils import Matrix, Vector
 import numpy as np
 
+from lights import panels, blender
+
 
 def node(tree, kind, **options):
     result = tree.nodes.new('ShaderNode'+kind)
@@ -74,7 +76,8 @@ def tinted(tree, value, color):
 
 def material(name):
     m = bpy.data.materials.new(name)
-    m.use_nodes = True
+    if m.node_tree is None:
+        m.use_nodes = True
     t = m.node_tree
     return m,t,t.nodes.get('Principled BSDF')
 
@@ -191,13 +194,16 @@ def material_from_gltf(entry,images):
     return m
 
 
-def vehicle(path,season=False):
+def vehicle(path,season=False,mix=None):
     # Read the atelier GLBs in bulk. Keep the authored analytic normals,
     # including sharp cap edges, and do not weld the UV seam vertices.
     data = path.read_bytes()
     assert struct.unpack_from('<III',data,0)==(0x46546c67,2,len(data))
     length = struct.unpack_from('<I',data,12)[0]
     doc = json.loads(data[20:20+length])
+    mode=mix+1 if mix is not None else int(season)
+    if not 0<=mode<len(doc['extensions']['KHR_materials_variants']['variants']):
+        raise ValueError('Paint variant unavailable. Rebuild the team GLB with --paints.')
     payload = memoryview(data)[28+length:]
     def view(index):
         v = doc['bufferViews'][index]
@@ -210,7 +216,8 @@ def vehicle(path,season=False):
     images = {}
     with tempfile.TemporaryDirectory() as td:
         for i,entry in enumerate(doc['images']):
-            if i>=2 and not season:
+            # The tyre sidewall always references the fixed circuit map.
+            if i//2 not in (0,mode):
                 continue
             src = Path(td)/(entry['name']+'.png')
             src.write_bytes(view(entry['bufferView']))
@@ -227,8 +234,9 @@ def vehicle(path,season=False):
         body.children.link(group)
         for part in mesh['primitives']:
             mat = part['material']
-            if season and 'extensions' in part:
-                mat=part['extensions']['KHR_materials_variants']['mappings'][1]['material']
+            if mode and 'extensions' in part:
+                mappings=part['extensions']['KHR_materials_variants']['mappings']
+                mat=next(m['material'] for m in mappings if mode in m['variants'])
             entry = doc['materials'][mat]
             if mat not in materials:
                 materials[mat] = material_from_gltf(entry,images)
@@ -358,7 +366,8 @@ def studio(view,hdri,mist):
     overhead = view=='cockpit'
     world = bpy.data.worlds.new('Stage • ambient')
     bpy.context.scene.world = world
-    world.use_nodes = True
+    if world.node_tree is None:
+        world.use_nodes = True
     t = world.node_tree
     bg = t.nodes.get('Background')
     if hdri:
@@ -372,34 +381,17 @@ def studio(view,hdri,mist):
         wire(t,bg,'Color',(.06,.063,.074,1))
         wire(t,bg,'Strength',1.)
     floor(front)
-    target=(-.35,0,.41)
-    fixture('Key • diffusion silk',(-.5,-2.55,4.33),target,(5.5,1.48),430 if front else 810)
-    fixture('Fill • silver reflector',(1.85,3.05,3.66),target,(4.15,1.45),
-            305 if front else 545,(.817,.895,1.))
-    fixture('Top sweep',(-.52,-.14 if overhead else .58,4.7),(-.62,0,.29),
-            (5.7,.112),125 if front else 66 if overhead else 156)
-    fixture('Cool strip',(.86,-2.95,1.66),(.29,0,.47),(5.52,.114),166,(.787,.868,1))
-    fixture('Warm strip',(-.63,2.66,1.26),(-.85,0,.43),(4.95,.104),215,(1,.822,.631))
-    fixture('Nose catchlight',(-3.35,-.62,2.69),(-1.93,0,.354),(1.81,.139),51,
-            along=(0,1,0))
+    rig = 1 if front else 2 if overhead else 0
+    for panel in panels():
+        if panel.power[rig]:
+            fixture(panel.name,blender(panel.source),blender(panel.aim),panel.size,
+                    panel.power[rig],panel.colour,blender(panel.axis))
     if front:
-        for s in (-1,1):
-            fixture('Shoulder grazing strip',(.57,1.41*s,1.02),(-1.6,.76*s,.41),(.103,1.26),158,
-                    (1,.864,.717),along=(0,1,0))
-            fixture('Back edge',(2.72,2.46*s,1.52),(-1.26,0,.45),(.183,2.64),363,
-                    (1,.844,.628),along=(0,1,0))
         if mist:
             haze()
         else:
             fixture('Rear diffuser',(3.68,0,2.59),(-1,0,.42),(4.1,1.9),390,
                     (1,.87,.711),along=(0,1,0))
-    elif overhead:
-        fixture('Halo reflection',(-1.09,2.23,1.58),(-.26,0,.67),(1.38,.145),154.)
-    else:
-        fixture('Rear sweep',(3.46,1.39,2.75),(1.2,0,.447),(3.7,.35),407,
-                (1,.86,.721),along=(0,1,0))
-        fixture('Front bank',(-3.67,1.71,2.31),(-1.56,0,.34),(2.73,.77),184.,
-                (.915,.926,1.),along=(0,1,0))
 
 
 def camera(view):
@@ -506,11 +498,30 @@ def shoot(opts,view):
     start = time.monotonic()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     configure(opts)
-    vehicle(opts.car,opts.season)
-    camera(view)
-    studio(view,opts.hdri,not opts.no_haze)
+    body=vehicle(opts.car,opts.season,opts.mix)
+    if opts.frame:
+        from framing import lighting, transfer
+        job=json.loads(opts.frame.read_text(encoding='utf-8'))
+        setup=lighting(job)
+        cam=camera(setup)
+        studio(setup,opts.hdri,not opts.no_haze)
+        transfer(job,cam,body)
+        view='custom'
+    else:
+        camera(view)
+        studio(view,opts.hdri,not opts.no_haze)
     scene = bpy.context.scene
     key=opts.car.stem+'-'+view
+    if opts.microfinish:
+        from microfinish import apply, lens_response
+        apply(scene)
+        if opts.frame:
+            from optics import overhead, wet_lights
+            if setup=='front' and not opts.no_haze:
+                wet_lights(scene)
+            elif setup=='cockpit':
+                overhead(scene)
+        lens_response(scene)
     print('Scene ready:',key,flush=True)
     for m in bpy.data.materials:
         if m.node_tree:
@@ -552,12 +563,19 @@ if __name__=='__main__':
     parser.add_argument('--hdri',type=Path)
     parser.add_argument('--device',choices=['AUTO','CPU','CUDA','OPTIX','HIP','METAL'],default='AUTO')
     parser.add_argument('--no-haze',action='store_true')
-    parser.add_argument('--season',action='store_true')
+    paint=parser.add_mutually_exclusive_group()
+    paint.add_argument('--season',action='store_true')
+    paint.add_argument('--mix',type=int,choices=(1,2,3),help='Season paint number from this team’s GLB')
+    parser.add_argument('--microfinish',action='store_true',
+                        help='Additional coat, flake, tread, harness and weave detail')
+    parser.add_argument('--frame',type=Path,help='Exact Atelier orbit, crop and assembly from the desktop viewer')
     parser.add_argument('--save',action='store_true')
     parser.add_argument('--save-hero',action='store_true')
     parser.add_argument('--stills',type=Path,help='Second output directory for the bundled JPEG gallery')
     parser.add_argument('--no-render',action='store_true')
     options=parser.parse_args()
+    if options.frame and options.view!=['hero']:
+        parser.error('--frame selects its own lighting and camera. Omit --view.')
     if options.stills:
         options.stills=options.stills.resolve()
     options.out=options.out.resolve()

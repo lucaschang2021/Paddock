@@ -1,17 +1,57 @@
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 /// Local display studies only. The row is shared by the mesh directory, print atlas and shaders.
 struct CarStudy: Decodable, Identifiable {
+    struct Closeup: Decodable, Hashable {
+        let yaw, pitch, span: Float
+        let centre: [Float]
+        var valid: Bool {
+            centre.count == 3 && centre.allSatisfy { abs($0) <= 4 } &&
+            abs(yaw) <= .pi && abs(pitch) < .pi / 2 && (1...3).contains(span)
+        }
+    }
+    let closeup: Closeup
+    struct Mix: Decodable, Hashable {
+        let name, color: String
+        let recipe, gloss: Int
+
+        func paint(special: Bool) -> PaintChoice {
+            PaintChoice(special: special, color: color, gloss: Double(gloss) / 100, recipe: recipe)
+        }
+    }
+    let swatches: [String]
+    let mixes: [Mix]
     let id, team, year, code, base, second, trim, special, number, signature: String
     let row, wheelbase, sweep, wingHeight, wingBow, finish, gloss: Int
     static let finishes = ["高光清漆", "丝缎哑光", "金属银粉", "珍珠釉", "双色变色漆", "液态铬"]
     static let finishSamples = ["enamel", "satin", "metal", "pearl", "flip", "chrome"]
 
+    private var validPalette: Bool {
+        let colors = Set(swatches)
+        return swatches.count == 6 && colors.count == 6 && !colors.contains(base) &&
+            swatches.allSatisfy { $0.count == 6 && UInt32($0, radix: 16) != nil } &&
+            mixes.count == 3 && Set(mixes.map(\.color)).count == 3 &&
+            mixes.allSatisfy {
+                !$0.name.isEmpty && colors.contains($0.color) &&
+                Self.finishes.indices.contains($0.recipe) && (0...100).contains($0.gloss)
+            }
+    }
+
+    func mix(for paint: PaintChoice) -> Mix? {
+        mixes.first {
+            $0.color == paint.color?.lowercased() && $0.recipe == paint.finish(for: self) &&
+            Double($0.gloss) == (paint.gloss * 100).rounded()
+        }
+    }
+
     static func decode(_ data: Data) throws -> [CarStudy] {
         let cars = try JSONDecoder().decode([CarStudy].self, from: data)
         guard !cars.isEmpty, cars.count <= 11, Set(cars.map(\.id)).count == cars.count,
               cars.enumerated().allSatisfy({ index, car in
-                  car.row == index && finishes.indices.contains(car.finish) &&
+                  car.row == index && car.closeup.valid && car.validPalette && finishes.indices.contains(car.finish) &&
                   (0...100).contains(car.gloss) && (3000...3400).contains(car.wheelbase) &&
                   (500...800).contains(car.wingHeight) && (0...150).contains(car.wingBow) &&
                   (0...500).contains(car.sweep) && [car.base, car.second, car.trim].allSatisfy {
@@ -86,6 +126,62 @@ struct MeshBlock {
                 return Int(indices.bindMemory(to: UInt16.self).max() ?? 0) < vertexCount
             }
             return Int(indices.bindMemory(to: UInt32.self).max() ?? 0) < vertexCount
+        }
+    }
+
+    /// ATL1 appends a SHA-256 mesh fingerprint to the 16-byte header.
+    /// Each car has a fresh lighting solution for the common parts as well
+    /// as the individual body. Each vertex consumes four unsigned bytes.
+    static func lightRanges(in data: Data, mesh: Data, blocks: [MeshBlock]) throws -> [Range<Int>] {
+        guard data.count >= 48, (2...12).contains(blocks.count),
+              let size = UInt32(exactly: mesh.count), let common = blocks.first else {
+            throw AtelierError.unavailable
+        }
+        let header = data.withUnsafeBytes { $0.loadUnaligned(as: SIMD4<UInt32>.self) }
+        guard header == SIMD4<UInt32>(0x314C5441, 1, size, UInt32(blocks.count - 1)) else {
+            throw AtelierError.unavailable
+        }
+        #if canImport(CryptoKit)
+        // A change to the control net can preserve the vertex count and
+        // byte length but invalidates the baked shadows on those vertices.
+        guard data.dropFirst(16).prefix(32).elementsEqual(SHA256.hash(data: mesh)) else {
+            throw AtelierError.unavailable
+        }
+        #endif
+        var cursor = 48
+        var ranges: [Range<Int>] = []
+        for variant in blocks.dropFirst() {
+            let end = cursor + 4 * (common.vertexCount + variant.vertexCount)
+            guard end <= data.count else { throw AtelierError.unavailable }
+            ranges.append(cursor..<end)
+            cursor = end
+        }
+        guard cursor == data.count else { throw AtelierError.unavailable }
+        return ranges
+    }
+}
+
+/// One R8 signed distance grid per assembly. Keep the first dimension
+/// contiguous so the same bytes can be used by both 3D texture uploaders.
+enum ReflectionField {
+    static let width = 224, height = 48, depth = 88
+
+    /// Call after validating the lighting archive against the mesh.
+    static func ranges(in data: Data, lighting: Data, models: Int) throws -> [Range<Int>] {
+        let size = width * height * depth
+        guard (1...11).contains(models), data.count == 52 + models * size, lighting.count >= 48 else {
+            throw AtelierError.unavailable
+        }
+        let header = data.withUnsafeBytes { $0.loadUnaligned(as: SIMD4<UInt32>.self) }
+        let slices = data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 16, as: UInt32.self) }
+        guard header == SIMD4<UInt32>(0x31464450, UInt32(models), UInt32(width), UInt32(height)),
+              slices == UInt32(depth),
+              data.dropFirst(20).prefix(32).elementsEqual(lighting.dropFirst(16).prefix(32)) else {
+            throw AtelierError.unavailable
+        }
+        return (0..<models).map { index in
+            let start = 52 + index * size
+            return start..<(start + size)
         }
     }
 }

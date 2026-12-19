@@ -1,5 +1,8 @@
 import Foundation
 import XCTest
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 @testable import PaddockReader
 
 final class AtelierTests: XCTestCase {
@@ -9,6 +12,30 @@ final class AtelierTests: XCTestCase {
             .appendingPathComponent("Paddock/Resources")
     }
 
+    func testTeamPaintsPreserveEditionAndRestoreFromOrdinarySettings() throws {
+        let cars = try CarStudy.decode(Data(contentsOf: resources.appendingPathComponent("Atelier.json")))
+        XCTAssertEqual(Set(cars.flatMap(\.swatches)).count, 66)
+        XCTAssertEqual(Set(cars.flatMap(\.mixes).map(\.name)).count, 33)
+        XCTAssertEqual(Set(cars.flatMap(\.mixes).map(\.recipe)), Set(CarStudy.finishes.indices))
+        for car in cars {
+            XCTAssertNil(car.mix(for: car.factory()))
+            XCTAssertEqual(Set(car.mixes.map(\.recipe)).count, 3)
+            for mix in car.mixes {
+                for special in [false, true] {
+                    let input = mix.paint(special: special)
+                    XCTAssertEqual(input.special, special)
+                    XCTAssertEqual(input.color, mix.color)
+                    XCTAssertEqual(input.gloss, Double(mix.gloss) / 100, accuracy: 0.0001)
+                    let saved = try JSONEncoder().encode(input)
+                    var decoded = try JSONDecoder().decode(PaintChoice.self, from: saved)
+                    XCTAssertEqual(car.mix(for: decoded), mix)
+                    decoded.gloss -= 0.02
+                    XCTAssertNil(car.mix(for: decoded))
+                }
+            }
+        }
+    }
+
     func testElevenDistinctBodiesAndArtwork() throws {
         let catalogue = try Data(contentsOf: resources.appendingPathComponent("Atelier.json"))
         let studies = try CarStudy.decode(catalogue)
@@ -16,6 +43,7 @@ final class AtelierTests: XCTestCase {
                    "williams", "rb", "haas", "audi", "cadillac"]
         XCTAssertEqual(studies.map(\.id), ids)
         XCTAssertEqual(Set(studies.map(\.signature)).count, ids.count)
+        XCTAssertEqual(Set(studies.map(\.closeup)).count, ids.count)
         XCTAssertEqual(Set(studies.map(\.special)).count, ids.count)
         XCTAssertEqual(Set(studies.map(\.finish)), Set(CarStudy.finishes.indices))
         let mesh = try Data(contentsOf: resources.appendingPathComponent("Atelier.mesh"), options: .mappedIfSafe)
@@ -32,7 +60,65 @@ final class AtelierTests: XCTestCase {
         }
     }
 
+    func testLightingBelongsToThisMeshAndChangesWithTheAssembly() throws {
+        let mesh = try Data(contentsOf: resources.appendingPathComponent("Atelier.mesh"), options: .mappedIfSafe)
+        let blocks = try MeshBlock.directory(in: mesh, models: 11)
+        let lights = try Data(contentsOf: resources.appendingPathComponent("Atelier.light"), options: .mappedIfSafe)
+        let ranges = try MeshBlock.lightRanges(in: lights, mesh: mesh, blocks: blocks)
+        XCTAssertEqual(ranges.count, 11)
+        #if canImport(CryptoKit)
+        XCTAssertEqual(lights.subdata(in: 16..<48), Data(SHA256.hash(data: mesh)))
+        var stale = lights
+        stale[16] ^= 1
+        XCTAssertThrowsError(try MeshBlock.lightRanges(in: stale, mesh: mesh, blocks: blocks))
+        #endif
+        var shared = Set<Data>()
+        for (team, range) in ranges.enumerated() {
+            let end = range.lowerBound + 4 * blocks[0].vertexCount
+            XCTAssertEqual(range.upperBound - end, blocks[team+1].vertexCount * 4)
+            XCTAssertEqual(lights.subdata(in: (end-16)..<end), Data(count: 16))
+            XCTAssertTrue(shared.insert(lights.subdata(in: range.lowerBound..<end)).inserted)
+        }
+        XCTAssertThrowsError(try MeshBlock.lightRanges(in: lights.dropLast(), mesh: mesh, blocks: blocks))
+        XCTAssertThrowsError(try MeshBlock.lightRanges(in: lights, mesh: Data(count: 1), blocks: blocks))
+    }
+
+    func testReflectionFieldsUseTheCorrectAssemblyAndAxes() throws {
+        let data = try Data(contentsOf: resources.appendingPathComponent("Atelier.field"), options: .mappedIfSafe)
+        let lights = try Data(contentsOf: resources.appendingPathComponent("Atelier.light"), options: .mappedIfSafe)
+        let ranges = try ReflectionField.ranges(in: data, lighting: lights, models: 11)
+        XCTAssertEqual(ranges.count, 11)
+        var unique = Set<Data>()
+        for range in ranges {
+            XCTAssertTrue(unique.insert(data.subdata(in: range)).inserted)
+            func sample(_ x: Int, _ y: Int, _ z: Int) -> UInt8 {
+                data[range.lowerBound + x + 224 * (y + 48 * z)]
+            }
+            // Four points within tyre walls, one clear of the vehicle.
+            for (x, z) in [(46, 75), (45, 13), (181, 74), (181, 13)] {
+                XCTAssertLessThan(sample(x, 26, z), 63)
+            }
+            XCTAssertEqual(sample(132, 45, 83), 255)
+        }
+        for index in [0, 8, 16, 20] {
+            var invalid = data
+            invalid[index] ^= 1
+            XCTAssertThrowsError(try ReflectionField.ranges(in: invalid, lighting: lights, models: 11))
+        }
+        XCTAssertThrowsError(try ReflectionField.ranges(in: data.dropLast(), lighting: lights, models: 11))
+        XCTAssertThrowsError(try ReflectionField.ranges(in: data, lighting: Data(), models: 11))
+        XCTAssertThrowsError(try ReflectionField.ranges(in: data, lighting: lights, models: 10))
+    }
+
     func testStudioLightingAndFactoryPaintGallery() throws {
+        let look = try Data(contentsOf: resources.appendingPathComponent("Atelier.look"))
+        guard look.count == 32 * 32 * 32 * 4 else { return XCTFail("Incorrect AgX table size") }
+        let neutral = (0..<32).map { look[$0 * 1057 * 4 + 1] }
+        XCTAssertEqual(neutral, neutral.sorted())
+        XCTAssertEqual(neutral.first, 0)
+        XCTAssertEqual(neutral.last, 255)
+        XCTAssertGreaterThan(look[4 * 16], look[4 * 16 + 2])
+        XCTAssertGreaterThan(look[4 * 16 * 1024 + 2], look[4 * 16 * 1024])
         let ibl = try Data(contentsOf: resources.appendingPathComponent("Atelier.ibl"))
         var byteCount = 0
         for level in 0..<8 {
@@ -53,7 +139,7 @@ final class AtelierTests: XCTestCase {
         let directory = resources.appendingPathComponent("AtelierStills")
         var images = Set<Data>()
         for car in studies {
-            for angle in ["hero", "front", "cockpit"] {
+            for angle in ["hero", "front", "cockpit", "feature", "mix1", "mix2", "mix3"] {
                 let stem = car.code.replacingOccurrences(of: " ", with: "-")
                 let filename = "\(stem)-\(angle).jpg"
                 let jpeg = try Data(contentsOf: directory.appendingPathComponent(filename), options: .mappedIfSafe)
@@ -62,7 +148,12 @@ final class AtelierTests: XCTestCase {
                 XCTAssertTrue(images.insert(jpeg).inserted, "Duplicate render for \(filename)")
             }
         }
-        XCTAssertEqual(images.count, 33)
+        XCTAssertEqual(images.count, 77)
+        let film = try Data(contentsOf: directory.appendingPathComponent("W17-motion.mp4"),
+                            options: .mappedIfSafe)
+        XCTAssertGreaterThan(film.count, 100_000)
+        XCTAssertEqual(String(decoding: film.dropFirst(4).prefix(4), as: UTF8.self), "ftyp")
+        XCTAssertNotNil(film.range(of: Data("avc1".utf8)))
         XCTAssertEqual(CarStudy.finishSamples.count, CarStudy.finishes.count)
         for sample in CarStudy.finishSamples {
             let url = directory.appendingPathComponent("Finish-\(sample).jpg")

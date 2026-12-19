@@ -17,6 +17,7 @@ import tempfile
 import numpy as np
 
 from assembly import GROUPS, shared, specific, offset
+from colourways import colours
 from geometry import sample
 from grid import GRID
 from sculpt import ASSETS, part_mesh
@@ -150,7 +151,7 @@ def pack(items, size):
     print(f'  {len(charts)} charts, {lo:.3f} pixels/mm',flush=True)
 
 
-def bake(folder,index,items,size,car):
+def bake(folder,index,items,size,car,mixes):
     vs,fs,cursor = [],[],0
     for p in items:
         if p.uv is None:
@@ -160,13 +161,15 @@ def bake(folder,index,items,size,car):
         cursor += len(p.v)
     np.vstack(vs).astype('<f4').tofile(folder/'vertices.bin')
     np.vstack(fs).astype('<u4').tofile(folder/'faces.bin')
-    subprocess.run(['node',str(Path(__file__).with_name('bake.cjs')),str(folder),str(index),str(size),
-                    car.base,str(car.finish),str(car.gloss)],
-                   check=True)
+    command=['node',str(Path(__file__).with_name('bake.cjs')),str(folder),str(index),str(size),
+             car.base,str(car.finish),str(car.gloss)]
+    if mixes:
+        command.append(json.dumps(mixes,separators=(',',':')))
+    subprocess.run(command,check=True)
 
 
 class Binary:
-    def __init__(self,car):
+    def __init__(self,car,mixes=()):
         self.data = bytearray()
         self.doc = dict(asset={'version':'2.0','generator':'Paddock Atelier'},
             extensionsUsed=['KHR_materials_clearcoat','KHR_materials_variants'],
@@ -174,6 +177,13 @@ class Binary:
             scene=0,scenes=[dict(name=car.team+' '+car.code,nodes=[])],nodes=[],meshes=[],
             materials=[],images=[],textures=[],accessors=[],bufferViews=[])
         self.cache = {}
+        self.variants = [car,car]
+        self.layers = ['circuit','season']
+        for index,mix in enumerate(mixes,1):
+            self.variants.append(replace(car,base=mix['color'],finish=mix['recipe'],gloss=mix['gloss']))
+            self.layers.append(f'mix{index}')
+            self.doc['extensions']['KHR_materials_variants']['variants'].append({
+                'name':mix['name'], 'extras':dict(mix,livery='season')})
 
     def view(self,data):
         at = len(self.data)
@@ -207,7 +217,7 @@ class Binary:
         if key not in self.cache:
             coat = 0
             if kind in ('paint','tire'):
-                name = ('Livery' if kind=='paint' else 'Slick')+('.circuit' if mode==0 else '.season')
+                name = ('Livery' if kind=='paint' else 'Slick')+'.'+self.layers[mode]
                 pbr = dict(baseColorTexture={'index':mode*2},metallicRoughnessTexture={'index':mode*2+1})
                 if kind=='paint':
                     coat = .24 if car.finish==1 else .86
@@ -253,9 +263,9 @@ class Binary:
             if kind in ('tire','paint'):
                 attrs['TEXCOORD_0'] = self.attr(np.vstack([p.uv for p in parts]))
                 if kind=='paint':
-                    alt = self.material(car,kind,1)
                     primitive['extensions'] = {'KHR_materials_variants':{'mappings':[
-                        {'material':primary,'variants':[0]},{'material':alt,'variants':[1]}]}}
+                        {'material':self.material(variant,kind,i),'variants':[i]}
+                        for i,variant in enumerate(self.variants)]}}
             primitives.append(primitive)
         self.doc['scenes'][0]['nodes'].append(index)
         self.doc['nodes'].append(dict(mesh=index,name=GROUPS[index]))
@@ -273,14 +283,16 @@ class Binary:
             fp.write(self.data)
 
 
-def export(index,car,root,folder,size):
+def export(index,car,root,folder,size,paints=False):
     print(car.code,flush=True)
     items = list(panels(car))
     pack(items,size)
-    bake(folder,index,items,size,car)
-    binary = Binary(car)
-    for layer in ('circuit','circuit-rm','season','season-rm'):
+    mixes=colours(car.id)['mixes'] if paints else []
+    bake(folder,index,items,size,car,mixes)
+    binary = Binary(car,mixes)
+    for layer in binary.layers:
         binary.image(folder/f'{layer}.png')
+        binary.image(folder/f'{layer}-rm.png')
     for i in range(len(GROUPS)):
         binary.group(car,i,[p for p in items if p.group==i])
     target = root/(car.code.replace(' ','-')+'.glb')
@@ -293,6 +305,7 @@ if __name__=='__main__':
     parser.add_argument('output',type=Path)
     parser.add_argument('--team',nargs='+',choices=[c.id for c in GRID])
     parser.add_argument('--size',type=int,default=4096)
+    parser.add_argument('--paints',action='store_true',help='Include three additional season paint variants per team')
     parser.add_argument('--colour',help='Primary paint in sRGB hex, as shown in the viewer')
     parser.add_argument('--finish',type=int,choices=range(6),help='Enamel, satin, metal, pearl, flip or chrome')
     parser.add_argument('--gloss',type=int,metavar='0-100')
@@ -308,4 +321,4 @@ if __name__=='__main__':
                 car=replace(car,base=args.colour.lstrip('#').lower() if args.colour else car.base,
                             finish=args.finish if args.finish is not None else car.finish,
                             gloss=args.gloss if args.gloss is not None else car.gloss)
-                export(i,car,args.output,Path(folder),args.size)
+                export(i,car,args.output,Path(folder),args.size,args.paints)

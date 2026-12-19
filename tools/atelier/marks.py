@@ -3,6 +3,8 @@ from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
 from math import sin,cos,pi
 import json,random
+from closeups import closeup
+from colourways import colours
 from grid import GRID
 root=Path(__file__).resolve().parents[2]/'Paddock'/'Resources'
 small_print = [
@@ -24,7 +26,8 @@ for i,car in enumerate(GRID):
     num=car.number
     out.append(dict(id=car.id,team=car.team,year="2026",code=car.code,base=car.base,second=car.second,
         trim=car.trim,special=car.special,number=num,signature=car.signature,finish=car.finish,gloss=car.gloss,
-        wheelbase=car.wheelbase,sweep=car.nose[3],wingHeight=car.aero[0],wingBow=car.aero[1],row=i))
+        wheelbase=car.wheelbase,sweep=car.nose[3],wingHeight=car.aero[0],wingBow=car.aero[1],row=i,
+        closeup=closeup(car.id), **colours(car.id)))
     y=i*80
     font=('ARIALNBI.TTF','timesbd.ttf','arialbi.ttf','arialbd.ttf','arialbd.ttf','arialbd.ttf',
           'ARIALNB.TTF','arialbi.ttf','arialbi.ttf','arialbd.ttf','timesbd.ttf')[i]

@@ -2,7 +2,7 @@
 const {chromium} = require('playwright-core');
 const fs = require('node:fs');
 const path = require('node:path');
-const [folder,index,size,colour,finish,gloss] = process.argv.slice(2);
+const [folder,index,size,colour,finish,gloss,collection] = process.argv.slice(2);
 const assets = path.resolve(__dirname,'../../Paddock/Resources');
 const source = name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 const base64 = file=>fs.readFileSync(file).toString('base64');
@@ -37,7 +37,7 @@ async function prepare({shader,car,size,vbo,ebo,marks}) {
         'in vec3 P,N; flat in float M; uniform vec4 settings,geometry; uniform vec3 base,second,trim; uniform vec2 rear;'+
         'uniform highp sampler2D atlas; uniform int linearMap; out vec4 color;\n'+
         '#define BAKE_PIGMENT\n#define PROBE(uv,layer) vec3(0.0)\n#define READ(uv) texture(atlas,(uv)/2048.0)\n'+shader+'\n'+
-        'void main(){vec3 n=normalize(N); vec3 dye=paint(P,n,P+n,M,1.,settings,geometry,base,second,trim,rear).rgb;'+
+        'void main(){vec3 n=normalize(N); vec3 dye=paint(P,n,P+n,M,1.,settings,geometry,base,second,trim,rear,0.,vec4(0.),vec4(0.)).rgb;'+
         'vec2 rm=vec2(.265,.39);if(settings.w==1.)rm=vec2(.39,.36);'+
         'if(settings.w==2.)rm=vec2(.278,.86); if(settings.w==3.)rm=vec2(.232,.65);'+
         'if(settings.w==4.)rm=vec2(.218,.77); if(settings.w==5.)rm=vec2(.126,.967);'+
@@ -92,9 +92,11 @@ async function prepare({shader,car,size,vbo,ebo,marks}) {
     gl.uniform4f(gl.getUniformLocation(surface,'geometry'),(3390-car.wheelbase)/1000,car.sweep/1000,0,0);
     gl.uniform2f(gl.getUniformLocation(surface,'rear'),car.wingHeight/1000,car.wingBow/1000);
     gl.viewport(0,0,size,size);
-    globalThis.bake=(mode,linear)=>{
+    globalThis.bake=(mode,linear,mix)=>{
         gl.useProgram(surface);
-        gl.uniform4f(gl.getUniformLocation(surface,'settings'),car.row,mode,car.gloss/100,car.finish);
+        const {color,recipe,gloss}=mix||{color:car.base,recipe:car.finish,gloss:car.gloss};
+        gl.uniform3f(gl.getUniformLocation(surface,'base'),...color.match(/../g).map(s=>parseInt(s,16)/255));
+        gl.uniform4f(gl.getUniformLocation(surface,'settings'),car.row,mode,gloss/100,recipe);
         gl.uniform1i(gl.getUniformLocation(surface,'linearMap'),linear);
         gl.bindTexture(gl.TEXTURE_2D,atlas);
         gl.bindFramebuffer(gl.FRAMEBUFFER,buffers[0].fbo);
@@ -120,9 +122,15 @@ async function prepare({shader,car,size,vbo,ebo,marks}) {
         const page=await browser.newPage({offline:true});
         await page.evaluate(prepare,{shader,car,size:+size,vbo:base64(path.join(folder,'vertices.bin')),
             ebo:base64(path.join(folder,'faces.bin')),marks:base64(path.join(assets,'Insignia.png'))});
-        for(const [name,mode] of [['circuit',1],['season',0]]){
+        const layers=[['circuit',1],['season',0]];
+        if(collection){
+            const mixes=JSON.parse(collection);
+            if(JSON.stringify(mixes)!==JSON.stringify(car.mixes))throw Error('Stale paint manifest');
+            mixes.forEach((mix,i)=>layers.push(['mix'+(i+1),0,mix]));
+        }
+        for(const [name,mode,mix] of layers){
             for(const linear of [0,1]){
-                const data=await page.evaluate(([mode,linear])=>globalThis.bake(mode,linear),[mode,linear]);
+                const data=await page.evaluate(args=>globalThis.bake(...args),[mode,linear,mix]);
                 fs.writeFileSync(path.join(folder,name+(linear?'-rm':'')+'.png'),Buffer.from(data,'base64'));
             }
         }

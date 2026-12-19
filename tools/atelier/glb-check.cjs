@@ -32,7 +32,21 @@ function proof(bytes, index) {
 async function check(dir) {
     const cars = JSON.parse(fs.readFileSync(path.join(__dirname, '../../Paddock/Resources/Atelier.json'), 'utf8'));
     const paired = process.argv.includes('--finishes');
-    const names=paired?['enamel','satin','metal','pearl','flip','chrome']:cars.map(c=>c.code.replaceAll(' ', '-'));
+    const custom = process.argv.includes('--captures');
+    assert(!paired||!custom,'Select only one set of cars');
+    const stems=cars.map(c=>c.code.replaceAll(' ', '-'));
+    let names=paired?['enamel','satin','metal','pearl','flip','chrome']:stems;
+    if(custom){
+        // Match only the captures selected for the catalogue. Other folders
+        // in Renders may contain personal variants.
+        const data=JSON.parse(fs.readFileSync(path.join(dir,'Checks/Cameras.json'),'utf8'));
+        names=data.captures.map(({folder,stem,settings})=>{
+            assert(stems.includes(stem)&&/^[\w -]+$/.test(folder));
+            assert.equal(stem,stems[cars.findIndex(x=>x.id===settings.team)]);
+            return 'Renders/'+folder+'/'+stem;
+        });
+        assert(names.length>0&&new Set(names).size===names.length);
+    }
     const output = {}, shared = new Set(), finishes = new Set();
     for (const [index,name] of names.entries()) {
         const file = name + '.glb';
@@ -56,7 +70,8 @@ async function check(dir) {
         assert.equal(finishes.size,names.length,'Each coating must use different surface parameters');
         console.log('PASS: shared geometry, UVs and pigment, six distinct roughness/metallic maps');
     }
-    fs.writeFileSync(path.join(dir, 'Validation.json'), JSON.stringify(output, null, 2)+'\n');
+    fs.writeFileSync(path.join(dir,custom?'Checks/CaptureValidation.json':'Validation.json'),
+        JSON.stringify(output,null,2)+'\n');
 }
 
 check(process.argv[2]).catch(e => { console.error(e); process.exitCode = 1 });

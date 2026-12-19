@@ -165,6 +165,36 @@ def suspension(a,c,x,y,z,d,s,back):
     a.box('Brake duct inlet',8,x-191,356,(inboard-42)*s,6,142,49)
 
 
+def harness(a, s):
+    # Keep the broad face of the webbing against the curved seat. The
+    # longitudinal control rows share their centre with both bound edges.
+    # A free parallel-transport tube would roll the strap into the seat.
+    shoulder = [(-242,448,21),(-210,440,38),(-176,441,49),(-145,448,56),
+                (-105,459,64),(-65,479,72),(-31,504,80),(-2,534,85),
+                (28,568,91),(53,597,98),(83,623,104)]
+    a.loft('Shoulder belt',26,[(x,y-2.1,y+2.1,21.5,z*s) for x,y,z in shoulder],
+           .28,16,steps=4,around=1)
+    for edge in (-1,1):
+        a.loft('Belt binding',26,[(x,y+.48,y+2.6,1.24,(z+edge*19.7)*s)
+                                 for x,y,z in shoulder],.63,8,steps=4,around=1)
+    # Two radiused, brushed bars leave the textile visible through the
+    # centre of the adjuster. A tongue slips under the forward bar.
+    for edge in (-1,1):
+        a.box('Adjuster cheek',6,-146,450,(56+edge*22.8)*s,32,9,4.8)
+    for x,y,z in [(-160,449,53),(-132,456,59)]:
+        a.rod('Harness adjuster',7,(x,y,(z-24.7)*s),(x,y,(z+24.7)*s),3.2,n=14)
+    a.box('Strap tongue',6,-146,452,56*s,24,4,33)
+    a.pipe('Lap belt',26,[(-237,448,16*s),(-243,444,98*s),(-201,452,157*s),
+           (-169,478,206*s)],18,.22)
+    # A pair of lower straps returns to the seat pan in front of the
+    # release. The anchor ends disappear below the seat trim.
+    a.loft('Lower belt',26,[(x,y-1.7,y+1.7,12.4,z*s) for x,y,z in [
+        (-395,446,56),(-378,469,53),(-337,455,46),(-285,447,28),(-238,445,13)]],
+        .30,12,steps=5,around=1)
+    a.box('Lower belt tongue',6,-278,450,25*s,8,4.2,28)
+    a.box('Buckle blade',7,-243,451,39*s,23,7,34)
+
+
 def cockpit(a):
     a.group = 0
     a.rod('Pitot stem',6,(-1170,584,0),(-1185,803,0),4,2.5)
@@ -179,17 +209,7 @@ def cockpit(a):
         a.loft('Bolster',5,[(-509,333,503,22,s*170),(-409,326,539,48,s*171),
                (-122,308,536,41,s*183),(78,394,624,48,s*178),(135,434,658,36,s*156)],
                .69,16,steps=4)
-        a.pipe('Shoulder belt',26,[(-241,448,21*s),(-176,442,52*s),(-46,470,70*s),
-            (33,552,87*s),(62,631,96*s),(117,675,106*s)],22,.16)
-        a.pipe('Lap belt',26,[(-237,448,16*s),(-243,444,98*s),(-201,452,157*s),
-              (-169,478,206*s)],18,.22)
-        a.box('Harness adjuster',7,-146,456,54*s,29,9,45)
-        a.box('Strap tongue',6,-146,461,54*s,24,4,33)
-        for edge in (-1,1):
-            a.pipe('Belt binding',6,[(x,y,(z+edge*18)*s) for x,y,z in [
-                (-235,451,25),(-174,445,52),(-46,473,70),(33,554,87),
-                (61,634,96),(110,677,106)]],1.8,n=8,steps=3)
-        a.box('Buckle blade',7,-243,451,39*s,23,7,34)
+        harness(a,s)
         a.rod('Seat rail',6,(-422,478,151*s),(-109,472,144*s),5.5,n=10)
         a.pipe('Bolster piping',6,[(-430,518,170*s),(-253,534,172*s),
                 (-102,535,177*s),(68,626,176*s),(119,642,159*s)],3,n=8,steps=4)

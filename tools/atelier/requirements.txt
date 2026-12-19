@@ -1,6 +1,7 @@
 # Python 3.12 for geometry, interchange and the offline showroom.
 # Keep Blender's bpy wheel in a separate Python 3.11 environment.
 cadquery-ocp==8.0.1.1.0
+ezdxf==1.4.3
 embreex==4.4.0.post1
 numpy==2.5.5
 Pillow==13.0.0

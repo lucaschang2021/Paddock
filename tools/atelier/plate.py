@@ -8,6 +8,7 @@ from pathlib import Path
 
 import bpy
 from mathutils import Vector
+from optics import wet_lights
 from photography import camera, configure, studio
 
 
@@ -28,9 +29,19 @@ def plate(options, angle):
                                                -cos(azimuth)*cos(elevation),sin(elevation)))
         cam.rotation_euler = (target-cam.location).to_track_quat('-Z','Y').to_euler()
     cam.data.lens = cam.data.sensor_width*distance/span
+    cam.data.sensor_fit = 'HORIZONTAL'
     studio(angle,options.hdri,front)
     scene = bpy.context.scene
-    scene.render.resolution_y = round(options.width*(.75 if front else .625))
+    # Cover a full portrait phone with actual fog and floor. Extend only
+    # the top of the volume, preserving its world-space turbulence and lamps.
+    if front:
+        wet_lights(scene)
+        fog=scene.objects['Haze • backlit'].data
+        for vertex in fog.vertices:
+            if vertex.co.z>0:
+                vertex.co.z=4.
+        fog.update()
+    scene.render.resolution_y = round(options.width*(2.1875 if front else .625))
     scene.render.filepath = str(options.out/(angle+'-stage.jpg'))
     bpy.ops.render.render(write_still=True)
 
@@ -39,7 +50,7 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('out',type=Path)
     parser.add_argument('--hdri',type=Path,required=True)
-    parser.add_argument('--width',type=int,default=2240)
+    parser.add_argument('--width',type=int)
     parser.add_argument('--samples',type=int,default=56)
     parser.add_argument('--threads',type=int,default=4)
     parser.add_argument('--device',default='AUTO')
@@ -49,5 +60,7 @@ if __name__=='__main__':
     opts.format = 'JPEG'
     opts.out = opts.out.resolve()
     opts.out.mkdir(parents=True,exist_ok=True)
+    width=opts.width
     for angle in opts.view:
+        opts.width=width or (1792 if angle=='front' else 2240)
         plate(opts,angle)

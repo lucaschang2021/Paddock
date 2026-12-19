@@ -23,12 +23,29 @@ async function verify(browser){
     });
     assert.equal(await frames.count(),11);
     assert(await ready());
-    const details=page.locator('.plates img');
+    const details=page.locator('#details .plates:not(.optics) img');
     assert.equal(await details.count(),3);
     assert(await details.evaluateAll(async images=>{
         await Promise.all(images.map(i=>i.decode()));
         return images.every(i=>i.naturalWidth===2368 && i.naturalHeight===1480);
     }));
+    const proof=path.join(checks,'Cameras.json');
+    const studies=fs.existsSync(path.join(root,'Studio','Optics'));
+    if(studies){
+        const pics=page.locator('#optics img');
+        assert.equal(await pics.count(),2);
+        assert(await pics.evaluateAll(async images=>{
+            for(const pic of images){pic.loading='eager';await pic.decode()}
+            return images.every(i=>i.naturalWidth===3840 && i.naturalHeight===2400);
+        }));
+    }
+    if(fs.existsSync(proof)){
+        const shots=page.locator('#captures img');
+        assert.deepEqual(await shots.evaluateAll(async images=>{
+            for(const pic of images){pic.loading='eager';await pic.decode()}
+            return images.map(i=>[i.naturalWidth,i.naturalHeight]);
+        }),JSON.parse(fs.readFileSync(proof,'utf8')).captures.map(f=>[f.width,f.height]));
+    }
     for(const [width,height] of [[1440,900],[912,820],[740,960],[390,844],[320,700]]){
         await page.setViewportSize({width,height});
         const status = await page.evaluate(()=>{
@@ -49,10 +66,17 @@ async function verify(browser){
         if([390,1440].includes(width))
             await page.screenshot({path:path.join(checks,'Index-'+width+'.png')});
     }
-    for (const [key,view] of [['front',5],['cockpit',4],['hero',0]]) {
-        await page.locator('.thumbs [data-angle="'+key+'"]').press('Enter');
-        assert((await page.locator('.cover').getAttribute('href')).endsWith(key+'.png'));
-        assert((await page.locator('.cta').getAttribute('href')).endsWith('view='+view));
+    if(fs.existsSync(path.join(root,'Studio','W17-motion.mp4')))await require('./motion-check.cjs')(page);
+    for (const [key,view] of [['front',5],['cockpit',4],['feature',11],['hero',0]]) {
+        if(key!=='feature'){
+            await page.locator('.thumbs [data-angle="'+key+'"]').press('Enter');
+            const folder=studies&&key!=='hero'?'Studio/Optics':'Studio';
+            assert.equal(await page.locator('.cover').getAttribute('href'),folder+'/W17-'+key+'.png');
+            if(studies&&key!=='hero')assert.equal(await page.locator('.cover img').evaluate(async image=>{
+                await image.decode();return image.naturalWidth;
+            }),3840);
+            assert((await page.locator('.cta').getAttribute('href')).endsWith('view='+view));
+        }
         await page.locator('.switch [data-angle="'+key+'"]').press('Enter');
         assert(await ready());
         const links=await page.locator('article .viewer').evaluateAll(items=>items.map(x=>x.href));
@@ -61,8 +85,26 @@ async function verify(browser){
         const pictures=await frames.evaluateAll(items=>items.map(x=>x.src));
         assert.equal(new Set(pictures).size,11);
         assert(pictures.every(x=>x.endsWith(key+'.png')));
+        const projects=await page.locator('article .file a:last-child').evaluateAll(items=>items.map(x=>x.href));
+        assert.equal(projects.length,11);
+        for(const file of projects){
+            assert(fs.existsSync(fileURLToPath(file)));
+            if(key==='feature')assert(file.endsWith('-feature.blend'));
+        }
+        if(key==='feature'){
+            await page.setViewportSize({width:2304,height:1920});
+            await page.evaluate(()=>document.body.classList.add('sheet'));
+            await page.locator('.grid').screenshot({path:path.join(root,'Team-Details.png')});
+            await page.evaluate(()=>document.body.classList.remove('sheet'));
+        }
     }
     await require('./comparison-check.cjs')(page,checks,false);
+    if(fs.existsSync(path.join(root,'Studio','Finishes'))){
+        await page.locator('.library summary').click();
+        const projects=await page.locator('.library a').evaluateAll(items=>items.map(a=>a.href));
+        assert.equal(new Set(projects).size,6);
+        for(const project of projects)assert(fs.existsSync(fileURLToPath(project)));
+    }
     await page.setViewportSize({width:2304,height:1920});
     await page.goto(url+'?sheet=1');
     assert(await ready());
@@ -73,7 +115,8 @@ async function verify(browser){
         assert(fs.statSync(file).size>0,file);
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS: '+links.length+' local links, 33 full-size photos, 3 details, 5 layouts, original file index, team sheet');
+    console.log('PASS: '+links.length+' local links, 44 full-size photos, 3 details, '+(studies?2:0)+
+                ' 4K studies, 5 layouts, original file index, team and feature sheets');
 }
 
 (async()=>{

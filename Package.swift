@@ -8,7 +8,9 @@ let package = Package(
     targets: [
         .target(name: "PaddockReader", path: "Paddock",
                 exclude: ["Resources/Atelier.json", "Resources/Atelier.mesh", "Resources/Insignia.png",
-                          "Resources/Atelier.ibl", "Resources/Atelier.shade", "Resources/AtelierStills",
+                          "Resources/Atelier.ibl", "Resources/Atelier.shade", "Resources/Atelier.light", "Resources/Atelier.look",
+                          "Resources/Atelier.field",
+                          "Resources/AtelierStills",
                           "App", "UI", "Fonts", "Info.plist", "Assets.xcassets", "en.lproj", "zh-Hans.lproj", "zh-Hant.lproj"], sources: ["Domain", "Data"],
                 resources: [.copy("Resources/WorldCities.sqlite")]),
         .testTarget(name: "PaddockReaderTests", dependencies: ["PaddockReader"], path: "tests/PaddockReaderTests")

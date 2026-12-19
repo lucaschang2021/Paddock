@@ -10,19 +10,25 @@ fs.mkdirSync(saved,{recursive:true});
 
 async function run(b){
     const page=await b.newPage({viewport:{width:720,height:580},offline:true,reducedMotion:'reduce'});
+    page.setDefaultNavigationTimeout(120000);
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260))});
     page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('External request '+r.url())});
     await page.goto(source);
     async function ready(){
-        await page.waitForSelector('canvas[data-ready=true]',{timeout:60000});
+        await page.waitForSelector('canvas[data-ready=true]',{timeout:120000});
+        assert.equal(await page.locator('main[aria-busy=true],.warn img').count(),0);
         assert.deepEqual(errors,[]);
     }
     await ready();
+    assert.equal(await page.locator('#shoot').isVisible(),false,'Standalone viewer must remain independent');
     assert.equal(await page.locator('#teams option').count(),11);
-    assert.equal(await page.locator('#recipe option').count(),6);
-    assert.equal(await page.locator('#views button').count(),11);
+    assert.equal(await page.locator('#recipe optgroup:first-child option').count(),6);
+    assert.equal(await page.locator('#recipe optgroup:last-child option').count(),3);
+    assert.equal(new Set(manifest.flatMap(c=>c.swatches)).size,66);
+    assert.equal(new Set(manifest.flatMap(c=>c.mixes.map(m=>m.name))).size,33);
+    assert.equal(await page.locator('#views button').count(),12);
     assert.equal(await page.locator('#spin').isVisible(),false);
     const capture=async name=>page.screenshot({path:path.join(saved,name+'.png'),timeout:60000});
     // Read pixels in the same task as the draw. Browsers may discard a
@@ -64,16 +70,24 @@ async function run(b){
         assert.deepEqual(errors,[]);
         return info;
     }
-    async function checkPhoto(car,angle){
+    async function checkPhoto(car,angle,paints=false){
         const info=await page.evaluate(async()=>{
             const im=document.getElementById('still');
             await im.decode();
             return [document.querySelector('#gallery').open,im.alt,im.naturalWidth,im.naturalHeight,
                 document.querySelector('#printAngles [aria-pressed=true]')?.textContent];
         });
-        const name=['全车','正面','座舱'][angle];
-        const w=car.id==='mercedes'?2688:2080;
+        const name=paints?car.mixes[angle].name:['全车','正面','座舱','特写'][angle];
+        const w=paints?2560:angle===3?2160:(car.id==='mercedes'?(angle===0?2688:3840):2080);
         assert.deepEqual(info,[true,car.team+'  '+car.code+' · '+name,w,w*5/8,name]);
+        if(paints){
+            const mix=car.mixes[angle],caption=await page.locator('#printFinish').textContent();
+            assert(caption.includes('#'+mix.color.toUpperCase())&&caption.includes(mix.gloss+'%'));
+            const bytes=fs.readFileSync(path.join(__dirname,'../../Paddock/Resources/AtelierStills',
+                car.code.replaceAll(' ','-')+'-mix'+(angle+1)+'.jpg'));
+            assert(await page.locator('#still').evaluate((im,src)=>im.src.endsWith(src),bytes.toString('base64')),
+                   'Wrong Cycles file '+car.code+' '+name);
+        }
     }
     const vehicles=[];
     for (const [i,car] of manifest.entries()){
@@ -86,15 +100,58 @@ async function run(b){
         vehicles.push(selected.hash);
         await page.locator('#prints').click();
         await checkPhoto(car,0);
+        assert.equal(await page.locator('#playMotion').isVisible(),car.id==='mercedes');
+        if(!i){
+            await require('./motion-check.cjs')(page);
+            await checkPhoto(car,0);
+        }
         await page.keyboard.press('ArrowRight');
         await checkPhoto(car,1);
         await page.locator('#printAngles button').nth(2).click();
         await checkPhoto(car,2);
+        await page.keyboard.press('ArrowRight');
+        await checkPhoto(car,3);
+        assert((await page.locator('#printFinish').textContent()).includes(car.signature));
+        await page.locator('#paintPhotos').click();
+        await checkPhoto(car,0,true);
+        await page.locator('#magnify').click();
+        const zoom=await page.locator('#still').evaluate(el=>el.style.transform);
+        await page.keyboard.press('ArrowRight');
+        await checkPhoto(car,1,true);
+        await page.locator('#printAngles button').nth(2).click();
+        await checkPhoto(car,2,true);
+        assert(zoom.includes('scale(2.8)'));
+        assert.equal(await page.locator('#still').evaluate(el=>el.style.transform),zoom);
+        await page.locator('#paintPhotos').click();
+        await checkPhoto(car,3);
+        assert.equal(await page.locator('#lightTable.enlarged').count(),0);
+        await page.keyboard.press('ArrowRight');
+        await checkPhoto(car,0);
         await page.keyboard.press('Escape');
         await page.locator('#gallery').waitFor({state:'hidden'});
         if(!i)await draw('view',3);
         const season=await draw('mode',0);
         assert.equal(season.title,'赛季涂装');
+        assert.deepEqual(await page.locator('.swatches button').evaluateAll(
+            buttons=>buttons.slice(1).map(b=>b.title)),car.swatches.map(hex=>'#'+hex.toUpperCase()));
+        const colours=new Set();
+        for(const [k,mix] of car.mixes.entries()){
+            const selectedMix=await draw('recipe','mix-'+k);
+            assert.equal(+selectedMix.gloss,mix.gloss);
+            assert.equal(+selectedMix.recipe,mix.recipe);
+            assert.equal(selectedMix.hex,'#'+mix.color.toUpperCase());
+            assert.equal(selectedMix.title,season.title);
+            assert.equal(await page.locator('#pigmentName').textContent(),mix.name);
+            if(!i&&!k){
+                await draw('gloss',mix.gloss-1);
+                assert.equal(await page.locator('#pigmentName').textContent(),'车身色');
+                await draw('gloss',mix.gloss);
+                assert.equal(await page.locator('#pigmentName').textContent(),mix.name);
+            }
+            colours.add(selectedMix.hash);
+        }
+        assert.equal(colours.size,3);
+        assert.equal((await draw('click','.swatches button:first-child')).hash,season.hash);
         const special=await draw('mode',1);
         assert.notEqual(special.hash,season.hash,car.id+' identical variants');
         if(!i)await draw('view',0);
@@ -113,6 +170,16 @@ async function run(b){
     await page.reload();await ready();
     const prefs=await draw('current');
     assert.equal(+prefs.recipe,5);assert.equal(+prefs.gloss,92);assert.equal(prefs.hex,'#CF2033');
+    await page.goto(source+'?team=mercedes&mix=0');await ready();
+    const visit=await draw('current');
+    assert.equal(visit.hex,'#9DB5C6');assert.equal(+visit.gloss,83);assert.equal(+visit.recipe,2);
+    assert.equal(visit.title,'赛季涂装');
+    await page.locator('#prints').click();
+    await checkPhoto(manifest[0],0,true);
+    await page.locator('#closePrint').click();
+    await page.goto(source);await ready();
+    const originalPaint=await draw('current');
+    assert.equal(originalPaint.hex,prefs.hex);assert.equal(originalPaint.recipe,prefs.recipe);assert.equal(originalPaint.gloss,prefs.gloss);
     await draw('view',4);
     await page.locator('#prints').click();
     await checkPhoto(manifest[0],2);
@@ -129,8 +196,12 @@ async function run(b){
     assert.equal(original.active,'座舱');assert.equal(original.hex,prefs.hex);assert.equal(original.recipe,prefs.recipe);
     assert.equal((await draw('click','.swatches button:first-child')).hex,'#C4CBD0');
     const cameras=[];
-    for(let i=0;i<11;i++)cameras.push((await draw('view',i)).hash);
-    assert.equal(new Set(cameras).size,11);
+    for(let i=0;i<12;i++)cameras.push((await draw('view',i)).hash);
+    assert.equal(new Set(cameras).size,12);
+    const ferrariDetail=await draw('select','ferrari');
+    assert.equal(ferrariDetail.active,'特写');
+    assert.equal(ferrariDetail.hash,(await draw('view',11)).hash);
+    assert.equal((await draw('select','mercedes')).hash,cameras[11]);
     await page.locator('#expand').click();
     assert(await page.locator('body.clean').count());
     await page.keyboard.press('Escape');
@@ -156,6 +227,10 @@ async function run(b){
         const bounds=await page.locator('#gallery').evaluate(d=>[d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight]);
         assert.deepEqual(bounds,[0,0],'Lightbox overflow '+width+' '+JSON.stringify(bounds));
         if(width===390)await capture('Stills-'+width);
+        await page.locator('#paintPhotos').click();
+        assert.deepEqual(await page.locator('#gallery').evaluate(d=>[d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight]),
+                         [0,0],'Paint prints overflow at '+width);
+        if(width===390||width===1440)await capture('Stills-Paints-'+width);
         await page.locator('#closePrint').click();
     }
     const pane=await page.locator('canvas').boundingBox();
@@ -177,11 +252,10 @@ async function run(b){
     assert.equal(await page.locator('h1').innerText(),'R26');
     assert.equal(await page.locator('#views [aria-pressed=true]').textContent(),'正面');
     assert.deepEqual(errors,[]);
-    console.log('PASS: offline, 11 cars, 22 liveries, 6 finishes, 11 views, 33 stills, gestures, persistence, reduced motion, 5 layouts');
+    console.log('PASS: offline, 11 cars, 22 liveries, 6 finishes, 33 team mixes, 66 swatches, 12 views, 44 stills, gestures, persistence, reduced motion, 5 layouts');
 }
 
 (async()=>{
-    const b=await chromium.launch({channel:process.env.ATELIER_BROWSER||'msedge',headless:true,
-        args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking']});
+    const b=await chromium.launch(require('./render-options.cjs'));
     try{await run(b)}finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -9,6 +9,7 @@ import struct
 
 import numpy as np
 import trimesh
+from colourways import colours
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
 from OCP.IFSelect import IFSelect_RetDone
@@ -23,13 +24,18 @@ from OCP.XCAFDoc import XCAFDoc_ColorSurf, XCAFDoc_DocumentTool
 from OCP.collections import Sequence_TDF_Label
 
 from assembly import GROUPS, shared, specific, offset
-from geometry import sample
+from geometry import Piece, sample
 from grid import GRID
+from closeups import closeup
 from sculpt import ASSETS, part_mesh
 from step import skin_surface, shapes, check, colour
 
 
 def read_mesh():
+    catalogue=json.loads((ASSETS/'Atelier.json').read_text(encoding='utf-8'))
+    assert len(catalogue)==len(GRID)
+    for car,record in zip(GRID,catalogue,strict=True):
+        assert car.id==record['id'] and record['closeup']==closeup(car.id)
     data = (ASSETS/'Atelier.mesh').read_bytes()
     magic,version,count,stride = struct.unpack_from('<4I',data)
     assert (magic,version,count,stride)==(0x50444631,2,len(GRID)+1,16)
@@ -48,7 +54,36 @@ def read_mesh():
         assert np.all(np.ptp(v[f,6],axis=1)==0)
         blocks.append((v,f))
     assert end==len(data)
+    light=(ASSETS/'Atelier.light').read_bytes()
+    assert struct.unpack_from('<4I',light)==(0x314C5441,1,len(data),len(GRID))
+    assert light[16:48]==hashlib.sha256(data).digest()
+    cursor=48
+    common=len(blocks[0][0])
+    shared_light=set()
+    for rows,_ in blocks[1:]:
+        n=common+len(rows)
+        samples=np.frombuffer(light,dtype=np.uint8,count=n*4,offset=cursor).reshape(-1,4)
+        assert not samples[common-4:common].any()
+        assert (samples.max(axis=0)>60).all() and (samples.max(axis=0)<255).all()
+        assert np.count_nonzero(samples[:,0]!=samples[:,1])>10000
+        assert np.count_nonzero(samples[:,0]!=samples[:,2])>10000
+        shared_light.add(samples[:common].tobytes())
+        cursor+=4*n
+    assert len(shared_light)==len(GRID) and cursor==len(light)
+    field_data=(ASSETS/'Atelier.field').read_bytes()
+    assert struct.unpack_from('<5I',field_data)==(0x31464450,len(GRID),224,48,88)
+    assert field_data[20:52]==light[16:48]
+    volumes=np.frombuffer(field_data,dtype=np.uint8,offset=52).reshape(len(GRID),88,48,224)
+    assert len({v.tobytes() for v in volumes})==len(GRID)
+    assert np.all(volumes[:,(75,13,74,13),26,(46,45,181,181)]<63)
+    assert np.all(volumes[:,83,45,132]==255)
+    occupied=(volumes<63).sum(axis=(1,2,3))
+    assert (occupied>25000).all() and (occupied<180000).all()
     assert (ASSETS/'Atelier.ibl').stat().st_size==sum((1024>>i)*(512>>i)*4 for i in range(8))
+    look=np.fromfile(ASSETS/'Atelier.look',dtype=np.uint8).reshape(32,32,32,4)
+    grey=look[np.arange(32),np.arange(32),np.arange(32),:3].astype(int)
+    assert grey[0].max()<4 and grey[-1].min()>240 and (np.diff(grey,axis=0)>=0).all()
+    assert (look[:,:,:,3]==255).all()
     shadow=np.fromfile(ASSETS/'Atelier.shade',dtype=np.uint8).reshape(len(GRID),256,512)
     assert len({field.tobytes() for field in shadow})==len(GRID)
     for car,field in zip(GRID,shadow):
@@ -103,7 +138,7 @@ def geometry(pieces,block,car=None):
     return dict(raw=raw,display=count,maxError=worst,probes=probes)
 
 
-def reimport(file,car,parts):
+def open_assembly(file,car):
     """Open the delivered AP214 document as an assembly, including names and surface colours."""
     doc = TDocStd_Document(TCollection_ExtendedString('XmlXCAF'))
     tree = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
@@ -140,6 +175,11 @@ def reimport(file,car,parts):
     assert list(roots)==[f'Paddock - {car.team} {car.code} - exterior study']
     groups = children(next(iter(roots.values())))
     assert groups.keys()==set(GROUPS), (car.code,groups.keys())
+    return doc,tree,colours,groups,children
+
+
+def reimport(file,car,parts):
+    doc,tree,colours,groups,children=open_assembly(file,car)
     expected = {key:{} for key in GROUPS}
     numbers = Counter()
     for piece in parts:
@@ -189,12 +229,18 @@ def glb(file,car,total):
     length,kind = struct.unpack_from('<I4s',blob,12)
     assert kind==b'JSON'
     doc=json.loads(blob[20:20+length])
-    assert len(doc['meshes'])==len(GROUPS) and len(doc['images'])==4
+    assert len(doc['meshes'])==len(GROUPS)
     assert [m['name'] for m in doc['meshes']]==list(GROUPS)
     variants = 'KHR_materials_variants'
     film = 'KHR_materials_iridescence'
-    assert [v['name'] for v in doc['extensions'][variants]['variants']]==[car.special,'Season']
-    assert (film in doc['extensionsUsed'])==(car.finish in (3,4))
+    choices=doc['extensions'][variants]['variants']
+    assert len(choices) in (2,5) and len(doc['images'])==2*len(choices)
+    mixes=colours(car.id)['mixes'] if len(choices)==5 else []
+    assert [v['name'] for v in choices]==[car.special,'Season']+[m['name'] for m in mixes]
+    assert [v['extras'] for v in choices[2:]]==[dict(m,livery='season') for m in mixes]
+    recipes=[car.finish]*2+[m['recipe'] for m in mixes]
+    gloss=[car.gloss]*2+[m['gloss'] for m in mixes]
+    assert (film in doc['extensionsUsed'])==any(r in (3,4) for r in recipes)
     assert len(blob)==length+28+doc['buffers'][0]['byteLength']
     used=0
     painted=0
@@ -204,28 +250,69 @@ def glb(file,car,total):
             if variants not in p.get('extensions',{}):
                 continue
             mappings = p['extensions'][variants]['mappings']
-            assert [mapping['variants'] for mapping in mappings]==[[0],[1]]
+            assert [mapping['variants'] for mapping in mappings]==[[i] for i in range(len(choices))]
             assert mappings[0]['material']==p['material']
             for mode,mapping in enumerate(mappings):
                 mat=doc['materials'][mapping['material']]
                 pbr=mat['pbrMetallicRoughness']
                 assert pbr['baseColorTexture']['index']==mode*2
                 assert pbr['metallicRoughnessTexture']['index']==mode*2+1
-                assert mat['extensions']['KHR_materials_clearcoat']['clearcoatFactor']>0
-                if car.finish in (3,4):
+                coat=mat['extensions']['KHR_materials_clearcoat']
+                assert coat['clearcoatFactor']==(.24 if recipes[mode]==1 else .86)
+                assert abs(coat['clearcoatRoughnessFactor']-(.064+.27*(1-gloss[mode]/100)))<1e-6
+                assert (film in mat['extensions'])==(recipes[mode] in (3,4))
+                if recipes[mode] in (3,4):
                     assert mat['extensions'][film]['iridescenceTexture']['index']==mode*2+1
             painted+=1
     assert painted>0
     assert used==total,(file,used,total)
-    hashes=set()
-    for image in doc['images']:
+    pigments=set()
+    for i,image in enumerate(doc['images']):
+        assert doc['textures'][i]['source']==i
         view=doc['bufferViews'][image['bufferView']]
         pos=length+28+view['byteOffset']
         png=blob[pos:pos+view['byteLength']]
         assert png[:8]==b'\x89PNG\r\n\x1a\n'
         assert struct.unpack_from('>II',png,16)==(4096,4096)
-        hashes.add(hashlib.sha256(png).hexdigest())
-    assert len(hashes)>=3, 'Missing livery variant'
+        if i%2==0:
+            pigments.add(hashlib.sha256(png).hexdigest())
+    assert len(pigments)==len(choices), 'Missing paint or livery variant'
+    return len(choices)
+
+
+def harness_check(parts):
+    """Catch a shoulder strap disappearing through the curved backrest.
+
+    Compare Y with the highest seat point across its full width at each X.
+    This conservative vertical measurement excludes the intentional lap and
+    lower anchorage intersections. It is not a manufacturing clearance.
+    """
+    seat=next(p for p in parts if p.name=='Seat')
+    counts=Counter(p.name for p in parts)
+    expected={'Shoulder belt':2,'Belt binding':4,'Lap belt':2,'Lower belt':2,
+              'Harness adjuster':4,'Adjuster cheek':4}
+    for name,count in expected.items():
+        assert counts[name]==count, (name,counts[name])
+    report={'sharedBy':len(GRID),'parts':expected,'minimumVerticalGapMM':{}}
+    for density in ('display','dense'):
+        def points(piece):
+            if density=='dense':
+                piece=Piece(piece.name,piece.group,piece.material,piece.kind,(piece.data[0],96,5))
+            return sample(piece)[0]
+        rows=points(seat)
+        xx,yy=rows[:,0,0],rows[:,:,1].max(axis=1)
+        assert np.all(np.diff(xx)>0)
+        gaps={}
+        for p in parts:
+            if p.name not in ('Shoulder belt','Belt binding'):
+                continue
+            xyz=points(p).reshape(-1,3)
+            assert xx.min()<=xyz[:,0].min() and xyz[:,0].max()<=xx.max()
+            gap=float(np.min(xyz[:,1]-np.interp(xyz[:,0],xx,yy)))
+            assert gap>1., (density,p.name,gap)
+            gaps.setdefault(p.name,[]).append(round(gap,4))
+        report['minimumVerticalGapMM'][density]=gaps
+    return report
 
 
 def validate(folder,with_step,with_glb):
@@ -233,6 +320,7 @@ def validate(folder,with_step,with_glb):
     manifest=json.loads((ASSETS/'Atelier.json').read_text(encoding='utf8'))
     assert [m['id'] for m in manifest]==[car.id for car in GRID]
     common=shared()
+    harness=harness_check(common)
     common_data=geometry(common,blocks[0])
     rows=[]
     parts_table,dimensions_table=[],[]
@@ -249,17 +337,17 @@ def validate(folder,with_step,with_glb):
             named=len(records)
             parts_table.extend(records)
             dimensions_table.append(dimensions)
-        if with_glb:
-            glb(folder/'GLB'/(ident+'.glb'),car,own['raw']+common_data['raw'])
+        variants=glb(folder/'GLB'/(ident+'.glb'),car,own['raw']+common_data['raw']) if with_glb else 0
         summary=dict(model=car.code,solids=solids,displayTriangles=common_data['display']+own['display'],
                      sourceTriangles=common_data['raw']+own['raw'],samplePoints=own['probes']+common_data['probes'],
                      maxDeviationMM=max(own['maxError'],common_data['maxError']),stepReimport=with_step,
-                     stepNamedAndColouredSolids=named,glbRead=with_glb)
+                     stepNamedAndColouredSolids=named,glbRead=with_glb,glbVariants=variants)
         rows.append(summary)
         print(summary,flush=True)
     if folder:
         (folder/'Checks').mkdir(exist_ok=True)
         (folder/'Checks'/'Geometry.json').write_text(json.dumps(rows,indent=2),encoding='utf8')
+        (folder/'Checks'/'Harness.json').write_text(json.dumps(harness,indent=2),encoding='utf8')
         if with_step:
             for target,headers,table in [
                     ('Parts.csv',['车型','装配组','STEP 零件名','零件颜色 sRGB',

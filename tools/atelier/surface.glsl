@@ -11,8 +11,31 @@ float card(vec3 r, vec3 axis,float w, float h,float blur) {
 #define sampleMark(origin,size,coord) READ((origin)+(size)*(coord))
 #define mask(origin,size,coord) (sampleMark(origin,size,coord).a*rect(coord))
 #define ink(color,origin,size,coord) mix(color,sampleMark(origin,size,coord).rgb,mask(origin,size,coord))
+#include "wings.glsl"
 #include "finishes.glsl"
 #include "liveries.glsl"
+// Analytic version of the 156 texel nose mark. The spoke edges stay
+// sharp at maximum zoom and taper toward the same ring as in Cycles.
+vec3 nosePrint(vec3 colour,vec2 uv,float footprint) {
+#ifdef BAKE_PIGMENT
+    return ink(colour,vec2(1648.0,900.0),vec2(156.0),uv);
+#else
+    vec2 q=uv-.5;
+    float radius=length(q);
+    if(radius>.539)return colour;
+    float aa=clamp(.38*footprint/.129,.0007,.026);
+    float sector=fract(atan(q.x,.000001-q.y)*.47746483+.5);
+    float delta=(sector-.5)*2.0943951;
+    float across=radius*sin(delta);
+    float width=9./156.-(9./74.)*radius*cos(delta);
+    float arm=1.-smoothstep(-aa,aa,abs(across)-width);
+    float ring=1.-smoothstep(-aa,aa,abs(radius-72./156.)-4./156.);
+    float foil=1.-smoothstep(-aa,aa,abs(radius-70.5/156.)-1.22/156.);
+    float shine=max(foil,arm*(1.-smoothstep(-aa,aa,across)));
+    vec3 label=mix(vec3(.062,.078,.092),vec3(.898,.906,.917),shine);
+    return mix(colour,label,max(ring,arm));
+#endif
+}
 // Orthographic inspection uses parallel view and reflection rays. The
 // livery stays in part space even when the assemblies are pulled apart.
 vec3 viewpoint(vec3 p,vec4 eye,vec4 focus,vec4 geometry,vec4 stage) {
@@ -25,8 +48,14 @@ vec3 viewpoint(vec3 p,vec4 eye,vec4 focus,vec4 geometry,vec4 stage) {
     if(stage.z>.5)camera.y=.005-camera.y;
     return camera;
 }
+// Choose one set of lights for the entire assembly and its reflection.
+// Orbiting the standard studio must not turn the backlights on and off.
+float studioRig(float preset,vec3 eye,vec3 focus) {
+    if(preset==5.0)return smoothstep(.82,.96,normalize(focus-eye).x);
+    return preset==2.0||preset==4.0 ? -1.0 : 0.0;
+}
 vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometry,
-           vec3 base,vec3 second,vec3 trim,vec2 rear,TEX_ARG) {
+           vec3 base,vec3 second,vec3 trim,vec2 rear,float rig,vec4 lighting,vec4 nearbyLight,TEX_ARG) {
     vec3 v=normalize(eye-p);
     if(dot(n,v)<0.0)n=-n;
     float x=p.x;
@@ -75,7 +104,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
                 albedo=mix(albedo,trim,stripe(margin,-.006,.006)*smoothstep(-2.32,-2.24,x)*step(.04,n.y));
                 if(n.y>.3){
                     uv=vec2(.5+p.z/.129,(-x-2.36)/.162);
-                    albedo=ink(albedo,vec2(1648.0,900.0),vec2(156.0),uv);
+                    albedo=nosePrint(albedo,uv,footprint);
                     uv=vec2(.5+p.z/.15,(-x-2.227)/.077);
                     albedo=ink(albedo,vec2(1490.0,921.0),vec2(134.0,86.0),uv);
                     float band=(-x-1.822)/.098;
@@ -331,7 +360,8 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
 #ifdef BAKE_PIGMENT
     return vec4(albedo,1.0);
 #else
-    return vec4(finishPaint(p,n,v,albedo,base,occ,mat,gloss,settings.w,footprint,angular,rough,metalness,IBL_PASS),1.0);
+    return vec4(finishPaint(p,n,v,albedo,base,occ,mat,gloss,settings.w,footprint,angular,rough,metalness,
+                           spread>.0?-1.:team,rig,lighting,nearbyLight,TEX_PASS),1.0);
 #endif
 }
 
@@ -349,15 +379,30 @@ vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_A
     float scuff=grain3(floor(p*81.0));
     vec2 ripple=vec2(grain-.5,scuff-.5)*vec2(.004,.007);
     float blur=1.77+.41*grain+.53*scuff;
-    vec4 returnLight=REFLECTED(uv+ripple,blur);
+    // A wet surface viewed at a grazing angle stretches the footprint
+    // of a reflection along the view direction. Keep the contact patch
+    // sharp and broaden the lobe out towards the camera.
+    float travel=wet*smoothstep(2.03,5.6,-p.x);
+    float radius=clamp(log2(.00087/stage.x),-1.1,1.46);
+    blur=max(.0,blur+radius+mix(.93,.82*travel,wet));
+    vec2 hit=uv+ripple*(1.0-.54*travel);
+    vec4 returnLight=REFLECTED(hit,blur);
+    if(wet>.5){
+        vec2 stepY=vec2(.0,.014*min(2.,stage.y/stage.x)*travel);
+        vec4 nearPair=REFLECTED(hit-stepY,blur)+REFLECTED(hit+stepY,blur);
+        vec4 farPair=REFLECTED(hit-2.*stepY,blur)+REFLECTED(hit+2.*stepY,blur);
+        returnLight=.375*returnLight+.25*nearPair+.0625*farPair;
+    }
     // The near-horizontal view sees a much brighter specular lobe from the
     // water film. Keep the floor's own reflections in uncovered pixels.
-    float satin=.115+.512*pow(grazing,3.4);
+    float satin=.074+.364*pow(grazing,3.4);
     float water=.038+.962*pow(grazing,2.42);
     float levelOfLight=mix(satin,water,wet)*(.969+.048*grain)*edge;
     // Ground occlusion darkens concrete, while the specular lobe on the
     // water film can still return light under an overhanging front wing.
-    float reflected=levelOfLight*returnLight.a;
-    return vec4(returnLight.rgb*levelOfLight*vec3(.973,.941,.907),mix(color.a,1.0,reflected));
+    float energy=mix(levelOfLight,sqrt(max(.0,levelOfLight)),wet)*(1.-.181*travel);
+    float reflected=energy*returnLight.a;
+    float contactTerm=color.a*(1.0-.13*wet*reflected);
+    return vec4(returnLight.rgb*energy*vec3(.985,.967,.946),mix(contactTerm,1.0,reflected));
 }
 #endif

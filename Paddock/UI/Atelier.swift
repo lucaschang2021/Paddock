@@ -39,6 +39,12 @@ private struct OrbitCamera {
     var radial: SIMD3<Float> { SIMD3(sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch)) }
     var right: SIMD3<Float> { SIMD3(cos(yaw), 0, -sin(yaw)) }
 
+    static func feature(of car: CarStudy) -> OrbitCamera {
+        let detail = car.closeup
+        return OrbitCamera(yaw: detail.yaw, pitch: detail.pitch, zoom: 5.96 / detail.span,
+                           center: SIMD3(detail.centre[0], detail.centre[1], detail.centre[2]))
+    }
+
     func span(aspect: Float, preset: Int) -> Float {
         let height: Float
         switch preset {
@@ -46,6 +52,7 @@ private struct OrbitCamera {
         case 5: height = 3.44
         case 6: height = 3.32
         case 9: height = 5.24
+        case 11: height = 5.96 / 1.6
         default: height = 2.93 + 1.88 * abs(sin(pitch)*sin(yaw))
         }
         return max(5.96, aspect * height) / zoom
@@ -85,17 +92,26 @@ private final class ModelStage: MTKView {
     private var queue: MTLCommandQueue?
     private var pipeline: MTLRenderPipelineState?
     private var reflectionPipeline: MTLRenderPipelineState?
+    private var localPipeline: MTLRenderPipelineState?
     private var backdropTextures: [MTLTexture?] = []
     var darkStudio = false
     private var reflectionTarget: MTLTexture?
+    private var localTarget: MTLTexture?
     private var reflectionDepth: MTLTexture?
     private var depthState: MTLDepthStencilState?
     private var archive = Data()
     private var directory: [MeshBlock] = []
+    private var lightArchive = Data()
+    private var lightRanges: [Range<Int>] = []
+    private var lightBuffer: MTLBuffer?
+    private var fieldArchive = Data()
+    private var fieldRanges: [Range<Int>] = []
+    private var carField: MTLTexture?
     private var common: MeshBuffer?
     private var model: MeshBuffer?
     private var atlas: MTLTexture?
     private var probe: MTLTexture?
+    private var displayLook: MTLTexture?
     private var floorLight: MTLTexture?
     private var item = -1
     private var camera = 0
@@ -113,12 +129,19 @@ private final class ModelStage: MTKView {
         guard let device, let library = device.makeDefaultLibrary(),
               let commands = device.makeCommandQueue(),
               let source = Bundle.main.url(forResource: "Atelier", withExtension: "mesh"),
+              let irradiance = Bundle.main.url(forResource: "Atelier", withExtension: "light"),
               let lighting = Bundle.main.url(forResource: "Atelier", withExtension: "ibl"),
+              let colour = Bundle.main.url(forResource: "Atelier", withExtension: "look"),
+              let distances = Bundle.main.url(forResource: "Atelier", withExtension: "field"),
               let shadows = Bundle.main.url(forResource: "Atelier", withExtension: "shade"),
               let image = Bundle.main.url(forResource: "Insignia", withExtension: "png")
         else { throw AtelierError.unavailable }
         archive = try Data(contentsOf: source, options: .mappedIfSafe)
         directory = try MeshBlock.directory(in: archive, models: CarStudy.grid.count)
+        lightArchive = try Data(contentsOf: irradiance, options: .mappedIfSafe)
+        lightRanges = try MeshBlock.lightRanges(in: lightArchive, mesh: archive, blocks: directory)
+        fieldArchive = try Data(contentsOf: distances, options: .mappedIfSafe)
+        fieldRanges = try ReflectionField.ranges(in: fieldArchive, lighting: lightArchive, models: lightRanges.count)
         common = try MeshBuffer(device: device, data: archive, block: directory[0])
         queue = commands
         atlas = try MTKTextureLoader(device: device).newTexture(URL: image, options: [
@@ -143,6 +166,23 @@ private final class ModelStage: MTKView {
             guard offset == source.count else { throw AtelierError.unavailable }
         }
         probe = environment
+        let table = try Data(contentsOf: colour, options: .mappedIfSafe)
+        let edge = 32
+        let cube = MTLTextureDescriptor()
+        cube.textureType = .type3D
+        cube.pixelFormat = .rgba8Unorm
+        cube.width = edge
+        cube.height = edge
+        cube.depth = edge
+        cube.usage = .shaderRead
+        guard table.count == edge * edge * edge * 4, let transform = device.makeTexture(descriptor: cube)
+        else { throw AtelierError.unavailable }
+        try table.withUnsafeBytes { source in
+            guard let bytes = source.baseAddress else { throw AtelierError.unavailable }
+            transform.replace(region: MTLRegionMake3D(0, 0, 0, edge, edge, edge), mipmapLevel: 0, slice: 0,
+                              withBytes: bytes, bytesPerRow: edge * 4, bytesPerImage: edge * edge * 4)
+        }
+        displayLook = transform
         let lostLight = try Data(contentsOf: shadows, options: .mappedIfSafe)
         let floorHeight = 256 * CarStudy.grid.count
         let descriptorR8 = MTLTextureDescriptor.texture2DDescriptor(
@@ -172,6 +212,11 @@ private final class ModelStage: MTKView {
         descriptor.depthAttachmentPixelFormat = depthStencilPixelFormat
         descriptor.rasterSampleCount = 1
         reflectionPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        // RGB stores the uncompressed light returned by the car. A stores
+        // signed distance from the focal plane, in metres.
+        descriptor.colorAttachments[0].pixelFormat = .rgba16Float
+        localPipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
+        descriptor.colorAttachments[0].pixelFormat = colorPixelFormat
         // The main pass draws back to front. The empty set sits at the far
         // depth and the floor carries premultiplied reflection and shadow.
         descriptor.rasterSampleCount = sampleCount
@@ -209,14 +254,42 @@ private final class ModelStage: MTKView {
     }
 
     func apply(_ item: Int, _ finish: PaintChoice, preset: Int, sequence: Int, spin: Bool) throws {
-        guard let device, directory.indices.contains(item + 1), CarStudy.grid.indices.contains(item) else {
+        guard let device, directory.indices.contains(item + 1), CarStudy.grid.indices.contains(item),
+              lightRanges.indices.contains(item), fieldRanges.indices.contains(item) else {
             throw AtelierError.unavailable
         }
         if item != self.item {
+            let range = lightRanges[item]
+            let storage = lightArchive.withUnsafeBytes { bytes -> MTLBuffer? in
+                guard let address = bytes.baseAddress else { return nil }
+                return device.makeBuffer(bytes: address.advanced(by: range.lowerBound),
+                                         length: range.count, options: .storageModeShared)
+            }
+            guard let storage else { throw AtelierError.unavailable }
+            // Keep only the active assembly on the GPU. A fresh texture
+            // protects the last frame of the old car if it is still in flight.
+            let volume = MTLTextureDescriptor()
+            volume.textureType = .type3D
+            volume.pixelFormat = .r8Unorm
+            volume.width = ReflectionField.width
+            volume.height = ReflectionField.height
+            volume.depth = ReflectionField.depth
+            volume.usage = .shaderRead
+            guard let field = device.makeTexture(descriptor: volume) else { throw AtelierError.unavailable }
+            try fieldArchive.withUnsafeBytes { source in
+                guard let base = source.baseAddress else { throw AtelierError.unavailable }
+                let region = MTLRegionMake3D(0, 0, 0, volume.width, volume.height, volume.depth)
+                field.replace(region: region, mipmapLevel: 0, slice: 0,
+                              withBytes: base.advanced(by: fieldRanges[item].lowerBound),
+                              bytesPerRow: volume.width, bytesPerImage: volume.width * volume.height)
+            }
             model = try MeshBuffer(device: device, data: archive, block: directory[item + 1])
+            carField = field
+            lightBuffer = storage
             if self.item >= 0 && !freeCamera && (camera == 3 || camera == 9) {
                 orbit.center.x += Float(CarStudy.grid[self.item].wheelbase - CarStudy.grid[item].wheelbase)/1000
             }
+            if !freeCamera && camera == 11 { orbit = .feature(of: CarStudy.grid[item]) }
             self.item = item
             accessibilityValue = CarStudy.grid[item].team + " " + CarStudy.grid[item].code
         }
@@ -225,7 +298,7 @@ private final class ModelStage: MTKView {
             self.sequence = sequence
             camera = preset
             freeCamera = false
-            orbit = OrbitCamera.presets[preset]
+            orbit = preset == 11 ? .feature(of: CarStudy.grid[item]) : OrbitCamera.presets[preset]
             if camera == 3 || camera == 9 {
                 orbit.center.x += Float(3390 - CarStudy.grid[item].wheelbase)/1000
             }
@@ -278,24 +351,34 @@ private final class ModelStage: MTKView {
         setNeedsDisplay()
     }
 
-    private func prepareReflection(width: Int, height: Int) -> MTLRenderPassDescriptor? {
+    private func prepareReflection(width: Int, height: Int, local: Bool) -> MTLRenderPassDescriptor? {
         guard let device, width >= 16, height >= 16 else { return nil }
-        if reflectionTarget?.width != width || reflectionTarget?.height != height || reflectionDepth == nil {
-            let color = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: colorPixelFormat,
-                width: width, height: height, mipmapped: true)
-            color.usage = [.renderTarget, .shaderRead]
-            color.storageMode = .private
-            color.mipmapLevelCount = 4
+        // Both half-size passes run in sequence and clear the depth attachment.
+        if reflectionDepth?.width != width || reflectionDepth?.height != height {
             let depth = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: depthStencilPixelFormat,
                 width: width, height: height, mipmapped: false)
             depth.usage = .renderTarget
             depth.storageMode = .private
-            reflectionTarget = device.makeTexture(descriptor: color)
             reflectionDepth = device.makeTexture(descriptor: depth)
+            reflectionTarget = nil
+            localTarget = nil
         }
-        guard let reflectionTarget, let reflectionDepth else { return nil }
+        if (local ? localTarget : reflectionTarget) == nil {
+            let color = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: local ? .rgba16Float : colorPixelFormat,
+                width: width, height: height, mipmapped: true)
+            color.usage = [.renderTarget, .shaderRead]
+            color.storageMode = .private
+            color.mipmapLevelCount = 4
+            if local {
+                localTarget = device.makeTexture(descriptor: color)
+            } else {
+                reflectionTarget = device.makeTexture(descriptor: color)
+            }
+        }
+        guard let target = local ? localTarget : reflectionTarget, let reflectionDepth else { return nil }
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = reflectionTarget
+        pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].clearColor = clearColor
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
@@ -307,7 +390,8 @@ private final class ModelStage: MTKView {
     }
 
     override func draw(_ rect: CGRect) {
-        guard let pipeline, let common, let model, let atlas, let probe, let buffer = queue?.makeCommandBuffer(),
+        guard let pipeline, let common, let model, let atlas, let probe, let displayLook, let carField, let lightBuffer,
+              let buffer = queue?.makeCommandBuffer(),
               let pass = currentRenderPassDescriptor, let screen = currentDrawable else { return }
         if fitOnDraw && drawableSize.width > 0 && drawableSize.height > 0 {
             fitOnDraw = false
@@ -325,7 +409,7 @@ private final class ModelStage: MTKView {
         let car = CarStudy.grid[item]
         let ortho = [1,2,4,7].contains(camera)
         var u = OrbitUniforms(eye: SIMD4(orbit.center + orbit.radial*distance, lens),
-            focus: SIMD4(orbit.center, lens*aspect), axis: SIMD4(orbit.right, 0),
+            focus: SIMD4(orbit.center, lens*aspect), axis: SIMD4(orbit.right, Float(camera)),
             settings: SIMD4(Float(car.row), finish.special ? 1 : 0, Float(finish.gloss), Float(finish.finish(for: car))),
             base: CarStudy.rgb(finish.color ?? car.base), secondary: CarStudy.rgb(car.second), trim: CarStudy.rgb(car.trim),
             geometry: SIMD4(Float(3390 - car.wheelbase)/1000, Float(car.sweep)/1000,
@@ -333,17 +417,23 @@ private final class ModelStage: MTKView {
         u.secondary.w = Float(car.wingHeight)/1000
         u.trim.w = Float(car.wingBow)/1000
         func encode(_ target: MTLRenderPassDescriptor, _ state: MTLRenderPipelineState,
-                    mirror: MTLTexture? = nil) -> Bool {
+                    mirror: MTLTexture? = nil, localScene: MTLTexture? = nil) -> Bool {
             guard let encoder = buffer.makeRenderCommandEncoder(descriptor: target) else { return false }
             encoder.setRenderPipelineState(state)
             encoder.setDepthStencilState(depthState)
             encoder.setFragmentTexture(probe, index: 1)
             encoder.setFragmentTexture(mirror ?? atlas, index: 2)
             encoder.setFragmentTexture(floorLight, index: 3)
+            encoder.setFragmentTexture(backdropTextures[1] ?? atlas, index: 4)
+            encoder.setFragmentTexture(localScene ?? atlas, index: 5)
+            encoder.setFragmentTexture(displayLook, index: 6)
+            encoder.setFragmentTexture(carField, index: 7)
+            encoder.setVertexBuffer(lightBuffer, offset: 0, index: 2)
             // Use the same pipeline and depth state for the whole pass.
-            // stage.z selects the set (-1), body (0), or reflected body (1).
+            // stage.z selects the set (-1), body with local reflections
+            // (-.25), fallback (0), nearby surfaces (.25) or floor mirror (1).
             let wet = camera == 5
-            if u.stage.z == 0, (wet || darkStudio), !ortho, camera != 10,
+            if u.stage.z <= 0, (wet || darkStudio), !ortho, camera != 10,
                let plate = backdropTextures[wet ? 1 : 0] {
                 var lighting = u
                 lighting.stage.z = -1
@@ -358,14 +448,24 @@ private final class ModelStage: MTKView {
             encoder.setFragmentBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
             encoder.setFragmentTexture(atlas, index: 0)
             common.encode(encoder)
+            encoder.setVertexBufferOffset(4 * common.block.vertexCount, index: 2)
             model.encode(encoder)
             encoder.endEncoding()
             return true
         }
         let width = screen.texture.width, height = screen.texture.height
-        var mirror: MTLTexture?
+        var mirror: MTLTexture?, localScene: MTLTexture?
+        if u.geometry.z == 0, let localPipeline,
+           let nearby = prepareReflection(width: width / 2, height: height / 2, local: true), let localTarget {
+            u.stage.z = 0.25
+            if encode(nearby, localPipeline), let blit = buffer.makeBlitCommandEncoder() {
+                blit.generateMipmaps(for: localTarget)
+                blit.endEncoding()
+                localScene = localTarget
+            }
+        }
         if u.geometry.z == 0, u.eye.y > 0.02, orbit.radial.y < 0.82, let reflectionPipeline,
-           let reflected = prepareReflection(width: width / 2, height: height / 2), let reflectionTarget {
+           let reflected = prepareReflection(width: width / 2, height: height / 2, local: false), let reflectionTarget {
             u.stage.z = 1
             if encode(reflected, reflectionPipeline), let blit = buffer.makeBlitCommandEncoder() {
                 blit.generateMipmaps(for: reflectionTarget)
@@ -374,8 +474,8 @@ private final class ModelStage: MTKView {
             }
         }
         let ground: Float = mirror == nil ? 0 : (camera == 5 ? 2 : 1)
-        u.stage = SIMD4(1 / Float(width), 1 / Float(height), 0, ground)
-        guard encode(pass, pipeline, mirror: mirror) else { return }
+        u.stage = SIMD4(1 / Float(width), 1 / Float(height), localScene == nil ? 0 : -0.25, ground)
+        guard encode(pass, pipeline, mirror: mirror, localScene: localScene) else { return }
         buffer.present(screen)
         buffer.commit()
     }
@@ -452,17 +552,22 @@ struct Atelier: View {
                     let compact = geo.size.height < 430
                     VStack(spacing: 0) {
                         if !immersive && !compact { title }
-                        stage.overlay(alignment: .topTrailing) {
-                            if immersive || compact {
-                                HStack {
-                                    teamPicker
-                                    Spacer()
-                                    photos
-                                    expand
-                                }.padding(.horizontal, 16).padding(.top, 6)
+                        stage
+                            .ignoresSafeArea(.container, edges: immersive ? .vertical : [])
+                            .overlay(alignment: .topTrailing) {
+                                if immersive || compact {
+                                    HStack {
+                                        teamPicker
+                                        Spacer()
+                                        photos
+                                        expand
+                                    }.padding(.horizontal, 16).padding(.top, 6)
+                                }
                             }
-                        }
-                        viewpoints
+                            .overlay(alignment: .bottom) {
+                                if immersive { viewpoints }
+                            }
+                        if !immersive { viewpoints }
                         if !immersive && !compact {
                             Divider()
                             if typeSize.isAccessibilitySize || geo.size.height < 665 {
@@ -479,7 +584,7 @@ struct Atelier: View {
             if let data = try? JSONEncoder().encode(value) { saved = data }
         }
         .fullScreenCover(isPresented: $showStills) {
-            AtelierPrints(car: car, viewpoint: preset)
+            AtelierPrints(car: car, viewpoint: preset, paint: choice)
         }
     }
 
@@ -602,7 +707,7 @@ struct Atelier: View {
     }
 
     private var viewpoints: some View {
-        let names: [LocalizedStringKey] = ["全车", "侧面", "俯视", "前翼", "座舱", "正面", "车尾", "底盘", "进气口", "轮毂", "分解"]
+        let names: [LocalizedStringKey] = ["全车", "侧面", "俯视", "前翼", "座舱", "正面", "车尾", "底盘", "进气口", "轮毂", "分解", "特写"]
         return GlassEffectContainer(spacing: 4) {
             HStack(spacing: 9) {
                 ScrollView(.horizontal) {
@@ -661,6 +766,18 @@ struct Atelier: View {
                             }
                         }.accessibilityIdentifier("atelier-finish-\(index)")
                     }
+                    Section("车队特调") {
+                        ForEach(car.mixes.indices, id: \.self) { i in
+                            let mix = car.mixes[i]
+                            Button {
+                                choice = mix.paint(special: choice.special)
+                            } label: {
+                                Text(LocalizedStringKey(mix.name))
+                                Text(LocalizedStringKey(CarStudy.finishes[mix.recipe]))
+                            }
+                            .accessibilityIdentifier("atelier-mix-\(i)")
+                        }
+                    }
                 } label: {
                     HStack(spacing: 4) {
                         Text(LocalizedStringKey(CarStudy.finishes[choice.finish(for: car)])).font(.subheadline.bold())
@@ -668,16 +785,23 @@ struct Atelier: View {
                     }
                     .lineLimit(1).minimumScaleFactor(0.74).frame(minHeight: 44)
                 }
+                .menuOrder(.fixed)
                 .accessibilityLabel("漆面")
                 .accessibilityValue(Text(LocalizedStringKey(CarStudy.finishes[choice.finish(for: car)])))
                 .accessibilityIdentifier("atelier-material")
-                Text(verbatim: "#" + current.uppercased()).font(.caption.monospaced()).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    if let mix = car.mix(for: choice) {
+                        Text(LocalizedStringKey(mix.name)).font(.caption.weight(.medium))
+                            .lineLimit(1).minimumScaleFactor(0.74)
+                    }
+                    Text(verbatim: "#" + current.uppercased()).font(.caption.monospaced()).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button("恢复原漆") { choice = car.factory(special: choice.special) }
                     .font(.footnote).lineLimit(1).minimumScaleFactor(0.75).frame(minHeight: 44).accessibilityIdentifier("atelier-factory")
             }
             HStack(spacing: 0) {
-                ForEach(["f1eee6","373b42","cf2033","ee752a","04bda1","2558cd"],id: \.self) { hex in
+                ForEach(car.swatches, id: \.self) { hex in
                     Button {
                         choice.color = hex
                     } label: {

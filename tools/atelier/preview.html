@@ -78,7 +78,8 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 .clean.dark .stage{background:radial-gradient(ellipse at 51% 38%,#8c8274 0,#514b46 32%,#242222 64%,#100f10 100%)}
 @media(max-width:760px){.controls{max-width:calc(92vw - 145px)}}
 #prints{background:var(--surface);font-size:13px}
-#prints[hidden]{display:none}
+#prints[hidden],#printAngles button[hidden]{display:none}
+#pigmentName{font:inherit;color:inherit}
 #gallery{background:#101011;color:#fff;padding:0;border:0;max-width:none;max-height:none;width:100dvw;height:100dvh}
 #gallery[open]{display:grid;grid-template-rows:auto 1fr auto}
 .printBar,.printTools{display:flex;align-items:center;justify-content:space-between;padding:14px clamp(14px,4vw,54px);gap:12px;background:#101011}
@@ -86,9 +87,19 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 .printBar small,.printTools small{color:#bdbdc2;line-height:1.45}
 .printBar button,.printTools button{color:white;background:#2b2b2e}
 .printTools{justify-content:center;position:relative;padding-bottom:max(14px,env(safe-area-inset-bottom))}
-#printAngles{background:#262628;padding:4px;display:flex;border-radius:50px}
-#printAngles button{background:none}
-#printAngles [aria-pressed=true]{background:white;color:#121213}
+#printAngles,#proofViews{background:#262628;padding:4px;display:flex;border-radius:50px}
+#printAngles button,#proofViews button{background:none}
+#printAngles [aria-pressed=true],#proofViews [aria-pressed=true]{background:white;color:#121213}
+#printAngles button[hidden],#paintPhotos[hidden],.developed #paintPhotos{display:none}
+#paintPhotos{padding-inline:13px;font-size:14px}
+@media(max-width:549px){
+    #gallery:not(.developed) .printTools{flex-wrap:wrap;padding-inline:10px;gap:7px 12px}
+    #gallery:not(.developed) #printAngles{flex-basis:100%;max-width:410px}
+    #gallery:not(.developed) #printAngles button{flex:1;font-size:13px;padding-inline:4px;white-space:nowrap}
+}
+#gallery:not(.developed) #proofViews{display:none}
+#gallery.developed #still.preview{background:#e5e6e9}
+#gallery.developed #still.preview.night{background:#2c2d31}
 #lightTable{background:#09090a;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:zoom-in}
 #lightTable.enlarged{cursor:grab}#lightTable.enlarged:active{cursor:grabbing}
 #still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
@@ -96,27 +107,34 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 @media(max-width:430px){header>.cluster{gap:6px}.teamSwitch .step{width:34px}.brand svg{width:28px}}
 @media(max-width:366px){header .brand{display:none}header>.cluster{width:100%;justify-content:space-between}.teamSwitch{max-width:calc(100% - 94px)}#team{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 @media(max-height:490px){.printBar,.printTools{padding-block:3px}.printBar small{display:none}}
-</style></head><body><main>
+main[aria-busy=true]>:not(.warn){visibility:hidden}
+main[aria-busy=true] .warn{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;max-width:none;background:#090909;color:#f5f5f7;padding:0;border-radius:0}
+.warn img{width:min(100vw,135vh);height:auto;max-height:78vh;object-fit:contain}
+.warn span{max-width:88vw;font-size:14px;font-weight:500;letter-spacing:.015em;text-align:center}
+.warn[data-failed=true]{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere}
+</style></head><body><main aria-busy="true">
 <div class="stage"><canvas tabindex="0" aria-label="三维赛车。拖动旋转，滚轮或捏合缩放，双击复位"></canvas></div>
 <header><div class="brand"><svg viewBox="0 0 38 30"><path fill-rule="evenodd" d="M0 29 12 1H30Q40 1 36 10L33 16Q31 20 25 20H14L10 29ZM17 13H25L27 8H19Z"/></svg>PADDOCK<small>车模馆</small></div>
-<div class="cluster"><button id="prints" hidden aria-label="原漆光追样片" title="原漆光追样片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.7"/><path d="m14 2.5 4 10 M21 8l-6 8M19.7 18H9M10 21.5 6 11M3 16l6-8M4.3 6H15"/></svg><span>光追样片</span></button><div class="teamSwitch">
+<div class="cluster"><button id="prints" hidden aria-label="光追样片" title="光追样片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.7"/><path d="m14 2.5 4 10 M21 8l-6 8M19.7 18H9M10 21.5 6 11M3 16l6-8M4.3 6H15"/></svg><span>光追样片</span></button><div class="teamSwitch">
 <button id="previous" class="step" aria-label="上一车队"><svg viewBox="0 0 24 24"><path d="M15 6 9 12 15 18"/></svg></button>
 <label class="select"><span class="dot"></span><span id="team"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="选择车队" id="teams"></select></label>
 <button id="next" class="step" aria-label="下一车队"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div><button class="round" id="theme" aria-label="切换展厅明暗"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button></div></header>
 <div class="heading" aria-live="polite"><div><div class="kicker"><span id="year"></span> <span> / </span> <span id="number"></span></div><h1></h1><span id="signature"></span></div><div class="edition"><div id="title"></div><small id="sub"></small></div></div>
-<div class="bar"><div class="cluster"><div class="controls" id="views"><button>全车</button><button>侧面</button><button>俯视</button><button>前翼</button><button>座舱</button><button>正面</button><button>车尾</button><button>底盘</button><button>进气口</button><button>轮毂</button><button>分解</button></div><span class="assist">拖动旋转　滚轮缩放</span></div>
+<div class="bar"><div class="cluster"><div class="controls" id="views"><button>全车</button><button>侧面</button><button>俯视</button><button>前翼</button><button>座舱</button><button>正面</button><button>车尾</button><button>底盘</button><button>进气口</button><button>轮毂</button><button>分解</button><button>特写</button></div><span class="assist">拖动旋转　滚轮缩放</span></div>
 <div class="cluster"><button class="round" id="spin" aria-label="自动旋转"><svg viewBox="0 0 24 24"><path d="M8 6a10 5 0 1 1 -5 4m1-4 5-.4L7 10"/></svg></button><button class="round" id="reset" aria-label="复位镜头"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 .5 7M19 3v6h-6"/></svg></button><button class="round" id="expand" aria-label="全屏查阅" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4H9 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button></div></div>
 <footer><section><div class="caption">涂装</div><div class="options" id="modes"><button>常规</button><button>分站设计</button></div></section>
-<section><div class="caption">车身色<span id="hex"></span></div><div class="swatches"><label title="自选颜色"><input type="color" aria-label="自选色"></label></div></section>
+<section><div class="caption"><span id="pigmentName">车身色</span><span id="hex"></span></div><div class="swatches"><label title="自选颜色"><input type="color" aria-label="自选色"></label></div></section>
 <section class="material"><label class="caption" for="recipe">漆面</label><label class="select"><span id="material"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="漆面" id="recipe"></select></label></section>
 <section><label class="caption" for="finish">光泽<span id="value"></span></label><input type="range" min="0" max="100" id="finish"></section></footer>
-<div class="warn" role="alert">正在载入车模…</div></main>
+<div class="warn" role="status"><img hidden alt=""><span>正在载入车模…</span></div></main>
 <dialog id="gallery" aria-labelledby="printName">
 <div class="printBar"><div><strong id="printName"></strong><small id="printFinish"></small></div>
 <button id="compareCoats" hidden aria-haspopup="dialog">同色试漆</button>
 <button class="round" id="closePrint" aria-label="关闭样片" autofocus><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
 <div id="lightTable"><img id="still" draggable="false" alt=""></div>
-<div class="printTools"><div id="printAngles" aria-label="样片视角"><button>全车</button><button>正面</button><button>座舱</button></div>
+<div class="printTools"><div id="printAngles" aria-label="样片视角"><button>全车</button><button>正面</button><button>座舱</button><button>特写</button></div>
+<button id="paintPhotos" hidden>车队特调</button>
+<div id="proofViews" role="group" aria-label="同一机位对照"><button>实时预览</button><button>光追成片</button></div>
 <button class="round" id="magnify" aria-label="放大样片"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg></button>
 <small>双击放大，拖动查看细节</small></div></dialog>
 <dialog id="finishDialog" aria-label="同色试漆">
@@ -126,20 +144,24 @@ __COMPARISON__
 </dialog>
 <script type="application/json" id="printData">__STILLS__</script><script>
 const grid=__GRID__,studioMap='__PROBE__',mesh='__MESH__',src='data:image/png;base64,__ATLAS__';
-const $=s=>document.querySelector(s),canvas=$('canvas'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
+const $=s=>document.querySelector(s),canvas=$('canvas'),gl=canvas.getContext('webgl2',{
+ antialias:true,alpha:true,preserveDrawingBuffer:typeof window.atelierCapture==='function'
+});
 const vs=`#version 300 es
 precision highp float;
 layout(location=0) in vec4 a;
 layout(location=1) in vec4 b;
+layout(location=2) in vec4 energy;
 uniform vec4 eye,focus,axis,geometry,stage;
 out vec3 position,normal;
 out vec2 surface;
+out vec4 lighting;
 __ASSEMBLY__
 void main(){
     if(stage.z>1.5){
         vec2 ndc=vec2(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0);
         gl_Position=vec4(ndc,0.0,1.0);position=vec3(ndc,0.0);
-        normal=vec3(0.0);surface=vec2(0.0);return;
+        normal=vec3(0.0);surface=vec2(0.0);lighting=vec4(0.0);return;
     }
     float group=floor(b.z/32.0);
     vec3 p=a.xyz/8000.0;
@@ -154,15 +176,23 @@ void main(){
     gl_Position=vec4(dot(q,axis.xyz)*eye.w,dot(q,cross(forward,axis.xyz))*focus.w,
                      mix(z*1.002-.2,z-w,geometry.w),w);
     position=p;normal=vec3(a.w,b.xy)/32767.0;surface=vec2(b.z,b.w/32767.0);
+    lighting=energy*energy*vec4(6.,6.,6.,4.);
 }`,fs=`#version 300 es
 precision highp float;
 in vec3 position,normal;
 in vec2 surface;
+in vec4 lighting;
 uniform vec4 eye,focus,axis,settings,geometry,base,second,trim,stage;
-uniform highp sampler2D atlas,probe,mirror,plateImage,contact;
+uniform highp sampler2D atlas,probe,mirror,plateImage,contact,localScene;
+uniform highp sampler3D displayLook,carField;
+#define FIELD(uvw) textureLod(carField,uvw,0.0).r
+#define DISPLAY(uvw) textureLod(displayLook,uvw,0.0).rgb
+#define VISIBLE(uv) texelFetch(localScene,ivec2((uv)*vec2(textureSize(localScene,0))),0)
+#define GATHER(uv,layer) textureLod(localScene,uv,layer)
 #define CONTACT(uv) textureLod(contact,uv,0.0).r
 #define REFLECTED(uv,layer) textureLod(mirror,uv,layer)
 #define PROBE(uv,layer) textureLod(probe,uv,layer).rgb
+#define HAZE(uv,layer) textureLod(plateImage,uv,layer).rgb
 out vec4 color;
 #define READ(uv) texture(atlas,(uv)/2048.0)
 __SURFACE__
@@ -177,28 +207,95 @@ void main(){
     float code=floor(surface.x+.5),group=floor(code/32.0);
     if(geometry.z>.0)camera-=assemble(position,group,geometry.z)-position;
     float tag=code-group*32.0;
-    vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz,vec2(second.w,trim.w));
+    if(stage.z==.25 && tag==16.)discard;
+    float rig=studioRig(axis.w,eye.xyz,focus.xyz);
+    vec4 hit=nearby(position,normalize(normal),eye,focus,axis,geometry,stage,tag);
+    vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz,vec2(second.w,trim.w),rig,lighting,hit);
+    if(stage.z==.25){
+        color=vec4(result.rgb,axialDepth(position,eye,focus));
+        return;
+    }
     color=reflection(result,position,camera,tag,gl_FragCoord.xy*stage.xy,stage);
 }`;
 async function load(){
+ const requested=new URLSearchParams(location.search);
+ const portraits=JSON.parse($('#printData').textContent);
+ $('#printData').remove();
+ const startCar=grid.find(c=>c.id===requested.get('team'))||grid[0];
+ const initialPhotos=portraits[startCar.id];
+ if(initialPhotos){
+    const poster=$('.warn img'),mix=requested.get('mix');
+    const stillIndex=['hero','front','cockpit','feature'].indexOf(requested.get('photo'));
+    const index=stillIndex>=0?stillIndex:/^[012]$/.test(mix)?4+Number(mix):
+        ({5:1,4:2,11:3}[Number(requested.get('view'))]||0);
+    poster.src='data:image/jpeg;base64,'+(initialPhotos[index]||initialPhotos[0]);
+    poster.hidden=false;
+    $('.warn span').textContent=startCar.code+'  ·  光追样片　正在载入三维车模…';
+ }
  if(!gl)throw Error('请在支持 WebGL 2 的浏览器打开');
  const program=gl.createProgram();
+ const compilation=gl.getExtension('KHR_parallel_shader_compile');
  for(let [type,code] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
     const sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);
-    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
     gl.attachShader(program,sh)
  }
  gl.linkProgram(program);
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
- gl.useProgram(program);
- const u={};
- for(let name of ['eye','focus','axis','settings','base','second','trim','geometry','stage','mirror'])u[name]=gl.getUniformLocation(program,name);
  const tex=new Image();tex.src=src;
  const bytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(mesh):Uint8Array.from(atob(mesh),c=>c.charCodeAt(0));
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  const data=await new Response(stream).arrayBuffer(),head=new Uint32Array(data,0,4);
  if(head[0]!==0x50444631||head[1]!==2||head[2]!==grid.length+1||head[3]!==16)throw Error('模型目录不匹配');
  const parts=Array.from({length:head[2]},(_,i)=>new Uint32Array(data,(i+1)*16,4));
+ const flux64='__IRRADIANCE__';
+ const fluxBytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(flux64):Uint8Array.from(atob(flux64),c=>c.charCodeAt(0));
+ const fluxStream=new Blob([fluxBytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const lights=await new Response(fluxStream).arrayBuffer(),info=new Uint32Array(lights,0,4);
+ let first=48;
+ const lightOffsets=grid.map((car,i)=>{
+    const start=first;first+=4*(parts[0][1]+parts[i+1][1]);return start;
+ });
+ if(info[0]!==0x314c5441||info[1]!==1||info[2]!==data.byteLength||info[3]!==grid.length||
+    first!==lights.byteLength)throw Error('车身光照数据不匹配');
+ const field64='__FIELD__';
+ const fieldBytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(field64):Uint8Array.from(atob(field64),c=>c.charCodeAt(0));
+ const fieldStream=new Blob([fieldBytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const fields=await new Response(fieldStream).arrayBuffer(),fieldSize=224*48*88;
+ const fieldHeader=new Uint32Array(fields,0,5),meshHash=new Uint8Array(lights,16,32);
+ if(![0x31464450,grid.length,224,48,88].every((v,i)=>fieldHeader[i]===v)||
+    fields.byteLength!==52+grid.length*fieldSize||!new Uint8Array(fields,20,32).every((v,i)=>v===meshHash[i]))
+    throw Error('车身距离场与光照不匹配');
+ // Unpack geometry and lighting during compilation. A synchronous compile
+ // status query here can otherwise block the first paint of the gallery.
+ while(compilation&&!gl.isContextLost()&&!gl.getProgramParameter(program,compilation.COMPLETION_STATUS_KHR))
+    await new Promise(resolve=>setTimeout(resolve,22));
+ if(gl.isContextLost())throw Error('显卡暂时无法显示三维车模，请重新打开展厅');
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
+    const errors=gl.getAttachedShaders(program).map(s=>gl.getShaderInfoLog(s)).filter(Boolean);
+    throw Error(errors.join('\n')||gl.getProgramInfoLog(program));
+ }
+ gl.useProgram(program);
+ const u={};
+ for(let name of ['eye','focus','axis','settings','base','second','trim','geometry','stage','mirror','localScene'])u[name]=gl.getUniformLocation(program,name);
+ gl.activeTexture(gl.TEXTURE7);
+ gl.bindTexture(gl.TEXTURE_3D,gl.createTexture());
+ gl.texStorage3D(gl.TEXTURE_3D,1,gl.R8,224,48,88);
+ gl.uniform1i(gl.getUniformLocation(program,'carField'),7);
+ for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.activeTexture(gl.TEXTURE0);
+ const lightBuffer=gl.createBuffer();
+ function lightAssembly(index){
+    gl.activeTexture(gl.TEXTURE7);
+    gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,224,48,88,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array(fields,52+index*fieldSize,fieldSize));
+    gl.activeTexture(gl.TEXTURE0);
+    const common=parts[0][1]*4,total=common+parts[index+1][1]*4;
+    gl.bindBuffer(gl.ARRAY_BUFFER,lightBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(lights,lightOffsets[index],total),gl.STATIC_DRAW);
+    geometryBuffers.forEach(({vao},i)=>{
+        gl.bindVertexArray(vao);gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,4,i?common:0);
+    });
+ }
  // Two draws. Keep the common running gear on the GPU across model changes.
  const geometryBuffers=[0,1].map(()=>({vao:gl.createVertexArray(),v:gl.createBuffer(),e:gl.createBuffer()}));
  function upload(slot,index) {
@@ -234,6 +331,14 @@ async function load(){
  }
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ const cube='__LOOK__';
+ const look=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(cube):Uint8Array.from(atob(cube),c=>c.charCodeAt(0));
+ gl.activeTexture(gl.TEXTURE6);
+ gl.bindTexture(gl.TEXTURE_3D,gl.createTexture());
+ gl.uniform1i(gl.getUniformLocation(program,'displayLook'),6);
+ gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,32,32,32,0,gl.RGBA,gl.UNSIGNED_BYTE,look);
+ for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  const shadow64='__SHADE__';
  const shadowBytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(shadow64):Uint8Array.from(atob(shadow64),c=>c.charCodeAt(0));
  const shadeStream=new Blob([shadowBytes]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -258,8 +363,10 @@ async function load(){
     for(const axis of [gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_S])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
  }
  gl.activeTexture(gl.TEXTURE0);
- let reflectionPass;
- function reflector(w,h){
+ const screens=new Map();
+ const hasFloat=!!gl.getExtension('EXT_color_buffer_float');
+ function reflector(w,h,format=gl.RGBA8){
+    const reflectionPass=screens.get(format);
     if(reflectionPass?.w===w&&reflectionPass.h===h)return reflectionPass;
     if(reflectionPass){
         gl.deleteTexture(reflectionPass.tex);gl.deleteFramebuffer(reflectionPass.fbo);
@@ -268,7 +375,7 @@ async function load(){
     const tex=gl.createTexture(),fbo=gl.createFramebuffer(),depth=gl.createRenderbuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
     gl.bindTexture(gl.TEXTURE_2D,tex);
-    gl.texStorage2D(gl.TEXTURE_2D,4,gl.RGBA8,w,h);
+    gl.texStorage2D(gl.TEXTURE_2D,4,format,w,h);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
     gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
@@ -276,7 +383,9 @@ async function load(){
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
     const ready=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
-    return reflectionPass={tex,fbo,depth,w,h,ready};
+    const target={tex,fbo,depth,w,h,ready};
+    screens.set(format,target);
+    return target;
  }
  const presets=[
   [-.733,.318,1.015,-.268,.408,0],[0,0,1.05,-.08,.46,0],[0,Math.PI/2,1.045,-.08,.38,0],
@@ -285,21 +394,44 @@ async function load(){
   [-1.03,.448,3.85,-.32,.477,.449],[-.27,.116,5.25,-1.645,.348,.86],[-.68,.45,.71,-.18,.49,0]
  ];
  let [yaw,pitch,zoom,cx,cy,cz]=presets[0],view=0,free=false;
+ function detailCamera(car){
+    const lens=car.closeup;
+    return [lens.yaw,lens.pitch,5.96/lens.span,...lens.centre];
+ }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const prefs={};
  try{Object.assign(prefs,JSON.parse(localStorage.getItem('paddock.grid.v2')||'{}'))}catch{}
+ if(window.atelierPalettes)Object.assign(prefs,await window.atelierPalettes());
  const materials=['高光清漆','丝缎哑光','金属银粉','珍珠釉','双色变色漆','液态铬'];
- const requested=new URLSearchParams(location.search);
  let idx=Math.max(0,grid.findIndex(car=>car.id===requested.get('team'))),mode=1,col,finish,recipe,spin=false,last=0;
  let frame=0;
  function span(aspect) {
     let h=2.93+1.88*Math.abs(Math.sin(pitch)*Math.sin(yaw));
     if(!free && (view===4||view===9))h=view===4?4.27:5.24;
     if(!free && (view===5||view===6))h=view===5?3.44:3.32;
+    if(!free && view===11)h=5.96/1.6;
     return Math.max(5.96,aspect*h)/zoom;
  }
- function draw(){
-    const scale=Math.min(devicePixelRatio,2),W=Math.round(canvas.clientWidth*scale),H=Math.round(canvas.clientHeight*scale);
+ // The specular strip on a wishbone is often narrower than one pixel.
+ // Supersample once when the camera settles, without continuously drawing
+ // a high-resolution framebuffer during a drag or an auto-rotation.
+ const edgeLimit=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_TEXTURE_SIZE));
+ let polishTimer=0;
+ function density(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    return Math.min(2,edgeLimit/Math.max(w,h,1),Math.max(1,Math.sqrt(4200000/Math.max(1,w*h))));
+ }
+ function refine(){
+    clearTimeout(polishTimer);
+    if(spin||document.hidden||density()<=devicePixelRatio+.06)return;
+    polishTimer=setTimeout(()=>{
+        if(!spin&&!document.hidden&&!pointers.size&&!document.querySelector('dialog[open]'))draw(true);
+    },480);
+ }
+ function draw(finalFrame=false){
+    clearTimeout(polishTimer);
+    const scale=finalFrame?density():Math.min(devicePixelRatio,density());
+    const W=Math.round(canvas.clientWidth*scale),H=Math.round(canvas.clientHeight*scale);
     if(!W||!H)return;
     if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
     document.body.classList.toggle('detail',zoom>1.35||view===10||Math.abs(Math.sin(pitch))>.89);
@@ -307,12 +439,16 @@ async function load(){
     const lens=2*d/span(aspect),car=grid[idx];
     gl.clearColor(0,0,0,0);
     gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
-    gl.uniform4f(u.focus,cx,cy,cz,lens*aspect);gl.uniform4f(u.axis,co,0,-sy,0);
+    gl.uniform4f(u.focus,cx,cy,cz,lens*aspect);gl.uniform4f(u.axis,co,0,-sy,view);
     gl.uniform4f(u.settings,car.row,mode,finish,recipe);
     gl.uniform4f(u.geometry,(3390-car.wheelbase)/1000,car.sweep/1000,view===10?1:0,[1,2,4,7].includes(view)?1:0);
     for(let [n,h] of [['base',col],['second',car.second],['trim',car.trim]]){
         const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);
         gl.uniform4f(u[n],...rgb,n==='second'?car.wingHeight/1000:n==='trim'?car.wingBow/1000:1)
+    }
+    if(view===5&&sets[1]){
+        gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,sets[1]);
+        gl.activeTexture(gl.TEXTURE0);
     }
     function render(w,h,below,mirror) {
         gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -322,7 +458,24 @@ async function load(){
             gl.bindVertexArray(b.vao);gl.drawElements(gl.TRIANGLES,b.ic,b.kind,0)
         }
     }
-    let mirrored=0;
+    let mirrored=0,resolve=0;
+    gl.uniform1i(u.localScene,0);
+    // Render a thin half-resolution depth/radiance layer of this car.
+    // Without float targets or in exploded view, keep the studio lighting.
+    if(hasFloat&&view!==10&&W>32&&H>32){
+        gl.activeTexture(gl.TEXTURE5);
+        const t=reflector(W>>1,H>>1,gl.RGBA16F);
+        if(t.ready){
+            gl.bindFramebuffer(gl.FRAMEBUFFER,t.fbo);
+            gl.bindTexture(gl.TEXTURE_2D,null);
+            render(t.w,t.h,.25,0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+            gl.bindTexture(gl.TEXTURE_2D,t.tex);gl.generateMipmap(gl.TEXTURE_2D);
+            gl.uniform1i(u.localScene,5);
+            resolve=-.25;
+        }
+        gl.activeTexture(gl.TEXTURE0);
+    }
     if(view!==10 && cy+d*sp>.02 && sp<.82 && W>24 && H>24){
         gl.activeTexture(gl.TEXTURE2);
         const t=reflector(W>>1,H>>1);
@@ -337,7 +490,7 @@ async function load(){
         gl.activeTexture(gl.TEXTURE0);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    render(W,H,0,view===5?2*mirrored:mirrored);
+    render(W,H,resolve,view===5?2*mirrored:mirrored);
     const wet=view===5, scene=sets[wet?1:0];
     if(scene&&(wet||document.body.classList.contains('dark'))&&![1,2,4,7,10].includes(view)){
         gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,scene);
@@ -347,38 +500,59 @@ async function load(){
         gl.drawArrays(gl.TRIANGLES,0,3);
         gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.activeTexture(gl.TEXTURE0);
     }
+    if(!finalFrame)refine();
  }
  const active=(s,i)=>document.querySelectorAll(s+' button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
- const palette=['','f1eee6','373b42','cf2033','ee752a','04bda1','2558cd'];
+ const palette=['',...grid[0].swatches];
  function save(){
     prefs[grid[idx].id]={mode,col,finish,recipe};
+    if(window.atelierPalettes)window.atelierPalettes(grid[idx].id,prefs[grid[idx].id]).catch(e=>console.warn(e.message));
     try{localStorage.setItem('paddock.grid.v2',JSON.stringify(prefs))}catch{}
  }
- function update(){
+ function currentMix(car){
+    return car.mixes.findIndex(m=>m.color===col.toLowerCase()&&m.recipe===recipe&&m.gloss===Math.round(finish*100));
+ }
+ function paintLabel(car){
+    const chosen=car.mixes[currentMix(car)];
+    $('#pigmentName').textContent=chosen?.name||'车身色';
+    $('#sub').textContent='非官方车模 · '+(chosen?.name||(col===car.base?materials[recipe]:'自定义车漆'));
+ }
+ function update(remember=true){
     const car=grid[idx];
     $('#team').textContent=car.team;$('#teams').value=car.id;$('h1').textContent=car.code;
     $('#prints').hidden=!portraits[car.id];
     $('#signature').textContent=car.signature;$('#number').textContent='NO. '+car.number;
     $('#year').textContent=car.year;$('#title').textContent=mode?car.special:'赛季涂装';
-    $('#sub').textContent='非官方车模 · '+(col===car.base?materials[recipe]:'自定义车漆');
+    paintLabel(car);
     $('#hex').textContent='#'+col.toUpperCase();$('input[type=color]').value='#'+col;
     $('#recipe').value=String(recipe);$('#material').textContent=materials[recipe];
     document.body.style.setProperty('--accent','#'+(idx===0?car.trim:car.base));
-    palette[0]=car.base;
-    document.querySelectorAll('.swatches button').forEach((b,i)=>b.style.setProperty('--paint','#'+palette[i]));
-    active('.swatches',palette.indexOf(col));active('#modes',mode);
+    palette.splice(0,palette.length,car.base,...car.swatches);
+    document.querySelectorAll('.swatches button').forEach((b,i)=>{
+        b.style.setProperty('--paint','#'+palette[i]);
+        b.title=i?'#'+palette[i].toUpperCase():'恢复原漆';b.setAttribute('aria-label',b.title);
+    });
+    active('.swatches',palette.indexOf(col.toLowerCase()));active('#modes',mode);
     $('#finish').value=finish*100;$('#value').textContent=Math.round(finish*100)+'%';
     canvas.setAttribute('aria-label',car.team+' '+car.code+' 三维赛车。拖动旋转，滚轮或捏合缩放，双击复位');
-    save();draw()
+    if(remember)save();
+    draw()
  }
  function factory(){
     const car=grid[idx];col=car.base;recipe=car.finish;finish=car.gloss/100;
  }
- function team(i){
+ function coat(mix){
+    col=mix.color;recipe=mix.recipe;finish=mix.gloss/100;
+ }
+ function team(i,preview=-1){
     const old=grid[idx];idx=(i+grid.length)%grid.length;
     const car=grid[idx],p=prefs[car.id];
+    mixes.replaceChildren(...car.mixes.map((m,k)=>new Option(
+        m.name+' · '+materials[m.recipe]+' '+m.gloss+'%','mix-'+k)));
     if([3,9].includes(view)&&!free)cx+=(old.wheelbase-car.wheelbase)/1000;
+    if(view===11&&!free)[yaw,pitch,zoom,cx,cy,cz]=detailCamera(car);
     upload(1,idx+1);
+    lightAssembly(idx);
     factory();mode=1;
     if(p){
         mode=p.mode===0?0:1;
@@ -386,28 +560,49 @@ async function load(){
         if(Number.isInteger(p.recipe)&&materials[p.recipe])recipe=p.recipe;
         if(Number.isFinite(p.finish)&&p.finish>=0&&p.finish<=1)finish=p.finish;
     }
+    if(car.mixes[preview]){
+        // Following a link in the colour book is a temporary preview.
+        // Leave saved choices intact until the user edits this paint.
+        mode=0;coat(car.mixes[preview]);update(false);return;
+    }
     update()
  }
  for(const car of grid)$('#teams').add(new Option(car.team+' · '+car.code,car.id));
- for(const [i,name] of materials.entries())$('#recipe').add(new Option(name,i));
+ const types=document.createElement('optgroup'),mixes=document.createElement('optgroup');
+ types.label='漆面';mixes.label='车队特调';
+ for(const [i,name] of materials.entries())types.append(new Option(name,i));
+ $('#recipe').append(types,mixes);
  $('#teams').onchange=e=>team(grid.findIndex(c=>c.id===e.target.value));
  $('#previous').onclick=()=>team(idx-1);$('#next').onclick=()=>team(idx+1);
- $('#recipe').onchange=e=>{recipe=Number(e.target.value);update()};
+ $('#recipe').onchange=e=>{
+    const value=e.target.value;
+    if(value.startsWith('mix-')){
+        coat(grid[idx].mixes[Number(value.slice(4))]);
+    }else recipe=Number(value);
+    update()
+ };
  palette.forEach((_,i)=>{
     const b=document.createElement('button');
     b.onclick=()=>{if(!i)factory();else col=palette[i];update()};
-    b.title=i?'#'+palette[i].toUpperCase():'恢复原漆';b.setAttribute('aria-label',b.title);
     $('.swatches').insertBefore(b,$('.swatches label'))
  });
  $('input[type=color]').oninput=e=>{col=e.target.value.slice(1);update()};
- $('#finish').oninput=e=>{finish=e.target.value/100;$('#value').textContent=e.target.value+'%';save();draw()};
+ $('#finish').oninput=e=>{
+    finish=e.target.value/100;$('#value').textContent=e.target.value+'%';
+    paintLabel(grid[idx]);save();draw()
+ };
  document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>{mode=i;update()});
- function stop(){spin=false;cancelAnimationFrame(frame);$('#spin').setAttribute('aria-pressed','false')}
+ function stop(){spin=false;cancelAnimationFrame(frame);$('#spin').setAttribute('aria-pressed','false');refine()}
  function choose(i){
     stop();view=i;free=false;
     const portrait=canvas.clientHeight>canvas.clientWidth*.9;
-    [yaw,pitch,zoom,cx,cy,cz]=i===0&&portrait?[-.99,.57,1.2,-.27,.39,0]:presets[i];
+    [yaw,pitch,zoom,cx,cy,cz]=i===0&&portrait?[-.99,.57,1.2,-.27,.39,0]:
+        i===11?detailCamera(grid[idx]):presets[i];
     if(i===3||i===9)cx+=(3390-grid[idx].wheelbase)/1000;
+    const bar=$('#views'),target=bar.children[i];
+    const shift=target.getBoundingClientRect().x-bar.getBoundingClientRect().x;
+    if(shift<0||shift+target.offsetWidth>bar.clientWidth)
+        bar.scrollLeft+=shift+(target.offsetWidth-bar.clientWidth)/2;
     active('#views',view);draw()
  }
  document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>choose(i));
@@ -421,7 +616,8 @@ async function load(){
     }
  };
  reduced.onchange=stop;
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else refine()});
+ document.addEventListener('close',refine,true);
  $('#theme').onclick=()=>{document.body.classList.toggle('dark');draw()};
  const pointers=new Map(),distance=()=>{let [a,b]=pointers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])};
  function dolly(f){zoom=Math.max(.54,Math.min(8,zoom*f));draw()}
@@ -440,7 +636,7 @@ async function load(){
     cz=Math.min(1.9,Math.max(-1.9,cz+dx*Math.sin(yaw)-dy*Math.sin(pitch)*Math.cos(yaw)));
  }
  canvas.onpointerdown=e=>{stop();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
- canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
+ canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);refine()};
  canvas.onpointermove=e=>{
    if(!pointers.has(e.pointerId))return;
    const [x,y]=pointers.get(e.pointerId),old=pointers.size===2?distance():0;
@@ -471,11 +667,12 @@ async function load(){
     if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&document.body.classList.contains('clean'))fullScreen(false)
  });
  __LIGHTBOX__
- team(idx);
- const initial=Number(requested.get('view'));choose(Number.isInteger(initial)&&presets[initial]?initial:0);
- const printView=['hero','front','cockpit'].indexOf(requested.get('photo'));
+ const mixId=requested.get('mix');
+ team(idx,/^[012]$/.test(mixId)?Number(mixId):-1);
+ const initial=Number(requested.get('view'));choose(Number.isInteger(initial)&&initial>=0&&initial<=11?initial:0);
+ const printView=['hero','front','cockpit','feature'].indexOf(requested.get('photo'));
  if(printView!==-1 && portraits[grid[idx].id])showPhoto(printView);
- $('.warn').textContent='';canvas.dataset.ready='true';
+ $('.warn').textContent='';$('main').removeAttribute('aria-busy');canvas.dataset.ready='true';
 }
-load().catch(e=>{$('.warn').textContent=e.message;console.error(e)});
+load().catch(e=>{$('.warn').textContent=e.message;$('.warn').dataset.failed='true';console.error(e)});
 </script></body></html>

@@ -1,30 +1,53 @@
 import SwiftUI
 import UIKit
+import AVKit
+import Combine
 
-/// Fixed, path-traced views of the circuit design. The user's live paint and
+/// Path-traced circuit views and registered season paints. The live paint and
 /// camera state stay in the Metal view underneath the full-screen cover.
 struct AtelierPrints: View {
     let car: CarStudy
     @Environment(\.dismiss) private var dismiss
     @State private var angle: Int
+    @State private var showPaints: Bool
+    @State private var paintIndex: Int
     @State private var comparing = false
-    private let files = ["hero", "front", "cockpit"]
-    private let names: [LocalizedStringKey] = ["全车", "正面", "座舱"]
+    @State private var playing = false
+    private let files = ["hero", "front", "cockpit", "feature"]
+    private let names: [LocalizedStringKey] = ["全车", "正面", "座舱", "特写"]
 
-    init(car: CarStudy, viewpoint: Int) {
+    init(car: CarStudy, viewpoint: Int, paint: PaintChoice) {
         self.car = car
-        _angle = State(initialValue: viewpoint == 5 ? 1 : viewpoint == 4 ? 2 : 0)
+        _angle = State(initialValue: [5: 1, 4: 2, 11: 3][viewpoint] ?? 0)
+        let match = car.mix(for: paint).flatMap { car.mixes.firstIndex(of: $0) }
+        _paintIndex = State(initialValue: match ?? 0)
+        // Mix prints use the season artwork. Keep the circuit views as the
+        // default for a circuit repaint to avoid mislabelling its graphics.
+        _showPaints = State(initialValue: !paint.special && match != nil)
+    }
+
+    private var photoName: LocalizedStringKey {
+        showPaints ? LocalizedStringKey(car.mixes[paintIndex].name) : names[angle]
     }
 
     private var url: URL? {
         let stem = car.code.replacingOccurrences(of: " ", with: "-")
-        return Bundle.main.url(forResource: stem + "-" + files[angle], withExtension: "jpg",
+        let image = showPaints ? "mix\(paintIndex + 1)" : files[angle]
+        return Bundle.main.url(forResource: stem + "-" + image, withExtension: "jpg",
+                               subdirectory: "AtelierStills")
+    }
+
+    private var film: URL? {
+        guard car.id == "mercedes" else { return nil }
+        return Bundle.main.url(forResource: "W17-motion", withExtension: "mp4",
                                subdirectory: "AtelierStills")
     }
 
     var body: some View {
         Group {
-            if comparing {
+            if playing, let film {
+                AtelierFilm(url: film) { playing = false }
+            } else if comparing {
                 FinishComparison { comparing = false }
             } else {
                 album
@@ -40,13 +63,27 @@ struct AtelierPrints: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: car.team + "  " + car.code)
                         .font(.headline).lineLimit(2).minimumScaleFactor(0.7)
-                    HStack(spacing: 7) {
-                        Text("原漆光追样片")
-                        Text(LocalizedStringKey(car.special))
+                    HStack(spacing: 6) {
+                        if showPaints {
+                            let mix = car.mixes[paintIndex]
+                            Text("赛季涂装")
+                            Text(LocalizedStringKey(CarStudy.finishes[mix.recipe]))
+                            Text(verbatim: "\(mix.gloss)%").fontDesign(.monospaced).monospacedDigit()
+                        } else {
+                            Text("原漆光追样片")
+                            Text(LocalizedStringKey(angle == 3 ? car.signature : car.special))
+                        }
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
+                Button { showPaints.toggle() } label: {
+                    Image(systemName: showPaints ? "photo.on.rectangle" : "paintpalette")
+                        .font(.headline).frame(width: 44, height: 44)
+                }
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel(showPaints ? Text("原漆光追样片") : Text("车队特调"))
+                .accessibilityIdentifier("atelier-print-paints")
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
                 }
@@ -58,23 +95,48 @@ struct AtelierPrints: View {
 
             if let url, let image = UIImage(contentsOfFile: url.path) {
                 PrintCanvas(image: image)
-                    .id(url)
+                    // All three season paints have exactly the same lens.
+                    // Keep the inspection zoom and pan when switching them.
+                    .id(showPaints ? "mix" : files[angle])
                     .accessibilityIdentifier("atelier-print")
-                    .accessibilityLabel(Text("\(car.code) \(Text(names[angle]))"))
+                    .accessibilityLabel(Text("\(car.code) \(Text(photoName))"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView("样片暂时无法显示", systemImage: "photo")
             }
             VStack(spacing: 8) {
-                Picker("样片视角", selection: $angle) {
-                    ForEach(names.indices, id: \.self) { i in
-                        Text(names[i]).tag(i)
+                if showPaints {
+                    Picker("车队特调", selection: $paintIndex) {
+                        ForEach(car.mixes.indices, id: \.self) { i in
+                            Text(LocalizedStringKey(car.mixes[i].name)).tag(i)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("atelier-print-mixes")
+                } else {
+                    Picker("样片视角", selection: $angle) {
+                        ForEach(names.indices, id: \.self) { i in
+                            Text(names[i]).tag(i)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("atelier-print-views")
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("atelier-print-views")
-                HStack(spacing: 14) {
+                if film != nil {
                     Text("双击或捏合查看细节").font(.caption).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    if film != nil {
+                        Button { playing = true } label: {
+                            Label("光追短片", systemImage: "play.fill")
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 14).frame(minHeight: 44)
+                        }
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .accessibilityIdentifier("atelier-play")
+                    } else {
+                        Text("双击或捏合查看细节").font(.caption).foregroundStyle(.secondary)
+                    }
                     Spacer(minLength: 0)
                     Button { comparing = true } label: {
                         Label("同色试漆", systemImage: "circle.lefthalf.filled")
@@ -87,6 +149,60 @@ struct AtelierPrints: View {
             }
             .frame(maxWidth: 460).padding(.horizontal, 20).padding(.bottom, 12)
         }
+    }
+}
+
+/// This silent camera pass is opt-in. Returning preserves the selected still.
+private struct AtelierFilm: View {
+    let url: URL
+    let close: () -> Void
+    @State private var player: AVPlayer?
+    @State private var failed = false
+    @State private var started = false
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(verbatim: "Mercedes-AMG  W17").font(.headline)
+                    .accessibilityIdentifier(started ? "atelier-film" : "atelier-film-loading")
+                Spacer(minLength: 0)
+                Button(action: close) {
+                    Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
+                }
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("返回样片")
+                .accessibilityIdentifier("atelier-film-close")
+            }
+            .padding(.horizontal, 18).padding(.top, 6)
+            if let player {
+                VideoPlayer(player: player)
+                    .accessibilityIdentifier("atelier-player")
+                    .accessibilityLabel("光追短片")
+                    .onReceive(player.publisher(for: \.timeControlStatus).receive(on: RunLoop.main)) { status in
+                        if status == .playing { started = true }
+                    }
+            } else if failed {
+                ContentUnavailableView("样片暂时无法显示", systemImage: "film")
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task {
+            do {
+                let asset = AVURLAsset(url: url)
+                guard try await asset.load(.isPlayable) else { failed = true; return }
+                guard !Task.isCancelled else { return }
+                let movie = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+                movie.isMuted = true
+                player = movie
+                if phase == .active { movie.play() }
+            } catch { failed = true }
+        }
+        .onChange(of: phase) { _, current in
+            if current != .active { player?.pause() }
+        }
+        .onDisappear { player?.pause() }
     }
 }
 
@@ -202,6 +318,7 @@ private struct PrintCanvas: UIViewRepresentable {
 
     func updateUIView(_ scroll: ZoomablePrint, context: Context) {
         scroll.reduceMotion = reduceMotion
+        scroll.updateImage(image)
     }
 }
 
@@ -209,6 +326,13 @@ private final class ZoomablePrint: UIScrollView, UIScrollViewDelegate {
     var reduceMotion = false
     private let printView = UIImageView()
     private var fitted = CGSize.zero
+
+    func updateImage(_ image: UIImage) {
+        guard printView.image !== image else { return }
+        if printView.image?.size != image.size { fitted = .zero }
+        printView.image = image
+        setNeedsLayout()
+    }
 
     func setImage(_ image: UIImage) {
         delegate = self
