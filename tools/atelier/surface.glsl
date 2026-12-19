@@ -11,49 +11,52 @@ float card(vec3 r, vec3 axis,float w, float h,float blur) {
 #define sampleMark(origin,size,coord) READ((origin)+(size)*(coord))
 #define mask(origin,size,coord) (sampleMark(origin,size,coord).a*rect(coord))
 #define ink(color,origin,size,coord) mix(color,sampleMark(origin,size,coord).rgb,mask(origin,size,coord))
-vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec3 base,vec3 second,vec3 trim,TEX_ARG) {
+#include "finishes.glsl"
+#include "liveries.glsl"
+vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometry,
+           vec3 base,vec3 second,vec3 trim,TEX_ARG) {
     vec3 v=normalize(eye-p);
     if(dot(n,v)<0.0)n=-n;
     float x=p.x;
     float y=p.y;
     float z=abs(p.z);
-    float special=settings.y;
-    float row=0.0;
+    float team=settings.x;
+    float row=team*80.0;
     float side=sign(p.z);
     float gloss=settings.z;
-    float rough=.055+(1.0-gloss)*.48;
-    float metalness=.56;
+    float rough=.13;
+    float metalness=.0;
+    float footprint=length(fwidth(p));
+    float dx=geometry.x;
+    float spread=geometry.z;
     vec3 albedo=base;
-    vec3 pearl=vec3(.94,.96,.99);
-    vec3 rubber=vec3(.052,.054,.061);
-    vec3 carbon=vec3(.069,.077,.087);
+    vec3 pearl=vec3(.975,.974,.964);
+    vec3 carbon=vec3(.075,.079,.088);
     if(mat==16.0) {
-        if(eye.y<=0.0) discard;
+        if(eye.y<=0.0 || spread>.03) discard;
         float shade=0.0;
-        float rise=smoothstep(.05,.48,normalize(eye).y);
+        float rise=smoothstep(.0,.21,normalize(eye).y);
         vec2 floorPoint=vec2(x,z);
-        float longAxis=x<0.0?-1.645:1.745;
-        vec2 patch=floorPoint-vec2(longAxis,.805);
-        shade+=.62*exp(-sq(patch.x/.283)-sq(patch.y/.207));
-        shade+=.49*exp(-sq(patch.x/.47)-sq(patch.y/.332));
-        shade+=.72*exp(-pow(abs(x-.04)/1.84,4.0)-sq(z/.54));
-        shade+=.46*exp(-sq(x/2.23)-sq(z/.87));
-        shade+=.55*exp(-sq((x+2.36)/.226)-pow(z/.84,6.0));
-        return vec4(0.0,0.0,0.0,min(.88,shade)*rise);
+        float longAxis=x<0.0?-1.645+dx:1.745;
+        vec2 tyrePatch=floorPoint-vec2(longAxis,x<0.0?.79:.744);
+        shade+=.79*exp(-sq(tyrePatch.x/.207)-sq(tyrePatch.y/.161));
+        shade+=.44*exp(-sq(tyrePatch.x/.446)-sq(tyrePatch.y/.286));
+        shade+=.84*exp(-pow(abs(x-.04)/1.66,4.0)-sq(z/.51));
+        shade+=.41*exp(-sq(x/2.19)-sq(z/.84));
+        shade+=.54*exp(-sq((x+2.36-dx)/.226)-pow(z/.84,6.0));
+        return vec4(0.0,0.0,0.0,min(.91,shade)*rise);
     }
     vec2 uv=vec2(0.0);
-    bool race=special>.5;
+    bool race=settings.y>.5;
     vec3 black=vec3(.033,.041,.049);
-    float weave=sin((x+y+z)*995.0)*sin((x-y-z)*815.0);
-    carbon+=vec3(.014*weave);
     if(mat==1.0 || mat==2.0 || mat==3.0 || mat==13.0){
-        float edge=.457+.158*(1.0-smoothstep(-.48,-.153,x))+.024*smoothstep(.64,1.4,x);
-        float podLine=x-.66*z-.55*(.62-y);
-        float cap=.09+.033*(x+2.5)+.067*smoothstep(-1.67,-.83,x);
-        float margin=cap-z;
         bool nose=mat==1.0 && x<-.63;
         bool engine=mat==3.0 || mat==13.0;
-        {
+        if(team==0.0) {
+            float edge=.474+.129*(1.0-smoothstep(-.48,-.153,x))+.034*smoothstep(.64,1.4,x);
+            float podLine=x-.66*z-.55*(.62-y);
+            float cap=.086+.034*(x+2.5)+.067*smoothstep(-1.67,-.83,x);
+            float margin=cap-z;
             albedo=second;
             if(nose){
                 albedo=mix(second,base,smoothstep(.0,.003,margin)*smoothstep(.14,.42,n.y));
@@ -79,23 +82,26 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec3 base,ve
                 }
             }
             if(mat==2.0){
-                float t=podLine+.464;
-                float panel=fract(t*4.0+.44*t*t);
-                float silver=1.0-smoothstep(.69,.73,panel+.31*max(t,0.0));
+                float t=podLine+.501;
+                float panel=fract(t*3.49+.64*t*t);
+                float silver=1.0-smoothstep(.72,.746,panel+.30*max(t,0.0));
                 if(t<.0)silver=1.0;
-                albedo=mix(second,base,silver*step(edge+.018,y)*smoothstep(.26,.31,z));
+                float rim=.674-.299*smoothstep(.11,1.51,x);
+                float top=smoothstep(.16,.25,n.y)*smoothstep(.25,.294,z)*(1.0-smoothstep(rim-.021,rim-.012,z));
+                albedo=mix(second,base,silver*top);
+                albedo=mix(albedo,trim,stripe(z,rim,.009)*step(.2,n.y));
                 albedo=mix(albedo,trim,stripe(y,edge,.016-.011*smoothstep(.17,1.28,x))*smoothstep(.31,.41,z));
                 if(x<-.38)albedo=mix(albedo,trim,stripe(podLine,-.79,.043)*step(.535,y));
             }
             if(engine){
                 if(x<.176 && y>.785)albedo=trim;
-                if(mat==3.0 && x>.692 && y>.506){
+                if(mat==3.0 && x>.692 && y>.476){
                     vec2 cell=vec2((x+.43*y)*8.6,y*12.0);
                     cell.x+=.5*2.0*fract(floor(cell.y)*.5);
                     vec2 star=fract(cell)-.5;
                     float radius=length(star);
                     float arm=abs(sin(1.5*atan(star.y,star.x)-2.356));
-                    float badge=1.0-smoothstep(.116,.15,radius*(arm+.359));
+                    float badge=1.0-smoothstep(.115,.135,radius*(arm+.359));
                     albedo=mix(albedo,pearl,badge*.86);
                 }
                 uv=vec2(.5+side*(x-.425)/.404,(.935-y-.067*(x-.425))/.067);
@@ -105,40 +111,44 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec3 base,ve
                 uv=vec2(.5+side*(x-.395)/.429,(.693-y)/.057);
                 albedo=mix(albedo,pearl,mask(vec2(315.0,893.0),vec2(412.0,46.0),uv));
             }
-        }
-        if(mat==2.0 && z>.398){
-            uv=vec2(.5+(x-.295)*side/.798, (.466-y-.023*x)/.102);
-            float label=mask(vec2(7.0,row+8.0),vec2(740.0,64.0),uv);
-            albedo=mix(albedo,pearl,label);
+            if(mat==2.0 && z>.398 && n.z*side>.05){
+                uv=vec2(.5+(x-.295)*side/.798,(.453-y-.024*x)/.084);
+                albedo=mix(albedo,pearl,mask(vec2(7.0,row+8.0),vec2(740.0,64.0),uv));
+            }
+        }else{
+            albedo=livery(p,n,mat,team,race,base,second,trim,dx,TEX_PASS);
         }
         if((nose && n.y>.3) || mat==13.0){
-            uv=nose?vec2(.5+p.z/.226,(-x-1.018)/.136):vec2(.5+side*(x-1.361)/.183,(.808-y)/.117);
+            float digits=team==2.0?.117:.195;
+            uv=nose?vec2(.5+p.z/digits,(-x+dx-1.011)/.14):
+                vec2(.5+side*(x-1.238)/digits,(.768-y)/.113);
             float num=mask(vec2(1820.0,row+4.0),vec2(202.0,71.0),uv);
-            vec3 digit=nose?black:trim;
+            vec3 digit=team==0.0?(nose?black:trim):(dot(albedo,vec3(.26,.62,.12))>.56?black:pearl);
             albedo=mix(albedo,digit,num);
         }
-    }else if (mat==4.0){albedo=trim;}
-    else if(mat==5.0||mat==14.0){
-        float ax=x<0.0?-1.645:1.745;
-        vec2 off=vec2((x-ax)*side,.36-y);
-        albedo=rubber;
-        rough=.419;
-        metalness=.02;
-        if(mat==14.0) {
-            vec2 uv=off/.727+.5;
+    }else if(mat==4.0){albedo=trim;}
+    else if(mat==5.0){
+        float ax=x<0.0?-1.645+dx:1.745;
+        vec2 off=vec2((x-ax)*side,(x<0.0?.353:.355)-y);
+        float rad=length(off);
+        albedo=vec3(.069,.067,.073);
+        if(z>.904 && rad>.222 && rad<.349){
+            uv=off/.712+.5;
             vec4 tire=READ(uv*768.0+vec2(0.0,1280.0));
-            albedo=mix(vec3(.127,.126,.131),tire.rgb,tire.a);
-            rough=.39;
-        }else{
-            albedo+=vec3(.003)*sin(z*3300.0);
+            vec3 compound=team==1.0||team==8.0?vec3(1.0,.156,.114):
+                          (team==2.0||team==3.0||team==6.0?vec3(1.0,.814,.18):vec3(.92));
+            albedo=mix(vec3(.104,.101,.108),compound*tire.rgb,tire.a*.89);
+        }else if(rad>.332){
+            float seam=stripe(z,x<0.0?.79:.744,.0016);
+            albedo+=vec3(.009)*sin(z*2182.0)*.54+vec3(.024)*seam;
         }
-    }else if(mat==6.0){albedo=vec3(.092,.098,.111);rough=.24;metalness=.92;}
-    else if(mat==7.0){albedo=vec3(.70,.72,.755);rough=.17;metalness=.98;}
+    }else if(mat==6.0){albedo=vec3(.155,.157,.166);rough=.173;metalness=.88;}
+    else if(mat==7.0){albedo=vec3(.72,.716,.726);rough=.114;metalness=.94;}
     else if(mat==9.0 && n.y>0.0){
         float q=z/.693;
-        float t=(x+2.66-.264*(sqrt(q*q+.058)-.241))/(.46-.091*q*q);
+        float t=(x+2.66-dx-geometry.y*(sqrt(q*q+.058)-.241))/(.46-.091*q*q);
         albedo=carbon;
-        {
+        if(team==0.0) {
             if(race){
                 uv=vec2(q,1.0-t);
                 albedo=READ(vec2(801.0,1281.0)+clamp(uv,0.0,1.0)*vec2(1245.0,765.0)).rgb;
@@ -153,21 +163,30 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec3 base,ve
             uv=vec2(.5+side*(z-.401)/.231,(.847-t)/.109);
             albedo=mix(albedo,pearl,mask(vec2(315.0,953.0),vec2(412.0,46.0),uv));
             if(t>.516)albedo=mix(albedo,trim,stripe(z,.566,.016));
+         }else{
+            float tip=smoothstep(.48,.49,z);
+            vec3 edge=team==1.0&&race?vec3(1.0,.734,.20):trim;
+            albedo=mix(carbon,base,.89*smoothstep(.387,.42,t));
+            albedo=mix(albedo,edge,stripe(t,.41,.027)+.84*tip*stripe(t,.854,.076));
+            if(race){
+                float cut=fract(t*3.0+q*4.0);
+                albedo=mix(albedo,edge,step(.56,cut)*smoothstep(.62,.96,q)*.86);
+            }
+            uv=vec2(.5+side*(z-.382)/.334,(.31-t)/.17);
+            albedo=mix(albedo,pearl,mask(vec2(1330.0,row+11.0),vec2(446.0,58.0),uv));
         }
     }else if(mat==9.0){albedo=carbon;}
     else if(mat==10.0){
-        albedo=second;
-        uv=vec2(.5+(v.x<0.0?p.z:-p.z)/.851,(.903-y+.022*z)/.088);
+        albedo=team==1.0?base:second;
+        uv=vec2(.5+(v.x<0.0?p.z:-p.z)/.851,(.891-y+.064*z)/.088);
         float lettering=mask(vec2(1330.0,row+11.0),vec2(446.0,58.0),uv);
-        vec3 tint=pearl;
-        {
-            if(z>.43 && z<.454)albedo=trim;
-            if(v.x>0.0)lettering=mask(vec2(8.0,893.0),vec2(288.0,46.0),uv);
-        }
+        vec3 tint=dot(albedo,vec3(.3,.59,.11))>.62?black:pearl;
+        if(z>.441 && z<.464)albedo=trim;
+        if(v.x>0.0 && team==0.0)lettering=mask(vec2(8.0,893.0),vec2(288.0,46.0),uv);
         if(eye.y>0.0)albedo=mix(albedo,tint,lettering);
     }else if(mat==15.0 || mat==17.0 || mat==18.0 || mat==19.0){
         albedo=carbon;
-        {
+        if(team==0.0){
             if(mat==17.0 && side*n.z>.0){
                 uv=vec2(.5+side*(x+2.337)/.393,(.232-y)/.072);
                 albedo=ink(albedo,vec2(315.0,1073.0),vec2(412.0,46.0),uv);
@@ -179,11 +198,24 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec3 base,ve
                 uv=vec2(.5+side*(x-2.26)/.302,(.725-y)/.042);
                 albedo=mix(albedo,pearl,mask(vec2(8.0,893.0),vec2(288.0,46.0),uv));
             }else if(mat==18.0){
+                if(n.y>.46)albedo=trim;
                 uv=vec2(.5+side*(z-.553)/.131,(.73-y)/.019);
                 albedo=mix(albedo,pearl,mask(vec2(315.0,1013.0),vec2(412.0,46.0),uv));
             }else if(mat==19.0 && side*n.z>.0){
                 uv=vec2(.5+side*(x+.682)/.377,(.305-y)/.071);
                 albedo=mix(albedo,pearl,mask(vec2(1234.0,1005.0),vec2(235.0,61.0),uv));
+            }
+         }else{
+            albedo=mat==18.0?trim:base;
+            if(mat==19.0)albedo=second;
+            if(mat==17.0 && y<.157)albedo=trim;
+            if(mat==15.0 && y<.72)albedo=second;
+            if(side*n.z>.10 && (mat==15.0||mat==17.0)){
+                float cx=mat==15.0?2.26:-2.29+dx;
+                float cy=mat==15.0?.793:.21;
+                uv=vec2(.5+side*(x-cx)/.285,(cy+.034-y)/.067);
+                albedo=mix(albedo,dot(albedo,vec3(.28,.61,.11))>.6?black:pearl,
+                           mask(vec2(751.0,893.0+team*34.0),vec2(211.0,25.0),uv));
             }
         }
     }else if(mat==20.0){albedo=vec3(.71,.94,.033);}
@@ -194,35 +226,39 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec3 base,ve
         metalness=.02;
     }
     else if(mat==11.0){
-        albedo=second;
+        albedo=team==1.0||team==4.0||team==7.0?base:second;
         uv=vec2(.5+side*(x+.271)/.246,(.846-y-.164*(x+.271))/.027);
-        if(z>.154)albedo=mix(albedo,pearl,mask(vec2(8.0,893.0),vec2(288.0,46.0),uv));
+        if(z>.154 && side*n.z>.25) {
+            float logo=team==0.0?mask(vec2(8.0,893.0),vec2(288.0,46.0),uv):
+                               mask(vec2(983.0,893.0+team*34.0),vec2(211.0,25.0),uv);
+            albedo=mix(albedo,dot(albedo,vec3(.26,.62,.12))>.6?black:pearl,logo);
+        }
         if(x<-.467 && y>.827 && z<.102)albedo=trim;
-        if(y>.845 && x<-.432)albedo=ink(albedo,vec2(1648.0,900.0),vec2(156.0),vec2(.5+p.z/.047,(-x-.444)/.047));
+        if(team==0.0 && y>.845 && x<-.432)albedo=ink(albedo,vec2(1648.0,900.0),vec2(156.0),vec2(.5+p.z/.047,(-x-.444)/.047));
     }
     else if(mat==12.0){return vec4(.96,.038,.014,1.0);}
+    else if(mat==23.0){albedo=vec3(.43,.51,.62);rough=.05;metalness=.99;}
+    else if(mat==24.0){
+        float axle=x<0.0?-1.645+dx:1.745;
+        vec2 q=vec2(x-axle,y-(x<0.0?.353:.355));
+        float rad=length(q);
+        float rings=.04*sin(rad*3661.0);
+        vec2 cell=fract(vec2(atan(q.y,q.x)*6.3662+rad*17.0,rad*66.0))-.5;
+        albedo=mix(vec3(.33+rings),black,1.0-smoothstep(.13,.21,length(cell)));
+        rough=.245;
+        metalness=.83;
+    }
+    else if(mat==25.0){albedo=mix(trim,vec3(.22,.181,.14),.45);rough=.27;metalness=.65;}
+    else if(mat==26.0){albedo=vec3(.121,.117,.124)+.023*sin(p.z*2442.0);rough=.55;}
+    else if(mat==27.0){
+        uv=vec2((p.z+.045)/.09,(.616-y)/.033);
+        float glyph=mask(vec2(1488.0,1231.0),vec2(310.0,40.0),uv);
+        return vec4(mix(vec3(.016,.025,.035),vec3(.43,.97,.76),glyph),1.0);
+    }
     else if(mat==0.0 || mat==8.0){
         albedo=mat==8.0?vec3(.009):carbon;
         rough=mat==8.0?.76:.29;
         metalness=.19;
     }
-    vec3 r=reflect(-v,n);
-    float facing=sat(dot(n,v));
-    vec3 key=normalize(vec3(-.8,1.5,.9));
-    vec3 fill=normalize(vec3(1.2,.9,-.9));
-    float light=.34+.31*sat(-n.y)*sat(-v.y)+.66*sat(dot(n,key))+.56*sat(dot(n,fill))+.31*sat(n.y);
-    float ao=.16+.84*occ;
-    float fr=.016+metalness*.045+.46*pow(1.0-facing,4.0);
-    float blaze=card(r,normalize(vec3(0.13,1.0,-.84)),.82,.083,rough);
-    blaze+=.89*card(r,normalize(vec3(-.28,.92,.69)),.89,.124,rough);
-    blaze+=.75*card(r,normalize(vec3(-1.0,.31,.02)),.35,.078,rough);
-    blaze+=.76*card(r,normalize(vec3(.97,.12,.32)),.12,.55,rough);
-    blaze+=.69*card(r,normalize(vec3(-.5,.25,.96)),.92,.026,rough*.44);
-    float env=.032+.48*smoothstep(-.02,.98,r.y)+.18*stripe(r.y,-.22,.12);
-    float sun=pow(sat(dot(r,key)),19.0/(rough+.015));
-    vec3 spec=(vec3(.95,.967,1.0)*(env+blaze*(2.7-3.9*min(rough,.63)))+vec3(1.0,.946,.83)*sun*5.5)*fr;
-    spec*=mix(vec3(1.0),albedo,.46*metalness);
-    vec3 linear=albedo*albedo*light*ao+spec*ao;
-    vec3 rgb=sqrt(max(linear,vec3(.0)))/(1.0+.19*linear);
-    return vec4(clamp(rgb*1.08,0.0,1.0),1.0);
+    return vec4(finishPaint(p,n,v,albedo,occ,mat,gloss,settings.w,footprint,rough,metalness),1.0);
 }

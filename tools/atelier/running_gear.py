@@ -1,0 +1,181 @@
+"""Uprights, wheel assemblies, cockpit fittings and thermal hardware."""
+import math
+import numpy as np
+
+# Common parts are uploaded once. Only the front axle needs a longitudinal
+# translation on the shorter display chassis. These are model dimensions.
+AXLES = [(-1645, 790, 280, 353), (1745, 744, 375, 355)]
+
+
+def corners(a,c=None):
+    for axle,(station,z,width,y) in enumerate(AXLES):
+        for s in (-1,1):
+            a.group = 8+axle*2+int(s>0)
+            if c is None:
+                wheel(a,station,y,z,width/2,s)
+            else:
+                x = station if axle else c.front
+                # Keep the wheels in axle-local coordinates until assembly.
+                spokes(a,c,station,y,z,width/2,s)
+                a.group = 0
+                suspension(a,c,x,y,z,width/2,s,axle)
+
+
+def wheel(a,x,y,z,d,s):
+    def turn(name,mat,profile,n=72,smooth=False):
+        a.lathe(name,mat,x,y,z*s,s,profile,n,smooth)
+    # The tyre returns through the bead. Its rounded crown is tangent to the road.
+    turn('Slick',5,[(226,-d+9),(241,-d-2),(269,-d-6),(y-49,-d-6),
+        (y-27,-d-1),(y-11,-d+6),(y-3,-d+17),(y,-d+33),(y,-d+67),(y,0),
+        (y,d-67),(y,d-33),(y-3,d-17),(y-11,d-6),(y-27,d+1),(y-49,d+6),
+        (269,d+6),(241,d+2),(226,d-9),(226,0)],112,True)
+    turn('Rim barrel',6,[(205,-d),(229,-d),(231,-d+13),(226,-d+25),
+        (226,d-12),(231,d-8),(230,d+3),(218,d+7),(207,d+3),(202,d-10),
+        (201,d-22),(213,d-30),(216,-d+8)],80)
+    turn('Rim bright lip',7,[(212,d+3),(218,d+7.5),(223,d+6.6),(222,d+2)],88)
+    turn('Rim seat',6,[(183,d-26),(191,d-9),(204,d-5),(208,d-21),(202,d-33),(185,d-34)])
+    turn('Brake shroud',0,[(47,d-104),(180,d-104),(199,d-111),(200,-d+1),(44,-d+1)])
+    turn('Brake rotor',24,[(65,d-104),(160,d-104),(164,d-100),(164,d-67),(157,d-62),(65,d-62)])
+    turn('Brake rotor bell',6,[(33,d-69),(104,d-69),(99,d-56),(58,d-51),(54,d-34),(33,d-32)],48)
+    turn('Hub',7,[(24,d+8),(45,d+9),(53,d+4),(56,d-28),(47,d-48),(24,d-49)],48)
+    turn('Hub recess',6,[(16,d+11),(29,d+13),(36,d+7),(34,d-16),(16,d-17)],36)
+    turn('Centre lock',20,[(16,d+12),(19,d+17),(29,d+17),(35,d+13),(35,d+8),(16,d+8)],12)
+    a.rod('Wheel spindle',8,(x,y,s*(z+d-62)),(x,y,s*(z+d+13)),17,n=16)
+    for i in range(10):
+        t = math.tau*i/10
+        px,py = x+41*math.cos(t),y+41*math.sin(t)
+        a.rod('Wheel drive pin',6,(px,py,s*(z+d+5)),(px,py,s*(z+d+13)),5,n=6)
+        px,py = x+88*math.cos(t),y+88*math.sin(t)
+        a.rod('Rotor fixing',7,(px,py,s*(z+d-65)),(px,py,s*(z+d-52)),5,n=6)
+    # Visible through wheel apertures in wheel inspection.
+    a.loft('Brake caliper',25,[(y-104,x+72,x+135,18,s*(z+d-82)),
+        (y-62,x+97,x+184,37,s*(z+d-78)),(y+76,x+89,x+182,35,s*(z+d-78)),
+        (y+116,x+73,x+131,18,s*(z+d-81))],.37,12,axis=1,steps=6)
+    for i in (-1,0,1):
+        a.rod('Caliper piston cap',6,(x+141,y+41*i,s*(z+d-61)),(x+141,y+41*i,s*(z+d-40)),13)
+
+
+def spokes(a,c,x,y,z,d,s):
+    style = c.aero[-1]
+    count = {'fork':6,'star':5,'web':8,'blade':10,'split':7}[style]
+    def polar(t,r,depth):
+        return np.array((x+r*math.cos(t), y+r*math.sin(t), s*(z+d-depth)))
+    for i in range(count):
+        angle = i*math.tau/count
+        if style in ('fork','star','split'):
+            reach = {'fork':126,'star':84,'split':150}[style]
+            spread = {'fork':.134,'star':.239,'split':.105}[style]
+            a.rod('Spoke base',6,polar(angle,42,10),polar(angle,reach,26),20,13,12,.71)
+            for k in (-1,1):
+                a.rod('Spoke fork',6,polar(angle,reach-7,25),
+                    polar(angle+k*spread,194,21),13,9,10,.86)
+        else:
+            twist = .22 if style=='blade' else .057
+            a.rod('Forged spoke',6,polar(angle,44,14),polar(angle+twist,194,20),
+                  17,12,12,.76)
+            if style=='web':
+                a.rod('Wheel brace',6,polar(angle,76,16),polar(angle-.27,185,26),10,7,10)
+        if c.id in ('ferrari','audi','williams'):
+            a.rod('Spoke highlight',7,polar(angle,56,-1),polar(angle+.035,106,12),3,2,n=8)
+
+
+def suspension(a,c,x,y,z,d,s,back):
+    inboard = z-d
+    # An upright and two pairs of individual wishbones, plus the track rod.
+    a.loft('Upright',0,[(167,x-31,x+42,17,s*(inboard+5)),
+           (271,x-79,x+72,42,s*(inboard+23)),(424,x-76,x+71,40,s*(inboard+24)),
+           (509,x-34,x+29,14,s*(inboard+6))],.46,12,axis=1,steps=5)
+    anti = {'aston_martin':87,'mclaren':74,'ferrari':29,'audi':48}.get(c.id,54)
+    for k in (-1,1):
+        for high in (True,False):
+            # High rear pickup on the AMR, with different inboard dimensions.
+            if back:
+                mount = (476 if high else 298) - 27*k
+                if c.id=='aston_martin' and high:
+                    mount = 518+36*k
+                base = x+k*(228 if high else 291)
+                if high:
+                    a.rod('Gearbox pickup',0,(base-58,314,77*s),(base,mount,78*s),30,22,12,.72)
+                    a.rod('Pickup pin',7,(base,mount,72*s),(base,mount,102*s),7,n=8)
+            else:
+                # Forward upper pickups sit below the sloping nose crown.
+                # Rear leg is lower, but still within the rising keel.
+                mount = (c.nose[2]-90-(anti if k>0 else 0)) if high else (327 if k<0 else 369)
+                base = x+k*(159 if high and k<0 else 229 if high else 298)
+            end = (x+k*33,462 if high else 245,s*(inboard+6))
+            a.rod('Upper wishbone' if high else 'Lower wishbone',0,
+                   (base,mount,79*s),end,31,18,12,.30)
+            a.rod('Suspension clevis',6,(end[0],end[1]-9,end[2]),
+                  (end[0],end[1]+9,end[2]),13,n=10)
+    pull = not back and c.id in ('alpine','cadillac')
+    a.rod('Track rod',0,(x-226,329,75*s),(x-39,331,(inboard+21)*s),18,13,12,.41)
+    a.rod('Pull rod' if pull else 'Push rod',6,
+          (x+(-231 if back else 213), (372 if pull else 481),94*s),
+          (x,480 if pull else 195,(inboard+11)*s),14,10)
+    a.rod('Driveshaft' if back else 'Steering link',6,
+        (x,y,95*s),(x,y,(inboard+63)*s),24 if back else 11)
+    a.loft('Brake scoop',0,[(x-189,277,438,27,(inboard-41)*s),
+        (x-179,258,458,41,(inboard-43)*s),(x-85,236,475,44,(inboard-31)*s),
+        (x+28,232,469,31,(inboard-8)*s)],.46,12,steps=5)
+    a.box('Brake duct inlet',8,x-191,356,(inboard-42)*s,6,142,49)
+
+
+def cockpit(a):
+    a.group = 0
+    a.rod('Pitot stem',6,(-1170,584,0),(-1185,803,0),4,2.5)
+    for y in (759,789):
+        a.rod('Pitot sensor',7,(-1222,y,0),(-1180,y,0),2,n=8)
+    a.loft('Nose camera',0,[(-937,629,662,51),(-905,633,679,63),(-770,631,651,50)],.53,16)
+    a.box('Camera window',8,-939,649,0,6,14,82)
+    a.loft('Seat',8,[(-621,331,488,145),(-477,366,482,193),(-243,315,410,205),
+         (-31,336,456,212),(91,346,652,205),(207,398,667,193)],.50,24,steps=5)
+    a.loft('Head restraint',5,[(48,441,686,146),(121,436,731,177),(243,453,682,184)],.47,20)
+    for s in (-1,1):
+        a.loft('Bolster',5,[(-509,333,503,22,s*170),(-409,326,539,48,s*171),
+               (-122,308,536,41,s*183),(78,394,624,48,s*178),(135,434,658,36,s*156)],
+               .69,16,steps=4)
+        a.pipe('Shoulder belt',26,[(-241,448,21*s),(-176,442,52*s),(-46,470,70*s),
+            (33,552,87*s),(62,631,96*s),(117,675,106*s)],22,.16)
+        a.pipe('Lap belt',26,[(-237,448,16*s),(-243,444,98*s),(-201,452,157*s),
+              (-169,478,206*s)],18,.22)
+        a.box('Harness adjuster',7,-146,456,54*s,29,9,45)
+        a.box('Strap tongue',6,-146,461,54*s,24,4,33)
+    a.rod('Harness release',6,(-243,403,0),(-243,467,0),31,n=24)
+    a.rod('Buckle',6,(-243,466,0),(-243,470,0),19,n=16)
+    a.box('Release tab',12,-241,472,0,8,4,18)
+    a.rod('Steering column',6,(-562,467,0),(-419,589,0),23)
+    a.box('Steering wheel',0,-415,580,0,48,131,216)
+    a.box('Instrument surround',6,-389,598,0,12,68,121)
+    a.box('Dash panel',27,-381,598,0,7,55,107)
+    for i in range(14):
+        a.box('RPM indicator',[4,20,12][i//5],-381,644,-58.5+i*9,5,5,7)
+    for s in (-1,1):
+        a.pipe('Grip',5,[(-411,639,83*s),(-392,647,111*s),(-384,624,122*s),
+                (-398,536,117*s),(-411,523,92*s)],15,steps=4)
+        a.box('Shift paddle',6,-457,579,91*s,12,91,43)
+        for j in range(3):
+            a.rod('Thumb control',[4,12,20][j],(-397,618-j*23,80*s),(-377,618-j*23,80*s),9,n=12)
+        for z in (28,63):
+            a.rod('Rotary switch',7,(-400,545,z*s),(-381,545,z*s),14,n=12)
+            a.rod('Switch cap',6,(-383,545,z*s),(-375,545,z*s),11,n=10)
+            a.box('Switch pointer',4,-374,551,z*s,3,9,3)
+    a.group = 6
+    a.rod('Halo post',11,(-635,610,0),(-463,823,0),20,14,24)
+    a.pipe('Halo',11,[(203,677,-237),(65,730,-254),(-127,784,-268),(-321,825,-229),
+        (-433,831,-168),(-470,831,-83),(-476,831,0),(-470,831,83),(-433,831,168),
+        (-321,825,229),(-127,784,268),(65,730,254),(203,677,237)],31,n=16,steps=6,around=2)
+    for s in (-1,1):
+        a.loft('Halo foot',11,[(64,642,731,35,245*s),(127,620,739,44,243*s),
+              (223,598,706,56,228*s),(305,594,649,43,214*s)],.65,16,steps=5)
+
+
+def tail(a):
+    a.group = 0
+    a.rod('Exhaust heat shield',6,(1890,375,0),(2111,387,0),71,67,n=48)
+    a.rod('Tail pipe',7,(2078,386,0),(2171,394,0),62,56,n=48)
+    a.rod('Exhaust bore',8,(2168,394,0),(2173,394,0),49,n=48)
+    a.box('Crash box',0,2102,237,0,240,176,121)
+    a.box('Rain light housing',6,2223,236,0,17,136,91)
+    for i in range(5):
+        for j in range(3):
+            a.box('Rain light',12,2235,189+23*i,(j-1)*25,10,16,19)

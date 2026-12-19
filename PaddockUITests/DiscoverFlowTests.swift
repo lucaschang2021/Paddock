@@ -14,6 +14,8 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(stage.waitForExistence(timeout: 25), app.debugDescription)
         XCTAssertTrue(app.staticTexts["W17"].waitForExistence(timeout: 8))
         keepScreen("Atelier-W17")
+        app.buttons["atelier-view-4"].tap()
+        keepScreen("Atelier-Cockpit")
         app.buttons["atelier-view-3"].tap()
         keepScreen("Atelier-Wolf")
         app.buttons["atelier-reset"].tap()
@@ -21,6 +23,33 @@ final class DiscoverFlowTests: XCTestCase {
         app.buttons["paint-cf2033"].tap()
         XCTAssertTrue(app.staticTexts["#CF2033"].waitForExistence(timeout: 5))
         keepScreen("Atelier-Paint")
+        let next = app.buttons["atelier-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        next.tap()
+        XCTAssertTrue(app.staticTexts["SF-26"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["#E10B19"].waitForExistence(timeout: 5))
+        app.buttons["atelier-reset"].tap()
+        keepScreen("Atelier-Ferrari")
+        let material = app.buttons["atelier-material"]
+        XCTAssertTrue(material.waitForExistence(timeout: 5))
+        material.tap()
+        let chrome = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR identifier == %@", "液态铬", "atelier-finish-5")).firstMatch
+        XCTAssertTrue(chrome.waitForExistence(timeout: 5))
+        chrome.tap()
+        XCTAssertTrue(material.waitForExistence(timeout: 5))
+        XCTAssertEqual(material.value as? String, "液态铬")
+        for code in ["MCL40","RB22","AMR26","A526","FW48","VCARB 03","VF-26","R26","MAC-26","W17"] {
+            next.tap()
+            XCTAssertTrue(app.staticTexts[code].waitForExistence(timeout: 5), code)
+            if code == "R26" { keepScreen("Atelier-Audi") }
+        }
+        XCTAssertTrue(app.staticTexts["#CF2033"].waitForExistence(timeout: 5))
+        XCTAssertEqual(material.value as? String, "金属银粉")
+        next.tap()
+        XCTAssertEqual(material.value as? String, "液态铬")
+        app.buttons["atelier-factory"].tap()
+        app.buttons["atelier-previous"].tap()
         app.buttons["atelier-factory"].tap()
         let edition = app.segmentedControls["atelier-edition"]
         edition.buttons.element(boundBy: 0).tap()
@@ -29,6 +58,13 @@ final class DiscoverFlowTests: XCTestCase {
         app.buttons["atelier-full"].tap()
         XCTAssertFalse(entrance.exists)
         keepScreen("Atelier-Full")
+        app.buttons["atelier-view-3"].swipeLeft()
+        let exploded = app.buttons["atelier-view-10"]
+        if !exploded.isHittable { app.buttons["atelier-view-7"].swipeLeft() }
+        XCTAssertTrue(exploded.isHittable)
+        exploded.tap()
+        keepScreen("Atelier-Exploded")
+        app.buttons["atelier-reset"].tap()
         app.buttons["atelier-full"].tap()
         XCTAssertTrue(entrance.waitForExistence(timeout: 10))
         app.buttons["tab-discover"].tap()

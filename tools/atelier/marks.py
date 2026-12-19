@@ -3,9 +3,12 @@ from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
 from math import sin,cos,pi
 import json,random
+from grid import GRID
 root=Path(__file__).resolve().parents[2]/'Paddock'/'Resources'
-rows=[
- ('mercedes','Mercedes-AMG','W17','c4cbd0','090a0d','00E1CC','PETRONAS','AMG','PETRONAS','63','铃鹿 · 狼纹'),
+small_print = [
+    ('AMG','PETRONAS'),('hp','Shell'),('Google','OKX'),('Ford','Mobil 1'),
+    ('HONDA','aramco'),('ALPINE','BWT'),('Atlassian','GULF'),('VISA','CASH APP'),
+    ('TOYOTA','HAAS'),('Revolut','AUDI'),('CADILLAC','TWG')
 ]
 out=[]
 atlas=Image.new('RGBA',(2048,2048),(0,0,0,0))
@@ -16,17 +19,26 @@ def text(s,rect,font='ARIALNBI.TTF'):
     tile=Image.new('RGBA',(c-a,d-b))
     ImageDraw.Draw(tile).text((-a,-b),s,font=face,fill='white')
     atlas.paste(tile.resize((w,h),Image.Resampling.LANCZOS),(x,y))
-for i,(id,team,code,base,second,trim,side,fin,wing,num,special) in enumerate(rows):
-    out.append(dict(id=id,team=team,year="2026",code=code,base=base,second=second,trim=trim,special=special,number=num))
+for i,car in enumerate(GRID):
+    side,fin,wing=car.printing
+    num=car.number
+    out.append(dict(id=car.id,team=car.team,year="2026",code=car.code,base=car.base,second=car.second,
+        trim=car.trim,special=car.special,number=num,signature=car.signature,finish=car.finish,gloss=car.gloss,
+        wheelbase=car.wheelbase,sweep=car.nose[3],row=i))
     y=i*80
-    text(side,(7,y+8,740,64))
-    text(fin,(780,y+12,515,56))
-    text(wing,(1330,y+11,446,58))
+    font=('ARIALNBI.TTF','timesbd.ttf','arialbi.ttf','arialbd.ttf','arialbd.ttf','arialbd.ttf',
+          'ARIALNB.TTF','arialbi.ttf','arialbi.ttf','arialbd.ttf','timesbd.ttf')[i]
+    text(side,(7,y+8,740,64),font)
+    text(fin,(780,y+12,515,56),'arialbd.ttf' if i!=10 else 'timesbd.ttf')
+    text(wing,(1330,y+11,446,58),font)
+    for j,label in enumerate(small_print[i]):
+        text(label,(751+j*232,893+i*34,211,25),'arialbd.ttf')
     face=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf",168)
     a,b,c,d=face.getbbox(num)
     digits=Image.new("RGBA",(c-a+16,d-b+16))
-    ImageDraw.Draw(digits).text((8-a,8-b),num,font=face,fill=(0,0,0,0),stroke_width=7,stroke_fill="white")
-    atlas.paste(digits.resize((202,71),Image.Resampling.LANCZOS),(1820,4))
+    ImageDraw.Draw(digits).text((8-a,8-b),num,font=face,fill=(0,0,0,0) if i==0 else 'white',
+                                stroke_width=7 if i==0 else 0,stroke_fill="white")
+    atlas.paste(digits.resize((202,71),Image.Resampling.LANCZOS),(1820,y+4))
 (root/'Atelier.json').write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding='utf-8')
 t=Image.new('RGBA',(768,768))
 d=ImageDraw.Draw(t)
@@ -83,6 +95,17 @@ art.ellipse((1851,960,1935,1044),outline="white",width=6)
 art.line([(1909,901),(1957,954)],fill="white",width=6)
 art.polygon([(1510,1105),(1632,1158),(1703,1169),(1652,1146),(1780,1177),(1807,1203),(1786,1160),(1670,1119)],fill="white")
 art.polygon([(1574,1158),(1662,1206),(1729,1215),(1684,1186),(1779,1190)],fill="white")
+# Hand-drafted charging silhouette and small cockpit display.
+art.polygon([(1232,1197),(1251,1202),(1266,1186),(1255,1162),(1280,1173),(1303,1150),
+    (1322,1146),(1343,1158),(1367,1160),(1394,1150),(1428,1159),(1444,1151),
+    (1456,1125),(1466,1119),(1460,1150),(1446,1166),(1428,1174),(1442,1191),
+    (1462,1206),(1467,1222),(1450,1215),(1433,1202),(1416,1199),(1394,1186),
+    (1379,1192),(1354,1194),(1330,1208),(1347,1221),(1344,1234),(1315,1213),
+    (1296,1233),(1264,1237),(1253,1246),(1243,1246),(1256,1226),(1284,1218),
+    (1298,1202),(1289,1198),(1272,1214),(1254,1213)],fill="white")
+stamp("N",(1490,1233,43,35))
+stamp("000  /  PIT",(1549,1240,246,21))
+stamp("P ZERO",(1825,1233,202,30))
 # One side of a single continuous face. Text is projected separately on both wings.
 wolf=Image.new("RGBA",(2496,1536),"#07090d")
 d=ImageDraw.Draw(wolf)

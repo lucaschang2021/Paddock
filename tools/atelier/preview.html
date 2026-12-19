@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Paddock — 车模馆</title><style>
+<title>Paddock — 2026 车模馆</title><style>
 *{box-sizing:border-box}body{margin:0;color:#17181a;background:#f5f5f6;font:14px Arial,"Microsoft YaHei",sans-serif;--accent:#00d9be;--line:#15191c21;--surface:#ffffffcb;--muted:#646970;--soft:#e8e9eb}
 main{height:100dvh;min-height:560px;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column}
 .stage{position:absolute;inset:0 0 132px;background:radial-gradient(ellipse 65% 75% at 49% 29%,#fff 0%,#ffffff00 100%),linear-gradient(180deg,#dadde0 0%,#edeef0 41%,#c7cbd0 64%,#f5f5f6 100%);z-index:-1}
@@ -31,113 +31,297 @@ section:last-child{width:100%;grid-template-columns:7em 1fr;align-items:center;g
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .controls{overflow-x:auto;max-width:calc(91vw - 106px);scrollbar-width:none}.controls button{flex-shrink:0}
 @media(max-width:1160px){.assist{display:none}}
+
+:root{color-scheme:light}body.dark{color-scheme:dark}
+.teamSwitch{display:flex;align-items:center;gap:0;background:var(--surface);border-radius:40px}
+button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:none;padding-inline:6px}.step{width:44px;padding:0}
+.select svg{width:16px;height:16px}.select{cursor:pointer}
+.select select{width:100%;height:100%;position:absolute;inset:0;opacity:0;cursor:pointer;font:inherit}
+#signature{display:block;margin-top:10px;color:var(--muted);font-size:13px;letter-spacing:.02em}
+.material{width:140px}.material label.select{background:var(--soft);justify-content:space-between;height:44px}
+.swatches button,.swatches label{position:relative;background:none;display:grid;place-items:center;width:43px;height:44px;min-height:44px;box-shadow:none}
+.swatches{gap:2px}
+.swatches button:before,.swatches label:before{content:"";position:absolute;inset:6px;border-radius:100%;background:linear-gradient(143deg,#ffffff92,#fff0 53%,#0004),var(--paint);box-shadow:inset 0 0 0 1px #0001}
+.swatches button[aria-pressed=true]{outline:none}
+.swatches button[aria-pressed=true]:before{outline:2px solid currentColor;outline-offset:3px}
+.swatches label:before{background:conic-gradient(#ee6677,#ffde77,#5ce1af,#78bafa,#b884ff,#ee6677)}
+.swatches label:after{position:absolute;pointer-events:none}
+.controls button{height:44px;padding:0 13px}.controls{height:52px}
+.warn:empty{display:none}.warn{color:inherit;max-width:85vw;line-height:1.6;padding:10px 17px;border-radius:17px}
+.detail #signature,.detail .assist{display:none}.detail .brand{visibility:hidden}
+@media(min-width:1100px) and (max-width:1350px){.assist{display:none}}
+@media(max-width:1100px){footer{gap:15px}.controls button{padding:0 12px}.material{width:118px}.material .select{padding-inline:12px}.options button{padding:0 10px}.swatches{gap:0}.swatches button,.swatches label{width:39px}.swatches button:before,.swatches label:before{inset:8px 6px}section:last-child{min-width:116px;width:16vw}}
+@media(min-width:761px) and (max-width:878px){.material{width:100px}.material label.select{font-size:12px}.swatches button,.swatches label{width:34px}.swatches button:before,.swatches label:before{inset:9px 4px}.options button{font-size:12px;padding-inline:8px}footer{gap:10px}}
+@media(max-width:760px){
+ main{min-height:675px}header .select{font-size:12px}header,.heading,.bar,footer{padding-inline:4vw}
+ .brand small{display:none}.teamSwitch .select{gap:5px;max-width:none;padding-inline:0}.brand{letter-spacing:.12em;font-size:13px}.brand svg{width:22px}
+ .teamSwitch .step{width:37px}.step svg{width:16px}.teamSwitch .dot{width:8px;height:8px}.round{width:41px}
+ h1{font-size:clamp(36px,11vw,62px);letter-spacing:-.07em}#signature{font-size:11px;margin-top:5px}
+ .heading{padding-top:8px}.edition{font-size:13px}.kicker{font-size:11px}
+ .stage{bottom:240px}footer{grid-template-columns:1fr auto;grid-template-rows:auto auto auto;height:240px;column-gap:18px;row-gap:8px;padding-block:10px 15px}
+ footer section{gap:5px}footer section:nth-child(2),footer section:last-child{grid-column:1/-1}
+ .material{grid-column:2;grid-row:1;width:110px}.material label.select{height:52px}
+ .swatches button,.swatches label{width:44px;max-width:12.5%}.swatches button:before,.swatches label:before{inset:6px}
+ footer section:last-child{grid-template-columns:7.1em 1fr;width:100%;gap:15px}
+ .options button{height:44px}.controls button{padding:0 12px}
+}
+@media(max-width:403px){.brand{font-size:0;gap:0}.brand svg{width:32px}.teamSwitch .step{width:40px}}
+@media(max-width:361px){.teamSwitch .step{width:34px}.swatches button:before,.swatches label:before{inset:9px 5px}footer{column-gap:11px}.options button{padding-inline:6px}.edition{font-size:12px;max-width:34vw}}
+@media(prefers-reduced-motion:reduce){#spin{display:none}button:active{scale:1}}
+.clean .stage{inset:0}.clean header,.clean footer,.clean .heading,.clean .bar{visibility:hidden;pointer-events:none}
+.clean .bar *{pointer-events:none}.clean #expand{visibility:visible;position:fixed;right:18px;top:18px;pointer-events:auto;opacity:.69}
+.clean #expand:hover,.clean #expand:focus-visible{opacity:1}
+.clean main{min-height:0}.clean .stage canvas{outline-offset:-3px}
+.clean.dark .stage{background:radial-gradient(ellipse at 51% 38%,#8c8274 0,#514b46 32%,#242222 64%,#100f10 100%)}
+@media(max-width:760px){.controls{max-width:calc(92vw - 145px)}}
 </style></head><body><main>
 <div class="stage"><canvas tabindex="0" aria-label="三维赛车。拖动旋转，滚轮或捏合缩放，双击复位"></canvas></div>
 <header><div class="brand"><svg viewBox="0 0 38 30"><path fill-rule="evenodd" d="M0 29 12 1H30Q40 1 36 10L33 16Q31 20 25 20H14L10 29ZM17 13H25L27 8H19Z"/></svg>PADDOCK<small>车模馆</small></div>
-<div class="cluster"><div class="select"><span class="dot"></span><span id="team"></span></div><button class="round" id="theme" aria-label="切换展厅明暗"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button></div></header>
-<div class="heading"><div><div class="kicker"><span id="year"></span> <span> / </span> <span id="number"></span></div><h1></h1></div><div class="edition"><div id="title"></div><small id="sub"></small></div></div>
-<div class="bar"><div class="cluster"><div class="controls" id="views"><button>全车</button><button>侧面</button><button>俯视</button><button>前翼</button><button>座舱</button><button>正面</button><button>车尾</button><button>底盘</button></div><span class="assist">拖动旋转　滚轮缩放　双击复位</span></div>
-<div class="cluster"><button class="round" id="spin" aria-label="自动旋转"><svg viewBox="0 0 24 24"><path d="M8 6a10 5 0 1 1 -5 4m1-4 5-.4L7 10"/></svg></button><button class="round" id="reset" aria-label="复位镜头"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 .5 7M19 3v6h-6"/></svg></button></div></div>
-<footer><section><div class="caption">涂装</div><div class="options" id="modes"><button>常规</button><button>分站限定</button></div></section>
-<section><div class="caption">车漆<span id="hex"></span></div><div class="swatches"><label title="自选颜色"><input type="color" aria-label="自选色"></label></div></section>
+<div class="cluster"><div class="teamSwitch">
+<button id="previous" class="step" aria-label="上一车队"><svg viewBox="0 0 24 24"><path d="M15 6 9 12 15 18"/></svg></button>
+<label class="select"><span class="dot"></span><span id="team"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="选择车队" id="teams"></select></label>
+<button id="next" class="step" aria-label="下一车队"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div><button class="round" id="theme" aria-label="切换展厅明暗"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button></div></header>
+<div class="heading" aria-live="polite"><div><div class="kicker"><span id="year"></span> <span> / </span> <span id="number"></span></div><h1></h1><span id="signature"></span></div><div class="edition"><div id="title"></div><small id="sub"></small></div></div>
+<div class="bar"><div class="cluster"><div class="controls" id="views"><button>全车</button><button>侧面</button><button>俯视</button><button>前翼</button><button>座舱</button><button>正面</button><button>车尾</button><button>底盘</button><button>进气口</button><button>轮毂</button><button>分解</button></div><span class="assist">拖动旋转　滚轮缩放</span></div>
+<div class="cluster"><button class="round" id="spin" aria-label="自动旋转"><svg viewBox="0 0 24 24"><path d="M8 6a10 5 0 1 1 -5 4m1-4 5-.4L7 10"/></svg></button><button class="round" id="reset" aria-label="复位镜头"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 .5 7M19 3v6h-6"/></svg></button><button class="round" id="expand" aria-label="全屏查阅" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4H9 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button></div></div>
+<footer><section><div class="caption">涂装</div><div class="options" id="modes"><button>常规</button><button>分站设计</button></div></section>
+<section><div class="caption">车身色<span id="hex"></span></div><div class="swatches"><label title="自选颜色"><input type="color" aria-label="自选色"></label></div></section>
+<section class="material"><label class="caption" for="recipe">漆面</label><label class="select"><span id="material"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="漆面" id="recipe"></select></label></section>
 <section><label class="caption" for="finish">光泽<span id="value"></span></label><input type="range" min="0" max="100" id="finish"></section></footer>
-<div class="warn" role="alert"></div></main><script>
+<div class="warn" role="alert">正在载入车模…</div></main><script>
 const grid=__GRID__,mesh='__MESH__',src='data:image/png;base64,__ATLAS__';
 const $=s=>document.querySelector(s),canvas=$('canvas'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
 const vs=`#version 300 es
 precision highp float;
-layout(location=0) in vec3 a;
-layout(location=1) in vec3 b;
-layout(location=2) in vec2 c;
-uniform vec4 eye,focus,axis,settings;
+layout(location=0) in vec4 a;
+layout(location=1) in vec4 b;
+uniform vec4 eye,focus,axis,geometry;
 out vec3 position,normal;
 out vec2 surface;
+__ASSEMBLY__
 void main(){
-    vec3 p=a;
+    float group=floor(b.z/32.0);
+    vec3 p=a.xyz/8000.0;
+    if(group==8.0 || group==9.0)p.x+=geometry.x;
     vec3 forward=normalize(eye.xyz-focus.xyz);
-    vec3 q=p-eye.xyz;
+    vec3 q=assemble(p,group,geometry.z)-eye.xyz;
     float z=-dot(q,forward);
-    gl_Position=vec4(dot(q,axis.xyz)*eye.w,dot(q,cross(forward,axis.xyz))*focus.w,z*1.002-.2,z);
-    position=a;normal=b;surface=c;
+    float w=mix(z,length(eye.xyz-focus.xyz),geometry.w);
+    gl_Position=vec4(dot(q,axis.xyz)*eye.w,dot(q,cross(forward,axis.xyz))*focus.w,
+                     mix(z*1.002-.2,z-w,geometry.w),w);
+    position=p;normal=vec3(a.w,b.xy)/32767.0;surface=vec2(b.z-group*32.0,b.w/32767.0);
 }`,fs=`#version 300 es
 precision highp float;
 in vec3 position,normal;
 in vec2 surface;
-uniform vec4 eye,settings,base,second,trim;
-uniform sampler2D atlas;
+uniform vec4 eye,settings,geometry,base,second,trim;
+uniform highp sampler2D atlas;
 out vec4 color;
 #define READ(uv) texture(atlas,(uv)/2048.0)
 __SURFACE__
-void main(){color=paint(position,normalize(normal),eye.xyz,floor(surface.x+.5),surface.y,settings,base.xyz,second.xyz,trim.xyz);}`;
-function load(){
+void main(){color=paint(position,normalize(normal),eye.xyz,floor(surface.x+.5),surface.y,
+                        settings,geometry,base.xyz,second.xyz,trim.xyz);}`;
+async function load(){
  if(!gl)throw Error('请在支持 WebGL 2 的浏览器打开');
  const program=gl.createProgram();
  for(let [type,code] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
- let sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));gl.attachShader(program,sh)}
- gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
- gl.useProgram(program);const u={};
- for(let name of ['eye','focus','axis','settings','base','second','trim'])u[name]=gl.getUniformLocation(program,name);
- const v=Uint8Array.from(atob(mesh),c=>c.charCodeAt(0)),head=new Uint32Array(v.buffer,0,4),end=16+head[2]*32;
- for(let [bind,arr] of [[gl.ARRAY_BUFFER,v.subarray(16,end)],[gl.ELEMENT_ARRAY_BUFFER,v.subarray(end)]]){
- gl.bindBuffer(bind,gl.createBuffer());gl.bufferData(bind,arr,gl.STATIC_DRAW)}
- for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,32,i*12)}
+    const sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(program,sh)
+ }
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const u={};
+ for(let name of ['eye','focus','axis','settings','base','second','trim','geometry'])u[name]=gl.getUniformLocation(program,name);
+ const tex=new Image();tex.src=src;
+ const bytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(mesh):Uint8Array.from(atob(mesh),c=>c.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const data=await new Response(stream).arrayBuffer(),head=new Uint32Array(data,0,4);
+ if(head[0]!==0x50444631||head[1]!==2||head[2]!==grid.length+1||head[3]!==16)throw Error('模型目录不匹配');
+ const parts=Array.from({length:head[2]},(_,i)=>new Uint32Array(data,(i+1)*16,4));
+ // Two draws. Keep the common running gear on the GPU across model changes.
+ const geometryBuffers=[0,1].map(()=>({vao:gl.createVertexArray(),v:gl.createBuffer(),e:gl.createBuffer()}));
+ function upload(slot,index) {
+    const [offset,vc,ic,stride]=parts[index],end=offset+vc*16,b=geometryBuffers[slot];
+    if(end+ic*stride>data.byteLength||![2,4].includes(stride)||ic%3)throw Error('车模数据不完整');
+    gl.bindVertexArray(b.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,b.v);
+    gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(data,offset,vc*16),gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.e);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(data,end,ic*stride),gl.STATIC_DRAW);
+    for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.SHORT,false,16,i*8)}
+    b.ic=ic;b.kind=stride===4?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT;
+ }
+ upload(0,0);
  gl.enable(gl.DEPTH_TEST);
- const image=new Image();image.src=src;image.onload=()=>{
- gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
- draw();canvas.dataset.ready='true'};
- const idx=0;let mode=1,col,finish=.79,spin=false,last=0;
- const presets=[[-.733,.318,1.015,-.268,.408,0],[0,.105,1,0,.42,0],[-.001,1.569,1.02,0,.38,0],[-1.570796,1.034,3.87,-2.356,.172,0],[-.67,.8,3.1,-.19,.555,0],[-1.570796,.084,1.64,-.3,.41,0],[1.570796,.17,1.65,.3,.46,0],[0,-1.570796,1,0,.4,0]];
- let [yaw,pitch,zoom,cx,cy,cz]=presets[0],view=0;
+ await tex.decode();
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tex);
+ gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ for(const axis of [gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_S])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+ const filtering=gl.getExtension('EXT_texture_filter_anisotropic');
+ if(filtering)gl.texParameterf(gl.TEXTURE_2D,filtering.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(filtering.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+ const presets=[
+  [-.733,.318,1.015,-.268,.408,0],[0,0,1.05,-.08,.46,0],[0,Math.PI/2,1.045,-.08,.38,0],
+  [-Math.PI/2,1.034,3.87,-2.356,.172,0],[0,Math.PI/2,2.60,.26,.555,0],
+  [-Math.PI/2,-.006,2.17,-1.18,.433,0],[Math.PI/2,.136,2.11,.3,.46,0],[0,-Math.PI/2,1.01,-.08,.4,0],
+  [-1.03,.448,3.85,-.32,.477,.449],[-.27,.116,5.25,-1.645,.348,.86],[-.68,.45,.71,-.18,.49,0]
+ ];
+ let [yaw,pitch,zoom,cx,cy,cz]=presets[0],view=0,free=false;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const prefs={};
+ try{Object.assign(prefs,JSON.parse(localStorage.getItem('paddock.grid.v2')||'{}'))}catch{}
+ const materials=['高光清漆','丝缎哑光','金属银粉','珍珠釉','双色变色漆','液态铬'];
+ const requested=new URLSearchParams(location.search);
+ let idx=Math.max(0,grid.findIndex(car=>car.id===requested.get('team'))),mode=1,col,finish,recipe,spin=false,last=0;
+ let frame=0;
+ function span(aspect) {
+    let h=2.93+1.88*Math.abs(Math.sin(pitch)*Math.sin(yaw));
+    if(!free && (view===4||view===9))h=view===4?4.27:5.24;
+    if(!free && (view===5||view===6))h=view===5?3.06:3.32;
+    return Math.max(5.96,aspect*h)/zoom;
+ }
  function draw(){
- const scale=Math.min(devicePixelRatio,2),W=Math.round(canvas.clientWidth*scale),H=Math.round(canvas.clientHeight*scale);
- if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
- document.body.classList.toggle('detail',zoom>1.35||Math.abs(Math.sin(pitch))>.89);const aspect=W/H,d=9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
- const span=Math.max(5.96,aspect*(2.93+1.88*Math.abs(sp*sy)))/zoom,lens=2*d/span,car=grid[idx];
- gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
- gl.uniform4f(u.focus,cx,cy,cz,lens*aspect);gl.uniform4f(u.axis,co,0,-sy,0);gl.uniform4f(u.settings,idx,mode,finish,0);
- for(let [n,h] of [['base',col],['second',car.second],['trim',car.trim]]){
- const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);gl.uniform4f(u[n],...rgb,1)}
- gl.drawElements(gl.TRIANGLES,head[3],gl.UNSIGNED_INT,0)
+    const scale=Math.min(devicePixelRatio,2),W=Math.round(canvas.clientWidth*scale),H=Math.round(canvas.clientHeight*scale);
+    if(!W||!H)return;
+    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+    document.body.classList.toggle('detail',zoom>1.35||view===10||Math.abs(Math.sin(pitch))>.89);
+    const aspect=W/H,d=view===5?6.0:9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
+    const lens=2*d/span(aspect),car=grid[idx];
+    gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
+    gl.uniform4f(u.focus,cx,cy,cz,lens*aspect);gl.uniform4f(u.axis,co,0,-sy,0);
+    gl.uniform4f(u.settings,car.row,mode,finish,recipe);
+    gl.uniform4f(u.geometry,(3390-car.wheelbase)/1000,car.sweep/1000,view===10?1:0,[1,2,4,7].includes(view)?1:0);
+    for(let [n,h] of [['base',col],['second',car.second],['trim',car.trim]]){
+        const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);gl.uniform4f(u[n],...rgb,1)
+    }
+    for(const b of geometryBuffers){
+        gl.bindVertexArray(b.vao);gl.drawElements(gl.TRIANGLES,b.ic,b.kind,0)
+    }
  }
  const active=(s,i)=>document.querySelectorAll(s+' button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
- function color(c){col=c;$('#sub').textContent=c===grid[idx].base?'非官方车模':'自定义车漆';$('#hex').textContent='#'+col.toUpperCase();$('input[type=color]').value='#'+col;active('.swatches',palette.indexOf(c));draw()}
  const palette=['','f1eee6','373b42','cf2033','ee752a','04bda1','2558cd'];
- palette.forEach((_,i)=>{let b=document.createElement('button');b.onclick=()=>color(palette[i]);b.setAttribute('aria-label',i?'色板 '+i:'恢复车队色');$('.swatches').insertBefore(b,$('.swatches label'))})
+ function save(){
+    prefs[grid[idx].id]={mode,col,finish,recipe};
+    try{localStorage.setItem('paddock.grid.v2',JSON.stringify(prefs))}catch{}
+ }
  function update(){
- const a=grid[idx];$('#team').textContent=a.team;$('h1').textContent=a.code;$('#number').textContent='NO. '+a.number;
- $('#year').textContent=a.year;$('#title').textContent=mode?a.special:'赛季涂装';
- $('#sub').textContent='非官方车模';
- document.body.style.setProperty('--accent','#'+a.trim);
- palette[0]=a.base;document.querySelectorAll('.swatches button').forEach((b,i)=>b.style.setProperty('--paint','#'+palette[i]));
- active('#modes',mode);$('#finish').value=finish*100;$('#value').textContent=Math.round(finish*100)+'%';color(col||a.base)}
- $('input[type=color]').oninput=e=>color(e.target.value.slice(1));
- $('#finish').oninput=e=>{finish=e.target.value/100;$('#value').textContent=e.target.value+'%';draw()};
+    const car=grid[idx];
+    $('#team').textContent=car.team;$('#teams').value=car.id;$('h1').textContent=car.code;
+    $('#signature').textContent=car.signature;$('#number').textContent='NO. '+car.number;
+    $('#year').textContent=car.year;$('#title').textContent=mode?car.special:'赛季涂装';
+    $('#sub').textContent='非官方车模 · '+(col===car.base?materials[recipe]:'自定义车漆');
+    $('#hex').textContent='#'+col.toUpperCase();$('input[type=color]').value='#'+col;
+    $('#recipe').value=String(recipe);$('#material').textContent=materials[recipe];
+    document.body.style.setProperty('--accent','#'+(idx===0?car.trim:car.base));
+    palette[0]=car.base;
+    document.querySelectorAll('.swatches button').forEach((b,i)=>b.style.setProperty('--paint','#'+palette[i]));
+    active('.swatches',palette.indexOf(col));active('#modes',mode);
+    $('#finish').value=finish*100;$('#value').textContent=Math.round(finish*100)+'%';
+    canvas.setAttribute('aria-label',car.team+' '+car.code+' 三维赛车。拖动旋转，滚轮或捏合缩放，双击复位');
+    save();draw()
+ }
+ function factory(){
+    const car=grid[idx];col=car.base;recipe=car.finish;finish=car.gloss/100;
+ }
+ function team(i){
+    const old=grid[idx];idx=(i+grid.length)%grid.length;
+    const car=grid[idx],p=prefs[car.id];
+    if([3,9].includes(view)&&!free)cx+=(old.wheelbase-car.wheelbase)/1000;
+    upload(1,idx+1);
+    factory();mode=1;
+    if(p){
+        mode=p.mode===0?0:1;
+        if(/^[a-f0-9]{6}$/i.test(p.col))col=p.col;
+        if(Number.isInteger(p.recipe)&&materials[p.recipe])recipe=p.recipe;
+        if(Number.isFinite(p.finish)&&p.finish>=0&&p.finish<=1)finish=p.finish;
+    }
+    update()
+ }
+ for(const car of grid)$('#teams').add(new Option(car.team+' · '+car.code,car.id));
+ for(const [i,name] of materials.entries())$('#recipe').add(new Option(name,i));
+ $('#teams').onchange=e=>team(grid.findIndex(c=>c.id===e.target.value));
+ $('#previous').onclick=()=>team(idx-1);$('#next').onclick=()=>team(idx+1);
+ $('#recipe').onchange=e=>{recipe=Number(e.target.value);update()};
+ palette.forEach((_,i)=>{
+    const b=document.createElement('button');
+    b.onclick=()=>{if(!i)factory();else col=palette[i];update()};
+    b.title=i?'#'+palette[i].toUpperCase():'恢复原漆';b.setAttribute('aria-label',b.title);
+    $('.swatches').insertBefore(b,$('.swatches label'))
+ });
+ $('input[type=color]').oninput=e=>{col=e.target.value.slice(1);update()};
+ $('#finish').oninput=e=>{finish=e.target.value/100;$('#value').textContent=e.target.value+'%';save();draw()};
  document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>{mode=i;update()});
- function stop(){spin=false;$('#spin').setAttribute('aria-pressed','false')}
- function choose(i){stop();view=i;
- const portrait=canvas.clientHeight>canvas.clientWidth*.9;
- [yaw,pitch,zoom,cx,cy,cz]=i===0&&portrait?[-.99,.57,1.2,-.27,.39,0]:presets[i];active('#views',view);draw()}
- document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>choose(i));$('#reset').onclick=()=>choose(0);
- function rotate(t){if(spin){yaw+=Math.min(50,t-last)*.00038;last=t;draw();requestAnimationFrame(rotate)}}
- $('#spin').onclick=()=>{if(spin)stop();else{spin=true;$('#spin').setAttribute('aria-pressed','true');active('#views',-1);last=performance.now();requestAnimationFrame(rotate)}};
+ function stop(){spin=false;cancelAnimationFrame(frame);$('#spin').setAttribute('aria-pressed','false')}
+ function choose(i){
+    stop();view=i;free=false;
+    const portrait=canvas.clientHeight>canvas.clientWidth*.9;
+    [yaw,pitch,zoom,cx,cy,cz]=i===0&&portrait?[-.99,.57,1.2,-.27,.39,0]:presets[i];
+    if(i===3||i===9)cx+=(3390-grid[idx].wheelbase)/1000;
+    active('#views',view);draw()
+ }
+ document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>choose(i));
+ $('#reset').onclick=()=>{choose(0);$('#views').scrollLeft=0};
+ function rotate(t){if(spin){yaw+=Math.min(50,t-last)*.00038;last=t;draw();frame=requestAnimationFrame(rotate)}}
+ $('#spin').onclick=()=>{
+    if(spin)stop();
+    else if(!reduced.matches){
+        spin=true;$('#spin').setAttribute('aria-pressed','true');active('#views',-1);
+        last=performance.now();frame=requestAnimationFrame(rotate)
+    }
+ };
+ reduced.onchange=stop;
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  $('#theme').onclick=()=>document.body.classList.toggle('dark');
  const pointers=new Map(),distance=()=>{let [a,b]=pointers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])};
- function dolly(f){zoom=Math.max(.65,Math.min(5,zoom*f));draw()}
+ function dolly(f){zoom=Math.max(.54,Math.min(8,zoom*f));draw()}
+ function unlock(){
+   if(!free){
+     const aspect=canvas.clientWidth/canvas.clientHeight;
+     const width=span(aspect);free=true;
+     zoom*=span(aspect)/width;
+   }
+   active('#views',-1);
+ }
+ function pan(x,y){
+    const units=span(canvas.clientWidth/canvas.clientHeight)/canvas.clientWidth,dx=x*units,dy=y*units;
+    cx=Math.min(3.5,Math.max(-3.5,cx-dx*Math.cos(yaw)-dy*Math.sin(pitch)*Math.sin(yaw)));
+    cy=Math.min(1.95,Math.max(-.55,cy+dy*Math.cos(pitch)));
+    cz=Math.min(1.9,Math.max(-1.9,cz+dx*Math.sin(yaw)-dy*Math.sin(pitch)*Math.cos(yaw)));
+ }
  canvas.onpointerdown=e=>{stop();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
  canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
- canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let [x,y]=pointers.get(e.pointerId),old=pointers.size===2?distance():0;pointers.set(e.pointerId,[e.clientX,e.clientY]);active('#views',-1);
- if(old){
-  const units=Math.max(5.96,canvas.clientWidth/canvas.clientHeight*(2.93+1.88*Math.abs(Math.sin(pitch)*Math.sin(yaw))))/(zoom*canvas.clientWidth);
-  const dx=(e.clientX-x)*units*.5,dy=(e.clientY-y)*units*.5;
-  cx=Math.min(2.6,Math.max(-2.6,cx-dx*Math.cos(yaw)-dy*Math.sin(pitch)*Math.sin(yaw)));
-  cy=Math.min(1.35,Math.max(-.35,cy+dy*Math.cos(pitch)));
-  cz=Math.min(1.1,Math.max(-1.1,cz+dx*Math.sin(yaw)-dy*Math.sin(pitch)*Math.cos(yaw)));
-  dolly(distance()/old);
- }else{yaw-=(e.clientX-x)*.008;pitch+=(e.clientY-y)*.008;draw()}};
- canvas.ondblclick=()=>choose(0);canvas.onwheel=e=>{e.preventDefault();dolly(Math.exp(-e.deltaY*.001))};
- canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();yaw+=(e.key==='ArrowLeft'?.13:e.key==='ArrowRight'?-.13:0);pitch+=(e.key==='ArrowDown'?-.13:e.key==='ArrowUp'?.13:0);draw()}};
- window.onresize=()=>draw();update();choose(0);
+ canvas.onpointermove=e=>{
+   if(!pointers.has(e.pointerId))return;
+   const [x,y]=pointers.get(e.pointerId),old=pointers.size===2?distance():0;
+   const dx=e.clientX-x,dy=e.clientY-y;
+   pointers.set(e.pointerId,[e.clientX,e.clientY]);unlock();
+   if(old){pan(dx*.5,dy*.5);dolly(distance()/old)}
+   else if(e.shiftKey||e.buttons===4){pan(dx,dy);draw()}
+   else{yaw-=dx*.008;pitch+=dy*.008;draw()}
+ };
+ canvas.ondblclick=()=>choose(0);
+ canvas.onwheel=e=>{e.preventDefault();stop();unlock();dolly(Math.exp(-e.deltaY*.001))};
+ canvas.onkeydown=e=>{
+    if(e.key.startsWith('Arrow')){
+        e.preventDefault();stop();unlock();
+        yaw+=(e.key==='ArrowLeft'?.13:e.key==='ArrowRight'?-.13:0);
+        pitch+=(e.key==='ArrowDown'?-.13:e.key==='ArrowUp'?.13:0);draw()
+    }
+ };
+ window.onresize=()=>{if(view===0&&!free&&!spin)choose(view);else draw()};
+ function fullScreen(on){
+   document.body.classList.toggle('clean',on);
+   $('#expand').setAttribute('aria-label',on?'退出全屏':'全屏查阅');
+   $('#expand').setAttribute('aria-pressed',String(on));
+   window.onresize();
+ }
+ $('#expand').onclick=()=>fullScreen(!document.body.classList.contains('clean'));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('clean'))fullScreen(false)});
+ team(idx);
+ const initial=Number(requested.get('view'));choose(Number.isInteger(initial)&&presets[initial]?initial:0);
+ $('.warn').textContent='';canvas.dataset.ready='true';
 }
-try{load()}catch(e){$('.warn').textContent=e.message;console.error(e)}
+load().catch(e=>{$('.warn').textContent=e.message;console.error(e)});
 </script></body></html>

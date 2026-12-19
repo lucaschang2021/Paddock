@@ -2,16 +2,13 @@ import SwiftUI
 import MetalKit
 import simd
 
-private struct Study: Decodable, Identifiable {
-    let id, team, year, code, base, second, trim, special, number: String
-    static let grid: [Study] = {
+private extension CarStudy {
+    static let grid: [CarStudy] = {
         guard let url = Bundle.main.url(forResource: "Atelier", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let rows = try? JSONDecoder().decode([Study].self, from: data),
-              rows.count == 1, rows.first?.code == "W17", rows.first?.id == "mercedes"
-        else { return [] }
-        return rows
+              let data = try? Data(contentsOf: url) else { return [] }
+        return (try? decode(data)) ?? []
     }()
+
     static func rgb(_ hex: String) -> SIMD4<Float> {
         let v = UInt32(hex, radix: 16) ?? 0
         return SIMD4(Float((v >> 16) & 255)/255, Float((v >> 8) & 255)/255, Float(v & 255)/255, 1)
@@ -22,48 +19,79 @@ private struct Study: Decodable, Identifiable {
     }
 }
 
-// Only local preferences. Does not write to the user's garage, attendance records or event API.
-private struct PaintChoice: Codable, Equatable {
-    var special = true
-    var color: String?
-    var gloss = 0.79
-}
 private struct OrbitCamera {
     var yaw: Float = -0.733
     var pitch: Float = 0.318
     var zoom: Float = 1.015
     var center = SIMD3<Float>(-0.268, 0.408, 0)
     static let presets: [OrbitCamera] = [
-        .init(), .init(yaw: 0, pitch: 0.105, zoom: 1, center: SIMD3(0, 0.42, 0)),
-        .init(yaw: 0, pitch: .pi/2, zoom: 1.02, center: SIMD3(0, 0.38, 0)),
+        .init(), .init(yaw: 0, pitch: 0, zoom: 1.05, center: SIMD3(-0.08, 0.46, 0)),
+        .init(yaw: 0, pitch: .pi/2, zoom: 1.045, center: SIMD3(-0.08, 0.38, 0)),
         .init(yaw: -.pi/2, pitch: 1.034, zoom: 3.87, center: SIMD3(-2.356, 0.172, 0)),
-        .init(yaw: -0.67, pitch: 0.8, zoom: 3.1, center: SIMD3(-0.19, 0.555, 0)),
-        .init(yaw: -.pi/2, pitch: 0.084, zoom: 1.64, center: SIMD3(-0.3, 0.41, 0)),
-        .init(yaw: .pi/2, pitch: 0.17, zoom: 1.65, center: SIMD3(0.3, 0.46, 0)),
-        .init(yaw: 0, pitch: -.pi/2, zoom: 1, center: SIMD3(0, 0.4, 0))
+        .init(yaw: 0, pitch: .pi/2, zoom: 2.60, center: SIMD3(0.26, 0.555, 0)),
+        .init(yaw: -.pi/2, pitch: -0.006, zoom: 2.17, center: SIMD3(-1.18, 0.433, 0)),
+        .init(yaw: .pi/2, pitch: 0.136, zoom: 2.11, center: SIMD3(0.3, 0.46, 0)),
+        .init(yaw: 0, pitch: -.pi/2, zoom: 1.01, center: SIMD3(-0.08, 0.4, 0)),
+        .init(yaw: -1.03, pitch: 0.448, zoom: 3.85, center: SIMD3(-0.32, 0.477, 0.449)),
+        .init(yaw: -0.27, pitch: 0.116, zoom: 5.25, center: SIMD3(-1.645, 0.348, 0.86)),
+        .init(yaw: -0.68, pitch: 0.45, zoom: 0.71, center: SIMD3(-0.18, 0.49, 0))
     ]
     var radial: SIMD3<Float> { SIMD3(sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch)) }
     var right: SIMD3<Float> { SIMD3(cos(yaw), 0, -sin(yaw)) }
-    func span(aspect: Float) -> Float {
-        max(5.96, aspect * (2.93 + 1.88 * abs(sin(pitch)*sin(yaw)))) / zoom
+
+    func span(aspect: Float, preset: Int) -> Float {
+        let height: Float
+        switch preset {
+        case 4: height = 4.27
+        case 5: height = 3.06
+        case 6: height = 3.32
+        case 9: height = 5.24
+        default: height = 2.93 + 1.88 * abs(sin(pitch)*sin(yaw))
+        }
+        return max(5.96, aspect * height) / zoom
     }
 }
 
 private struct OrbitUniforms {
-    var eye, focus, axis, settings, base, secondary, trim: SIMD4<Float>
+    var eye, focus, axis, settings, base, secondary, trim, geometry: SIMD4<Float>
 }
 
-private enum AtelierError: Error { case unavailable }
+private struct MeshBuffer {
+    let buffer: MTLBuffer
+    let block: MeshBlock
+
+    init(device: MTLDevice, data: Data, block: MeshBlock) throws {
+        guard block.validIndices(in: data),
+              let storage = data.withUnsafeBytes({ bytes -> MTLBuffer? in
+                  guard let pointer = bytes.baseAddress else { return nil }
+                  return device.makeBuffer(bytes: pointer.advanced(by: block.offset),
+                                           length: block.size, options: .storageModeShared)
+              }) else { throw AtelierError.unavailable }
+        self.block = block
+        buffer = storage
+    }
+
+    func encode(_ encoder: MTLRenderCommandEncoder) {
+        encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+        encoder.drawIndexedPrimitives(type: .triangle, indexCount: block.indexCount,
+            indexType: block.indexSize == 2 ? .uint16 : .uint32, indexBuffer: buffer,
+            indexBufferOffset: block.indexOffset)
+    }
+}
 
 @MainActor
 private final class ModelStage: MTKView {
     private var queue: MTLCommandQueue?
     private var pipeline: MTLRenderPipelineState?
     private var depthState: MTLDepthStencilState?
-    private var geometry: MTLBuffer?
+    private var archive = Data()
+    private var directory: [MeshBlock] = []
+    private var common: MeshBuffer?
+    private var model: MeshBuffer?
     private var atlas: MTLTexture?
-    private var indexOffset = 0, indexCount = 0
-    private var item = 0
+    private var item = -1
+    private var camera = 0
+    private var freeCamera = false
     private var finish = PaintChoice()
     private var orbit = OrbitCamera()
     private var sequence = -1
@@ -79,16 +107,9 @@ private final class ModelStage: MTKView {
               let source = Bundle.main.url(forResource: "Atelier", withExtension: "mesh"),
               let image = Bundle.main.url(forResource: "Insignia", withExtension: "png")
         else { throw AtelierError.unavailable }
-        let data = try Data(contentsOf: source, options: .mappedIfSafe)
-        guard data.count >= 16 else { throw AtelierError.unavailable }
-        let header = data.withUnsafeBytes { $0.loadUnaligned(as: SIMD4<UInt32>.self) }
-        indexOffset = 16 + Int(header.z)*32
-        indexCount = Int(header.w)
-        guard header.x == 0x50444631, header.y == 1, indexCount > 0, indexCount % 3 == 0,
-              indexOffset+indexCount*4 == data.count else { throw AtelierError.unavailable }
-        geometry = data.withUnsafeBytes {
-            device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
-        }
+        archive = try Data(contentsOf: source, options: .mappedIfSafe)
+        directory = try MeshBlock.directory(in: archive, models: CarStudy.grid.count)
+        common = try MeshBuffer(device: device, data: archive, block: directory[0])
         queue = commands
         atlas = try MTKTextureLoader(device: device).newTexture(URL: image, options: [
             .SRGB: false, .generateMipmaps: true, .origin: MTKTextureLoader.Origin.topLeft
@@ -114,7 +135,7 @@ private final class ModelStage: MTKView {
         depth.depthCompareFunction = .less
         depth.isDepthWriteEnabled = true
         depthState = device.makeDepthStencilState(descriptor: depth)
-        guard geometry != nil, depthState != nil else { throw AtelierError.unavailable }
+        guard depthState != nil else { throw AtelierError.unavailable }
         let pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
         pan.maximumNumberOfTouches = 2
         addGestureRecognizer(pan)
@@ -128,12 +149,27 @@ private final class ModelStage: MTKView {
         accessibilityIdentifier = "atelier-stage"
     }
 
-    func apply(_ item: Int, _ finish: PaintChoice, preset: Int, sequence: Int, spin: Bool) {
-        self.item = item
+    func apply(_ item: Int, _ finish: PaintChoice, preset: Int, sequence: Int, spin: Bool) throws {
+        guard let device, directory.indices.contains(item + 1), CarStudy.grid.indices.contains(item) else {
+            throw AtelierError.unavailable
+        }
+        if item != self.item {
+            model = try MeshBuffer(device: device, data: archive, block: directory[item + 1])
+            if self.item >= 0 && !freeCamera && (camera == 3 || camera == 9) {
+                orbit.center.x += Float(CarStudy.grid[self.item].wheelbase - CarStudy.grid[item].wheelbase)/1000
+            }
+            self.item = item
+            accessibilityValue = CarStudy.grid[item].team + " " + CarStudy.grid[item].code
+        }
         self.finish = finish
         if sequence != self.sequence {
             self.sequence = sequence
+            camera = preset
+            freeCamera = false
             orbit = OrbitCamera.presets[preset]
+            if camera == 3 || camera == 9 {
+                orbit.center.x += Float(3390 - CarStudy.grid[item].wheelbase)/1000
+            }
             fitOnDraw = preset == 0
         }
         if rotating != spin {
@@ -145,16 +181,29 @@ private final class ModelStage: MTKView {
         setNeedsDisplay()
     }
 
+    private var aspect: Float { Float(drawableSize.width / max(1, drawableSize.height)) }
+    private var span: Float { orbit.span(aspect: aspect, preset: freeCamera ? -1 : camera) }
+
+    private func unlockCamera() {
+        if !freeCamera {
+            let previous = span
+            freeCamera = true
+            orbit.zoom *= span / max(0.01, previous)
+        }
+        fitOnDraw = false
+        manipulated?()
+    }
+
     @objc private func restore() { reset?() }
     @objc private func drag(_ gesture: UIPanGestureRecognizer) {
         let delta = gesture.translation(in: self)
         gesture.setTranslation(.zero, in: self)
         fitOnDraw = false
-        if gesture.state == .began { manipulated?() }
+        if gesture.state == .began { unlockCamera() }
         if gesture.numberOfTouches > 1 {
-            let units = orbit.span(aspect: Float(bounds.width/max(1, bounds.height))) / Float(max(1, bounds.width))
+            let units = span / Float(max(1, bounds.width))
             let offset = orbit.right * Float(delta.x) - simd_cross(orbit.radial, orbit.right) * Float(delta.y)
-            orbit.center = simd_clamp(orbit.center - units*offset, SIMD3(-2.6,-0.35,-1.1), SIMD3(2.6,1.35,1.1))
+            orbit.center = simd_clamp(orbit.center - units*offset, SIMD3(-3.5,-0.55,-1.9), SIMD3(3.5,1.95,1.9))
         } else {
             orbit.yaw -= Float(delta.x)*0.009
             orbit.pitch += Float(delta.y)*0.009
@@ -163,15 +212,15 @@ private final class ModelStage: MTKView {
     }
 
     @objc private func pinch(_ gesture: UIPinchGestureRecognizer) {
-        if gesture.state == .began { manipulated?() }
+        if gesture.state == .began { unlockCamera() }
         fitOnDraw = false
-        orbit.zoom = min(5, max(0.65, orbit.zoom * Float(gesture.scale)))
+        orbit.zoom = min(8, max(0.54, orbit.zoom * Float(gesture.scale)))
         gesture.scale = 1
         setNeedsDisplay()
     }
 
     override func draw(_ rect: CGRect) {
-        guard let pipeline, let geometry, let atlas, let buffer = queue?.makeCommandBuffer(),
+        guard let pipeline, let common, let model, let atlas, let buffer = queue?.makeCommandBuffer(),
               let pass = currentRenderPassDescriptor, let screen = currentDrawable,
               let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         if fitOnDraw && drawableSize.width > 0 && drawableSize.height > 0 {
@@ -185,21 +234,23 @@ private final class ModelStage: MTKView {
             if previousTime > 0 { orbit.yaw += Float(min(0.08, now-previousTime))*0.38 }
             previousTime = now
         }
-        let aspect = Float(drawableSize.width/max(1,drawableSize.height))
-        let lens = 18 / orbit.span(aspect: aspect)
-        let car = Study.grid[item]
-        var u = OrbitUniforms(eye: SIMD4(orbit.center + orbit.radial*9, lens),
+        let distance: Float = camera == 5 ? 6 : 9
+        let lens = (2 * distance) / span
+        let car = CarStudy.grid[item]
+        let ortho = [1,2,4,7].contains(camera)
+        var u = OrbitUniforms(eye: SIMD4(orbit.center + orbit.radial*distance, lens),
             focus: SIMD4(orbit.center, lens*aspect), axis: SIMD4(orbit.right, 0),
-            settings: SIMD4(Float(item), finish.special ? 1 : 0, Float(finish.gloss), 0),
-            base: Study.rgb(finish.color ?? car.base), secondary: Study.rgb(car.second), trim: Study.rgb(car.trim))
+            settings: SIMD4(Float(car.row), finish.special ? 1 : 0, Float(finish.gloss), Float(finish.finish(for: car))),
+            base: CarStudy.rgb(finish.color ?? car.base), secondary: CarStudy.rgb(car.second), trim: CarStudy.rgb(car.trim),
+            geometry: SIMD4(Float(3390 - car.wheelbase)/1000, Float(car.sweep)/1000,
+                            camera == 10 ? 1 : 0, ortho ? 1 : 0))
         encoder.setRenderPipelineState(pipeline)
         encoder.setDepthStencilState(depthState)
-        encoder.setVertexBuffer(geometry, offset: 16, index: 0)
         encoder.setVertexBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
         encoder.setFragmentBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
         encoder.setFragmentTexture(atlas, index: 0)
-        encoder.drawIndexedPrimitives(type: .triangle, indexCount: indexCount, indexType: .uint32,
-                                      indexBuffer: geometry, indexBufferOffset: indexOffset)
+        common.encode(encoder)
+        model.encode(encoder)
         encoder.endEncoding()
         buffer.present(screen)
         buffer.commit()
@@ -222,7 +273,8 @@ private struct StageBridge: UIViewRepresentable {
     func updateUIView(_ view: ModelStage, context: Context) {
         view.manipulated = manipulated
         view.reset = reset
-        view.apply(item, finish, preset: preset, sequence: sequence, spin: spin)
+        do { try view.apply(item, finish, preset: preset, sequence: sequence, spin: spin) }
+        catch { DispatchQueue.main.async { failed() } }
     }
 
     static func dismantleUIView(_ view: ModelStage, coordinator: ()) {
@@ -245,15 +297,16 @@ struct Atelier: View {
     @State private var spin = false
     @State private var failed = false
     @State private var paints: [String: PaintChoice] = [:]
-    private let item = 0
-    private var car: Study { Study.grid[item] }
+    @AppStorage("paddock.atelier.model.v2") private var selected = "mercedes"
+    private var item: Int { CarStudy.grid.firstIndex { $0.id == selected } ?? 0 }
+    private var car: CarStudy { CarStudy.grid[item] }
     private var choice: PaintChoice {
-        get { paints[car.id] ?? PaintChoice() }
+        get { paints[car.id] ?? car.factory() }
         nonmutating set { paints[car.id] = newValue }
     }
     private var current: String { choice.color ?? car.base }
     private var paint: Binding<Color> {
-        Binding(get: { Study.swatch(current) }, set: { color in
+        Binding(get: { CarStudy.swatch(current) }, set: { color in
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
             if UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a) {
                 let bytes = [r,g,b].map { Int((min(1,max(0,$0))*255).rounded()) }
@@ -264,7 +317,7 @@ struct Atelier: View {
 
     var body: some View {
         Group {
-            if failed || Study.grid.isEmpty {
+            if failed || CarStudy.grid.isEmpty {
                 ContentUnavailableView("车模暂时无法显示", systemImage: "car.side")
                     .onAppear { immersive = false }
             } else {
@@ -273,7 +326,13 @@ struct Atelier: View {
                     VStack(spacing: 0) {
                         if !immersive && !compact { title }
                         stage.overlay(alignment: .topTrailing) {
-                            if immersive || compact { expand.padding(.trailing, 16) }
+                            if immersive || compact {
+                                HStack {
+                                    teamPicker
+                                    Spacer()
+                                    expand
+                                }.padding(.horizontal, 16).padding(.top, 6)
+                            }
                         }
                         viewpoints
                         if !immersive && !compact {
@@ -303,30 +362,85 @@ struct Atelier: View {
         .accessibilityIdentifier("atelier-full")
     }
 
-    private var title: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: car.team + " / " + car.year + " / " + car.number).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.72).monospacedDigit().fontDesign(.monospaced)
-                Text(verbatim: car.code).font(.system(size: 50, weight: .black)).italic().tracking(-2.5)
-                    .lineLimit(1).minimumScaleFactor(0.5)
-            }.layoutPriority(1)
-            Spacer(minLength: 10)
-            VStack(alignment: .trailing, spacing: 5) {
-                Text(choice.special ? LocalizedStringKey(car.special) : "赛季涂装").font(.subheadline.bold())
-                    .accessibilityIdentifier(choice.special ? "atelier-suzuka" : "atelier-season")
-                Text(choice.color == nil ? "非官方车模" : "自定义车漆").font(.caption).foregroundStyle(.secondary)
-            }.multilineTextAlignment(.trailing).lineLimit(2)
-            expand
+    private func select(_ step: Int) {
+        let grid = CarStudy.grid
+        selected = grid[(item + step + grid.count) % grid.count].id
+    }
+
+    private var teamPicker: some View {
+        HStack(spacing: 0) {
+            Button { select(-1) } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("上一车队").accessibilityIdentifier("atelier-previous")
+            Menu {
+                ForEach(CarStudy.grid) { model in
+                    Button {
+                        selected = model.id
+                    } label: {
+                        if car.id == model.id {
+                            Label(model.team + " · " + model.code, systemImage: "checkmark")
+                        } else {
+                            Text(verbatim: model.team + " · " + model.code)
+                        }
+                    }.accessibilityIdentifier("atelier-car-" + model.id)
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Circle().fill(CarStudy.swatch(car.id == "mercedes" ? car.trim : car.base)).frame(width: 9, height: 9)
+                    Text(verbatim: car.team).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.65)
+                    Image(systemName: "chevron.down").font(.caption2)
+                }
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("选择车队").accessibilityValue(car.team)
+            .accessibilityIdentifier("atelier-team")
+            Button { select(1) } label: {
+                Image(systemName: "chevron.right").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("下一车队").accessibilityIdentifier("atelier-next")
         }
-        .padding(.horizontal, 21).padding(.top, 11)
+        .buttonStyle(.plain)
+        .font(.footnote.bold())
+        .glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                teamPicker.layoutPriority(1)
+                Spacer(minLength: 0)
+                Text(verbatim: car.year + " / " + car.number)
+                    .font(.caption.bold()).monospacedDigit().fontDesign(.monospaced)
+                    .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
+                expand
+            }
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: car.code).font(.system(.largeTitle, design: .default, weight: .black))
+                        .italic().tracking(-1.5).lineLimit(1).minimumScaleFactor(0.56)
+                    Text(LocalizedStringKey(car.signature)).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2).minimumScaleFactor(0.76)
+                }.layoutPriority(1)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(choice.special ? LocalizedStringKey(car.special) : "赛季涂装").font(.subheadline.bold())
+                        .accessibilityIdentifier(choice.special ? "atelier-special" : "atelier-season")
+                    Text("非官方车模").font(.caption).foregroundStyle(.secondary)
+                }.multilineTextAlignment(.trailing).lineLimit(2).minimumScaleFactor(0.76)
+            }.padding(.horizontal, 5)
+        }
+        .padding(.horizontal, 16).padding(.top, 8)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var backdrop: some View {
-        let dark = theme == .dark
-        return LinearGradient(colors: (dark ? ["141417","393e43","1b1d21","141417","141417"]
-                                              : ["f5f5f7","fafafb","d7dade","f5f5f7","f5f5f7"]).map(Study.swatch),
-                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+        let ramp = theme == .dark
+            ? ["141417","343337","141417","29282a","595652","29282a","141417","141417","141417"]
+            : ["f5f5f7","ffffff","f5f5f7","d9dbdf","fbfbfa","d9dbdf","f5f5f7","ececef","f5f5f7"]
+        return MeshGradient(width: 3, height: 3, points: [
+            [0,0], [0.5,0], [1,0], [0,0.5], [0.5,0.4], [1,0.5], [0,1], [0.5,1], [1,1]
+        ], colors: ramp.map(CarStudy.swatch)).ignoresSafeArea()
     }
 
     private var stage: some View {
@@ -344,7 +458,7 @@ struct Atelier: View {
     }
 
     private var viewpoints: some View {
-        let names: [LocalizedStringKey] = ["全车", "侧面", "俯视", "前翼", "座舱", "正面", "车尾", "底盘"]
+        let names: [LocalizedStringKey] = ["全车", "侧面", "俯视", "前翼", "座舱", "正面", "车尾", "底盘", "进气口", "轮毂", "分解"]
         return GlassEffectContainer(spacing: 4) {
             HStack(spacing: 9) {
                 ScrollView(.horizontal) {
@@ -381,24 +495,46 @@ struct Atelier: View {
     }
 
     private var tools: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: 6) {
             Picker("涂装", selection: Binding(get: { choice.special }, set: { choice.special = $0 })) {
                 Text("常规").tag(false)
-                Text("分站限定").tag(true)
+                Text("分站设计").tag(true)
             }.pickerStyle(.segmented).accessibilityIdentifier("atelier-edition")
             HStack {
-                Text("车漆").font(.subheadline.bold())
+                Menu {
+                    ForEach(CarStudy.finishes.indices, id: \.self) { index in
+                        Button {
+                            choice.recipe = index
+                        } label: {
+                            let name = LocalizedStringKey(CarStudy.finishes[index])
+                            if index == choice.finish(for: car) {
+                                Label(name, systemImage: "checkmark")
+                            } else {
+                                Text(name)
+                            }
+                        }.accessibilityIdentifier("atelier-finish-\(index)")
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(LocalizedStringKey(CarStudy.finishes[choice.finish(for: car)])).font(.subheadline.bold())
+                        Image(systemName: "chevron.down").font(.caption2)
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.74).frame(minHeight: 44)
+                }
+                .accessibilityLabel("漆面")
+                .accessibilityValue(Text(LocalizedStringKey(CarStudy.finishes[choice.finish(for: car)])))
+                .accessibilityIdentifier("atelier-material")
                 Text(verbatim: "#" + current.uppercased()).font(.caption.monospaced()).foregroundStyle(.secondary)
                 Spacer()
-                Button("恢复原漆") { choice = PaintChoice(special: choice.special) }
-                    .font(.footnote).accessibilityIdentifier("atelier-factory")
+                Button("恢复原漆") { choice = car.factory(special: choice.special) }
+                    .font(.footnote).lineLimit(1).minimumScaleFactor(0.75).frame(minHeight: 44).accessibilityIdentifier("atelier-factory")
             }
             HStack(spacing: 0) {
                 ForEach(["f1eee6","373b42","cf2033","ee752a","04bda1","2558cd"],id: \.self) { hex in
                     Button {
                         choice.color = hex
                     } label: {
-                        Circle().fill(Study.swatch(hex).gradient).frame(width: 31, height: 31)
+                        Circle().fill(CarStudy.swatch(hex).gradient).frame(width: 31, height: 31)
                             .overlay { if current == hex { Circle().stroke(.primary,lineWidth: 2).padding(-4) } }
                             .frame(maxWidth: .infinity,minHeight: 44)
                     }
@@ -415,6 +551,6 @@ struct Atelier: View {
             }
             Text("单指旋转，双指缩放或平移，轻点两下复位").font(.caption).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 21).padding(.vertical, 14)
+        .padding(.horizontal, 19).padding(.vertical, 9)
     }
 }
