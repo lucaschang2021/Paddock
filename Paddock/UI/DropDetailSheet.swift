@@ -3,14 +3,6 @@ import SwiftData
 import EventKit
 import UIKit
 
-extension DropEvent {
-    var canPreviewSlab: Bool {
-        guard (revision ?? 0) > 0, !sources.isEmpty, category != .raceWeekend,
-              activityCategory != "race_weekend" else { return false }
-        return lifecycle == .scheduled || lifecycle == .completed
-    }
-}
-
 /// A render-only preview. Issuance is still exclusive to MemoryEditor.
 private struct SlabDetailPreview: View {
     let event: DropEvent
@@ -47,6 +39,7 @@ struct BookingDateLabel: View {
 struct DropDetailSheet: View {
     let event: DropEvent
     let garage: Garage
+    let current: Bool
     let onClose: () -> Void
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var type
@@ -61,6 +54,7 @@ struct DropDetailSheet: View {
 
     private var accent: Color { Color(paddockHex: event.accentHex) }
     private var planned: Bool { garage.planned.contains(event.id) }
+    private var mayPreview: Bool { current && event.canPreviewSlab }
     private var inCalendar: Bool { garage.calendarEntries.contains(event.id) }
 
     var body: some View {
@@ -72,7 +66,7 @@ struct DropDetailSheet: View {
         .background { LiveryMist(accent: accent, companion: event.posterInk, immersive: true) }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $editingMemory) { MemoryEditor(event: event, garage: garage) }
-        .onChange(of: event.canPreviewSlab) { _, available in
+        .onChange(of: mayPreview) { _, available in
             if !available { previewingSlab = false }
         }
         .fullScreenCover(isPresented: $previewingSlab) {
@@ -108,21 +102,28 @@ struct DropDetailSheet: View {
                     .glassEffect(.regular.interactive(), in: .capsule)
                     .accessibilityLabel(planned ? "移出行程" : "加入行程")
                     .accessibilityIdentifier("toggle-plan")
+                    .disabled(!current && !planned)
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 20).padding(.vertical, 4)
             }
-            Text("加入行程仅用于个人安排，不代表已获得活动名额。").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
+            if current {
+                Text("加入行程仅用于个人安排，不代表已获得活动名额。").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
+            } else {
+                Label("已移出活动列表，仅显示上次保存的信息", systemImage: "archivebox")
+                    .font(.subheadline.weight(.medium)).padding(.horizontal, 20)
+                    .accessibilityIdentifier("saved-snapshot")
+            }
         }
     }
 
     private var detailBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if !event.canPreviewSlab || event.remotePosterURL != nil {
+                if !mayPreview || event.remotePosterURL != nil {
                     CoverArt(event: event, feature: true)
                 }
-                if event.canPreviewSlab {
+                if mayPreview {
                     Button { previewingSlab = true } label: {
                         VStack(alignment: .leading, spacing: 10) {
                             if event.remotePosterURL == nil {
@@ -154,12 +155,12 @@ struct DropDetailSheet: View {
                 }
                 if !event.isSample {
                     VStack(alignment: .leading, spacing: 8) {
-                        LabeledContent("状态", value: event.statusText)
+                        LabeledContent("状态", value: current ? event.statusText : AppLanguage.text("本地存档"))
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("活动状态")
-                            .accessibilityValue(event.statusText)
+                            .accessibilityValue(current ? event.statusText : AppLanguage.text("本地存档"))
                             .accessibilityIdentifier("event-lifecycle")
-                        LabeledContent("预约状态", value: AppLanguage.text(event.bookingText))
+                        if current { LabeledContent("预约状态", value: AppLanguage.text(event.bookingText)) }
                         if let venue = event.venue { LabeledContent("场地", value: venue) }
                         if let region = event.region { LabeledContent("地区", value: region) }
                         if let point = event.coordinates {
@@ -181,7 +182,7 @@ struct DropDetailSheet: View {
                         }
                     }
                 }
-                if event.scheduled && !event.hasFinished(at: .now) && (event.upcomingBookingTime != nil || event.isSample) { CountdownPanel(event: event, accent: accent) }
+                if current && event.scheduled && !event.hasFinished(at: .now) && (event.upcomingBookingTime != nil || event.isSample) { CountdownPanel(event: event, accent: accent) }
                 Button {
                     var ids = garage.collectedPosters ?? []
                     if ids.contains(event.id) { ids.removeAll { $0 == event.id } }
@@ -198,7 +199,7 @@ struct DropDetailSheet: View {
                 }
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("toggle-poster")
-                if event.isSample || attended || event.canRecordAttendance(at: .now) {
+                if event.isSample || attended || (current && event.canRecordAttendance(at: .now)) {
                     Button {
                         editingMemory = true
                     } label: {
@@ -208,7 +209,7 @@ struct DropDetailSheet: View {
                     .accessibilityIdentifier("toggle-attendance")
                 }
                 if !event.isSample {
-                    if reminding || event.reminderTime(now: .now) != nil {
+                    if current && (reminding || event.reminderTime(now: .now) != nil) {
                         Button {
                             settingReminder = true
                             Task { await changeReminder() }
@@ -232,8 +233,8 @@ struct DropDetailSheet: View {
                         Text(event.displayBookingChannel)
                         Text("内置示例活动 · 时间与预约信息仅供体验").font(.caption).foregroundStyle(.secondary)
                     } else {
-                        if !event.bookingChannel.isEmpty && DropEvent.webURL(event.bookingChannel) == nil { Text(event.displayBookingChannel) }
-                        if event.scheduled, !event.hasFinished(at: .now), let url = event.bookingURL {
+                        if current && !event.bookingChannel.isEmpty && DropEvent.webURL(event.bookingChannel) == nil { Text(event.displayBookingChannel) }
+                        if current, let url = event.bookingURL {
                             Link("前往预约", destination: url).frame(minHeight: 44)
                                 .accessibilityIdentifier("booking-link")
                                 #if MUSE_INTEGRATION
@@ -286,7 +287,7 @@ struct DropDetailSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .glassEffect(.regular.tint(accent.opacity(0.35)).interactive(), in: .capsule)
                 }
-                .disabled(saving || inCalendar || event.occurrence == nil)
+                .disabled(!current || saving || inCalendar || event.occurrence == nil)
             }
             .font(.subheadline.weight(.semibold))
             .buttonStyle(.plain)
@@ -338,7 +339,7 @@ struct DropDetailSheet: View {
     @MainActor
     private func addToCalendar() async {
         defer { saving = false }
-        guard let occurrence = event.occurrence, !inCalendar else { return }
+        guard current, let occurrence = event.occurrence, !inCalendar else { return }
         do {
             try await occurrence.write(title: event.isSample ? AppLanguage.format("【围场示例】%@ · 开放预约", event.displayTitle) : event.displayTitle,
                                        location: event.location.isEmpty ? nil : event.displayLocation,

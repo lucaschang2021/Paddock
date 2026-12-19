@@ -104,6 +104,66 @@ final class RadarTests: XCTestCase {
         XCTAssertNil(previous.changeSequence)
     }
 
+    func testWithdrawalRetriesStaleIndexBeforeRetiringBookingAndProof() async throws {
+        let index = try page([record()])
+        let removed = try JSONSerialization.data(withJSONObject: [
+            "items": [], "next_seq": 45, "head_seq": 46, "has_more": true,
+            "removed_event_ids": [id.uuidString]
+        ] as [String: Any])
+        let api = try client()
+        StubTransport.reply = { _ in (200, ["ETag": "prior"], index) }
+        var prior = try await api.snapshot(previous: nil)
+        prior.changeSequence = 42
+        let event = try XCTUnwrap(prior.events.first)
+        XCTAssertTrue(event.canPreviewSlab)
+        XCTAssertTrue(event.isCurrent(in: Set(prior.events.map(\.id))))
+        var checks = 0
+        let empty = try page([])
+        StubTransport.reply = { request in
+            if request.url?.path.hasSuffix("/changes") == true {
+                XCTAssertTrue(request.url?.query?.contains("since_seq=42") == true)
+                return (200, [:], removed)
+            }
+            checks += 1
+            if checks % 2 == 1 {
+                XCTAssertEqual(request.value(forHTTPHeaderField: "If-None-Match"), "prior")
+                return (304, [:], Data())
+            }
+            XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+            return (200, [:], checks < 4 ? index : empty)
+        }
+        do {
+            _ = try await api.incremental(previous: prior)
+            XCTFail("A stale listing must not acknowledge withdrawal")
+        } catch RadarError.invalidResponse {}
+        XCTAssertEqual(prior.changeSequence, 42)
+        var result = try await api.incremental(previous: prior)
+        result.saved.append(event)
+        XCTAssertEqual(result.changeSequence, 45)
+        XCTAssertEqual(checks, 4)
+        XCTAssertTrue(result.events.isEmpty)
+        XCTAssertFalse(event.isCurrent(in: Set(result.events.map(\.id))))
+        XCTAssertTrue(try PublishedSlab.read(editionData: JSONEncoder().encode(result),
+                                             source: api.endpoint.cacheKey).isEmpty)
+    }
+
+    func testContradictoryWithdrawalCannotHideAPublicRevision() async throws {
+        let api = try client()
+        let initial = try page([record()])
+        StubTransport.reply = { _ in (200, [:], initial) }
+        let previous = try await api.snapshot(previous: nil)
+        let broken = try JSONSerialization.data(withJSONObject: [
+            "items": [["seq": 3, "event": record()]], "next_seq": 4, "head_seq": 4,
+            "has_more": false, "removed_event_ids": [id.uuidString]
+        ] as [String: Any])
+        StubTransport.reply = { _ in (200, [:], broken) }
+        do {
+            _ = try await api.incremental(previous: previous)
+            XCTFail("Cannot remove and publish one ID in one canonical change page")
+        } catch RadarError.pagination {}
+        XCTAssertNil(previous.changeSequence)
+    }
+
     func testNewIdentityReconcilesCanonicalMembership() async throws {
         let empty = try page([])
         let rows = try page([record()])

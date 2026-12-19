@@ -42,6 +42,8 @@ struct PaddockHome: View {
         events.filter { $0.isSample || ($0.category != .raceWeekend && $0.activityCategory != "race_weekend") }
     }
 
+    private var listedIDs: Set<UUID> { Set(events.map(\.id)) }
+
     private var library: [DropEvent] {
         let ids = Set(events.map(\.id))
         let existing = ids.union(savedEvents.map(\.id))
@@ -52,6 +54,7 @@ struct PaddockHome: View {
     private struct ReminderInputs: Equatable {
         let events: [DropEvent]
         let ids: [UUID]
+        let loaded: Bool
     }
 
     private func openNotice() {
@@ -76,7 +79,8 @@ struct PaddockHome: View {
                     ReaderProfile(garage: garage, configureSource: configureSource)
                 case .schedule:
                     let planned = Set(garage.planned)
-                    ScheduleIndex(events: library.filter { planned.contains($0.id) }, garage: garage, zoom: zoom)
+                    ScheduleIndex(events: library.filter { planned.contains($0.id) }, listedIDs: listedIDs,
+                                  garage: garage, zoom: zoom)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -105,7 +109,8 @@ struct PaddockHome: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DropRoute.self) { route in
                 if let event = library.first(where: { $0.id == route.id }) {
-                    let detail = EventDestination(event: event, garage: garage, entrance: route.entrance) {
+                    let current = event.isCurrent(in: listedIDs)
+                    let detail = EventDestination(event: event, garage: garage, current: current, entrance: route.entrance) {
                         guard path.last == route else { return }
                         path.removeLast()
                     }
@@ -113,24 +118,30 @@ struct PaddockHome: View {
                         detail
                     } else {
                         detail.navigationTransition(.zoom(sourceID: route, in: zoom))
-                    } }.task(id: route.id) { if !event.isSample { await refreshDetail(route.id) } }
+                    } }.task(id: route.id) { if current && !event.isSample { await refreshDetail(route.id) } }
                 }
             }
         }
         .modifier(PosterMotionScope())
         .onChange(of: RadarNotices.shared.pendingOpen, initial: true) { _, _ in openNotice() }
         .onChange(of: events) { _, _ in openNotice() }
-        .task(id: ReminderInputs(events: library, ids: garage.reminderIDs ?? [])) {
-            guard !(garage.reminderIDs ?? []).isEmpty else { return }
+        .onChange(of: library.map(\.id)) { _, ids in
+            if let route = path.last, !ids.contains(route.id) { path.removeLast() }
+        }
+        .task(id: ReminderInputs(events: events, ids: garage.reminderIDs ?? [], loaded: loadedIndex)) {
+            guard loadedIndex, let ids = garage.reminderIDs, !ids.isEmpty else { return }
             let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
-            for event in library where garage.reminderIDs?.contains(event.id) == true {
+            let listed = RadarSnapshot.latest(events)
+            for id in ids {
                 if Task.isCancelled { return }
-                let request = pending.first { $0.identifier == LocalEventReminder.identifier(event.id, garage: garage) }
-                if !event.scheduled || request == nil {
-                    LocalEventReminder.remove(event.id, garage: garage)
-                    garage.reminderIDs?.removeAll { $0 == event.id }
+                let request = pending.first { $0.identifier == LocalEventReminder.identifier(id, garage: garage) }
+                guard let event = listed[id], event.scheduled, let request else {
+                    LocalEventReminder.remove(id, garage: garage)
+                    garage.reminderIDs?.removeAll { $0 == id }
                     try? context.save()
-                } else if let request, request.content.userInfo["revision"] as? Int != event.revision {
+                    continue
+                }
+                if request.content.userInfo["revision"] as? Int != event.revision {
                     do {
                         try await LocalEventReminder.schedule(event, garage: garage, askPermission: false,
                                                               existingKind: request.content.userInfo["timing"] as? String)
@@ -152,6 +163,7 @@ struct PaddockHome: View {
 private struct EventDestination: View {
     let event: DropEvent
     let garage: Garage
+    let current: Bool
     let entrance: Entrance
     let close: () -> Void
     @State private var readingEvent = false
@@ -163,7 +175,7 @@ private struct EventDestination: View {
                   let record = garage.attendance?.first(where: { $0.eventID == event.id }) {
             KeepsakeInspector(event: record.cardEvent ?? event, record: record, onClose: close) { readingEvent = true }
         } else {
-            DropDetailSheet(event: event, garage: garage, onClose: close)
+            DropDetailSheet(event: event, garage: garage, current: current, onClose: close)
         }
     }
 }
@@ -251,10 +263,12 @@ private struct FloatingTabs: View {
 
 private struct ScheduleIndex: View {
     let events: [DropEvent]
+    let listedIDs: Set<UUID>
     let garage: Garage
     let zoom: Namespace.ID
 
     private func section(_ event: DropEvent) -> Int {
+        if !event.isCurrent(in: listedIDs) { return 2 }
         if event.lifecycle == .cancelled || event.hasFinished(at: .now) { return 2 }
         if event.lifecycle == .postponed || event.publishedOccurrence == nil { return 1 }
         if let occurrence = event.publishedOccurrence, occurrence.end < .now { return 2 }
@@ -285,6 +299,9 @@ private struct ScheduleIndex: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(event.displayTitle).font(.headline)
                                             if event.isSample { Text(verbatim: "SAMPLE").font(.caption2.bold()); BookingDateLabel(event: event) }
+                                            else if !event.isCurrent(in: listedIDs) {
+                                                Label("本地存档", systemImage: "archivebox").font(.caption)
+                                            }
                                             else {
                                                 Text(event.occurrenceText).font(.caption).timingType()
                                                 Text(event.statusText + " · " + AppLanguage.text(event.bookingText)).font(.caption)
@@ -303,7 +320,7 @@ private struct ScheduleIndex: View {
                                         Image(systemName: "chevron.right").font(.caption)
                                     }
                                 }.buttonStyle(.plain).accessibilityIdentifier("schedule-\(event.displayID)")
-                                if event.scheduled, !event.hasFinished(at: .now), let url = event.bookingURL {
+                                if event.isCurrent(in: listedIDs), let url = event.bookingURL {
                                     Link("前往预约", destination: url).font(.subheadline)
                                 }
                             }

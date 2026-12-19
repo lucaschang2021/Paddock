@@ -50,7 +50,7 @@ extension DropEvent {
     var statusText: String {
         switch lifecycle {
         case .scheduled:
-            if hasFinished(at: .now) { AppLanguage.text("已结束") }
+            if hasFinished(at: Self.displayDate) { AppLanguage.text("已结束") }
             else if startsAt == nil && startDate == nil { AppLanguage.text("待公布") }
             else { AppLanguage.text("已公布") }
         case .postponed: AppLanguage.text("已延期")

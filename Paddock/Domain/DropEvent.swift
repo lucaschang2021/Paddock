@@ -143,10 +143,36 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var lastObservedAt: Date? { sources.map(\.observedAt).max() }
     var lifecycle: EventLifecycle { publishedLifecycle ?? .scheduled }
     var isSample: Bool { revision == nil }
+
+    /// A saved plan may outlive its listing. Never turn its archived metadata
+    /// into a current booking, reminder or proof, even on the detail route.
+    func isCurrent(in listedIDs: Set<UUID>) -> Bool {
+        isSample || listedIDs.contains(id)
+    }
+
+    var canPreviewSlab: Bool {
+        (revision ?? 0) > 0 && !sources.isEmpty && category != .raceWeekend
+            && activityCategory != "race_weekend" && (lifecycle == .scheduled || lifecycle == .completed)
+    }
+
+    /// Civil-day replay for the isolated simulator only. Receipt and retry
+    /// measurements, and all physical-device builds, keep real wall time.
+    static var displayDate: Date {
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+        let process = ProcessInfo.processInfo
+        if process.arguments.contains("-ephemeral-radar"),
+           process.environment["PADDOCK_API_BASE_URL"] == "https://127.0.0.1:19443",
+           process.environment["PADDOCK_PUSH_REPLAY_DAY"] == "2026-12-19" {
+            return Date(timeIntervalSince1970: 1_797_681_600)
+        }
+        #endif
+        return .now
+    }
+
     var bookingURL: URL? {
         // A source's channel can point to an announcement or a social profile.
         // Only the dedicated booking URL may be used for a ticket action.
-        guard !isSample, lifecycle == .scheduled, !hasFinished(at: .now),
+        guard !isSample, lifecycle == .scheduled, !hasFinished(at: Self.displayDate),
               ["open", "reopened", "waitlist"].contains(bookingStatus ?? ""),
               let officialBooking else { return nil }
         return Self.webURL(officialBooking)

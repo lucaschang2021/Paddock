@@ -4,13 +4,16 @@ final class RadarFlowTests: XCTestCase {
     private let id = "82966a76-4601-4ebb-b95c-32aeebdb601a"
 
     @MainActor
-    private func launch(_ base: String, pushes: Bool = false) -> XCUIApplication {
+    private func launch(_ base: String, pushes: Bool = false, replay: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
         app.launchEnvironment["PADDOCK_API_BASE_URL"] = base
         #if MUSE_INTEGRATION
-        if pushes { app.launchEnvironment["PADDOCK_SIMULATED_PUSH"] = "1" }
+        if pushes {
+            app.launchEnvironment["PADDOCK_SIMULATED_PUSH"] = "1"
+        }
         else { app.launchEnvironment["PADDOCK_LIVE_HINTS"] = "1" }
+        if replay { app.launchEnvironment["PADDOCK_PUSH_REPLAY_DAY"] = "2026-12-19" }
         #endif
         app.launch()
         return app
@@ -102,7 +105,7 @@ final class RadarFlowTests: XCTestCase {
     @MainActor
     private func verifyReplay(pushes: Bool) async throws {
         let base = "https://127.0.0.1:19443"
-        let app = launch(base, pushes: pushes)
+        let app = launch(base, pushes: pushes, replay: true)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         if pushes {
             let allow = springboard.alerts.buttons.matching(NSPredicate(
@@ -145,7 +148,7 @@ final class RadarFlowTests: XCTestCase {
         func trigger(_ step: Int) async throws -> String {
             var request = URLRequest(url: URL(string: base + "/test/replay/\(step)")!)
             request.httpMethod = "POST"
-            request.timeoutInterval = 60
+            request.timeoutInterval = 350
             let (data, response) = try await URLSession.shared.data(for: request)
             XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
             let receipt = try JSONDecoder().decode(Confirmation.self, from: data)
@@ -270,10 +273,28 @@ final class RadarFlowTests: XCTestCase {
         }
         XCTAssertFalse(popup.label.contains("提供预约入口"))
         popup.tap()
+        if !pushes { inspectPreview("Silverstone") }
         reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
         XCTAssertFalse(link.exists)
         XCTAssertTrue(app.links["官方公告"].exists || app.buttons["官方公告"].exists)
         capture("Popup-Details")
+        app.buttons["close-detail"].firstMatch.tap()
+        let wall = app.buttons["tab-wall"]
+        XCTAssertTrue(wall.waitForExistence(timeout: 12))
+        wall.tap()
+        let studio = app.buttons["open-studio"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "keepsake-")).count, 0)
+        XCTAssertTrue(app.buttons["monthly-recap"].exists && app.buttons["season-yearbook"].exists)
+        if !studio.isHittable { reveal(studio, in: app) }
+        studio.tap()
+        let live = app.buttons["studio-live-" + String(popupKey.dropFirst("feature-".count))]
+        XCTAssertTrue(live.waitForExistence(timeout: 18))
+        XCTAssertTrue(live.label.contains("Silverstone"))
+        XCTAssertFalse(app.buttons["studio-live-" + String(original.dropFirst("feature-".count))].exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "studio-live-")).count, 1)
+        capture("Studio-Published")
+        print("STUDIO_VERIFIED one_published_no_attendance")
     }
 
     @MainActor

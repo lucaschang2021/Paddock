@@ -128,7 +128,6 @@ struct StudioFace: View {
                 Text(verbatim: (print.proof ? "SAMPLE · ED. " : "ED. ") + print.serial)
             }.font(.custom("SpaceMono-Bold", fixedSize: w * 0.026))
                 .padding(.horizontal, w * 0.015).padding(.vertical, h * 0.009)
-                .background(city ? Color(paddockHex: "EFE6D6") : Color.black.opacity(0.54))
             Spacer(minLength: 0)
             VStack(alignment: city ? .trailing : .leading, spacing: h * 0.017) {
                 Text(verbatim: print.subject).font(.custom("SpaceMono-Bold", fixedSize: w * 0.029))
@@ -142,11 +141,30 @@ struct StudioFace: View {
             }
             .multilineTextAlignment(city ? .trailing : .leading)
             .padding(w * 0.014)
-            .background(city ? Color(paddockHex: "EFE6D6").opacity(0.95) : Color.black.opacity(wide ? 0.43 : 0.3))
             .frame(maxWidth: wide ? w : w * 0.62, alignment: city ? .trailing : .leading)
         }
         .foregroundStyle(city ? Color.black : .white)
         .padding(w * 0.042)
+        .background { archiveContrast(city: city, wide: wide) }
+    }
+
+    // Keep the falloff on the original photograph, independent of the
+    // title and the changing length of the localized edition label.
+    private func archiveContrast(city: Bool, wide: Bool) -> some View {
+        let paper = city ? Color(paddockHex: "EFE6D6") : Color.black
+        return ZStack {
+            if wide {
+                LinearGradient(colors: [.black.opacity(0.82), .black.opacity(0.43), .clear],
+                    startPoint: .bottom, endPoint: UnitPoint(x: 0.5, y: 0.24))
+            } else {
+                LinearGradient(stops: [.init(color: paper.opacity(city ? 0.94 : 0.59), location: 0),
+                    .init(color: paper.opacity(city ? 0.79 : 0.41), location: 0.37),
+                    .init(color: .clear, location: 0.77)],
+                    startPoint: city ? .trailing : .leading, endPoint: city ? .leading : .trailing)
+            }
+            LinearGradient(colors: [paper.opacity(city ? 0.91 : 0.75), .clear],
+                startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.25))
+        }
     }
 
     private var editionLines: some View {
@@ -472,7 +490,8 @@ private struct InlayStock: View, Equatable {
                     .blendMode(dark ? .luminosity : .multiply)
                 let paper = dark ? Color(paddockHex: "121318") : Color.white
                 LinearGradient(stops: [.init(color: paper, location: 0),
-                    .init(color: .clear, location: 0.14), .init(color: .clear, location: 0.57),
+                    .init(color: paper.opacity(0.76), location: 0.065),
+                    .init(color: .clear, location: 0.16), .init(color: .clear, location: 0.57),
                     .init(color: paper, location: 0.80), .init(color: paper, location: 1)],
                     startPoint: .top, endPoint: .bottom)
                 Canvas { context, size in
@@ -513,6 +532,9 @@ private struct InlayLettering: View {
             VStack(spacing: w * 0.003) {
                 Text(verbatim: master.title).font(.custom(master.direction.font, fixedSize: w * 0.056))
                     .lineLimit(1).minimumScaleFactor(0.4).allowsTightening(true)
+                    // Optical centring between the enamel rule and the fixed
+                    // date line, allowing for tall italic capitals.
+                    .offset(y: w * 0.010)
                 HStack {
                     Text(verbatim: master.subject)
                     Spacer(minLength: w * 0.016)
@@ -697,6 +719,7 @@ private struct VehicleLettering: View {
                 }.foregroundStyle(foil)
             }
             .padding(.horizontal, w * 0.052).padding(.bottom, w * 0.032)
+            .frame(maxWidth: .infinity)
             .background(LinearGradient(colors: [.clear, .black.opacity(0.92)], startPoint: .top, endPoint: .bottom))
         }.foregroundStyle(.white)
     }

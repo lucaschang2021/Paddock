@@ -169,7 +169,11 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             let (data, response) = try await get(url, tag: nil)
             guard response.statusCode == 200 else { throw RadarError.invalidResponse }
             let feed = try Self.decoder.decode(ChangePage.self, from: data)
-            guard feed.items.count <= 100, !feed.items.isEmpty || !feed.has_more else {
+            let removed = Set(feed.removed_event_ids ?? [])
+            let start = seq
+            guard feed.items.count + (feed.removed_event_ids?.count ?? 0) <= 100,
+                  !feed.items.isEmpty || !removed.isEmpty || !feed.has_more,
+                  feed.head_seq.map({ $0 >= feed.next_seq }) ?? true else {
                 throw RadarError.pagination
             }
             var unknown = false
@@ -177,6 +181,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 guard item.seq > seq else { throw RadarError.pagination }
                 seq = item.seq
                 let event = try item.event.event()
+                guard !removed.contains(event.id) else { throw RadarError.pagination }
                 required[event.id] = max(required[event.id] ?? 0, event.revision ?? 0)
                 guard indexed.contains(event.id), let current = latest[event.id] else {
                     unknown = true
@@ -186,6 +191,13 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                     latest[event.id] = event
                     saved[event.id] = event
                 }
+            }
+            if !removed.isEmpty {
+                // Redacted rows have no public payload. Confirm membership on
+                // the canonical list before acknowledging their final sequence.
+                guard feed.next_seq >= seq, feed.next_seq > start else { throw RadarError.pagination }
+                for id in removed { required.removeValue(forKey: id) }
+                return try await reconcileIndex(previous, required: required, through: feed.next_seq, removed: removed)
             }
             guard feed.next_seq == seq else { throw RadarError.pagination }
             next.changeSequence = seq
@@ -203,12 +215,13 @@ struct HTTPFlowTracerClient: FlowTracerClient {
     // A stale index (including a stale 304) must not acknowledge unseen changes.
     // One unconditional retry handles a lagging cache. Failure keeps the old cursor.
     private func reconcileIndex(_ previous: RadarSnapshot, required: [UUID: Int],
-                                through sequence: Int) async throws -> RadarSnapshot {
+                                through sequence: Int, removed: Set<UUID> = []) async throws -> RadarSnapshot {
         for attempt in 0...1 {
             try Task.checkCancellation()
             var full = try await snapshot(previous: attempt == 0 ? previous : nil)
             let revisions = RadarSnapshot.latest(full.events)
-            if required.allSatisfy({ (revisions[$0.key]?.revision ?? -1) >= $0.value }) {
+            if removed.isDisjoint(with: revisions.keys),
+               required.allSatisfy({ (revisions[$0.key]?.revision ?? -1) >= $0.value }) {
                 full.changeSequence = sequence
                 return full
             }
@@ -294,6 +307,8 @@ private struct ChangePage: Decodable {
     let items: [Item]
     let next_seq: Int
     let has_more: Bool
+    let removed_event_ids: [UUID]?
+    let head_seq: Int?
 }
 
 private struct WirePage: Decodable {

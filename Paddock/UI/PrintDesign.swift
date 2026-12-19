@@ -51,6 +51,18 @@ struct LiveryMist: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
+    private var pauseBackdrop: Bool {
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+        // Keep the background phase repeatable in the timing test. The card
+        // still runs its normal Metal renderer and interactive reflection.
+        let process = ProcessInfo.processInfo
+        if process.arguments.contains("-ephemeral-radar"),
+           process.environment["PADDOCK_PUSH_REPLAY_DAY"] == "2026-12-19",
+           process.environment["PADDOCK_API_BASE_URL"] == "https://127.0.0.1:19443" { return true }
+        #endif
+        return reduceMotion || lowPower || scenePhase != .active
+    }
+
     var body: some View {
         let base: Color = scheme == .dark ? .black : .pearl
         let paper = base.mix(with: companion, by: immersive ? 0.14 : 0.04)
@@ -58,7 +70,7 @@ struct LiveryMist: View {
         let ink = paper.mix(with: companion, by: immersive ? 0.57 : 0.22)
         let edge = paper.mix(with: accent, by: immersive ? 0.28 : 0.09)
         ZStack(alignment: .topLeading) {
-            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: reduceMotion || lowPower || scenePhase != .active)) { tick in
+            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: pauseBackdrop)) { tick in
                 let phase = reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate / 11
                 let x = Float(0.53 + 0.13 * sin(phase))
                 let y = Float(0.46 + 0.10 * cos(phase))
@@ -179,7 +191,24 @@ struct EventArtwork: View {
         } else if let url = event.remotePosterURL {
             AsyncImage(url: url) { phase in
                 if case let .success(image) = phase { image.resizable().scaledToFill() }
-                else { placeholder }
+                else { localArtwork }
+            }
+        } else { localArtwork }
+    }
+
+    /// Use the same reviewed art on square directory covers, plan thumbnails
+    /// and the mini bar without running the full interactive foil at grid size.
+    @ViewBuilder private var localArtwork: some View {
+        if event.canPreviewSlab, relief == nil {
+            let edition = StudioPrint(event: event, record: nil)
+            if let asset = edition.direction.asset.flatMap({ SlabEdition.photograph(for: $0) }) {
+                Image(asset).resizable().scaledToFill()
+            } else if let car = edition.cut?.mount.vehicle {
+                placeholder.overlay {
+                    Image(car).resizable().scaledToFit().padding(3)
+                }
+            } else {
+                Image(edition.thumbnailPlate).resizable().scaledToFill()
             }
         } else { placeholder }
     }

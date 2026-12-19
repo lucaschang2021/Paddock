@@ -421,6 +421,9 @@ def _revision_to_history_wire(
     )
 
 
+ADMIN_WITHDRAW_DECIDED_BY = "admin-withdraw"
+
+
 class PaddockService:
     """Core application service executing against real PostgreSQL 16."""
 
@@ -522,6 +525,7 @@ class PaddockService:
                 ),
             )
             .order_by(EventModel.id.asc())
+            .where(EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY)
         )
 
         if after_uuid is not None:
@@ -632,6 +636,7 @@ class PaddockService:
                 ),
             )
             .where(EventModel.id == event_id)
+            .where(EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY)
         )
         rev = (await self.session.execute(stmt)).scalar_one_or_none()
         if rev is None:
@@ -658,13 +663,30 @@ class PaddockService:
         order: Literal["asc", "desc"] = "asc",
     ) -> EventRevisionPageWire:
         ev = (
-            await self.session.execute(select(EventModel).where(EventModel.id == event_id))
+            await self.session.execute(
+                select(EventModel)
+                .join(
+                    EventRevisionModel,
+                    and_(
+                        EventRevisionModel.event_id == EventModel.id,
+                        EventRevisionModel.revision == EventModel.current_revision,
+                    ),
+                )
+                .where(
+                    EventModel.id == event_id,
+                    EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY,
+                )
+            )
         ).scalar_one_or_none()
         if ev is None:
             raise ServiceError(404, "event_not_found", f"Event '{event_id}' not found")
 
         boundary_rev = decode_revision_cursor(cursor, order) if cursor else None
-        stmt = select(EventRevisionModel).where(EventRevisionModel.event_id == event_id)
+        stmt = select(EventRevisionModel).where(
+            EventRevisionModel.event_id == event_id,
+            EventRevisionModel.revision <= ev.current_revision,
+            EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY,
+        )
         if order == "asc":
             if boundary_rev is not None:
                 stmt = stmt.where(EventRevisionModel.revision > boundary_rev)
@@ -714,6 +736,7 @@ class PaddockService:
                 ),
             )
             .order_by(EventModel.id.asc())
+            .where(EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY)
         )
         if activity_category is not None:
             stmt = stmt.where(EventRevisionModel.activity_category == activity_category.value)
@@ -759,7 +782,15 @@ class PaddockService:
     ) -> tuple[NotificationFeedWire, str]:
         """Return monotonic event notifications strictly ordered by seq ASC."""
         stmt = (
-            select(EventNotificationModel)
+            select(EventNotificationModel, EventRevisionModel.decided_by)
+            .join(EventModel, EventModel.id == EventNotificationModel.event_id)
+            .join(
+                EventRevisionModel,
+                and_(
+                    EventRevisionModel.event_id == EventModel.id,
+                    EventRevisionModel.revision == EventModel.current_revision,
+                ),
+            )
             .where(EventNotificationModel.seq > since_seq)
             .order_by(EventNotificationModel.seq.asc())
         )
@@ -771,10 +802,11 @@ class PaddockService:
             stmt = stmt.where(EventNotificationModel.event_id == event_id)
         stmt = stmt.limit(limit + 1)
 
-        rows = list((await self.session.execute(stmt)).scalars().all())
+        # Advance over the raw window, even if every payload has been withdrawn.
+        rows = list((await self.session.execute(stmt)).all())
         has_more = len(rows) > limit
         page_rows = rows[:limit]
-        next_seq = page_rows[-1].seq if page_rows else since_seq
+        next_seq = page_rows[-1][0].seq if page_rows else since_seq
         items = [
             EventNotificationWire(
                 seq=r.seq,
@@ -796,7 +828,8 @@ class PaddockService:
                 payload=dict(r.payload or {}),
                 created_at=format_rfc3339(r.created_at),
             )
-            for r in page_rows
+            for r, decided_by in page_rows
+            if decided_by != ADMIN_WITHDRAW_DECIDED_BY and not r.payload.get("withdrawn")
         ]
         etag = compute_strong_etag(
             API_VERSION,
@@ -806,6 +839,7 @@ class PaddockService:
             str(event_id) if event_id else None,
             limit,
             next_seq,
+            has_more,
             [(i.seq, str(i.notification_id)) for i in items],
         )
         return NotificationFeedWire(items=items, next_seq=next_seq, has_more=has_more), etag
@@ -816,10 +850,20 @@ class PaddockService:
         since_seq: int = 0,
         limit: int = 50,
     ) -> tuple[EventChangesFeedWire, str]:
-        """Return monotonic incremental event snapshots for O(delta) iOS sync."""
+        """Return a bounded window of public snapshots and withdrawn IDs for iOS sync."""
+        head_seq = int(
+            (
+                await self.session.scalar(
+                    select(func.coalesce(func.max(EventNotificationModel.seq), 0))
+                )
+            )
+            or 0
+        )
         stmt = (
             select(EventNotificationModel)
-            .where(EventNotificationModel.seq > since_seq)
+            # A commit between the two READ COMMITTED statements belongs to
+            # the next poll. Never advertise a cursor past this page's head.
+            .where(EventNotificationModel.seq > since_seq, EventNotificationModel.seq <= head_seq)
             .order_by(EventNotificationModel.seq.asc())
             .limit(limit + 1)
         )
@@ -829,8 +873,15 @@ class PaddockService:
         next_seq = page_rows[-1].seq if page_rows else since_seq
 
         if not page_rows:
-            etag = compute_strong_etag(API_VERSION, "event_changes", since_seq, limit, next_seq)
-            return EventChangesFeedWire(items=[], next_seq=next_seq, has_more=False), etag
+            etag = compute_strong_etag(
+                API_VERSION, "event_changes", since_seq, limit, next_seq, head_seq
+            )
+            return (
+                EventChangesFeedWire(
+                    items=[], next_seq=next_seq, head_seq=head_seq, has_more=False
+                ),
+                etag,
+            )
 
         # Deduplicate multiple notifications in the same window to the latest seq per event
         latest_by_event: dict[uuid.UUID, EventNotificationModel] = {}
@@ -850,13 +901,17 @@ class PaddockService:
                             EventModel.current_revision == EventRevisionModel.revision,
                         ),
                     )
-                    .where(EventModel.id.in_(event_ids))
+                    .where(
+                        EventModel.id.in_(event_ids),
+                        EventRevisionModel.decided_by != ADMIN_WITHDRAW_DECIDED_BY,
+                    )
                 )
             )
             .scalars()
             .all()
         )
         rev_by_event = {r.event_id: r for r in revs}
+        removed_event_ids = [event_id for event_id in event_ids if event_id not in rev_by_event]
         obs_map = await self._load_supporting_map([(r.event_id, r.revision) for r in revs])
 
         items: list[EventChangeItemWire] = []
@@ -880,9 +935,20 @@ class PaddockService:
             since_seq,
             limit,
             next_seq,
+            head_seq,
             [(i.seq, str(i.event.id), i.event.revision) for i in items],
+            [str(event_id) for event_id in removed_event_ids],
         )
-        return EventChangesFeedWire(items=items, next_seq=next_seq, has_more=has_more), etag
+        return (
+            EventChangesFeedWire(
+                items=items,
+                removed_event_ids=removed_event_ids,
+                next_seq=next_seq,
+                head_seq=head_seq,
+                has_more=has_more,
+            ),
+            etag,
+        )
 
     async def get_scheduler_health(self) -> SchedulerHealthWire:
         """Compute live per-source scheduler health, 304 hit rate, and P50/P95 latency."""

@@ -188,4 +188,116 @@ final class IntelligenceAlertsTests: XCTestCase {
         let second = try XCTUnwrap(other.plan([opened()], watched: [], now: now).first)
         XCTAssertNotEqual(alert.id, second.id)
     }
+
+    private func notice(_ revision: Int = 1, event: UUID? = nil, tap: Bool = false) throws -> RadarNotice {
+        let fields: [AnyHashable: Any] = ["event_id": (event ?? id).uuidString.lowercased(),
+                                         "revision": revision, "kind": "event_created", "paddock": 1]
+        return try XCTUnwrap(RadarNotice(fields, readerKey: source, remote: true, opened: tap))
+    }
+
+    func testOnlyPermanentRegistrationRejectionRequiresPairing() {
+        for status in [403, 410] {
+            XCTAssertEqual(RadarEnrollmentResponse(status: status, registering: true), .pairingRequired)
+            XCTAssertEqual(RadarEnrollmentResponse(status: status, registering: false), .unconfirmed)
+        }
+        for status in [200, 401, 408, 409, 429, 500, 502, 503] {
+            XCTAssertEqual(RadarEnrollmentResponse(status: status, registering: true), .unconfirmed)
+        }
+        for registering in [true, false] {
+            XCTAssertEqual(RadarEnrollmentResponse(status: 204, registering: registering), .confirmed)
+        }
+    }
+
+    func testColdTapWaitsForItsOwnVerifiedRevision() throws {
+        var inbox = RadarNoticeInbox()
+        let tap = try notice(2, tap: true)
+        inbox.receive(tap)
+        let original = try XCTUnwrap(inbox.next)
+        inbox.bind(source)
+        XCTAssertEqual(inbox.next, original)
+        XCTAssertNil(inbox.pendingOpen)
+        inbox.finish(original, confirmedEvents: [activity(1)])
+        XCTAssertNil(inbox.pendingOpen)
+        inbox.confirm([activity(2)], readerKey: source + "/unrelated")
+        XCTAssertNil(inbox.pendingOpen)
+        inbox.confirm([activity(3, lifecycle: .cancelled)], readerKey: source)
+        XCTAssertEqual(inbox.pendingOpen, tap)
+        inbox.consumed(tap)
+        XCTAssertNil(inbox.pendingOpen)
+        inbox.confirm([activity(4)], readerKey: source)
+        XCTAssertNil(inbox.pendingOpen)
+    }
+
+    func testRepeatedForegroundNoticeDoesNotRestartOrPresentTwice() throws {
+        var inbox = RadarNoticeInbox()
+        let foreground = try notice(2)
+        XCTAssertTrue(inbox.receive(foreground))
+        let first = try XCTUnwrap(inbox.next)
+        XCTAssertFalse(inbox.receive(foreground))
+        XCTAssertFalse(inbox.receive(try notice(1)))
+        XCTAssertEqual(inbox.next, first)
+        inbox.finish(first, confirmedEvents: nil)
+        XCTAssertFalse(inbox.receive(foreground))
+        let retry = try XCTUnwrap(inbox.next)
+        XCTAssertNotEqual(retry.id, first.id)
+        inbox.finish(retry, confirmedEvents: [activity(2)])
+        XCTAssertNil(inbox.pendingOpen)
+        XCTAssertTrue(inbox.receive(try notice(3)))
+    }
+
+    func testTapSurvivesLaterForegroundChangeEvenIfFirstReadFailed() throws {
+        var inbox = RadarNoticeInbox()
+        let tap = try notice(2, tap: true)
+        let other = UUID()
+        inbox.receive(tap)
+        let request = try XCTUnwrap(inbox.next)
+        XCTAssertTrue(inbox.receive(try notice(event: other)))
+        XCTAssertEqual(inbox.next, request)
+        inbox.finish(request, confirmedEvents: nil)
+        XCTAssertNil(inbox.pendingOpen)
+        let next = try XCTUnwrap(inbox.next)
+        XCTAssertEqual(next.notice.eventID, other)
+        inbox.finish(next, confirmedEvents: [activity(2), activity(id: other)])
+        XCTAssertEqual(inbox.pendingOpen, tap)
+        XCTAssertNil(inbox.next)
+    }
+
+    func testRetrySameTapGetsFreshWorkAndIgnoresTheFirstRead() throws {
+        var inbox = RadarNoticeInbox()
+        let tap = try notice(tap: true)
+        inbox.receive(tap)
+        let failed = try XCTUnwrap(inbox.next)
+        inbox.finish(failed, confirmedEvents: nil)
+        XCTAssertTrue(inbox.receive(tap))
+        let retry = try XCTUnwrap(inbox.next)
+        XCTAssertNotEqual(retry.id, failed.id)
+        inbox.finish(failed, confirmedEvents: [activity()])
+        XCTAssertNil(inbox.pendingOpen)
+        XCTAssertEqual(inbox.next, retry)
+        inbox.finish(retry, confirmedEvents: [activity()])
+        XCTAssertEqual(inbox.pendingOpen, tap)
+    }
+
+    func testResumeRetriesTapButNewReaderOrNewTapCancelsOldIntent() throws {
+        var inbox = RadarNoticeInbox()
+        let first = try notice(tap: true)
+        inbox.receive(first)
+        let failed = try XCTUnwrap(inbox.next)
+        inbox.finish(failed, confirmedEvents: nil)
+        inbox.bind(source)
+        let resumed = try XCTUnwrap(inbox.next)
+        XCTAssertEqual(resumed.notice, first)
+        XCTAssertNotEqual(resumed.id, failed.id)
+        let second = try notice(event: UUID(), tap: true)
+        inbox.receive(second)
+        inbox.finish(resumed, confirmedEvents: [activity()])
+        XCTAssertNil(inbox.pendingOpen)
+        XCTAssertEqual(inbox.next?.notice, second)
+        inbox.bind(source + "/other")
+        XCTAssertNil(inbox.next)
+        XCTAssertFalse(inbox.receive(first))
+        inbox.bind(source)
+        XCTAssertNil(inbox.next)
+        XCTAssertNil(inbox.pendingOpen)
+    }
 }

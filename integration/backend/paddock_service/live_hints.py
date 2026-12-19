@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 
 from fastapi import FastAPI, Request
 from fastapi.responses import Response, StreamingResponse
@@ -49,7 +49,7 @@ class EventHints:
                     slot.get_nowait()
                 slot.put_nowait(None)
 
-    async def stream(self) -> AsyncIterator[bytes]:
+    async def stream(self) -> AsyncGenerator[bytes, None]:
         slot: asyncio.Queue[int | None] = asyncio.Queue(maxsize=1)
         self.slots.add(slot)
         if not self.worker or self.worker.done():

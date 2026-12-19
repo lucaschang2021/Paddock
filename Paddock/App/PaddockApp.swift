@@ -119,6 +119,7 @@ private struct EditionReader: View {
     @State private var returningFromBackground = false
 
     var body: some View {
+        let request = phase == .active && store.garage != nil ? RadarNotices.shared.incoming : nil
         Group {
             if let garage = store.garage {
                 PaddockHome(events: store.events, garage: garage, configureSource: configure,
@@ -159,17 +160,15 @@ private struct EditionReader: View {
             if store.garage == nil || store.refreshedAt == nil { await load() }
             if !Task.isCancelled { await RadarNotices.shared.activate(endpoint) }
         }
-        .task(id: RadarNotices.shared.incoming) {
-            guard let notice = RadarNotices.shared.incoming, let endpoint,
-                  endpoint.cacheKey == notice.readerKey else { return }
-            while store.isRefreshing && !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(60))
-            }
-            guard !Task.isCancelled else { return }
-            if (store.revisionIndex[notice.eventID] ?? 0) < notice.revision || notice.opened {
-                await store.refresh(in: context, from: HTTPFlowTracerClient(endpoint: endpoint),
-                                    incremental: !notice.opened)
-            }
+        .task(id: request) {
+            guard let request, let endpoint, endpoint.cacheKey == request.notice.readerKey else { return }
+            await process(request, from: endpoint)
+        }
+        .onChange(of: store.refreshedAt) { _, stamp in
+            // A manual reconnect or normal poll can satisfy a tap parked during an outage.
+            guard phase == .active, stamp != nil, !store.isRefreshing, store.errorMessage == nil,
+                  let endpoint, store.garage?.key == endpoint.cacheKey else { return }
+            RadarNotices.shared.confirmed(store.events, readerKey: endpoint.cacheKey)
         }
         .task(id: phase == .active && store.refreshedAt != nil) {
             // Don't let a long-lived HTTPS stream contend with the first list read.
@@ -225,6 +224,43 @@ private struct EditionReader: View {
                 if endpoint != nil { Task { await load() } }
             }
         }
+    }
+
+    @MainActor private func process(_ request: RadarNoticeInbox.Request, from source: RadarEndpoint) async {
+        let notices = RadarNotices.shared
+        let notice = request.notice
+        let client = HTTPFlowTracerClient(endpoint: source)
+        let key = source.cacheKey
+        for attempt in 0...2 {
+            let before = store.refreshedAt
+            while store.isRefreshing {
+                do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
+            }
+            guard !Task.isCancelled, request == notices.incoming, store.garage?.key == key else { return }
+            if !notice.opened && (store.revisionIndex[notice.eventID] ?? 0) >= notice.revision {
+                notices.finish(request, confirmedEvents: nil)
+                return
+            }
+            // A cold start or resume may have completed its own list read while we waited.
+            // Never route a tap using the on-disk snapshot alone.
+            if before == store.refreshedAt || store.errorMessage != nil ||
+                notice.visibleEvent(in: store.events, currentReader: key) == nil {
+                await store.refresh(in: context, from: client, incremental: !notice.opened && attempt == 0)
+            }
+            guard !Task.isCancelled, request == notices.incoming, store.garage?.key == key else { return }
+            if store.refreshedAt != before, store.errorMessage == nil,
+               notice.visibleEvent(in: store.events, currentReader: key) != nil {
+                notices.finish(request, confirmedEvents: store.events)
+                return
+            }
+            // An older replica may briefly lag the notification. Subsequent attempts
+            // use the full index. The store still enforces server Retry-After dates.
+            if attempt < 2 {
+                do { try await Task.sleep(for: .milliseconds(attempt == 0 ? 500 : 1500)) }
+                catch { return }
+            }
+        }
+        notices.finish(request, confirmedEvents: nil)
     }
 
     @MainActor private func load() async {

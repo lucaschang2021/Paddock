@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import event
+from sqlalchemy import event, text
+from sqlalchemy.engine import Connection
 
 from paddock_service.intelligence import (
     SHA256_RE,
@@ -21,6 +22,20 @@ from paddock_service.intelligence import (
 from paddock_service.models import EventNotificationModel, EventRevisionModel
 from paddock_service.schemas import BookingStatus, ConflictEvidenceItem, NotificationType
 from paddock_service.trial_wakeup import notification_inserted
+
+
+@event.listens_for(EventNotificationModel, "before_insert")
+def _serialize_notification_insert(
+    _mapper: Any, connection: Connection, _row: EventNotificationModel
+) -> None:
+    # BIGSERIAL allocates on INSERT, not commit. A later writer must never become
+    # visible first, or consumers of seq > cursor will miss a delayed commit.
+    # Service writes lock/create the parent event first and flush notifications
+    # last. Keep this lock after those row locks, before nextval, through commit.
+    # The two-key namespace is disjoint from the single-key ingestion locks.
+    if connection.dialect.name == "postgresql":
+        connection.execute(text("SELECT pg_advisory_xact_lock(1346454596, 1)"))
+
 
 event.listen(EventNotificationModel, "after_insert", notification_inserted)
 

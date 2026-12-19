@@ -282,3 +282,6 @@
 
 "纪念卡预览" = "Card preview";
 "预览不会计入到场记录" = "Previewing a card doesn’t record attendance.";
+"本地存档" = "Saved copy";
+"云端订阅已失效，请重新配对" = "Push subscription expired. Please pair again.";
+"已移出活动列表，仅显示上次保存的信息" = "Removed from listings. Showing your last saved copy.";

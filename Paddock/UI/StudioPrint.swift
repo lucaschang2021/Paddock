@@ -153,6 +153,14 @@ struct StudioPrint: Identifiable, Codable {
         self.proof = proof
     }
 
+    var thumbnailPlate: String {
+        switch theme {
+        case .appearance, .fan: "slab-pair0-v3"
+        case .exhibition, .collaboration: "slab-pair1-v3"
+        case .popup, .watch, .sponsor: "slab-pair2-v3"
+        }
+    }
+
     init(preview: PublishedSlab) {
         self.init(event: preview.event, record: nil, plan: preview.plan)
     }

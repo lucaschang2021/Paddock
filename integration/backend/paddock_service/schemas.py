@@ -330,7 +330,9 @@ class EventChangesFeedWire(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: list[EventChangeItemWire]
+    removed_event_ids: list[uuid.UUID] = Field(default_factory=list)
     next_seq: int = Field(ge=0)
+    head_seq: int = Field(default=0, ge=0)
     has_more: bool = False
 
 

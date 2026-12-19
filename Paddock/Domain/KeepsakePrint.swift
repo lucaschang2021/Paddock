@@ -284,9 +284,7 @@ struct PublishedSlab: Identifiable, Equatable {
         guard source.hasPrefix("radar|"), source.count > 6 else { return [] }
         let snapshot = try JSONDecoder().decode(RadarSnapshot.self, from: editionData)
         return snapshot.events.compactMap { item in
-            guard let revision = item.revision, revision > 0, !item.sources.isEmpty,
-                  item.category != .raceWeekend, item.activityCategory != "race_weekend",
-                  item.lifecycle != .cancelled, item.lifecycle != .postponed else { return nil }
+            guard item.canPreviewSlab else { return nil }
             return Self(id: ID(source: source, eventID: item.id), event: item, plan: SlabPlan(event: item))
         }
     }

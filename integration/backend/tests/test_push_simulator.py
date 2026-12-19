@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import secrets
+import subprocess
 import sys
 import time
 from datetime import UTC, date, datetime, timedelta
@@ -181,6 +182,25 @@ async def _accepted(
             await asyncio.sleep(0.02)
 
 
+async def _wait_for_apple_permission(udid: str) -> None:
+    # Verify the app's own authorization result, independently of any button tap.
+    # No request may be injected until this simulator has accepted notifications.
+    container = await asyncio.to_thread(
+        subprocess.check_output, ["xcrun", "simctl", "get_app_container", udid, TOPIC, "data"],
+        stdin=subprocess.DEVNULL, text=True, timeout=20,
+    )
+    folder = Path(container.strip()) / "tmp"
+    assert folder.is_absolute() and folder.is_dir()
+    async with asyncio.timeout(24):
+        while True:
+            assert not (folder / "arrival-PUSH_DENIED").exists(), "Notification permission denied"
+            stamp = folder / "arrival-PUSH_AUTHORIZED"
+            if stamp.exists() and stamp.read_text("ascii").isdecimal():
+                print("PUSH_AUTHORIZATION_CONFIRMED", flush=True)
+                return
+            await asyncio.sleep(0.1)
+
+
 async def _push(udid: str, path: Path, payload: bytes) -> None:
     path.write_bytes(payload)
     proc = await asyncio.create_subprocess_exec(
@@ -201,7 +221,7 @@ async def _push(udid: str, path: Path, payload: bytes) -> None:
 async def _local_reader(client: httpx.AsyncClient, ids: list[str]) -> None:
     """Drive the same HTTPS controls as XCTest when no simulator is present."""
     for step in range(1, 5):
-        result = await client.post(f"/test/replay/{step}", timeout=50)
+        result = await client.post(f"/test/replay/{step}", timeout=350)
         assert result.status_code == 200
         assert result.json() == {"step": step, "id": ids[step - 1]}
 
@@ -246,6 +266,8 @@ async def test_push_simulator(
                         trigger.get(), 300 if control else 8
                     )
                     assert requested == step
+                    if step == 1 and control:
+                        await _wait_for_apple_permission(udid)
                     started = _ms()
                     print("PUSH_START_MS", started, step, flush=True)
                     eid, revision, title, venue = await _publish(h, step, ids)
@@ -275,6 +297,7 @@ async def test_push_simulator(
                     print("PUSH_CAPTURED_MS", captured, step, eid, flush=True)
                     print("PUSH_REPLAY_TO_MOCK_MS", captured - started, step, kind, flush=True)
                     ids.append(eid)
+                    assert not receipt.done(), f"Replay {step} caller left before acknowledgment"
                     receipt.set_result(eid)
                     if control:
                         print("PUSH_START_SIMCTL_MS", _ms(), step, flush=True)

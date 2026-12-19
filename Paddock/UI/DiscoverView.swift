@@ -112,7 +112,9 @@ struct DiscoverView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
-                                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.94, 510) }
+                                .containerRelativeFrame(.horizontal) { width, _ in
+                                    min(features.count == 1 ? width : width * 0.94, 510)
+                                }
                                 .accessibilityIdentifier("feature-\(event.displayID)")
                                 #if MUSE_INTEGRATION && targetEnvironment(simulator)
                                 .onAppear { ArrivalClock.mark("FEATURE") }
@@ -203,17 +205,19 @@ struct DiscoverView: View {
             ForEach(Array(Set(events.map(\.typeTitle))).sorted(), id: \.self) { kind in
                 Text(LocalizedStringKey(kind)).tag(kind)
             }
-        }.accessibilityIdentifier("filter-kind")
+        }
+        .tint(.primary)
+        .accessibilityIdentifier("filter-kind")
     }
 
     private func eventFacts(_ event: DropEvent) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(event.occurrenceText).timingType()
+            Text(event.occurrenceText).timingType().fontWeight(.medium).foregroundStyle(.primary)
             Text("\(event.statusText) · \(event.organizer ?? AppLanguage.text("主办方待公布"))")
-            Text(LocalizedStringKey(event.bookingText))
+            Text(LocalizedStringKey(event.bookingText)).fontWeight(.semibold).foregroundStyle(.primary)
             if let hint = event.timingHint { Text(hint) }
-            if event.scheduled, !event.hasFinished(at: .now), event.bookingURL != nil {
-                Text("提供预约入口")
+            if event.bookingURL != nil {
+                Label("提供预约入口", systemImage: "arrow.up.right.square")
             } else if event.scheduled, !event.bookingChannel.isEmpty, DropEvent.webURL(event.bookingChannel) == nil {
                 Text(event.displayBookingChannel)
             } else if event.scheduled, event.bookingStatus == nil || event.bookingStatus == "unknown" {

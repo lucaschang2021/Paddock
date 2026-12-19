@@ -102,16 +102,41 @@ class Harness:
         pending = self.root / "pending"
         pending.write_text(json.dumps(ticket))
         pending.replace(self.root / "reviews" / "latest.json")
-        limit = time.monotonic() + 35
+        # A real transient failure schedules the next attempt at least 60s
+        # later. Let the unchanged relay recover; never edit the queue's clock.
+        rehearsing = bool(os.environ.get("PADDOCK_SIMULATOR_CONTROL")
+                          or os.environ.get("PADDOCK_REPLAY_RETRY") == "503")
+        limit = time.monotonic() + (230 if rehearsing else 35)
+        noted = -1
         while time.monotonic() < limit:
             assert self.worker.poll() is None
             with closing(relay.readonly(self.root / "relay.sqlite")) as db:
                 stats = relay.metrics(db)
+                if rehearsing and "retry" in stats["states"] and noted != stats["publication_attempts_24h"]:
+                    noted = stats["publication_attempts_24h"]
+                    failure = db.execute(
+                        "SELECT reason FROM jobs WHERE state='retry' ORDER BY observed DESC LIMIT 1"
+                    ).fetchone()
+                    if failure:
+                        print("RELAY_RETRY", n, failure[0], time.time_ns() // 1_000_000, flush=True)
+                if "blocked" in stats["states"]:
+                    break
+                if stats["states"] == {"published": n}:
+                    if rehearsing:
+                        successes = db.execute(
+                            "SELECT COUNT(*), COUNT(DISTINCT fingerprint) FROM attempts "
+                            "WHERE outcome='published'"
+                        ).fetchone()
+                        assert tuple(successes) == (n, n)
+                        assert n <= stats["publication_attempts_24h"] <= 3 * n
+                        print("RELAY_ACK_MS", time.time_ns() // 1_000_000, n,
+                              "attempts", stats["publication_attempts_24h"], flush=True)
+                    else:
+                        assert stats["publication_attempts_24h"] == n
             if stats["states"] == {"published": n}:
-                assert stats["publication_attempts_24h"] == n
                 assert len(relay.snapshot(self.root / "queue.sqlite")) == rows
                 return
-            time.sleep(0.05)
+            time.sleep(0.2 if "retry" in stats["states"] else 0.05)
         with closing(relay.readonly(self.root / "relay.sqlite")) as db:
             reasons = db.execute(
                 "SELECT state,reason,count(*) FROM jobs GROUP BY state,reason"

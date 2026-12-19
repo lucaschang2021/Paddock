@@ -12,7 +12,7 @@ private final class RejectNoticeRedirects: NSObject, URLSessionTaskDelegate {
 }
 
 private enum Enrollment {
-    enum Failure: Error { case inaccessible, refused }
+    enum Failure: Error { case inaccessible, refused, pairingRequired }
 
     /// Only the installation's revocation capability is kept in Keychain.
     /// The APNs token is returned by iOS and never written to UserDefaults or logs.
@@ -63,8 +63,12 @@ private enum Enrollment {
             request.httpBody = try JSONEncoder().encode(["token": hex(token), "locale": AppLanguage.selected.localization])
         }
         let (_, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.url == url, http.statusCode == 204
-        else { throw Failure.refused }
+        guard let http = response as? HTTPURLResponse, http.url == url else { throw Failure.refused }
+        switch RadarEnrollmentResponse(status: http.statusCode, registering: token != nil) {
+        case .confirmed: return
+        case .pairingRequired: throw Failure.pairingRequired
+        case .unconfirmed: throw Failure.refused
+        }
     }
 }
 
@@ -83,8 +87,9 @@ final class RadarNotices {
     private(set) var removalPending = false
     private(set) var permissionDenied = false
     private(set) var message: String?
-    private(set) var incoming: RadarNotice?
-    private(set) var pendingOpen: RadarNotice?
+    private var inbox = RadarNoticeInbox()
+    var incoming: RadarNoticeInbox.Request? { inbox.next }
+    var pendingOpen: RadarNotice? { inbox.pendingOpen }
     @ObservationIgnored private var code: String?
     @ObservationIgnored private var activeOrigin: PushTrialOrigin?
     @ObservationIgnored private var timeout: Task<Void, Never>?
@@ -115,10 +120,10 @@ final class RadarNotices {
     }
 
     func activate(_ reader: RadarEndpoint?) async {
+        inbox.bind(reader?.cacheKey)
         if started, reader != endpoint {
-            pendingOpen = nil
-            incoming = nil
             if activeOrigin != nil || remoteEnabled { await disableRemote() }
+            guard !Task.isCancelled else { return }
             // A new service needs its own explicit opt-in.
             updateLocal(nil)
         }
@@ -128,10 +133,13 @@ final class RadarNotices {
            reader == nil || defaults.string(forKey: Self.localOriginKey) != reader?.cacheKey {
             updateLocal(nil)
         }
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
         if Self.simulatorRehearsal {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            let granted = await authorized()
+            ArrivalClock.mark(granted ? "PUSH_AUTHORIZED" : "PUSH_DENIED")
             return
         }
+        #endif
         if busy { return }
         if let previous = defaults.string(forKey: cloudKey), let previousEndpoint = try? RadarEndpoint(previous),
            let approved = PushTrialOrigin(pin, reader: previousEndpoint) {
@@ -144,6 +152,7 @@ final class RadarNotices {
             remoteEnabled = true
         }
         let state = await UNUserNotificationCenter.current().notificationSettings()
+        guard !Task.isCancelled, endpoint == reader else { return }
         permissionDenied = state.authorizationStatus == .denied
         if permissionDenied {
             updateLocal(nil)
@@ -256,6 +265,19 @@ final class RadarNotices {
             lastRenewal = .now
             lastLocale = AppLanguage.selected.localization
             message = nil
+        } catch Enrollment.Failure.pairingRequired {
+            // The pinned service explicitly rejected this installation or its
+            // trial expired. Never clear a newer owner's pending removal.
+            guard activeOrigin == target, origin == target,
+                  !defaults.bool(forKey: removeKey), !removalPending else { return }
+            UIApplication.shared.unregisterForRemoteNotifications()
+            defaults.removeObject(forKey: cloudKey)
+            defaults.removeObject(forKey: confirmingKey)
+            activeOrigin = nil
+            remoteEnabled = false
+            lastRenewal = nil
+            lastLocale = nil
+            message = first ? "请检查测试配对码" : "云端订阅已失效，请重新配对"
         } catch {
             if first, activeOrigin == target { await disableRemote() }
             if !removalPending { message = "未能确认云端订阅，请重试" }
@@ -293,7 +315,13 @@ final class RadarNotices {
         }
     }
 
-    func accept(_ fields: [AnyHashable: Any], remote: Bool, opened: Bool) {
+    @discardableResult
+    func accept(_ fields: [AnyHashable: Any], remote: Bool, opened: Bool) -> Bool {
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+        if Self.simulatorRehearsal {
+            ArrivalClock.mark(opened ? "PUSH_DELEGATE_TAP" : "PUSH_DELEGATE_FOREGROUND")
+        }
+        #endif
         let key: String?
         if remote {
             if Self.simulatorRehearsal {
@@ -301,28 +329,42 @@ final class RadarNotices {
             } else {
                 guard !defaults.bool(forKey: removeKey), !defaults.bool(forKey: confirmingKey), let pin,
                       let saved = defaults.string(forKey: cloudKey), let url = try? RadarEndpoint(saved),
-                      let allowed = PushTrialOrigin(pin, reader: url) else { return }
+                      let allowed = PushTrialOrigin(pin, reader: url) else { return false }
                 key = allowed.endpoint.cacheKey
             }
         } else {
             guard defaults.bool(forKey: Self.localKey),
                   let reader = defaults.string(forKey: Self.localOriginKey),
-                  reader == fields["reader_key"] as? String else { return }
+                  reader == fields["reader_key"] as? String else { return false }
             key = fields["reader_key"] as? String
         }
         guard let key, !started || key == endpoint?.cacheKey,
-              let notice = RadarNotice(fields, readerKey: key, remote: remote, opened: opened) else { return }
-        if opened { pendingOpen = notice }
-        incoming = notice
+              let notice = RadarNotice(fields, readerKey: key, remote: remote, opened: opened) else { return false }
+        let present = inbox.receive(notice)
         #if MUSE_INTEGRATION && targetEnvironment(simulator)
         if Self.simulatorRehearsal {
-            ArrivalClock.mark(opened ? "PUSH_TAP" : "PUSH_\(notice.revision)")
+            switch (opened, notice.revision) {
+            case (true, _): ArrivalClock.mark("PUSH_TAP")
+            case (false, 1): ArrivalClock.mark("PUSH_1")
+            case (false, 2): ArrivalClock.mark("PUSH_2")
+            case (false, 3): ArrivalClock.mark("PUSH_3")
+            default: break
+            }
         }
         #endif
+        return present
+    }
+
+    func finish(_ request: RadarNoticeInbox.Request, confirmedEvents: [DropEvent]?) {
+        inbox.finish(request, confirmedEvents: confirmedEvents)
+    }
+
+    func confirmed(_ events: [DropEvent], readerKey: String) {
+        inbox.confirm(events, readerKey: readerKey)
     }
 
     func consumed(_ notice: RadarNotice) {
-        if pendingOpen == notice { pendingOpen = nil }
+        inbox.consumed(notice)
     }
 }
 
@@ -344,9 +386,11 @@ final class PaddockAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificat
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let request = notification.request
-        await RadarNotices.shared.accept(request.content.userInfo, remote: request.trigger is UNPushNotificationTrigger, opened: false)
-        // A visible Discover card already reports the update. Keep alerts in Notification Center.
-        return [.list]
+        // Scheduled reminders are independent of opt-in activity updates.
+        if request.trigger is UNCalendarNotificationTrigger { return [.list] }
+        let present = await RadarNotices.shared.accept(request.content.userInfo,
+            remote: request.trigger is UNPushNotificationTrigger, opened: false)
+        return present ? [.list] : []
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

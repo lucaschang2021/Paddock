@@ -160,17 +160,52 @@ async def isolated_service(
 
     pending: set[asyncio.Future[str]] = set()
     if trigger is not None:
+        # Opt-in fault injection, only on the disposable loopback test service.
+        # Decline exactly one update *before* it reaches the app. The sender
+        # must retain the original idempotency key across the real retry delay.
+        inject = os.getenv("PADDOCK_REPLAY_RETRY") == "503"
+        armed = False
+        rejected: tuple[str, float] | None = None
+        recovered = False
+        if inject:
+            from fastapi import Request, Response
+            from starlette.middleware.base import RequestResponseEndpoint
+
+            @app.middleware("http")
+            async def outage(request: Request, call_next: RequestResponseEndpoint) -> Response:
+                nonlocal rejected, recovered
+                if (armed and not recovered and request.method == "POST"
+                        and request.url.path == "/v1/observations"):
+                    key = request.headers.get("Idempotency-Key", "")
+                    assert key.startswith("muse-v2-")
+                    if not rejected:
+                        rejected = key, time.monotonic()
+                        print("RELAY_SYNTHETIC_503_MS", time.time_ns() // 1_000_000, flush=True)
+                        return Response(status_code=503)
+                    assert secrets.compare_digest(rejected[0], key)
+                    elapsed = time.monotonic() - rejected[1]
+                    assert elapsed >= 59.9
+                    recovered = True
+                    print("RELAY_SAME_KEY_RETRY_MS", round(elapsed * 1000), flush=True)
+                return await call_next(request)
+
         @app.post("/test/replay/{revision}")
         async def requested(revision: int) -> dict[str, int | str]:
+            nonlocal armed
             if revision not in (1, 2, 3, 4):
                 raise ValueError("invalid test revision")
+            if inject and revision == 2:
+                armed = True
             receipt: asyncio.Future[str] = asyncio.get_running_loop().create_future()
             pending.add(receipt)
             try:
                 trigger.put_nowait((revision, receipt))
-                event_id = await asyncio.wait_for(receipt, timeout=48)
+                # Cover the relay's bounded automatic recovery plus simulator startup.
+                event_id = await asyncio.wait_for(receipt, timeout=330 if control or inject else 48)
                 if not event_id:
                     raise HTTPException(status_code=503, detail="Replay interrupted")
+                if inject and revision == 2:
+                    assert recovered and rejected is not None
                 return {"step": revision, "id": event_id}
             finally:
                 pending.discard(receipt)
