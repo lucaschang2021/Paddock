@@ -37,6 +37,16 @@ class Car:
     def front(self):
         return 1745 - self.wheelbase
 
+    def wake_profiles(self,s=1):
+        """From front to rear, X, lower/upper Y, half thickness and Z (mm)."""
+        split = self.id in ('mclaren','redbull','williams','audi','alpine')
+        high = 376 if self.id in ('haas','ferrari','rb') else 345
+        for i in range(2 if split else 1):
+            low = 123 if i==0 else 246
+            top = 231 if split and i==0 else high
+            yield [(-999+27*i,low,top-72,11,691*s),(-883+28*i,low,top,14,726*s),
+                   (-591,low+6,top-8,12,749*s),(-302,low+53,top-26,7,724*s)]
+
 
 GRID = (
     Car('mercedes', 'Mercedes-AMG', 'W17', '63', 'c4cbd0', '090a0d', '00e1cc',

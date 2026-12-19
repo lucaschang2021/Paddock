@@ -5,8 +5,9 @@ perspective and orthographic windows are defined by the horizontal span in
 metres through the orbit centre, even in a portrait viewport.
 """
 import math
-from mathutils import Matrix, Vector
+
 import bpy
+from mathutils import Matrix, Vector
 
 # assemble() in finishes.glsl in Blender coordinates. The final four groups
 # are the left and right wheel assemblies, with left at positive Blender Y.
@@ -39,6 +40,21 @@ def lighting(job):
     return 'cockpit' if job['view'] in (2,4) else 'hero'
 
 
+def inspection_arch(position):
+    """Add three physical area lights at the specified longitudinal station."""
+    from lights import blender, inspection_panels
+    from photography import fixture
+    if type(position) not in (int,float) or not -3.5<=position<=3.5:
+        raise ValueError('Inspection arch position must be within the rail')
+    arch=[]
+    for panel in inspection_panels():
+        light = fixture(panel.name,blender(panel.source),blender(panel.aim),panel.size,
+                        panel.power[0],panel.colour,blender(panel.axis))
+        light.location.x+=position
+        arch.append(light)
+    return arch
+
+
 def transfer(job,cam,vehicle):
     scene = bpy.context.scene
     pos,rotation,distance = pose(job)
@@ -69,4 +85,6 @@ def transfer(job,cam,vehicle):
         from photography import fixture
         fixture('Below • silk',(-.67,-1.52,-3.2),(0,0,.2),(5.7,1.81),695)
         fixture('Below • strip',(.15,2.04,-1.93),(0,0,.2),(5.4,.29),240,(.77,.87,1.))
+    if 'lamp' in job:
+        inspection_arch(job['lamp'])
     bpy.context.view_layer.update()

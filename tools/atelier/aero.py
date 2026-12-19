@@ -143,12 +143,7 @@ def boards(a,c):
             z = s*(307+j*117)
             a.loft('Underfloor fence',0,[(-1054,67,144,6,z),(-966,64,257,8,z+44*s),
                 (-734,71,133,6,z+68*s)],.31,12,around=1)
-        split = c.id in ('mclaren','redbull','williams','audi','alpine')
-        high = 376 if c.id in ('haas','ferrari','rb') else 345
-        for i in range(2 if split else 1):
-            low = 123 if i==0 else 246
-            top = 231 if split and i==0 else high
-            a.loft('Tyre wake board',19,[(-999+27*i,low,top-72,11,691*s),(-883+28*i,low,top,14,726*s),
-                 (-591,low+6,top-8,12,749*s),(-302,low+53,top-26,7,724*s)],.31,16,steps=7)
+        for board in c.wake_profiles(s):
+            a.loft('Tyre wake board',19,board,.31,16,steps=7)
         for x,z in [(-907,708),(-666,725),(-491,727)]:
             a.rod('Board hanger',0,(x,75,688*s),(x+10,211,z*s),10,7,10,.58)

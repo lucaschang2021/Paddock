@@ -65,12 +65,44 @@ float projectedBox(vec3 r,vec3 p,float spread,vec3 n,vec3 origin,vec3 focus,vec3
 float softbox(vec3 r,vec3 p,float spread,vec3 origin,vec3 focus,vec3 axis,vec2 size) {
     return projectedBox(r,p,spread,vec3(.0),origin,focus,axis,size);
 }
+float coneWidth(float a,float angular){
+    float spread=mix(.003+2.0*a*a,.013+2.43*a*a,smoothstep(.133,.29,a));
+    return sqrt(spread*spread+angular*angular);
+}
+#ifndef BAKE_PIGMENT
+vec3 inspectionColour(){
+    // INSPECTION_TINT
+}
+// The inspection rig moves along X with one strip above the car and
+// two vertical strips along its sides. Integrate irradiance at four
+// positions on each diffuser. Use its finite projected area for both
+// specular lobes, retaining their separate slopes and roughness.
+vec3 stripResponse(vec3 p,vec3 n,vec3 r,vec3 clearRay,vec2 widths,
+                   vec3 centre,vec3 tangent,vec3 axisZ,vec2 size,float radianceScale){
+    vec3 d=centre-p;
+    float facing=dot(axisZ,d);
+    if(facing<=0.)return vec3(0.);
+    vec4 t=vec4(-.375,-.125,.125,.375)*size.y;
+    vec4 dist2=max(dot(d,d)+t*(2.*dot(d,tangent)+t),vec4(.015));
+    vec4 nl=max(dot(d,n)+t*dot(tangent,n),vec4(.0));
+    float irradiance=dot(nl/(dist2*dist2),vec4(.25))*facing*size.x*size.y*.31830989;
+    vec3 x=vec3(1.,.0,.0);
+    float lower=orientedBox(r,p,widths.x,n,centre,x,tangent,axisZ,size);
+    float outer=orientedBox(clearRay,p,widths.y,n,centre,x,tangent,axisZ,size);
+    return radianceScale*vec3(irradiance,lower,outer);
+}
+vec3 archLight(vec3 p,vec3 n,vec3 r,vec3 clearRay,float rough,float clear,float angular){
+    vec2 widths=vec2(coneWidth(rough,angular),coneWidth(clear,angular));
+    vec3 total=vec3(0.);
+    // INSPECTION_PANELS
+    return total;
+}
+#endif
 vec3 studio(vec3 r,vec3 p,vec3 n,float a,float front,float overhead,float angular,IBL_ARG) {
     vec3 env=radiance(r,a,IBL_PASS);
     // Thin strips can be smaller than a pixel on a steering wheel or a
     // spoke. Broaden their reflected edge over the pixel's normal cone.
-    float spread=mix(.003+2.0*a*a,.013+2.43*a*a,smoothstep(.133,.29,a));
-    float b=sqrt(spread*spread+angular*angular);
+    float b=coneWidth(a,angular);
     vec3 weights=vec3(1.-sat(front+overhead),front,overhead);
     vec3 panel=vec3(.0);
     // STUDIO_PANELS
@@ -151,7 +183,7 @@ float shadowRay(vec3 p,vec3 n,vec3 r,TEX_ARG){
 // Follow a second specular ray from a glossy surface to the ground and
 // back up to the studio. Convolve the lamp with both surfaces' slopes.
 // The contact map rejects light hidden by the tyres and floor assembly.
-vec3 floorBounce(vec3 p,vec3 r,float slope,float team,float front,TEX_ARG){
+vec3 floorBounce(vec3 p,vec3 r,float slope,float team,float front,vec4 arch,TEX_ARG){
     float t=(p.y-.0025)/max(.001,-r.y);
     vec3 q=p+r*t;
     vec2 uv=clamp(.5+q.xz/vec2(7.04,3.52),vec2(.002),vec2(.998));
@@ -177,7 +209,28 @@ vec3 floorBounce(vec3 p,vec3 r,float slope,float team,float front,TEX_ARG){
     float bank=softbox(r,p,blur,vec3(1.85,-3.655,-3.05),vec3(-.35,-.405,.0),X,vec2(4.15,1.45));
     vec3 returnLight=vec3(1.,.868,.715)*(front*(rim*39.+upright*32.)+warm*21.);
     returnLight+=vec3(.85,.92,1.)*(strip*21.+bank*4.95);
-    return returnLight*fresnel*fade*mix(1.0-lost,1.0,deck);
+    // The dry concrete also returns a broad neutral component. The
+    // direct integral of the fixture set against the slab's mean albedo
+    // is 0.114 at the origin at -1.7 EV. Darken the virtual image where
+    // the floor is in shadow, using the first ray's footprint, not the
+    // shadow underneath the panel that receives it.
+    vec2 radial=q.xz-vec2(.37,-.56);
+    float dry=.119*exp2(-dot(radial*radial,vec2(.047,.066)));
+    vec2 farStrip=q.xz-vec2(1.58,-1.61),nearStrip=q.xz-vec2(.69,2.08);
+    dry+=.044*exp2(-dot(farStrip*farStrip,vec2(.157,.74)));
+    dry+=.026*exp2(-dot(nearStrip*nearStrip,vec2(.163,.71)));
+    float slabGloss=mix(.041,.112,pow(sat(1.+r.y),3.));
+    vec3 slab=vec3(1.,.938,.884)*dry*(.946+slabGloss/.062);
+    if(arch.w>.5&&t<11.0){
+        // A lacquer panel looking down sees the moving line reflected
+        // by the concrete too. Evaluate the second segment at the real
+        // ground hit and soften it by the independent floor roughness.
+        vec3 up=vec3(.0,1.,.0),toStrip=reflect(r,up);
+        vec3 lamp=archLight(q-arch.xyz,up,toStrip,toStrip,.49,.225,.0);
+        slab+=inspectionColour()*(vec3(.05,.0455,.0407)*lamp.x+slabGloss*lamp.y);
+    }
+    slab*=mix(1.-lost,.12,deck)*(1.-front)*mix(.88,.052,smoothstep(.105,.217,slope));
+    return (returnLight*fresnel*mix(1.0-lost,1.0,deck)+slab)*fade;
 }
 #endif
 vec4 twill(vec3 p,vec3 n) {
@@ -214,7 +267,7 @@ vec3 interference(vec3 substrate,float nv,float index,float nanometres) {
 }
 vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float mat,float gloss,
                  float recipe,float footprint,float angular,float baseRough,float conductor,float team,float rig,
-                 vec4 lighting,vec4 nearbyLight,TEX_ARG) {
+                 vec4 lighting,vec4 nearbyLight,vec4 arch,TEX_ARG) {
     bool body=mat==1.0 || mat==2.0 || mat==3.0 || mat==4.0 || mat==9.0 || mat==10.0 ||
         mat==11.0 || mat==13.0 || mat==15.0 || mat==17.0 || mat==18.0 || mat==19.0;
     bool rubber=mat==5.0;
@@ -243,31 +296,39 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         coat=.54+.44*gloss;
         rough=.235+.25*sq(1.0-gloss);
         metal=.39;
+        if(recipe==0.0)rough=.248+.145*(1.0-gloss);
         if(recipe==1.0){rough=.308+.19*(1.0-gloss);metal=.36;coat=.24;}
         if(recipe==2.0){rough=.245+.157*(1.0-gloss);metal=.86;flecks=.53;}
         if(recipe==3.0){rough=.20+.18*(1.0-gloss);metal=.65;flecks=.44;optical=.43;}
         if(recipe==4.0){rough=.181+.17*(1.0-gloss);metal=.77;flecks=.56;optical=.89;}
         if(recipe==5.0){metal=.967;rough=.081+.112*(1.0-gloss);coat=.66;}
-        // Lacquered black and vinyl lettering keep their own absorption.
-        if(recipe!=5.0){
-            metal*=1.0-.74*dark;
-            rough=mix(rough,.168+.18*sq(1.0-gloss),dark);
-            flecks*=1.0-.88*dark;
-        }
+        // The GLB atlas identifies black resin by its brightest channel.
+        // A saturated blue pigment still contains conducting particles at
+        // low perceived brightness. Smooth the mask by a few code values
+        // at the edge of printed graphics to avoid temporal aliasing.
+        float resinMask=1.-smoothstep(.144,.176,max(pigment.r,max(pigment.g,pigment.b)));
+        metal=mix(metal,.2,resinMask);
+        rough=mix(rough,.168+.18*sq(1.0-gloss),resinMask);
+        coat=mix(coat,.86,resinMask);
+        flecks*=1.0-.88*resinMask;
         float print=smoothstep(.885,.96,min(pigment.r,min(pigment.g,pigment.b)));
         if(optical>0.0)print*=smoothstep(.009,.018,distance(pigment,primary));
         flecks*=1.-print;
-        optical*=(1.0-dark)*(1.0-print);
+        optical*=(1.0-resinMask)*(1.0-print);
         metal=mix(metal,.09,print);
         rough=mix(rough,.281,print);
         clear+=.013*(noise2-.5)*detail;
         if(flecks>.0){
             // Average clusters of pigment as their footprint shrinks.
             // Their normal never perturbs the outer clear reflection.
-            float response=detail*min(1.,.00131/max(.00001,footprint));
+            float cells=1.-smoothstep(.0012,.0068,footprint);
+            float response=cells*min(1.,.00206/max(.00001,footprint));
             vec3 tilt=vec3(noise1,grain3(floor(p*2440.)),noise2)-.5;
             baseRay=reflect(-v,normalize(n+tilt*(.305*flecks*response)));
             rough+=(noise1-.5)*.122*flecks*response;
+            // Subpixel flake orientations increase the variance of the
+            // lower reflection even when they cannot be resolved directly.
+            rough=sqrt(rough*rough+.019*flecks*(1.-response)*(1.-smoothstep(.218,.263,rough)));
         }
     }
     if(carbon) {
@@ -319,7 +380,40 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         lifted=1.;
     }
     wall+=vec3(.58,.624,.682)*sat(-n.y)*lifted*occ;
+    float microSlope=1.0-smoothstep(.0015,.006,footprint);
+    vec3 peel=vec3(noise2,grain3(floor(p*352.0)),noise1)-.5;
+    vec3 coatRay=normalize(r+(peel-n*dot(peel,n))*(.009*microSlope));
+    vec3 added=vec3(0.),lampColour=vec3(0.);
+#ifndef BAKE_PIGMENT
+    if(arch.w>.5){
+        lampColour=inspectionColour();
+        // Adjust the projected slopes for the clear layer's extra micro-
+        // roughness and for buried flakes smaller than the pixel footprint.
+        // The packed Cycles scenes carry both normal distributions.
+        float hidden=flecks*(1.-detail);
+        float baseSlope=sqrt(rough*rough+mix(.015,.034,smoothstep(.218,.263,rough))*hidden
+                             +.007*smoothstep(.91,.967,metal));
+        float topSlope=clear+((body||carbon)?.021:.0);
+        added=archLight(p-arch.xyz,n,baseRay,coatRay,baseSlope,topSlope,angular);
+        // Wide-angle secondary scatter from the illuminated floor and
+        // neighbouring panels. Limit it by cavity and substrate response.
+        float spread=added.x*mix(.21,1.,ao);
+        float secondary=body?mix(.028,.011,dark):(carbon?.009:.0);
+        added.yz=added.yz*vec2(1.073,1.102)+spread*vec2(secondary,secondary*.54);
+        // The fixed-light bake cannot contain a moving source. Approximate
+        // its diffuse visibility locally. Directional specular occlusion
+        // is evaluated on the actual reflection ray further below.
+        mainLight+=lampColour*added.x*mix(.20,1.,sqrt(ao))*1.15;
+    }
+#endif
     vec3 diffuse=base*(mainLight+wall+leak)*(1.0-metal);
+    // Approximate the moving strip's indirect return on the resin.
+    // The combined energy is bounded by the lit hemisphere and is dim
+    // compared to a resolved image of one of the emitters.
+    if(body || carbon){
+        float scatter=added.x*mix(.18,1.,ao)*(body?mix(.007,.0016,dark):.00094);
+        diffuse+=lampColour*scatter*(vec3(.73)+.37*colour);
+    }
     // Diffuse transfer from the ground is broad. Give coloured enamel
     // and pearl a return proportional to how much of the floor they see.
     if(body && team>=.0){
@@ -331,18 +425,19 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         // also lights the printed compound markings at low sun angles.
         diffuse+=base*(.23*sat(abs(n.z))+.11*sat(n.y))*occ;
     }
-    vec3 incident=studio(baseRay,p,n,rough,front,overhead,angular,IBL_PASS);
+    vec3 incident=studio(baseRay,p,n,rough,front,overhead,angular,IBL_PASS)+added.y*lampColour;
     vec3 floorSpec=vec3(.0);
 #ifndef BAKE_PIGMENT
     if((body || carbon || polished) && r.y<-.012 && team>=.0){
         float slope=coat>.35?min(rough,clear):rough;
-        floorSpec=floorBounce(p,r,slope,team,front,TEX_PASS);
+        floorSpec=floorBounce(p,r,slope,team,front,arch,TEX_PASS);
         incident+=floorSpec*mix(1.,.19,smoothstep(.11,.34,rough));
     }
 #endif
     // With very little pigment in a black panel the dielectric interface
     // under the clear resin still reflects the studio.
     float f0=body?mix(.009,.031,dark):(carbon?.021:(polished?.049:.018));
+    if(body&&recipe==.0)f0=mix(.028,.031,dark);
     vec3 tint=mix(vec3(f0),base,metal);
     if(optical>.0){
         bool pearl=recipe==3.0;
@@ -350,6 +445,12 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         tint=mix(tint,interference(tint,nv,pearl?1.38:1.34,thickness),optical);
     }
     vec3 brdf=microfacet(tint,nv,rough);
+    // Weak, broad return from the buried dielectric interfaces. Keep it
+    // separate from the directional colour shift of the smooth outer film.
+    if(optical>.0){
+        float buried=.034*optical*optical*optical;
+        diffuse+=buried*(.85*mainLight+wall)*(.33+.91*sqrt(base));
+    }
     // A nearby wheel or wing replaces the portion of the room hidden by
     // it. A sharp coat resolves that silhouette better than buried metal.
     float solid=.0;
@@ -357,6 +458,10 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
 #ifndef BAKE_PIGMENT
     if((body||carbon||polished) && team>=.0 && nearbyLight.w>=.0){
         solid=shadowRay(p,n,r,TEX_PASS);
+        if(mat==1. || mat==2.){
+            float board=wakeShadow(p,r,coneWidth(min(rough,clear),angular),team);
+            solid=max(solid,.942*board);
+        }
         if(mat==9.||mat==10.){
             flap=slotShadow(p,n,r,team,mat==10.);
             solid=max(solid,flap);
@@ -388,10 +493,7 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         spec*=transmit*transmit;
         // Subtle surface slope from the clear layer, separate from the
         // buried particles. Fade both with the projected pixel footprint.
-        float slope=1.0-smoothstep(.0015,.006,footprint);
-        vec3 peel=vec3(noise2,grain3(floor(p*352.0)),noise1)-.5;
-        vec3 coatRay=normalize(r+(peel-n*dot(peel,n))*(.009*slope));
-        vec3 outer=studio(coatRay,p,n,clear,front,overhead,angular,IBL_PASS)+floorSpec;
+        vec3 outer=studio(coatRay,p,n,clear,front,overhead,angular,IBL_PASS)+floorSpec+added.z*lampColour;
         film=mix(outer*available,nearbyLight.rgb,.81*hit*(1.-smoothstep(.15,.37,clear)))*fresnel*coat;
         if(flecks>.0){
             // Individual, object-fixed flakes catch different light as the

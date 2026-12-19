@@ -92,6 +92,9 @@ async function run(b){
             }else if(action==='recipe'){
                 q('#recipe').value=value;
                 q('#recipe').dispatchEvent(new Event('change'));
+            }else if(action==='lamp'){
+                q('#lampSlide').value=value;
+                q('#lampSlide').dispatchEvent(new Event('input'));
             }else if(action==='gloss'){
                 q('#finish').value=value;
                 q('#finish').dispatchEvent(new Event('input'));
@@ -118,6 +121,17 @@ async function run(b){
         assert(info.visible>340,'Empty rendering '+JSON.stringify(info));
         assert.deepEqual(errors,[]);
         return info;
+    }
+    async function inspect(name,unlit){
+        const lamp=page.locator('#lamp'),slider=page.locator('#lampSlide');
+        assert.equal(await lamp.getAttribute('aria-pressed'),'false');
+        await draw('click','#lamp');
+        assert.equal(await slider.isVisible(),true);
+        const forward=await draw('lamp',-100),centre=await draw('lamp',0),aft=await draw('lamp',100);
+        assert.equal(new Set([forward.hash,centre.hash,aft.hash,unlit.hash]).size,4,'Static inspection lamp '+name);
+        assert.equal(await slider.getAttribute('aria-valuetext'),'+1.00 m');
+        assert.equal((await draw('click','#lamp')).hash,unlit.hash,'Lamp off did not restore '+name);
+        assert.equal(await slider.isVisible(),false);
     }
     async function checkPhoto(car,angle,paints=false){
         const info=await page.evaluate(async()=>{
@@ -178,7 +192,8 @@ async function run(b){
         await checkPhoto(car,0);
         await page.keyboard.press('Escape');
         await page.locator('#gallery').waitFor({state:'hidden'});
-        if(!i)await draw('view',3);
+        await inspect(car.id,await draw('view',11));
+        await draw('view',i?0:3);
         const season=await draw('mode',0);
         assert.equal(season.title,'赛季涂装');
         assert.deepEqual(await page.locator('.swatches button').evaluateAll(
@@ -209,7 +224,11 @@ async function run(b){
     assert.equal(new Set(vehicles).size,manifest.length);
     assert.equal((await draw('click','#next')).code,'W17');
     const recipes=[];
-    for(let i=0;i<6;i++)recipes.push((await draw('recipe',i)).hash);
+    for(let i=0;i<6;i++){
+        const res=await draw('recipe',i);
+        recipes.push(res.hash);
+        await inspect('finish '+i,res);
+    }
     assert.equal(new Set(recipes).size,6,'Identical finishes');
     assert.notEqual((await draw('gloss',5)).hash,(await draw('gloss',92)).hash);
     const red=await draw('click','.swatches button:nth-child(4)');
@@ -219,7 +238,14 @@ async function run(b){
     await page.reload();await ready();
     const prefs=await draw('current');
     assert.equal(+prefs.recipe,5);assert.equal(+prefs.gloss,92);assert.equal(prefs.hex,'#CF2033');
-    await page.goto(source+'?team=mercedes&mix=0');await ready();
+    await page.goto(source+'?team=mercedes&view=11&lamp=-0.65');await ready();
+    const arch=await draw('current');
+    assert.equal(arch.active,'特写');assert.equal(arch.hex,'#C4CBD0');
+    assert.equal(await page.locator('#lampValue').textContent(),'-0.65 m');
+    assert.equal(await page.locator('#lampSlide').inputValue(),'-65');
+    assert.equal(await page.locator('#lampSlide').isVisible(),true);
+    await page.goto(source+'?team=mercedes&mix=0&lamp=3.51');await ready();
+    assert.equal(await page.locator('#lampSlide').isVisible(),false);
     const visit=await draw('current');
     assert.equal(visit.hex,'#9DB5C6');assert.equal(+visit.gloss,83);assert.equal(+visit.recipe,2);
     assert.equal(visit.title,'赛季涂装');
@@ -271,6 +297,21 @@ async function run(b){
         });
         assert.deepEqual(layout,{overflow:false,bad:[]},'Layout '+width+' '+JSON.stringify(layout));
         if([1440,390,320].includes(width))await capture('Viewer-'+width);
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        await draw('click','#lamp');
+        await draw('lamp',-350);
+        assert.equal(await page.locator('#lampValue').textContent(),'-3.50 m');
+        const gaps=await page.evaluate(()=>{
+            const box=s=>document.querySelector(s).getBoundingClientRect();
+            const slider=box('#lampSlide'),label=box('#lampTray'),menu=box('#views');
+            return [label.left,innerWidth-label.right,slider.width-58,menu.width-65,
+                    box('#lamp').left-menu.right,box('#spin').width-34,innerWidth-box('#expand').right,
+                    menu.top-label.bottom,box('#lampValue').left-slider.right];
+        });
+        assert(gaps.every(v=>v>=-1),'Lamp layout '+width+' '+JSON.stringify(gaps));
+        if(width===390||width===1440)await capture('Inspection-'+width);
+        await draw('click','#lamp');
+        await page.emulateMedia({reducedMotion:'reduce'});
         await page.locator('#prints').click();
         await checkPhoto(manifest[0],0);
         const bounds=await page.locator('#gallery').evaluate(d=>[d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight]);
@@ -301,7 +342,7 @@ async function run(b){
     assert.equal(await page.locator('h1').innerText(),'R26');
     assert.equal(await page.locator('#views [aria-pressed=true]').textContent(),'正面');
     assert.deepEqual(errors,[]);
-    console.log('PASS: offline, 11 cars, 22 liveries, 6 finishes, 33 team mixes, 66 swatches, 12 views, 44 factory + 33 mix stills, H.264, gestures, persistence, reduced motion, 5 layouts');
+    console.log('PASS: offline, 11 cars, 22 liveries, 6 finishes, 33 team mixes, 66 swatches, 12 views, 17 moving light checks, 44 factory + 33 mix stills, H.264, gestures, persistence, reduced motion, 5 layouts');
 }
 
 (async()=>{

@@ -56,6 +56,14 @@ def detail_panels():
                 (0,0,65),(1.,.946,.874),Z)
 
 
+def inspection_panels():
+    """Moving inspection arch at X=0. The slider translates it along the car."""
+    tint = (.902,.959,1.)
+    yield Panel('Inspection crown',(0.,2.34,0.),(0.,0.,0.),(.084,4.6),(138.,)*3,tint)
+    for side,label in ((1,'right'),(-1,'left')):
+        yield Panel('Inspection '+label,(0.,1.17,2.34*side),(0.,1.17,0.),(.084,2.22),(68.,)*3,tint)
+
+
 def panel_axes(panel):
     """Axes of a rectangular area emitter, with local -Z along the beam."""
     def unit(p):

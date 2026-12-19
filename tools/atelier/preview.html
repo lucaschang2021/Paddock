@@ -77,6 +77,16 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 .clean main{min-height:0}.clean .stage canvas{outline-offset:-3px}
 .clean.dark .stage{background:radial-gradient(ellipse at 51% 38%,#8c8274 0,#514b46 32%,#242222 64%,#100f10 100%)}
 @media(max-width:760px){.controls{max-width:calc(92vw - 145px)}}
+.bar{position:relative;gap:12px}
+.bar>.cluster:first-child{min-width:0}.bar>.cluster:last-child{flex-shrink:0}
+#lampTray{position:absolute;right:4.4vw;bottom:calc(100% + 4px);width:min(370px,91vw);border-radius:28px;gap:12px;padding:2px 16px;background:var(--surface);font-weight:600;font-size:13px;backdrop-filter:blur(14px)}
+#lampTray[hidden]{display:none}
+#lampSlide{flex:1;min-width:60px;margin:0}
+#lampValue{font:13px Consolas,monospace;font-variant-numeric:tabular-nums;min-width:7ch;text-align:right}
+.clean #lampTray:not([hidden]){visibility:visible;position:fixed;bottom:max(20px,env(safe-area-inset-bottom));right:50%;transform:translateX(50%);pointer-events:auto}
+.clean #lampTray:not([hidden]) *{pointer-events:auto}
+@media(max-width:760px){.bar{gap:7px}}
+@media(max-width:380px){.bar .controls button{padding:0 9px}.bar>.cluster:last-child{gap:3px}.bar .round{width:38px}}
 #prints{background:var(--surface);font-size:13px}
 #prints[hidden],#printAngles button[hidden]{display:none}
 #pigmentName{font:inherit;color:inherit}
@@ -133,7 +143,8 @@ main:is([aria-busy=true],[data-stills]) .warn{position:fixed;inset:92px 0 0;disp
 <button id="next" class="step" aria-label="下一车队"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div><button class="round" id="theme" aria-label="切换展厅明暗"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button></div></header>
 <div class="heading" aria-live="polite"><div><div class="kicker"><span id="year"></span> <span> / </span> <span id="number"></span></div><h1></h1><span id="signature"></span></div><div class="edition"><div id="title"></div><small id="sub"></small></div></div>
 <div class="bar"><div class="cluster"><div class="controls" id="views"><button>全车</button><button>侧面</button><button>俯视</button><button>前翼</button><button>座舱</button><button>正面</button><button>车尾</button><button>底盘</button><button>进气口</button><button>轮毂</button><button>分解</button><button>特写</button></div><span class="assist">拖动旋转　滚轮缩放</span></div>
-<div class="cluster"><button class="round" id="spin" aria-label="自动旋转"><svg viewBox="0 0 24 24"><path d="M8 6a10 5 0 1 1 -5 4m1-4 5-.4L7 10"/></svg></button><button class="round" id="reset" aria-label="复位镜头"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 .5 7M19 3v6h-6"/></svg></button><button class="round" id="expand" aria-label="全屏查阅" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4H9 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button></div></div>
+<label id="lampTray" hidden><span>检漆灯</span><input type="range" id="lampSlide" aria-label="检漆灯位置，从车头到车尾" min="-350" max="350" value="0" step="1"><output id="lampValue" for="lampSlide">0.00 m</output></label>
+<div class="cluster"><button class="round" id="lamp" aria-label="检漆灯" aria-controls="lampTray" aria-pressed="false" title="检漆灯 · 沿车身移动条形灯"><svg viewBox="0 0 24 24"><path d="M8.5 16a4 4 0 0 0-1.25-2.35 6.7 6.7 0 1 1 9.5 0A4 4 0 0 0 15.5 16zM9 19h6m-5 3h4M12 16v-5m-2-1 2 1 2-1"/></svg></button><button class="round" id="spin" aria-label="自动旋转"><svg viewBox="0 0 24 24"><path d="M8 6a10 5 0 1 1 -5 4m1-4 5-.4L7 10"/></svg></button><button class="round" id="reset" aria-label="复位镜头"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 .5 7M19 3v6h-6"/></svg></button><button class="round" id="expand" aria-label="全屏查阅" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4H9 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button></div></div>
 <footer><section><div class="caption">涂装</div><div class="options" id="modes"><button>常规</button><button>分站设计</button></div></section>
 <section><div class="caption"><span id="pigmentName">车身色</span><span id="hex"></span></div><div class="swatches"><label title="自选颜色"><input type="color" aria-label="自选色"></label></div></section>
 <section class="material"><label class="caption" for="recipe">漆面</label><label class="select"><span id="material"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="漆面" id="recipe"></select></label></section>
@@ -194,7 +205,7 @@ precision highp float;
 in vec3 position,normal;
 in vec2 surface;
 in vec4 lighting;
-uniform vec4 eye,focus,axis,settings,geometry,base,second,trim,stage;
+uniform vec4 eye,focus,axis,settings,geometry,base,second,trim,stage,inspection;
 uniform highp sampler2D atlas,probe,mirror,plateImage,contact,localScene;
 uniform highp sampler3D displayLook,carField,wetLamps;
 uniform highp int panelCount;
@@ -215,17 +226,28 @@ __PLATE__
 void main(){
     if(stage.z>1.5){
         vec3 p=stageProjection(position.xy,eye,focus,axis.xyz,stage.w);
-        color=vec4(texture(plateImage,p.xy).rgb,1.0)*p.z;
+        vec4 background=vec4(texture(plateImage,p.xy).rgb,1.0)*p.z;
+        if(stage.w<.5&&p.z<.9999){
+            vec4 slab=beyondPlate(position.xy,eye,focus,axis.xyz);
+            vec3 logLight=clamp(log2(1.+256.*slab.rgb)/14.,vec3(.0),vec3(1.));
+            background+=vec4(DISPLAY((logLight*31.+.5)/32.),1.)*((1.-p.z)*slab.a);
+        }
+        color=background;
         return;
     }
     vec3 camera=viewpoint(position,eye,focus,geometry,stage);
     float code=floor(surface.x+.5),group=floor(code/32.0);
-    if(geometry.z>.0)camera-=assemble(position,group,geometry.z)-position;
+    vec4 arch=inspection;
+    if(geometry.z>.0){
+        vec3 shift=assemble(position,group,geometry.z)-position;
+        camera-=shift;
+        arch.xyz-=shift;
+    }
     float tag=code-group*32.0;
     if(stage.z==.25 && tag==16.)discard;
     float rig=studioRig(axis.w,eye.xyz,focus.xyz);
     vec4 hit=nearby(position,normalize(normal),eye,focus,axis,geometry,stage,tag);
-    vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz,vec2(second.w,trim.w),rig,lighting,hit);
+    vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz,vec2(second.w,trim.w),rig,lighting,hit,arch);
     if(stage.z==.25){
         color=vec4(result.rgb,axialDepth(position,eye,focus));
         return;
@@ -240,6 +262,8 @@ async function load(){
  // composition and all team photos are available while the driver links.
  const firstTeam=Math.max(0,grid.findIndex(car=>car.id===requested.get('team')));
  const mixId=requested.get('mix');
+ const lampText=requested.get('lamp');
+ const linkedLamp=/^-?(?:[0-3])(?:\.[0-9]{1,2})?$/.test(lampText)&&Math.abs(Number(lampText))<=3.5;
  const initial=Number(requested.get('view'));
  const printView=['hero','front','cockpit','feature'].indexOf(requested.get('photo'));
  let idx=firstTeam,mode=1,col,finish,recipe;
@@ -328,7 +352,7 @@ async function load(){
  gl.uniform4fv(gl.getUniformLocation(program,'panelBank[0]'),lamps);
  gl.uniform1i(gl.getUniformLocation(program,'panelCount'),lamps.length/20);
  const u={};
- for(let name of ['eye','focus','axis','settings','base','second','trim','geometry','stage','mirror','localScene'])u[name]=gl.getUniformLocation(program,name);
+ for(let name of ['eye','focus','axis','settings','base','second','trim','geometry','stage','inspection','mirror','localScene'])u[name]=gl.getUniformLocation(program,name);
  function volume(index,name,format,w,h,d){
     gl.activeTexture(gl.TEXTURE0+index);
     gl.bindTexture(gl.TEXTURE_3D,gl.createTexture());
@@ -456,6 +480,19 @@ async function load(){
  const prefs={};
  try{Object.assign(prefs,JSON.parse(localStorage.getItem('paddock.grid.v2')||'{}'))}catch{}
  if(window.atelierPalettes)Object.assign(prefs,await window.atelierPalettes());
+ let inspecting=false,lampPosition=0;
+ function updateLamp(redraw=true){
+    const slider=$('#lampSlide');
+    lampPosition=Number(slider.value)/100;
+    $('#lampTray').hidden=!inspecting;
+    $('#lamp').setAttribute('aria-pressed',String(inspecting));
+    const label=(lampPosition>0?'+':'')+lampPosition.toFixed(2)+' m';
+    $('#lampValue').textContent=label;
+    slider.setAttribute('aria-valuetext',label);
+    if(redraw)draw();
+ }
+ $('#lamp').onclick=()=>{inspecting=!inspecting;updateLamp()};
+ $('#lampSlide').oninput=updateLamp;
  let spin=false,last=0;
  let frame=0;
  function span(aspect) {
@@ -494,6 +531,7 @@ async function load(){
     gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
     gl.uniform4f(u.focus,cx,cy,cz,lens*aspect);gl.uniform4f(u.axis,co,0,-sy,view);
     gl.uniform4f(u.settings,car.row,mode,finish,recipe);
+    gl.uniform4f(u.inspection,lampPosition,0,0,inspecting?1:0);
     gl.uniform4f(u.geometry,(3390-car.wheelbase)/1000,car.sweep/1000,view===10?1:0,[1,2,4,7].includes(view)?1:0);
     for(let [n,h] of [['base',col],['second',car.second],['trim',car.trim]]){
         const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);
@@ -596,7 +634,7 @@ async function load(){
  function coat(mix){
     col=mix.color;recipe=mix.recipe;finish=mix.gloss/100;
  }
- function team(i,preview=-1){
+ function team(i,preview=-1,inspection=false){
     const old=grid[idx];idx=(i+grid.length)%grid.length;
     const car=grid[idx],p=prefs[car.id];
     mixes.replaceChildren(...car.mixes.map((m,k)=>new Option(
@@ -612,6 +650,7 @@ async function load(){
         if(Number.isInteger(p.recipe)&&materials[p.recipe])recipe=p.recipe;
         if(Number.isFinite(p.finish)&&p.finish>=0&&p.finish<=1)finish=p.finish;
     }
+    if(inspection&&!car.mixes[preview]){factory();mode=1;update(false);return}
     if(car.mixes[preview]){
         // Following a link in the colour book is a temporary preview.
         // Leave saved choices intact until the user edits this paint.
@@ -718,7 +757,15 @@ async function load(){
     if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&document.body.classList.contains('clean'))fullScreen(false)
  });
  __DARKROOM__
- team(idx,linkedMix());
+ // Links from the Cycles inspection set start on the factory scheme.
+ // Preserve the visitor's paint until they edit the linked car.
+ const rail=linkedLamp&&idx===firstTeam;
+ if(rail){
+    inspecting=true;
+    $('#lampSlide').value=Math.round(100*Number(lampText));
+    updateLamp(false);
+ }
+ team(idx,linkedMix(),rail);
  choose(view);
  $('.warn').textContent='';$('main').removeAttribute('aria-busy');canvas.dataset.ready='true';
 }

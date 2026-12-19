@@ -17,7 +17,12 @@ function validate(raw){
         ||![yaw,pitch].every(n=>between(n,-1e6,1e6))||!Array.isArray(centre)||centre.length!==3
         ||!centre.every(n=>between(n,-4,4))||!between(span,.1,160)||!between(aspect,.12,12))
         throw Error('Invalid paint or framing');
-    return {team,colour,gloss,recipe,mode,view,yaw,pitch,centre,span,aspect,edge};
+    const job={team,colour,gloss,recipe,mode,view,yaw,pitch,centre,span,aspect,edge};
+    if(Object.hasOwn(raw,'lamp')){
+        if(!between(raw.lamp,-3.5,3.5))throw Error('Inspection arch outside the rail');
+        job.lamp=raw.lamp;
+    }
+    return job;
 }
 
 function processFile(executable,args){

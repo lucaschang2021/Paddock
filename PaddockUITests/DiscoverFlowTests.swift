@@ -127,6 +127,19 @@ final class DiscoverFlowTests: XCTestCase {
         detail.tap()
         XCTAssertTrue(detail.isSelected)
         keepScreen("Atelier-Feature")
+        let lamp = app.buttons["atelier-lamp"]
+        lamp.tap()
+        let rail = app.sliders["atelier-lamp-position"]
+        XCTAssertTrue(rail.waitForExistence(timeout: 8))
+        rail.adjust(toNormalizedSliderPosition: 0.35)
+        let firstPosition = rail.value as? String
+        keepScreen("Atelier-LightForward")
+        rail.adjust(toNormalizedSliderPosition: 0.70)
+        XCTAssertNotEqual(firstPosition, rail.value as? String)
+        keepScreen("Atelier-LightAft")
+        lamp.tap()
+        XCTAssertTrue(rail.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(detail.isSelected)
         app.buttons["atelier-photos"].tap()
         XCTAssertTrue(proof.waitForExistence(timeout: 10))
         XCTAssertTrue(angles.buttons.element(boundBy: 3).isSelected)

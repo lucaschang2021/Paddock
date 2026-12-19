@@ -10,7 +10,7 @@ if(typeof window.atelierCapture==='function'){
     function frame(){
         const aspect=canvas.width/canvas.height;
         return {team:grid[idx].id,colour:col,gloss:Math.round(finish*100),recipe,mode,
-            view,yaw,pitch,centre:[cx,cy,cz],span:span(aspect),aspect};
+            view,yaw,pitch,centre:[cx,cy,cz],span:span(aspect),aspect,...(inspecting?{lamp:lampPosition}:{})};
     }
     function dimensions(){
         const edge=Number(settings.value),a=framing.aspect;
@@ -85,7 +85,8 @@ if(typeof window.atelierCapture==='function'){
             preparing=true;
             framing=frame();
             $('#cameraFrame').classList.toggle('night',document.body.classList.contains('dark'));
-            const name=grid[idx].code+'　'+materials[framing.recipe]+'　#'+col.toUpperCase()+'　'+framing.gloss+'%';
+            const name=grid[idx].code+'　'+materials[framing.recipe]+'　#'+col.toUpperCase()+'　'+framing.gloss+'%'
+                +(framing.lamp===undefined?'':'　检漆灯 '+(framing.lamp>0?'+':'')+framing.lamp.toFixed(2)+' m');
             $('#shotLabel').textContent=name;
             progress('正在读取当前画面…');
             dimensions();

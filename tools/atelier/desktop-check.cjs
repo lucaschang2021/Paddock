@@ -21,6 +21,7 @@ async function run(browser,root){
     const season=process.argv[6]==='season';
     const colour=process.argv[7]||'94acbd';
     const recipe=process.argv[8]||'2';
+    const lamp=process.argv[9]===undefined?undefined:Number(process.argv[9]);
     await page.selectOption('#teams',team);
     if(season)await click('#modes button:first-child');
     await page.locator('input[type=color]').fill('#'+colour);
@@ -33,7 +34,14 @@ async function run(browser,root){
         await page.mouse.move(680,370);await page.mouse.down();
         await page.mouse.move(714,385);await page.mouse.up();
     }
+    if(lamp!==undefined){
+        await click('#lamp');
+        await page.locator('#lampSlide').evaluate((el,station)=>{
+            el.value=Math.round(station*100);el.dispatchEvent(new Event('input',{bubbles:true}));
+        },lamp);
+    }
     await click('#shoot');
+    if(lamp!==undefined)assert((await page.locator('#shotLabel').innerText()).includes('检漆灯 '+(lamp>0?'+':'')+lamp.toFixed(2)+' m'));
     await page.selectOption('#resolution',size);
     await page.waitForFunction(()=>document.querySelector('#cameraFrame').naturalWidth>0);
     assert(await page.locator('#cameraFrame').evaluate(async img=>{
@@ -62,7 +70,10 @@ async function run(browser,root){
     assert.equal(job.team,team);assert.equal(job.view,view);assert.equal(job.colour,colour);
     assert.equal(job.gloss,83);assert.equal(job.recipe,Number(recipe));assert.equal(job.mode,+!season);
     if(view===0)assert.ok(Math.abs(job.yaw+.733)>.15,'Free orbit was lost');
+    assert.equal(job.lamp,lamp);
     assert.deepEqual(validate(job),job);
+    for(const position of [-3.5,0,3.5])assert.equal(validate({...job,lamp:position}).lamp,position);
+    for(const position of [-3.51,3.51,Infinity,NaN,'0',null])assert.throws(()=>validate({...job,lamp:position}));
     for(const bad of [{mode:3},{team:'not-a-team'},{edge:1e6},{yaw:Infinity},{colour:'#000'},{centre:[]}]){
         assert.throws(()=>validate({...job,...bad}));
     }

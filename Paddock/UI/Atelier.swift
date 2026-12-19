@@ -62,6 +62,7 @@ private struct OrbitCamera {
 private struct OrbitUniforms {
     var eye, focus, axis, settings, base, secondary, trim, geometry: SIMD4<Float>
     var stage = SIMD4<Float>.zero
+    var inspection = SIMD4<Float>.zero
 }
 
 private struct MeshBuffer {
@@ -95,6 +96,7 @@ private final class ModelStage: MTKView {
     private var localPipeline: MTLRenderPipelineState?
     private var backdropTextures: [MTLTexture?] = []
     var darkStudio = false
+    var inspectionPosition: Float?
     private var reflectionTarget: MTLTexture?
     private var localTarget: MTLTexture?
     private var reflectionDepth: MTLTexture?
@@ -427,6 +429,9 @@ private final class ModelStage: MTKView {
             base: CarStudy.rgb(finish.color ?? car.base), secondary: CarStudy.rgb(car.second), trim: CarStudy.rgb(car.trim),
             geometry: SIMD4(Float(3390 - car.wheelbase)/1000, Float(car.sweep)/1000,
                             camera == 10 ? 1 : 0, ortho ? 1 : 0))
+        if let inspectionPosition {
+            u.inspection = SIMD4(inspectionPosition, 0, 0, 1)
+        }
         u.secondary.w = Float(car.wingHeight)/1000
         u.trim.w = Float(car.wingBow)/1000
         func encode(_ target: MTLRenderPassDescriptor, _ state: MTLRenderPipelineState,
@@ -501,6 +506,7 @@ private struct StageBridge: UIViewRepresentable {
     let finish: PaintChoice
     let preset, sequence: Int
     let spin: Bool
+    let inspectionPosition: Float?
     let manipulated, reset, failed: () -> Void
 
     func makeUIView(context: Context) -> ModelStage {
@@ -511,6 +517,7 @@ private struct StageBridge: UIViewRepresentable {
 
     func updateUIView(_ view: ModelStage, context: Context) {
         view.darkStudio = theme == .dark
+        view.inspectionPosition = inspectionPosition
         view.manipulated = manipulated
         view.reset = reset
         do { try view.apply(item, finish, preset: preset, sequence: sequence, spin: spin) }
@@ -537,6 +544,8 @@ struct Atelier: View {
     @State private var spin = false
     @State private var failed = false
     @State private var showStills = false
+    @State private var inspecting = false
+    @State private var lampPosition = 0.0
     @State private var paints: [String: PaintChoice] = [:]
     @AppStorage("paddock.atelier.model.v2") private var selected = "mercedes"
     private var item: Int { CarStudy.grid.firstIndex { $0.id == selected } ?? 0 }
@@ -573,13 +582,17 @@ struct Atelier: View {
                                     HStack {
                                         teamPicker
                                         Spacer()
+                                        inspectionButton
                                         photos
                                         expand
                                     }.padding(.horizontal, 16).padding(.top, 6)
                                 }
                             }
                             .overlay(alignment: .bottom) {
-                                if immersive { viewpoints }
+                                VStack(spacing: 0) {
+                                    if inspecting { inspectionRail }
+                                    if immersive { viewpoints }
+                                }
                             }
                         if !immersive { viewpoints }
                         if !immersive && !compact {
@@ -600,6 +613,41 @@ struct Atelier: View {
         .fullScreenCover(isPresented: $showStills) {
             AtelierPrints(car: car, viewpoint: preset, paint: choice)
         }
+    }
+
+    private var inspectionButton: some View {
+        Button { inspecting.toggle() } label: {
+            Image(systemName: inspecting ? "lightbulb.fill" : "lightbulb")
+                .frame(width: 44, height: 44)
+        }
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("检漆灯")
+        .accessibilityHint("沿车身移动条形灯")
+        .accessibilityAddTraits(inspecting ? .isSelected : [])
+        .accessibilityIdentifier("atelier-lamp")
+    }
+
+    private var inspectionRail: some View {
+        let distance = String(format: "%+.2f m", lampPosition)
+        return GlassEffectContainer {
+            HStack(spacing: 10) {
+                Text("检漆灯").font(.footnote.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                Slider(value: $lampPosition, in: -3.5...3.5, step: 0.01)
+                    .tint(.primary)
+                    .accessibilityLabel("检漆灯位置")
+                    .accessibilityHint("从车头移向车尾")
+                    .accessibilityValue(distance)
+                    .accessibilityIdentifier("atelier-lamp-position")
+                Text(verbatim: distance)
+                    .font(.caption).monospacedDigit().fontDesign(.monospaced)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: 380, minHeight: 50)
+            .glassEffect(.regular, in: .capsule)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
     }
 
     private var photos: some View {
@@ -690,6 +738,7 @@ struct Atelier: View {
                         .accessibilityIdentifier(choice.special ? "atelier-special" : "atelier-season")
                     Text("非官方车模").font(.caption).foregroundStyle(.secondary)
                 }.multilineTextAlignment(.trailing).lineLimit(2).minimumScaleFactor(0.76)
+                inspectionButton
                 photos
             }.padding(.horizontal, 5)
         }
@@ -709,6 +758,7 @@ struct Atelier: View {
     private var stage: some View {
         StageBridge(item: item, finish: choice, preset: preset, sequence: sequence,
                     spin: spin && phase == .active && !reduceMotion,
+                    inspectionPosition: inspecting ? Float(lampPosition) : nil,
                     manipulated: { spin = false; free = true }, reset: { move(0) }, failed: { failed = true })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -55,7 +55,7 @@ float studioRig(float preset,vec3 eye,vec3 focus) {
     return preset==2.0||preset==4.0 ? -1.0 : 0.0;
 }
 vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometry,
-           vec3 base,vec3 second,vec3 trim,vec2 rear,float rig,vec4 lighting,vec4 nearbyLight,TEX_ARG) {
+           vec3 base,vec3 second,vec3 trim,vec2 rear,float rig,vec4 lighting,vec4 nearbyLight,vec4 arch,TEX_ARG) {
     vec3 v=normalize(eye-p);
     if(dot(n,v)<0.0)n=-n;
     float x=p.x;
@@ -84,7 +84,15 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
         vec2 st=clamp(.5+p.xz/vec2(7.04,3.52),vec2(.002),vec2(.998));
         float shade=CONTACT(vec2(st.x,(st.y+team)/11.0));
         float rise=smoothstep(.0,.025,normalize(eye).y);
-        return vec4(0.0,0.0,0.0,min(.992,shade)*rise);
+        vec3 spill=vec3(.0);
+        if(arch.w>.5){
+            vec3 up=vec3(.0,1.,.0),ref=reflect(-v,up);
+            vec3 lamp=archLight(p-arch.xyz,up,ref,ref,.49,.225,.0);
+            float glossFloor=mix(.031*lamp.y,.13*lamp.z,sat(rig));
+            float energy=(.029*lamp.x+glossFloor)*(1.-shade);
+            spill=inspectionColour()*(1.-exp2(-1.27*energy))*rise;
+        }
+        return vec4(spill,min(.992,shade)*rise);
 #endif
     }
     vec2 uv=vec2(0.0);
@@ -361,7 +369,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     return vec4(albedo,1.0);
 #else
     return vec4(finishPaint(p,n,v,albedo,base,occ,mat,gloss,settings.w,footprint,angular,rough,metalness,
-                           spread>.0?-1.:team,rig,lighting,nearbyLight,TEX_PASS),1.0);
+                           spread>.0?-1.:team,rig,lighting,nearbyLight,arch,TEX_PASS),1.0);
 #endif
 }
 
@@ -371,7 +379,8 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
 // reflected height in its premultiplied alpha to soften distant contours.
 vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_ARG) {
     if(stage.z>.5)return color*(1.0-smoothstep(.08,1.14,p.y));
-    if(tag!=16.0 || stage.w<.5)return color;
+    if(tag!=16.0)return color;
+    if(stage.w<.5)return vec4(color.rgb,color.a+color.b*(1.-color.a));
     vec3 view=normalize(eye-p);
     float grazing=1.0-sat(view.y);
     float wet=step(1.5,stage.w);
@@ -425,6 +434,9 @@ vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_A
         vec3 combined=floorReturn*floorReturn+direct*direct+.463*reflectedColour*reflectedColour;
         reflectedColour=mix(reflectedColour,sqrt(combined),cone);
     }
+    // The moving lamp also illuminates exposed concrete and water.
+    coverage+=color.b*(1.-coverage);
+    reflectedColour+=color.rgb*(1.-reflectedColour);
     return vec4(min(vec3(coverage),reflectedColour),coverage);
 }
 #endif

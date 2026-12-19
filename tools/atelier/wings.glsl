@@ -5,6 +5,32 @@
 vec3 sectionProfile(float team,bool rear) {
     // TEAM_SECTIONS
 }
+// Intersect the reflected ray with the inner faces of the wake boards.
+// Adjacent sections sweep a ruled surface across X. Blend coverage over
+// the footprint of each ray so the real slot stays open in sharp chrome.
+float wakePanel(vec3 p,vec3 r,float width,vec4 a,vec4 b){
+    float dz=(b.w-a.w)/(b.x-a.x);
+    float slope=r.z-r.x*dz;
+    if(slope<.021)return .0;
+    float t=(a.w+(p.x-a.x)*dz-p.z)/slope;
+    if(t<.002 || t>1.63)return .0;
+    vec2 q=p.xy+t*r.xy;
+    float rad=clamp(.0021+width*t,.0022,.046);
+    vec2 edges=mix(a.yz,b.yz,sat((q.x-a.x)/(b.x-a.x)));
+    float within=min(q.y-edges.x,edges.y-q.y);
+    return smoothstep(-rad,rad,within)*(smoothstep(-rad,rad,q.x-a.x)-smoothstep(-rad,rad,q.x-b.x));
+}
+float wakeBoard(vec3 p,vec3 r,float width,vec4 a,vec4 b,vec4 c,vec4 d){
+    return wakePanel(p,r,width,a,b)+wakePanel(p,r,width,b,c)+wakePanel(p,r,width,c,d);
+}
+float wakeShadow(vec3 p,vec3 r,float width,float team){
+    r.z*=sign(p.z);
+    p.z=abs(p.z);
+    if(r.z<.018 || p.z>.743 || p.y<.11 || p.x>1.1)return .0;
+    float coverage=.0;
+    // WAKE_PROFILES
+    return sat(coverage);
+}
 // Return the clearance to a foil in the chord plane. The profile comes
 // from a cosine-spaced section. For f=(1-cos(u))/2, |sin(u)|=2*sqrt(f-f²).
 float foilClearance(vec2 q,float chord,float rise,float power,float thickness){

@@ -37,7 +37,7 @@ async function prepare({shader,car,size,vbo,ebo,marks}) {
         'in vec3 P,N; flat in float M; uniform vec4 settings,geometry; uniform vec3 base,second,trim; uniform vec2 rear;'+
         'uniform highp sampler2D atlas; uniform int linearMap; out vec4 color;\n'+
         '#define BAKE_PIGMENT\n#define PROBE(uv,layer) vec3(0.0)\n#define READ(uv) texture(atlas,(uv)/2048.0)\n'+shader+'\n'+
-        'void main(){vec3 n=normalize(N); vec3 dye=paint(P,n,P+n,M,1.,settings,geometry,base,second,trim,rear,0.,vec4(0.),vec4(0.)).rgb;'+
+        'void main(){vec3 n=normalize(N); vec3 dye=paint(P,n,P+n,M,1.,settings,geometry,base,second,trim,rear,0.,vec4(0.),vec4(0.),vec4(0.)).rgb;'+
         'vec2 rm=vec2(.265,.39);if(settings.w==1.)rm=vec2(.39,.36);'+
         'if(settings.w==2.)rm=vec2(.278,.86); if(settings.w==3.)rm=vec2(.232,.65);'+
         'if(settings.w==4.)rm=vec2(.218,.77); if(settings.w==5.)rm=vec2(.126,.967);'+

@@ -271,6 +271,11 @@
 "座舱" = "Cockpit";
 "自动旋转" = "Start rotation";
 "暂停旋转" = "Stop rotation";
+"检漆灯" = "Paint light";
+"沿车身移动条形灯" = "Move the strip lights along the car";
+"检漆灯位置" = "Light position";
+"从车头移向车尾" = "Slide from the nose to the rear";
+"车漆光泽" = "Paint gloss";
 "复位镜头" = "Reset camera";
 "涂装" = "Livery";
 "常规" = "Season";
