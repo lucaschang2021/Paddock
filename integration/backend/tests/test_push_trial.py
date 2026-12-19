@@ -236,6 +236,62 @@ async def test_no_backlog_stale_revision_or_revoking_rotated_install(
                 assert await conn.scalar(text("SELECT count(*) FROM paddock_push.device")) == 0
 
 
+async def test_registration_retry_during_delivery_does_not_resend(
+    db_manager: DatabaseManager, seed_source: SeedSourceFn, tmp_path: Path
+) -> None:
+    code, key, transport = secrets.token_urlsafe(), Fernet.generate_key(), Recorder()
+    tr = build(transport, code, key)
+    auth, device = headers(code), body()
+    async with client_for(db_manager, tr) as c:
+        assert (await c.post(PATH, headers=auth, json=device)).status_code == 204
+        async with isolated_service(db_manager, seed_source, tmp_path) as (h, root):
+            await publish_first(h, root)
+            await tr.enqueue()
+            transport.gate.clear()
+            active = asyncio.create_task(tr.send_one())
+            try:
+                await asyncio.wait_for(transport.started.wait(), 3)
+                device["locale"] = "en"
+                assert (await c.post(PATH, headers=auth, json=device)).status_code == 204
+                assert await tr.send_one() is None
+            finally:
+                transport.gate.set()
+            assert await active == "accepted"
+            await tr.enqueue()
+            async with db_manager.engine.begin() as conn:
+                await conn.execute(text("UPDATE paddock_push.job SET due=now()"))
+                assert await conn.scalar(text("SELECT locale FROM paddock_push.device")) == "en"
+            assert await tr.send_one() is None
+            assert len(transport.sends) == 1
+
+
+async def test_registration_straddling_deadline_cannot_repopulate(
+    db_manager: DatabaseManager,
+) -> None:
+    code = secrets.token_urlsafe()
+    tr = build(Recorder(), code, Fernet.generate_key())
+    auth = headers(code)
+    content = json.dumps(body()).encode()
+    auth.update({"Content-Type": "application/json", "Content-Length": str(len(content))})
+
+    async def slow_body() -> AsyncIterator[bytes]:
+        yield content[:3]
+        tr.until = 1
+        await tr.enqueue()
+        yield content[3:]
+
+    async with client_for(db_manager, tr) as client:
+        truncated = await client.post(PATH, headers=auth, content=content[:-1])
+        assert truncated.status_code == 400
+        extra = await client.post(PATH, headers=auth, content=content + b" ")
+        assert extra.status_code == 413
+        late = await client.post(PATH, headers=auth, content=slow_body())
+        assert late.status_code == 410
+        async with db_manager.engine.begin() as conn:
+            assert await conn.scalar(text("SELECT count(*) FROM paddock_push.device")) == 0
+            assert await conn.scalar(text("SELECT count(*) FROM paddock_push.pairing")) == 0
+
+
 async def test_expiry_stops_send_and_forgets_tokens(db_manager: DatabaseManager) -> None:
     code, key = secrets.token_urlsafe(), Fernet.generate_key()
     tr = build(Recorder(), code, key)

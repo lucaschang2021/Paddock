@@ -86,37 +86,50 @@ private struct KeepsakeReverse: View {
     let event: DropEvent
     let record: AttendanceRecord?
     let light: SIMD3<Float>
+    let master: StudioPrint
+    let print: KeepsakePrint
+    let inlay: SlabCut?
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
             let w = size.width
-            let print = KeepsakePrint(event: event)
+            let mounted = inlay != nil
             let date = event.keepsakeDate(record: record)
             ZStack(alignment: .leading) {
                 Rectangle().fill(.white).colorEffect(ShaderLibrary.reverseStock(.float2(size),
                     .float3(light.x, light.y, light.z), .color(Color(paddockHex: event.accentHex)), .float(print.variation.z)))
-                Text(verbatim: KeepsakePrint.imprint(for: event))
+                if let inlay {
+                    TwinInlay(cut: inlay, light: light, live: true)
+                        .frame(width: w * 0.21, height: w * 0.376)
+                        .padding(.trailing, w * 0.056)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    Text(verbatim: KeepsakePrint.imprint(for: event))
                     .font(.custom(print.subject.typeface, fixedSize: w * 0.36))
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .frame(width: w * 0.58).rotationEffect(.degrees(-12))
                     .foregroundStyle(Color(white: 0.82).opacity(0.08 + 0.08 * Double(light.z)))
                     .frame(maxWidth: .infinity, alignment: .trailing).accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: w * 0.015) {
                     HStack {
                         Text("PADDOCK").tracking(w * 0.006)
                         Spacer()
-                        Text(event.isSample ? "SAMPLE" : "参与纪念卡")
+                        Text(event.isSample ? "SAMPLE" : master.proof ? "设计样张" : "参与纪念卡")
                     }
                     .font(.custom("SpaceMono-Bold", fixedSize: w * 0.031))
                     Spacer(minLength: 0)
-                    Text(event.displayTitle)
-                        .font(.system(size: w * 0.067, weight: .semibold, design: .serif))
-                        .lineLimit(3).minimumScaleFactor(0.55)
-                    if !event.location.isEmpty { Text(event.displayLocation).lineLimit(2) }
-                    if let day = record?.localDate { Text(day).timingType() }
-                    else if !date.isEmpty { Text(date).timingType().lineLimit(2) }
-                    if let note = record?.note, !note.isEmpty { Text(note).italic().lineLimit(2) }
+                    VStack(alignment: .leading, spacing: w * (mounted ? 0.012 : 0.015)) {
+                        Text(event.displayTitle)
+                            .font(.system(size: w * (mounted ? 0.057 : 0.067), weight: .semibold, design: .serif))
+                            .lineLimit(3).minimumScaleFactor(0.55)
+                        if !event.location.isEmpty { Text(event.displayLocation).lineLimit(2) }
+                        if let day = record?.localDate { Text(day).timingType() }
+                        else if !date.isEmpty { Text(date).timingType().lineLimit(2) }
+                        if let note = record?.note, !note.isEmpty { Text(note).italic().lineLimit(2) }
+                    }.padding(.trailing, mounted ? w * 0.253 : 0)
+                     .minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
                     HStack(alignment: .lastTextBaseline) {
                         Text(LocalizedStringKey(event.typeTitle))
@@ -126,7 +139,7 @@ private struct KeepsakeReverse: View {
                     }
                     .foregroundStyle(Color(white: 0.79))
                 }
-                .font(.system(size: w * 0.039))
+                .font(.system(size: w * (mounted ? 0.033 : 0.039)))
                 .padding(.horizontal, w * 0.055).padding(.vertical, w * 0.046)
             }
             .foregroundStyle(.white)
@@ -145,15 +158,20 @@ struct KeepsakeInspector: View {
     @State private var sharing = false
 
     var body: some View {
+        // Freeze decoding outside the per-frame pose and Core Motion closures.
+        let master = StudioPrint(event: event, record: record)
+        let print = KeepsakePrint(event: event)
+        let inset = master.plate == .munich || master.plate == .silverstone
+        let inlay = master.cut ?? (inset ? SlabCut(event: event) : nil)
         CardInspector(title: event.displayTitle, label: [event.displayTitle, event.displayLocation, event.keepsakeDate(record: record)]
             .filter { !$0.isEmpty }.joined(separator: "，"), closeLabel: "返回收藏墙", onClose: onClose) { light in
-            KeepsakeCard(event: event, record: record, inspectionLight: light)
+            StudioFace(print: master, light: light, inspecting: true)
         } reverse: { light in
-            KeepsakeReverse(event: event, record: record, light: light)
+            KeepsakeReverse(event: event, record: record, light: light, master: master, print: print, inlay: inlay)
         } actions: {
-            if let record {
+            if record != nil {
                 Button {
-                    let face = StudioFace(print: StudioPrint(event: event, record: record))
+                    let face = StudioFace(print: master)
                         .frame(width: 640, height: 640 / KeepsakeCard.aspect)
                     let renderer = ImageRenderer(content: face)
                     renderer.scale = 2

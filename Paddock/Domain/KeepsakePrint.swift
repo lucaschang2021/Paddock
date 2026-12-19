@@ -32,14 +32,18 @@ struct KeepsakePrint: Equatable {
             subject = Self.subject(for: event)
             registeredCover = false
         }
-        // Stable across launches, API revisions and offline reads. Each edition gets its own cut.
+        variation = Self.variation(for: event.id)
+    }
+
+    // The delivery path doesn't have to search the announcement text for a seed.
+    static func variation(for id: UUID) -> SIMD3<Float> {
         var hash: UInt64 = 14695981039346656037
-        for byte in event.id.uuidString.utf8 { hash = (hash ^ UInt64(byte)) &* 1099511628211 }
+        for byte in id.uuidString.utf8 { hash = (hash ^ UInt64(byte)) &* 1099511628211 }
         hash ^= hash >> 33
         hash = hash &* 0xff51afd7ed558ccd
         hash ^= hash >> 33
         func part(_ shift: Int) -> Float { Float((hash >> shift) & 0xffff) / 65535 }
-        variation = SIMD3(part(0), part(16), part(32))
+        return SIMD3(part(0), part(16), part(32))
     }
 
     private static func subject(for event: DropEvent) -> Subject {
@@ -81,10 +85,13 @@ enum SlabEdition: String, Codable, CaseIterable {
     case monza = "slab-monza-v2"
     case woking = "slab-woking-v2"
     case klcc = "slab-klcc-v2"
+    case munich = "slab-munich-v3"
+    case silverstone = "slab-silverstone-v3"
 
     static func commissioned(for event: DropEvent) -> Self? {
-        let registration = KeepsakePrint(event: event)
-        if event.isSample && registration.registeredCover {
+        if event.isSample {
+            let registration = KeepsakePrint(event: event)
+            guard registration.registeredCover else { return nil }
             switch registration.subject {
             case .airflow: return .silver
             case .textile: return .kit
@@ -95,6 +102,22 @@ enum SlabEdition: String, Codable, CaseIterable {
         }
         // A restored database can assign a different UUID. This particular print
         // is bound to the exact first-party announcement, edition, and civil day.
+        if !event.isSample, event.activityCategory == "f1_exhibition", !event.sources.isEmpty {
+            if event.title == "The Formula 1 Exhibition - Munich",
+               event.organizer == "The Formula 1 Exhibition",
+               event.venue == "Pineapple Park (former Paketposthalle)",
+               event.startDate == "2026-07-31", event.endDate == "2027-04-04",
+               event.announcementURL?.absoluteString == "https://f1exhibition.com/munich/" {
+                return .munich
+            }
+            let winter = "https://www.silverstone.co.uk/news/christmas-silverstone-2026-7-festive-activities-enjoy-circuit"
+            if event.title == "Silverstone Museum Pop-Up", event.organizer == "Silverstone",
+               event.venue == "Christmas at Silverstone, Silverstone Circuit",
+               event.startDate == "2026-12-11", event.endDate == "2026-12-31",
+               event.announcementURL?.absoluteString == winter {
+                return .silverstone
+            }
+        }
         let plaza = "https://www.mymesra.com.my/promotions/fromtracktoyou/"
         if !event.isSample, event.organizer == "PETRONAS",
            event.activityCategory == "team_fan_event",
@@ -122,6 +145,96 @@ enum SlabEdition: String, Codable, CaseIterable {
         case .monza: 7
         case .woking: 8
         case .klcc: 9
+        case .munich: 10
+        case .silverstone: 11
+        }
+    }
+}
+
+/// A stored cut is independent of the network, current catalog and attendance ID.
+/// The entire UUID is also engraved, so even identical colour/shape choices differ.
+struct SlabCut: Codable, Equatable {
+    enum Mount: String, Codable {
+        case double, gold, graphite, ink, lava
+        var portrait: Bool { self == .ink || self == .lava }
+    }
+    let mount: Mount
+    let key: String
+    let tilt, pitch, register: Double
+    let foil, enamel: String
+    let mirrored: Bool
+
+    init(event: DropEvent) {
+        key = event.id.uuidString.replacingOccurrences(of: "-", with: "")
+        let v = KeepsakePrint.variation(for: event.id)
+        switch event.activityCategory {
+        case "f1_exhibition", "popup_store": mount = .gold
+        case "themed_exhibition_collab": mount = .ink
+        case "driver_appearance":
+            if (event.drivers?.count ?? 0) > 1 { mount = .double }
+            else { mount = event.team == .mclaren || v.y > 0.68 ? .lava : .ink }
+        case "team_fan_event": mount = .double
+        case "f1_arcade_event": mount = .lava
+        case "sponsor_activation": mount = .graphite
+        default:
+            switch event.category {
+            case .watchParty, .raceWeekend: mount = v.z > 0.5 ? .graphite : .lava
+            case .popup, .merchDrop: mount = .gold
+            case .other: mount = .double
+            }
+        }
+        tilt = Double(v.x)
+        pitch = Double(v.y)
+        register = Double(v.z)
+        mirrored = v.y > 0.5
+        let finishes = [
+            ("CAF2E6", "096B61"), ("B6CEF3", "234AA3"), ("F5D8A2", "AD511C"),
+            ("FFD0BC", "A81E30"), ("DBCDF8", "624886"), ("DCF1B9", "3E7049"),
+            ("E2DFD9", "394054"), ("ABDEFB", "105A7D")
+        ]
+        let pair = finishes[min(finishes.count - 1, Int(Double(v.z) * Double(finishes.count)))]
+        foil = pair.0
+        let accent = event.accentHex.trimmingCharacters(in: CharacterSet(charactersIn: "#")).uppercased()
+        let usable = accent.utf8.count == 6 && UInt32(accent, radix: 16) != nil &&
+            !["000000", "FFFFFF", "77777D"].contains(accent)
+        enamel = event.team.flatMap { $0.hex == "77777D" ? nil : $0.hex } ?? (usable ? accent : pair.1)
+    }
+}
+
+/// A notification is an invalidation hint, never a source of art, venue or title.
+/// Plan only from the reader's reconciled index. Issuance uses this same resolver.
+enum SlabPlan: Equatable {
+    case commissioned(SlabEdition)
+    case generated(SlabCut)
+
+    init(event: DropEvent) {
+        if let edition = SlabEdition.commissioned(for: event) { self = .commissioned(edition) }
+        else { self = .generated(SlabCut(event: event)) }
+    }
+}
+
+struct PublishedSlab: Identifiable, Equatable {
+    struct ID: Hashable, Identifiable {
+        let source: String
+        let eventID: UUID
+        var id: Self { self }
+    }
+
+    let id: ID
+    let event: DropEvent
+    let plan: SlabPlan
+
+    /// Do not resurrect a delisted event just because it survives in saved
+    /// plans or attendance. RadarSnapshot.events resolves the highest revision
+    /// for each indexed UUID, preserving membership and order across pages.
+    static func read(editionData: Data, source: String) throws -> [Self] {
+        guard source.hasPrefix("radar|"), source.count > 6 else { return [] }
+        let snapshot = try JSONDecoder().decode(RadarSnapshot.self, from: editionData)
+        return snapshot.events.compactMap { item in
+            guard let revision = item.revision, revision > 0, !item.sources.isEmpty,
+                  item.category != .raceWeekend, item.activityCategory != "race_weekend",
+                  item.lifecycle != .cancelled, item.lifecycle != .postponed else { return nil }
+            return Self(id: ID(source: source, eventID: item.id), event: item, plan: SlabPlan(event: item))
         }
     }
 }

@@ -59,8 +59,19 @@ struct StudioPrint: Identifiable, Codable {
     var plate: SlabEdition?
     var printedDay: String?
     var fingerprint: String?
+    // A missing cut on an archived print must continue to select the original renderer.
+    var cut: SlabCut?
     var foilPlate: Float {
         if let plate { return plate.varnish }
+        if let cut {
+            switch cut.mount {
+            case .double: return 12
+            case .gold: return 13
+            case .graphite: return 14
+            case .ink: return 15
+            case .lava: return 16
+            }
+        }
         return switch direction.layout {
         case .appearance: 0
         case .popup: 1
@@ -81,6 +92,49 @@ struct StudioPrint: Identifiable, Codable {
         Self(theme: .watch, title: "Night Watch", subject: "WATCH PARTY", caption: "露天放映 · 共同观赛\n地点与日期待公布", serial: "003", image: "studio-night", ink: "111C34", foil: "8FB9F0", phase: 0.76, proof: true)
     ]
 
+    // Proofs are local and are deliberately excluded from the legacy UUID masters.
+    static let gallery: [StudioPrint] = {
+        func proof(_ serial: String, _ title: String, _ theme: StudioTheme, _ category: String,
+                   plate: SlabEdition? = nil, day: String? = nil) -> StudioPrint {
+            var sample = StudioPrint(theme: theme, title: title, subject: "SAMPLE",
+                caption: "设计样张", serial: serial, image: nil, ink: "121318", foil: "C3C5CF",
+                phase: 0.5, proof: true)
+            if let plate {
+                sample.plate = plate
+                sample.printedDay = day
+                sample.customDirection = plate.direction(for: theme)
+            } else {
+                let id = UUID(uuidString: "00000000-00CA-4000-8000-000000000" + serial)!
+                let event = DropEvent(id: id, title: title, team: nil, category: .other, location: "",
+                    bookingStartTime: nil, bookingChannel: "", posterURL: "", accentHex: "77777D",
+                    summary: "", coverTitle: "", edition: "", timeZoneID: "", announcedAt: nil,
+                    activityCategory: category)
+                sample.applyCut(SlabCut(event: event))
+            }
+            return sample
+        }
+        return concepts + [
+            proof("004", "The Formula 1 Exhibition - Munich", .exhibition, "f1_exhibition",
+                  plate: .munich, day: "2026-07-31"),
+            proof("005", "Silverstone Museum Pop-Up", .exhibition, "f1_exhibition",
+                  plate: .silverstone, day: "2026-12-11"),
+            proof("006", "Driver Sessions", .fan, "team_fan_event"),
+            proof("007", "Heritage Collection", .exhibition, "f1_exhibition"),
+            proof("008", "Grid After Dark", .sponsor, "sponsor_activation"),
+            proof("009", "Silver Current", .collaboration, "themed_exhibition_collab"),
+            proof("010", "Apex Circuit", .fan, "f1_arcade_event")
+        ]
+    }()
+
+    private mutating func applyCut(_ stamp: SlabCut) {
+        cut = stamp
+        fingerprint = stamp.key
+        let font = stamp.mount.portrait ? "BarlowCondensed-BoldItalic" : Self.fonts[theme] ?? "SpaceMono-Bold"
+        customDirection = ArtDirection(layout: theme, asset: nil,
+            font: font, ink: "101216",
+            foil: stamp.foil, parallax: 0, reflection: 0.2)
+    }
+
     init(theme: StudioTheme, title: String, subject: String, caption: String, serial: String, image: String?,
          ink: String, foil: String, phase: Double, proof: Bool) {
         self.theme = theme
@@ -95,7 +149,15 @@ struct StudioPrint: Identifiable, Codable {
         self.proof = proof
     }
 
+    init(preview: PublishedSlab) {
+        self.init(event: preview.event, record: nil, plan: preview.plan)
+    }
+
     init(event: DropEvent, record: AttendanceRecord?) {
+        self.init(event: event, record: record, plan: nil)
+    }
+
+    private init(event: DropEvent, record: AttendanceRecord?, plan: SlabPlan?) {
         if let data = record?.printData, let frozen = try? JSONDecoder().decode(Self.self, from: data) {
             self = frozen
             return
@@ -111,28 +173,27 @@ struct StudioPrint: Identifiable, Codable {
         case .appearance: image = "studio-champions"
         default: image = nil
         }
+        let preview = record == nil && !event.isSample
+        let subject = event.organizer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let issuedSerial = String(code.prefix(6)) + " / " + String((record?.issueID ?? event.id).uuidString.suffix(6))
         self.init(theme: theme, title: event.title,
-                  subject: (event.isSample ? "SAMPLE · " : "") + (event.organizer ?? theme.rawValue),
+                  subject: (event.isSample ? "SAMPLE · " : "") + (subject.isEmpty ? AppLanguage.text(theme.rawValue) : subject),
                   caption: [event.location, event.keepsakeDate(record: record)].filter { !$0.isEmpty }.joined(separator: "\n"),
-                  serial: String(code.prefix(6)) + " / " + String((record?.issueID ?? event.id).uuidString.suffix(6)),
+                  serial: preview ? "PREVIEW" : issuedSerial,
                   image: image, ink: event.accentHex, foil: theme == .appearance ? "CDB585" : event.accentHex,
-                  phase: Double(seed % 997) / 997, proof: false)
+                  phase: Double(seed % 997) / 997, proof: preview)
         // Already-issued v1 prints and reconstructed legacy records keep the old composition.
         guard (record?.renderVersion ?? (record == nil ? 2 : 1)) >= 2 else {
             customDirection = Self.masters[event.id]?.direction ?? direction
             return
         }
         printedDay = event.startDate ?? record?.localDate
-        plate = SlabEdition.commissioned(for: event)
-        if let plate {
-            customDirection = plate.direction(for: theme)
-        } else {
-            // Never use the three concept proofs as unrelated event artwork.
-            fingerprint = code
-            var unique = direction
-            unique.asset = nil
-            unique.ink = event.team?.hex ?? event.accentHex
-            customDirection = unique
+        switch plan ?? SlabPlan(event: event) {
+        case .commissioned(let edition):
+            plate = edition
+            customDirection = edition.direction(for: theme)
+        case .generated(let stamp):
+            applyCut(stamp)
         }
     }
 }
@@ -148,6 +209,8 @@ private extension SlabEdition {
         case .monza: palette = ("BarlowCondensed-BoldItalic", "65030D", "FFCA81", 0.009)
         case .woking: palette = ("InstrumentSerif-Italic", "231F1E", "FF8726", 0.005)
         case .klcc: palette = ("BarlowCondensed-BoldItalic", "003C3A", "FFCA49", 0.006)
+        case .munich: palette = ("BarlowCondensed-BoldItalic", "0E0B0B", "FFA780", 0.007)
+        case .silverstone: palette = ("InstrumentSerif-Italic", "040912", "E7C992", 0.006)
         }
         return .init(layout: theme, asset: rawValue, font: palette.0, ink: palette.1,
                      foil: palette.2, parallax: palette.3, reflection: 0.28)

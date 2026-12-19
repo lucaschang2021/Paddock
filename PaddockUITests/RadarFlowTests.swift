@@ -124,6 +124,23 @@ final class RadarFlowTests: XCTestCase {
             shot.lifetime = .keepAlways
             add(shot)
         }
+        func inspectPreview(_ name: String) {
+            let preview = app.buttons["event-slab-preview"].firstMatch
+            XCTAssertTrue(preview.waitForExistence(timeout: 10))
+            if !preview.isHittable { reveal(preview, in: app) }
+            preview.tap()
+            let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+            XCTAssertTrue(face.waitForExistence(timeout: 10))
+            XCTAssertFalse(app.buttons["share-keepsake"].exists)
+            XCTAssertEqual(face.value as? String, "正面")
+            let shot = XCTAttachment(screenshot: face.screenshot())
+            shot.name = "Live-preview-" + name
+            shot.lifetime = .keepAlways
+            add(shot)
+            capture("Live-" + name)
+            app.buttons["close-detail"].firstMatch.tap()
+            XCTAssertTrue(preview.waitForExistence(timeout: 8))
+        }
         struct Confirmation: Decodable { let id: String; let step: Int }
         func trigger(_ step: Int) async throws -> String {
             var request = URLRequest(url: URL(string: base + "/test/replay/\(step)")!)
@@ -165,6 +182,7 @@ final class RadarFlowTests: XCTestCase {
             capture(revision == 1 ? "Discover" : "Simulated-\(revision)")
             card.tap()
             if revision == 1 {
+                inspectPreview("Munich")
                 reveal(link, in: app)
                 capture("Booking")
                 guard link.value as? String == "https://feverup.com/m/595215/en" else {
@@ -180,6 +198,7 @@ final class RadarFlowTests: XCTestCase {
             } else {
                 reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
                 XCTAssertFalse(link.exists)
+                XCTAssertFalse(app.buttons["event-slab-preview"].exists)
             }
             let close = app.buttons["close-detail"].firstMatch
             if close.waitForExistence(timeout: 8) { close.tap() }
@@ -216,6 +235,7 @@ final class RadarFlowTests: XCTestCase {
                 .firstMatch.exists, "Notification must open the published popup, not the old exhibition")
             print("PUSH_OPENED_MS", Int64(Date().timeIntervalSince1970 * 1000), popupKey)
             capture("Push-Opened")
+            inspectPreview("Silverstone")
             close.tap()
         }
         let popup = app.buttons.matching(identifier: popupKey).firstMatch
@@ -334,6 +354,68 @@ final class RadarFlowTests: XCTestCase {
         attachment.name = "Published-reader"
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    @MainActor
+    func testStudioLightProofs() {
+        continueAfterFailure = false
+        for pose in ["left", "right"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+            app.launchEnvironment["PADDOCK_TEST_REFLECTION"] = pose
+            app.launch()
+            XCTAssertTrue(app.buttons["tab-wall"].waitForExistence(timeout: 15))
+            app.buttons["tab-wall"].tap()
+            let studio = app.buttons["open-studio"]
+            reveal(studio, in: app)
+            studio.tap()
+            XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 8))
+            for code in ["004", "005", "006", "007", "008", "009", "010"] {
+                let proof = app.descendants(matching: .any).matching(identifier: "studio-" + code).firstMatch
+                let scroll = app.scrollViews.firstMatch
+                for _ in 0..<14 {
+                    let viewport = app.windows.firstMatch.frame
+                    if proof.exists, proof.isHittable, proof.frame.minY > viewport.minY + 104,
+                       proof.frame.maxY < viewport.maxY - 8 { break }
+                    let reverse = proof.exists && proof.frame.minY <= viewport.minY + 104
+                    let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.56, dy: reverse ? 0.31 : 0.72))
+                    let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.56, dy: reverse ? 0.64 : 0.39))
+                    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.12)
+                }
+                guard proof.exists && proof.isHittable else {
+                    XCTFail("Couldn’t reach proof " + code)
+                    return
+                }
+                proof.tap()
+                let card = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+                XCTAssertTrue(card.waitForExistence(timeout: 8))
+                XCTAssertEqual(card.value as? String, "正面")
+                func keep(_ position: String) {
+                    let image = XCTAttachment(screenshot: card.screenshot())
+                    image.name = "Slab-" + code + "-" + position
+                    image.lifetime = .keepAlways
+                    add(image)
+                }
+                keep(pose)
+                XCTAssertFalse(app.buttons["share-keepsake"].exists)
+                if pose == "left" && ["004", "009"].contains(code) {
+                    let center = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    center.press(forDuration: 0.12, thenDragTo: center.withOffset(CGVector(dx: 52, dy: -13)))
+                    keep("inclined")
+                    app.buttons["keepsake-flip"].tap()
+                    let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "背面"), object: card)
+                    XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 6), .completed)
+                    keep("back")
+                    app.buttons["keepsake-reset"].tap()
+                    let front = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "正面"), object: card)
+                    XCTAssertEqual(XCTWaiter.wait(for: [front], timeout: 6), .completed)
+                }
+                app.buttons["close-detail"].firstMatch.tap()
+                XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 5))
+            }
+            app.buttons["完成"].tap()
+            app.terminate()
+        }
     }
 
     @MainActor

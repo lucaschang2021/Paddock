@@ -236,33 +236,48 @@ class PushTrial:
             raise HTTPException(status_code=401)
         owner = _digest(header[7:])
         response = Response(status_code=204, headers={"Cache-Control": "no-store"})
-        async with self.db.begin() as conn:
-            if request.method == "DELETE":
+        if request.method == "DELETE":
+            async with self.db.begin() as conn:
+                await conn.execute(text("SELECT pg_advisory_xact_lock(14051927)"))
                 await conn.execute(
                     text("DELETE FROM paddock_push.device WHERE owner=:owner"), {"owner": owner}
                 )
-                return response
+            return response
+        if time.time() >= self.until:
+            raise HTTPException(status_code=410)
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            raise HTTPException(status_code=415)
+        length = request.headers.get("content-length", "")
+        if not re.fullmatch("[0-9]{1,4}", length) or int(length) > 2048:
+            raise HTTPException(status_code=413)
+        # Read the bounded request before holding a database connection or lock.
+        try:
+            raw = bytearray()
+            async with asyncio.timeout(8):
+                async for chunk in request.stream():
+                    if len(raw) + len(chunk) > int(length):
+                        raise HTTPException(status_code=413)
+                    raw.extend(chunk)
+            if len(raw) != int(length):
+                raise HTTPException(status_code=400)
+            data = json.loads(raw)
+        except TimeoutError:
+            raise HTTPException(status_code=408) from None
+        except (ValueError, RecursionError):
+            raise HTTPException(status_code=422) from None
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"token", "locale"}
+            or data["locale"] not in ("zh-Hans", "zh-Hant", "en")
+            or not isinstance(data["token"], str)
+            or not re.fullmatch(r"(?:[0-9a-f]{2}){16,256}", data["token"])
+        ):
+            raise HTTPException(status_code=422)
+        async with self.db.begin() as conn:
+            # Serialize pairing, rotation and expiry. Check again after waiting.
+            await conn.execute(text("SELECT pg_advisory_xact_lock(14051927)"))
             if time.time() >= self.until:
                 raise HTTPException(status_code=410)
-            if request.headers.get("content-type", "").split(";")[0] != "application/json":
-                raise HTTPException(status_code=415)
-            length = request.headers.get("content-length", "")
-            if not re.fullmatch("[0-9]{1,4}", length) or int(length) > 2048:
-                raise HTTPException(status_code=413)
-            try:
-                data = json.loads(await request.body())
-            except (ValueError, RecursionError):
-                raise HTTPException(status_code=422) from None
-            if (
-                not isinstance(data, dict)
-                or set(data) != {"token", "locale"}
-                or data["locale"] not in ("zh-Hans", "zh-Hant", "en")
-                or not isinstance(data["token"], str)
-                or not re.fullmatch(r"(?:[0-9a-f]{2}){16,256}", data["token"])
-            ):
-                raise HTTPException(status_code=422)
-            # Serialize pairing and rotation. Pairing is one-use, even after deletion.
-            await conn.execute(text("SELECT pg_advisory_xact_lock(14051927)"))
             known = await conn.scalar(
                 text("SELECT 1 FROM paddock_push.device WHERE owner=:owner"), {"owner": owner}
             )
@@ -291,11 +306,12 @@ class PushTrial:
                 raise HTTPException(status_code=409)
             await conn.execute(
                 text("""
-                INSERT INTO paddock_push.device(owner,token_id,sealed,locale)
+                INSERT INTO paddock_push.device AS current(owner,token_id,sealed,locale)
                   VALUES(:owner,:token_id,:sealed,:locale)
                 ON CONFLICT(owner) DO UPDATE SET token_id=EXCLUDED.token_id,
                   sealed=EXCLUDED.sealed,locale=EXCLUDED.locale,updated=clock_timestamp(),
-                  generation=gen_random_uuid()"""),
+                  generation=CASE WHEN current.token_id=EXCLUDED.token_id
+                    THEN current.generation ELSE gen_random_uuid() END"""),
                 {
                     "owner": owner,
                     "token_id": token_id,
@@ -310,7 +326,10 @@ class PushTrial:
         async with self.db.begin() as conn:
             if time.time() >= self.until:
                 # The trial schema contains only opt-in test devices. Revoke and forget them.
+                await conn.execute(text("SELECT pg_advisory_xact_lock(14051927)"))
                 await conn.execute(text("DELETE FROM paddock_push.device"))
+                return
+            if not await conn.scalar(text("SELECT EXISTS(SELECT 1 FROM paddock_push.device)")):
                 return
             await conn.execute(
                 text("""
@@ -356,18 +375,18 @@ class PushTrial:
             status = "invalid"
         async with self.db.begin() as conn:
             # A late reply cannot revoke a new installation or complete another worker's lease.
-            valid = await conn.scalar(
+            registration = await conn.scalar(
                 text("""
-                SELECT 1 FROM paddock_push.job j JOIN paddock_push.device d USING (owner)
+                SELECT d.updated FROM paddock_push.job j JOIN paddock_push.device d USING (owner)
                 WHERE j.id=:id AND j.lease=:lease AND d.generation=:generation
                 FOR UPDATE OF d,j"""),
                 args,
             )
-            if not valid:
+            if registration is None:
                 return "stale"
             if status == "unregistered":
                 if result.invalidated_at is None or result.invalidated_at >= int(
-                    job["updated"].timestamp()
+                    registration.timestamp()
                 ):
                     await conn.execute(
                         text("""

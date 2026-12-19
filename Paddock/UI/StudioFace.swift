@@ -3,8 +3,47 @@ import SwiftUI
 /// The same print master is used for the wall, inspection and offline sharing.
 struct StudioFace: View {
     let print: StudioPrint
-    var light: SIMD3<Float> = .zero
+    private let input: SIMD3<Float>
     var inspecting = false
+    @Environment(\.wallMotion) private var source
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var consumer = UUID()
+    @State private var visible = false
+
+    init(print: StudioPrint, light: SIMD3<Float> = .zero, inspecting: Bool = false) {
+        self.print = print
+        self.input = light
+        self.inspecting = inspecting
+    }
+
+    private var light: SIMD3<Float> {
+        if reduce { return .zero }
+        guard !inspecting, !print.proof, visible, let value = source?.light else { return input }
+        return SIMD3(Float(value.horizontal), Float(value.vertical), Float(value.highlight))
+    }
+
+    // Keep issued master keys and typography. Replacement photographs reserve
+    // the same quiet areas as the original illustrated backgrounds.
+    private var photograph: String? {
+        guard let asset = print.direction.asset else { return nil }
+        return ["slab-coffee-v2": "slab-coffee-v3", "slab-monza-v2": "slab-monza-v3",
+                "slab-klcc-v2": "slab-klcc-v3", "slab-woking-v2": "slab-woking-v3",
+                "studio-city": "slab-city-v3"][asset] ?? asset
+    }
+
+    private var bleed: CGFloat {
+        // The KLCC spires start three pixels below the top of the photograph.
+        if print.plate == .klcc { return 1 }
+        if print.plate == .silverstone { return 1.006 }
+        if print.plate != nil { return 1.04 }
+        return print.proof ? 1.018 : 1.04 + print.phase * 0.08
+    }
+
+    private var parallax: CGFloat {
+        if print.plate == .klcc { return 0 }
+        if print.plate == .silverstone { return 0.002 }
+        return min(CGFloat(print.direction.parallax), (bleed - 1) * 0.48)
+    }
 
     var body: some View {
         Color.clear.aspectRatio(KeepsakeCard.aspect, contentMode: .fit).overlay {
@@ -13,15 +52,24 @@ struct StudioFace: View {
                 let h = g.size.height
                 ZStack {
                     Color(paddockHex: print.direction.ink)
-                    if let art = print.direction.asset {
+                    if let cut = print.cut, cut.mount.portrait {
+                        DriverStock(cut: cut, light: light, live: inspecting || visible)
+                    } else if let cut = print.cut {
+                        InlayStock(cut: cut, theme: print.theme)
+                            .equatable()
+                            .layerEffect(ShaderLibrary.studioVarnish(.float2(g.size),
+                                .float3(light.x, light.y, light.z), .float(print.foilPlate)),
+                                maxSampleOffset: CGSize(width: 1.4, height: 1.4),
+                                isEnabled: inspecting || visible)
+                    } else if let art = photograph {
                         Image(art).resizable().scaledToFill()
                             .frame(width: w, height: h)
                             .clipped()
                             .layerEffect(ShaderLibrary.studioVarnish(.float2(g.size),
                                 .float3(light.x, light.y, light.z), .float(print.foilPlate)),
-                                maxSampleOffset: CGSize(width: 1.4, height: 1.4), isEnabled: inspecting)
-                            .scaleEffect(print.plate != nil ? 1.04 : print.proof ? 1.018 : 1.04 + print.phase * 0.08)
-                            .offset(x: CGFloat(light.x) * w * print.direction.parallax, y: CGFloat(light.y) * h * print.direction.parallax)
+                                maxSampleOffset: CGSize(width: 1.4, height: 1.4), isEnabled: inspecting || visible)
+                            .scaleEffect(bleed)
+                            .offset(x: CGFloat(light.x) * w * parallax, y: CGFloat(light.y) * h * parallax)
                     } else {
                         engravedField
                     }
@@ -31,16 +79,44 @@ struct StudioFace: View {
                                    startPoint: UnitPoint(x: -0.38 + Double(light.x) * 0.85 + print.phase * 0.35, y: 0.72),
                                    endPoint: UnitPoint(x: 0.62 + Double(light.x) * 0.85 + print.phase * 0.35, y: Double(light.y) * 0.42))
                         .blendMode(.softLight)
-                    if let plate = print.plate {
+                    if let cut = print.cut, cut.mount.portrait {
+                        DriverLettering(master: print, width: w)
+                    } else if let cut = print.cut {
+                        if cut.mount == .gold {
+                            CornerInlay(cut: cut, light: light, live: inspecting || visible)
+                                .frame(width: w * 0.39, height: w * 0.38)
+                                .offset(x: w * 0.246, y: -h * 0.036)
+                        } else {
+                            TwinInlay(cut: cut, light: light, live: inspecting || visible)
+                                .frame(width: w * 0.255, height: w * 0.435)
+                                .offset(y: -h * 0.044)
+                        }
+                        InlayLettering(master: print, cut: cut, width: w)
+                    } else if let plate = print.plate {
                         SlabLettering(edition: plate, master: print, width: w)
                     } else {
                         typography(w: w, h: h)
+                    }
+                    if !print.proof || print.plate != nil || print.cut != nil {
+                        FoilRegister(key: print.fingerprint ?? print.serial,
+                                     light: light, live: inspecting || visible)
+                            .frame(width: w * 0.87, height: w * 0.01)
+                            .offset(y: h * 0.473)
                     }
                 }
                 .frame(width: w, height: h)
                 .clipped().clipShape(.rect(cornerRadius: w * 0.043))
             }
-        }.accessibilityElement(children: .ignore)
+        }
+        .onScrollVisibilityChange(threshold: 0.12) { active in
+            guard !inspecting, !print.proof, let source else { return }
+            visible = active
+            source.show(consumer, active)
+        }
+        .onDisappear {
+            if visible { source?.show(consumer, false); visible = false }
+        }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel([print.title, print.subject, print.proof ? AppLanguage.text(print.caption) : print.caption, print.serial].joined(separator: "，"))
     }
 
@@ -157,20 +233,409 @@ struct StudioFace: View {
     }
 }
 
-private struct StudioProof: View {
+/// Only the metal catches this diffraction pass. Static exports use the
+/// angular gradient underneath, including when no Metal context is present.
+private struct Plating: ViewModifier {
+    let light: SIMD3<Float>
+    let seed: Double
+    let size: CGSize
+    let live: Bool
+
+    func body(content: Content) -> some View {
+        content.colorEffect(ShaderLibrary.stampFoil(.float2(size),
+            .float3(light.x, light.y, light.z), .float(Float(seed))), isEnabled: live)
+    }
+}
+
+private struct FoilRegister: View {
+    let key: String
+    let light: SIMD3<Float>
+    let live: Bool
+
+    var body: some View {
+        GeometryReader { g in
+            Canvas { context, size in
+                let digits = key.compactMap { $0.hexDigitValue }
+                let pitch = size.width * 0.24 / CGFloat(max(1, digits.count))
+                let h = size.height
+                var path = Path()
+                for (i, digit) in digits.enumerated() {
+                    let length = h * (0.25 + CGFloat(digit) * 0.05)
+                    let x = size.width * 0.38 + pitch * CGFloat(i)
+                    path.addRect(CGRect(x: x, y: (h - length) / 2, width: pitch * 0.57, height: length))
+                }
+                for start in [0.0, 0.64] {
+                    path.addRect(CGRect(x: start * size.width, y: h * 0.37,
+                                        width: size.width * 0.36, height: h * 0.26))
+                }
+                context.fill(path, with: .linearGradient(
+                    Gradient(colors: [.gray, .white, Color(paddockHex: "8CA7D1"), .white, .gray]),
+                    startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)))
+            }
+            .modifier(Plating(light: light, seed: 0.2, size: g.size, live: live))
+        }
+    }
+}
+
+/// The two recesses share a graphite mount. Each has a separately cut fabric
+/// panel, a bevel, a foil ring and a polished inner lip.
+struct TwinInlay: View {
+    let cut: SlabCut
+    let light: SIMD3<Float>
+    let live: Bool
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let depth = h * 0.506
+            ZStack {
+                ForEach(0..<2, id: \.self) { i in
+                    let seed = i == 0 ? cut.tilt : cut.register
+                    window(width: w, height: depth, seed: seed, lower: i == 1)
+                        .position(x: w / 2, y: i == 0 ? depth / 2 : h - depth / 2)
+                }
+            }
+        }
+    }
+
+    private func window(width w: CGFloat, height h: CGFloat, seed: Double, lower: Bool) -> some View {
+        let die = RoundedRectangle(cornerRadius: h * (0.26 + 0.23 * cut.pitch), style: .continuous)
+        let foil = Color(paddockHex: cut.foil)
+        let enamel = Color(paddockHex: cut.enamel)
+        let graphite = Color(paddockHex: "24242C")
+        let spectrum = AngularGradient(colors: [foil, .white, Color(paddockHex: "A690CA"),
+            graphite, foil, Color(paddockHex: "819BBC"), .white, foil], center: .center)
+        return ZStack {
+            die.fill(LinearGradient(colors: [graphite, .black, .gray, graphite, .black],
+                                    startPoint: .topLeading, endPoint: .bottomTrailing))
+            die.strokeBorder(LinearGradient(colors: [.gray, .black, .white, .black],
+                                            startPoint: .top, endPoint: .bottom), lineWidth: w * 0.009)
+            die.inset(by: w * 0.045).stroke(spectrum, lineWidth: w * 0.047)
+                .modifier(Plating(light: light, seed: seed, size: CGSize(width: w, height: h), live: live))
+            ZStack {
+                Image("slab-twill-v3").resizable().scaledToFill()
+                    .frame(width: w, height: h).scaleEffect(1.45 + seed * 0.45)
+                    .rotationEffect(.degrees((lower ? 105 : -35) + 56 * seed))
+                HStack(spacing: w * 0.019) {
+                    Rectangle().fill(enamel).frame(width: w * (0.09 + 0.23 * seed))
+                    Rectangle().fill(foil).frame(width: w * 0.026)
+                }
+                .frame(height: 1.7 * h).rotationEffect(.degrees((lower ? -1 : 1) * (17 + 44 * cut.tilt)))
+                .offset(x: w * (seed - 0.5) * 0.56)
+                .opacity(lower ? 0.67 : 0.28).blendMode(.screen)
+                RadialGradient(colors: [.clear, .black.opacity(0.12), .black.opacity(0.94)],
+                               center: .center, startRadius: w * 0.19, endRadius: w * 0.43)
+            }
+            .frame(width: w, height: h).compositingGroup().clipShape(die.inset(by: w * 0.082))
+            die.inset(by: w * 0.078).stroke(LinearGradient(colors: [.black, foil, .black],
+                startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: w * 0.009)
+        }.frame(width: w, height: h)
+    }
+}
+
+private struct CornerDie: Shape {
+    let bend: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let x = rect.width * bend, y = rect.height * (0.95 - bend)
+        var p = Path()
+        p.move(to: .zero)
+        p.addLine(to: CGPoint(x: rect.width, y: 0))
+        p.addLine(to: CGPoint(x: rect.width, y: rect.height))
+        p.addLine(to: CGPoint(x: x, y: rect.height))
+        p.addLine(to: CGPoint(x: x, y: y))
+        p.addLine(to: CGPoint(x: 0, y: y))
+        p.closeSubpath()
+        return p
+    }
+}
+
+private struct CornerInlay: View {
+    let cut: SlabCut
+    let light: SIMD3<Float>
+    let live: Bool
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let die = CornerDie(bend: 0.31 + 0.19 * cut.tilt)
+            let gold = Color(paddockHex: "CEA45E")
+            ZStack {
+                ZStack {
+                    Image("slab-twill-v3").resizable().scaledToFill().frame(width: w, height: h)
+                    Text(verbatim: String(cut.key.suffix(2)))
+                        .font(.custom("ArchivoBlack-Regular", fixedSize: w * 0.91))
+                        .lineLimit(1).fixedSize()
+                        .foregroundStyle(Color(paddockHex: cut.enamel))
+                        .rotationEffect(.degrees(-23 + 29 * cut.pitch))
+                        .blendMode(.screen)
+                }.frame(width: w, height: h).compositingGroup().clipShape(die)
+                die.stroke(.black, lineWidth: w * 0.077)
+                die.stroke(AngularGradient(colors: [gold, .white, .gray, gold, .white, gold],
+                                           center: .center), lineWidth: w * 0.061)
+                    .modifier(Plating(light: light, seed: cut.register, size: g.size, live: live))
+                die.stroke(gold, lineWidth: w * 0.005)
+            }.frame(width: w, height: h)
+        }
+    }
+}
+
+private struct InlayStock: View, Equatable {
+    let cut: SlabCut
+    let theme: StudioTheme
+
+    private var pair: String {
+        switch theme {
+        case .appearance, .fan: "slab-pair0-v3"
+        case .exhibition, .collaboration: "slab-pair1-v3"
+        case .popup, .watch, .sponsor: "slab-pair2-v3"
+        }
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let gold = cut.mount == .gold
+            let dark = cut.mount == .graphite
+            let foil = gold ? Color(paddockHex: "E4B75B") : Color(paddockHex: cut.foil)
+            let enamel = Color(paddockHex: cut.enamel)
+            ZStack {
+                LinearGradient(colors: [.white, foil, .white, foil.mix(with: .white, by: 0.65)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                if dark {
+                    LinearGradient(colors: [.black, enamel, .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+                Image(pair).resizable().scaledToFill()
+                    .frame(width: w, height: h).clipped()
+                    .scaleEffect(x: cut.mirrored ? -1 : 1, y: 1)
+                    .scaleEffect(gold ? 1.08 : 1.04 + cut.tilt * 0.045)
+                    .offset(x: gold ? w * 0.035 : 0, y: -h * 0.018)
+                    .mask(LinearGradient(colors: [.white, .white, gold ? .clear : .white],
+                                         startPoint: .leading, endPoint: UnitPoint(x: 0.65, y: 0)))
+                    .opacity(dark ? 0.6 : 1)
+                    .blendMode(dark ? .luminosity : .multiply)
+                let paper = dark ? Color(paddockHex: "121318") : Color.white
+                LinearGradient(stops: [.init(color: paper, location: 0),
+                    .init(color: .clear, location: 0.14), .init(color: .clear, location: 0.57),
+                    .init(color: paper, location: 0.80), .init(color: paper, location: 1)],
+                    startPoint: .top, endPoint: .bottom)
+                Canvas { context, size in
+                    for (i, code) in cut.key.compactMap({ $0.hexDigitValue }).enumerated() {
+                        let v = CGFloat(code) / 15
+                        let x = CGFloat(i) * 0.003
+                        var curve = Path()
+                        curve.move(to: CGPoint(x: w * (0.30 + x), y: 0))
+                        curve.addCurve(to: CGPoint(x: w * (0.70 - x), y: h * 0.82),
+                            control1: CGPoint(x: w * (0.58 + v * 0.12), y: h * 0.34),
+                            control2: CGPoint(x: w * (0.32 - cut.tilt * 0.08), y: h * 0.58))
+                        context.stroke(curve, with: .color(enamel.opacity(0.3)), lineWidth: w * 0.0009)
+                    }
+                }
+                .overlay { Rectangle().fill(enamel).frame(height: h * 0.006).offset(y: h * 0.314) }
+                .mask(LinearGradient(colors: [.white, .white, .clear, .white, .white],
+                                     startPoint: .leading, endPoint: .trailing))
+            }
+            .frame(width: w, height: h).clipped().compositingGroup()
+        }
+    }
+}
+
+private struct InlayLettering: View {
+    let master: StudioPrint
+    let cut: SlabCut
+    let width: CGFloat
+
+    var body: some View {
+        let w = width
+        VStack(spacing: 0) {
+            HStack {
+                Text(verbatim: "Paddock").font(.custom("InstrumentSerif-Italic", fixedSize: w * 0.052))
+                Spacer()
+                Text(verbatim: master.serial).font(.custom("SpaceMono-Bold", fixedSize: w * 0.022)).timingType()
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: w * 0.003) {
+                Text(verbatim: master.title).font(.custom(master.direction.font, fixedSize: w * 0.056))
+                    .lineLimit(1).minimumScaleFactor(0.4).allowsTightening(true)
+                HStack {
+                    Text(verbatim: master.subject)
+                    Spacer(minLength: w * 0.016)
+                    Text(verbatim: master.printedDay ?? "").timingType().layoutPriority(1)
+                }
+                .font(.custom("SpaceMono-Bold", fixedSize: w * 0.022)).lineLimit(1).minimumScaleFactor(0.65)
+            }
+            .frame(height: w * 0.1)
+        }
+        .foregroundStyle(cut.mount == .graphite ? Color.white : Color(paddockHex: cut.enamel).mix(with: .black, by: 0.66))
+        .padding(.horizontal, w * 0.043).padding(.top, w * 0.01).padding(.bottom, w * 0.027)
+    }
+}
+
+/// The figure sits above the diffraction layer. No spectrum is projected
+/// across the suit, the visor or the printed event name.
+private struct DriverStock: View {
+    let cut: SlabCut
+    let light: SIMD3<Float>
+    let live: Bool
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let ink = cut.mount == .ink
+            let zoom = (ink ? 1.25 : 1.17) + 0.09 * cut.pitch
+            ZStack(alignment: .top) {
+                DriverGround(cut: cut)
+                    .equatable()
+                    .colorEffect(ShaderLibrary.driverLacquer(.float2(g.size),
+                        .float3(light.x, light.y, light.z), .float(Float(cut.register)), .float(ink ? 0 : 1)),
+                        isEnabled: live)
+                Image(ink ? "slab-ink-driver-v3" : "slab-lava-driver-v3")
+                    .resizable().scaledToFit().frame(height: h * zoom)
+                    .scaleEffect(x: cut.mirrored ? -1 : 1, y: 1)
+                    .offset(x: w * (0.085 * (cut.tilt - 0.5) + CGFloat(light.x) * 0.008),
+                            y: h * ((ink ? 0.004 : 0.036) + CGFloat(light.y) * 0.005))
+                LinearGradient(stops: [.init(color: .clear, location: 0.63),
+                                       .init(color: .black.opacity(0.1), location: 0.74),
+                                       .init(color: Color(paddockHex: "0A0B10"), location: 0.97)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(width: w, height: h)
+            }
+            .frame(width: w, height: h, alignment: .top).clipped()
+        }
+    }
+}
+
+private struct DriverGround: View, Equatable {
+    let cut: SlabCut
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            if cut.mount == .ink {
+                Image("slab-ink-wash-v3").resizable().scaledToFill()
+                    .frame(width: w, height: h)
+                    .scaleEffect(x: cut.mirrored ? -1 : 1, y: 1)
+                    .scaleEffect(1 + 0.13 * cut.register)
+                    .hueRotation(.degrees(120 * (cut.pitch - 0.5))).clipped()
+            } else {
+                circuit(width: w, height: h)
+            }
+        }.compositingGroup()
+    }
+
+    private func circuit(width w: CGFloat, height h: CGFloat) -> some View {
+        let bevel = w * 0.026
+        let chrome = [Color(paddockHex: "242331"), Color(paddockHex: "CEDFE7"),
+                      Color.white, Color(paddockHex: "726F81"), Color(paddockHex: "E4C4B7"),
+                      Color(paddockHex: "ABBFE0"), Color(paddockHex: "2E3041")]
+        return ZStack {
+            AngularGradient(colors: [Color(paddockHex: "500A38"), Color(paddockHex: "ED3A94"),
+                Color(paddockHex: "4F0A36"), Color(paddockHex: "F15BA8"), Color(paddockHex: "500A38")],
+                center: .center)
+            Canvas { context, size in
+                let road = Color(paddockHex: "10121A")
+                let metal = GraphicsContext.Shading.linearGradient(Gradient(colors: chrome),
+                    startPoint: CGPoint(x: 0, y: size.height * 0.85),
+                    endPoint: CGPoint(x: size.width, y: size.height * 0.15))
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: metal)
+                context.translateBy(x: size.width / 2, y: size.height / 2)
+                context.scaleBy(x: size.width * (cut.mirrored ? -1 : 1), y: size.height)
+                var turn = Path()
+                turn.move(to: CGPoint(x: 0.67, y: -0.22))
+                turn.addCurve(to: CGPoint(x: -0.31, y: -0.29),
+                              control1: CGPoint(x: 0.25, y: 0.32 + cut.tilt * 0.2),
+                              control2: CGPoint(x: -0.08, y: -0.51))
+                turn.addCurve(to: CGPoint(x: 0.28, y: 0.61),
+                              control1: CGPoint(x: -0.64, y: 0.05),
+                              control2: CGPoint(x: 0.17, y: 0.12 + 0.17 * cut.pitch))
+                context.stroke(turn, with: .color(road), lineWidth: 0.22)
+                context.stroke(turn, with: .color(.white), lineWidth: 0.123)
+                context.stroke(turn, with: .color(road), lineWidth: 0.091)
+                context.stroke(turn, with: .color(Color(paddockHex: cut.foil)), lineWidth: 0.016)
+            }
+            .clipShape(.rect(cornerRadius: w * 0.052))
+            .overlay {
+                RoundedRectangle(cornerRadius: w * 0.052)
+                    .strokeBorder(LinearGradient(colors: chrome, startPoint: .topLeading,
+                                                 endPoint: .bottomTrailing), lineWidth: w * 0.006)
+            }
+            .padding(bevel)
+        }
+    }
+}
+
+/// A pair of offset die-cut enamel nameplates, leaving the centre open.
+private struct DriverLettering: View {
+    let master: StudioPrint
+    let width: CGFloat
+
+    private func stamp(_ value: String) -> some View {
+        Text(verbatim: value).font(.custom("SpaceMono-Bold", fixedSize: width * 0.022))
+            .tracking(width * 0.002).timingType().lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    var body: some View {
+        let w = width
+        let foil = Color(paddockHex: master.direction.foil)
+        VStack(spacing: 0) {
+            HStack {
+                stamp("PADDOCK")
+                Spacer(minLength: w * 0.26)
+                stamp(master.serial)
+            }
+            .padding(.horizontal, w * 0.048).frame(height: w * 0.061)
+            .background {
+                Canvas { context, size in
+                    let h = size.height
+                    for side in [false, true] {
+                        var path = Path()
+                        let edge = side ? w : 0
+                        let span = side ? -w * 0.34 : w * 0.24
+                        path.move(to: CGPoint(x: edge, y: 0))
+                        path.addLine(to: CGPoint(x: edge + span, y: 0))
+                        path.addLine(to: CGPoint(x: edge + span * 0.84, y: h))
+                        path.addLine(to: CGPoint(x: edge, y: h))
+                        path.closeSubpath()
+                        context.fill(path, with: .color(Color(paddockHex: "12131B")))
+                        context.stroke(path, with: .color(foil), lineWidth: w * 0.002)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: w * 0.002) {
+                Text(verbatim: master.title.uppercased())
+                    .font(.custom("BarlowCondensed-BoldItalic", fixedSize: w * 0.072))
+                    .lineLimit(1).minimumScaleFactor(0.4)
+                HStack {
+                    stamp(master.subject)
+                    if let day = master.printedDay {
+                        Spacer(minLength: w * 0.018)
+                        stamp(day).layoutPriority(1)
+                    }
+                }.foregroundStyle(foil)
+            }
+            .padding(.horizontal, w * 0.052).padding(.bottom, w * 0.032)
+            .background(LinearGradient(colors: [.clear, .black.opacity(0.92)], startPoint: .top, endPoint: .bottom))
+        }.foregroundStyle(.white)
+    }
+}
+
+struct StudioProof: View {
     let edition: StudioPrint
     @Environment(PosterMotionSource.self) private var motion
     @State private var consumer = UUID()
     @State private var visible = false
     var body: some View {
         let light = visible ? motion.light : PosterLight()
-        StudioFace(print: edition, light: SIMD3(Float(light.horizontal), Float(light.vertical), Float(light.highlight)))
+        StudioFace(print: edition, light: SIMD3(Float(light.horizontal), Float(light.vertical), Float(light.highlight)),
+                   inspecting: visible)
             .onScrollVisibilityChange(threshold: 0.15) { visible = $0; motion.show(consumer, $0) }
             .onDisappear { motion.show(consumer, false) }
     }
 }
 
 struct StudioGallery: View {
+    var garage: Garage? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var inspecting: StudioPrint?
     var body: some View {
@@ -178,7 +643,12 @@ struct StudioGallery: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 22) {
                     Text("设计样张 · 不计入到场收藏").font(.subheadline).foregroundStyle(.secondary)
-                    ForEach(StudioPrint.concepts) { edition in
+                    if let garage {
+                        PublishedProofShelf(garage: garage).id(garage.key)
+                    } else {
+                        CurrentStudioSource()
+                    }
+                    ForEach(StudioPrint.gallery) { edition in
                         Button { inspecting = edition } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 if inspecting == nil { StudioProof(edition: edition) }
@@ -211,7 +681,7 @@ struct StudioGallery: View {
 }
 
 
-private struct StudioReverse: View {
+struct StudioReverse: View {
     let edition: StudioPrint
     let light: SIMD3<Float>
     var body: some View {
@@ -222,6 +692,7 @@ private struct StudioReverse: View {
                     .float3(light.x, light.y, light.z), .color(Color(paddockHex: edition.direction.foil)), .float(Float(edition.phase))))
                 Text(verbatim: edition.serial)
                     .font(.custom(edition.direction.font, fixedSize: w * 0.36))
+                    .lineLimit(1).minimumScaleFactor(0.31)
                     .foregroundStyle(Color(paddockHex: edition.foil).opacity(0.24))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 VStack(alignment: .leading, spacing: w * 0.019) {
@@ -232,9 +703,11 @@ private struct StudioReverse: View {
                     }.font(.custom("SpaceMono-Bold", fixedSize: w * 0.031))
                     Spacer()
                     Text(edition.subject).font(.system(size: w * 0.033, weight: .semibold)).tracking(1)
+                        .lineLimit(1).minimumScaleFactor(0.72)
                     Text(edition.title.replacingOccurrences(of: "\n", with: " "))
                         .font(.custom(edition.direction.font, fixedSize: w * 0.082)).lineLimit(1).minimumScaleFactor(0.6)
                     Text(AppLanguage.text(edition.caption)).font(.system(size: w * 0.035))
+                        .timingType().lineLimit(3).minimumScaleFactor(0.7)
                     Spacer()
                     Text(AppLanguage.text(edition.theme.rawValue) + " · " + AppLanguage.text("设计样张")).font(.system(size: w * 0.03))
                 }.foregroundStyle(.white).padding(w * 0.052)
@@ -268,6 +741,42 @@ private struct SlabLettering: View {
 
     @ViewBuilder var body: some View {
         switch edition {
+        case .munich:
+            VStack(spacing: 0) {
+                HStack {
+                    label("PADDOCK", tracking: 0.006)
+                    Spacer()
+                    label("MUNICH   /   DE", tracking: 0.003)
+                }
+                Spacer(minLength: 0)
+                HStack(alignment: .lastTextBaseline) {
+                    line("THE FORMULA 1 EXHIBITION", 0.059)
+                    Spacer(minLength: w * 0.02)
+                    VStack(alignment: .trailing, spacing: w * 0.004) {
+                        label(master.printedDay ?? "", size: 0.022)
+                            .foregroundStyle(Color(paddockHex: "FF9066"))
+                        label(imprint, size: 0.018)
+                    }
+                }
+            }.foregroundStyle(Color(paddockHex: "F5F1ED")).padding(w * 0.042)
+             .background(LinearGradient(colors: [.black.opacity(0.77), .clear, .clear, .black.opacity(0.9)],
+                                        startPoint: .top, endPoint: .bottom))
+        case .silverstone:
+            VStack(spacing: 0) {
+                label("PADDOCK", size: 0.019, tracking: 0.007)
+                line("Silverstone", 0.108)
+                label("MUSEUM  POP-UP", size: 0.023, tracking: 0.008)
+                    .foregroundStyle(Color(paddockHex: "E7C992"))
+                Spacer(minLength: 0)
+                HStack {
+                    label("11–31  DEC  2026")
+                    Spacer()
+                    label(imprint, size: 0.019)
+                }
+            }.foregroundStyle(Color(paddockHex: "FFF1D7"))
+             .padding(.horizontal, w * 0.048).padding(.vertical, w * 0.035)
+             .background(LinearGradient(colors: [.black.opacity(0.58), .clear, .clear, .black.opacity(0.75)],
+                                        startPoint: .top, endPoint: .bottom))
         case .silver:
             VStack(alignment: .leading, spacing: 0) {
                 label("PADDOCK   /   01", tracking: 0.004).foregroundStyle(Color(paddockHex: "86F9DA"))

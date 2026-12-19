@@ -279,3 +279,6 @@
 "未能确认云端订阅，请重试" = "Couldn’t confirm your subscription. Try again.";
 "已关闭设备推送，将重试云端退订" = "Push is off on this device. Paddock will retry unsubscribing.";
 "重试退订" = "Retry Unsubscribe";
+
+"纪念卡预览" = "Card preview";
+"预览不会计入到场记录" = "Previewing a card doesn’t record attendance.";

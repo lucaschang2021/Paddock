@@ -1,5 +1,6 @@
 import CoreMotion
 import SwiftUI
+import SwiftData
 
 /// Only visible attendance keepsakes subscribe to this motion stream.
 @MainActor @Observable
@@ -82,6 +83,11 @@ final class PosterMotionSource {
     }
 }
 
+extension EnvironmentValues {
+    // Nil for the offline ImageRenderer, which has no device motion environment.
+    @Entry var wallMotion: PosterMotionSource? = nil
+}
+
 struct PosterMotionScope: ViewModifier {
     @State private var source = PosterMotionSource()
     @Environment(\.scenePhase) private var phase
@@ -92,6 +98,7 @@ struct PosterMotionScope: ViewModifier {
         let rate = phase == .active && !reduceMotion ? (lowPower ? 15 : 30) : 0
         content
             .environment(source)
+            .environment(\.wallMotion, source)
             .onChange(of: rate, initial: true) { _, newRate in source.configure(frequency: newRate) }
             .onAppear { source.configure(frequency: rate) }
             .onDisappear { source.configure(frequency: 0) }
@@ -152,8 +159,9 @@ struct KeepsakeCard: View {
                 GeometryReader { geometry in
                     let w = geometry.size.width
                     ZStack(alignment: .bottomLeading) {
-                        if record != nil || SlabEdition.commissioned(for: event) != nil {
-                            StudioFace(print: StudioPrint(event: event, record: record), light: light, inspecting: inspectionLight != nil)
+                        if record != nil || !event.isSample || plate.registeredCover {
+                            StudioFace(print: StudioPrint(event: event, record: record),
+                                       light: light, inspecting: inspectionLight != nil)
                         } else {
                         KeepsakeArtwork(event: event, plate: plate, light: light)
                         VStack(alignment: .leading, spacing: w * 0.012) {
@@ -219,6 +227,142 @@ private struct KeepsakeArtwork: View {
                 .offset(x: x, y: y)
                 .frame(width: size.width, height: size.height)
                 .clipped()
+        }
+    }
+}
+
+/// Standalone Studio uses the reader's exact selected cache key. Never choose
+/// the last modified garage or display data from the demo edition. The owner
+/// can instead pass StudioGallery(garage:) to bypass source discovery entirely.
+struct CurrentStudioSource: View {
+    @AppStorage("paddock.reader.api-base") private var stored = ""
+    @AppStorage("paddock.reader.sample") private var demo = false
+
+    private var key: String? {
+        let process = ProcessInfo.processInfo
+        let radar = process.arguments.contains("-ephemeral-radar")
+        guard !process.arguments.contains("-ephemeral-edition"), !demo || radar,
+              process.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return nil }
+        let configured = Bundle.main.object(forInfoDictionaryKey: "PaddockAPIBaseURL") as? String
+        let base: String
+        if radar { base = process.environment["PADDOCK_API_BASE_URL"] ?? "" }
+        else if !stored.isEmpty { base = stored }
+        else {
+            base = process.environment["PADDOCK_API_BASE_URL"]
+                ?? configured.flatMap { $0.isEmpty ? nil : $0 } ?? "https://paddock-api.vercel.app"
+        }
+        return try? RadarEndpoint(base).cacheKey
+    }
+
+    var body: some View {
+        if let key { StudioGarageLookup(key: key).id(key) }
+    }
+}
+
+private struct StudioGarageLookup: View {
+    @Query private var matches: [Garage]
+
+    init(key: String) {
+        let activeKey = key
+        _matches = Query(filter: #Predicate<Garage> { $0.key == activeKey })
+    }
+
+    var body: some View {
+        if matches.count == 1, let garage = matches.first {
+            PublishedProofShelf(garage: garage).id(garage.key)
+        }
+    }
+}
+
+/// Consumes only committed, per-endpoint SwiftData snapshots. The gallery
+/// does not subscribe to push payloads, start network work or write attendance.
+struct PublishedProofShelf: View {
+    let garage: Garage
+    @State private var items: [PublishedSlab] = []
+    @State private var selection: PublishedSlab.ID?
+
+    var body: some View {
+        let data = garage.editionData
+        VStack(alignment: .leading, spacing: 10) {
+            if !items.isEmpty {
+                Text("在线活动").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(items) { item in
+                            PublishedProofButton(item: item, active: selection == nil) {
+                                selection = item.id
+                            }
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                min(500, items.count == 1 ? width : width * 0.89)
+                            }
+                        }
+                    }.scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
+                Text("设计样张").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    .padding(.top, 12)
+            }
+        }
+        .task(id: data) {
+            let source = garage.key
+            guard source != "reader" else { return }
+            let fresh = await Task.detached(priority: .userInitiated) {
+                (try? PublishedSlab.read(editionData: data, source: source)) ?? []
+            }.value
+            guard !Task.isCancelled, garage.key == source, garage.editionData == data else { return }
+            if let selection, !fresh.contains(where: { $0.id == selection }) { self.selection = nil }
+            if items != fresh { items = fresh }
+        }
+        .fullScreenCover(item: $selection) { id in
+            PublishedProofReader(id: id, items: $items) { selection = nil }
+                .modifier(PosterMotionScope())
+        }
+    }
+}
+
+private struct PublishedProofButton: View {
+    let item: PublishedSlab
+    let active: Bool
+    let open: () -> Void
+
+    var body: some View {
+        let event = item.event
+        let master = StudioPrint(preview: item)
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 6) {
+                if active { StudioProof(edition: master) }
+                else { StudioFace(print: master) }
+                Text(verbatim: event.title).font(.headline).lineLimit(2)
+                Text(verbatim: [event.statusText, event.occurrenceText].joined(separator: " · "))
+                    .font(.caption).timingType().lineLimit(2).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: [AppLanguage.text("设计样张"), event.title,
+            event.statusText, event.occurrenceText].joined(separator: "，")))
+        .accessibilityHint("打开独立卡片查看器")
+        .accessibilityIdentifier("studio-live-" + event.id.uuidString.lowercased())
+    }
+}
+
+private struct PublishedProofReader: View {
+    let id: PublishedSlab.ID
+    @Binding var items: [PublishedSlab]
+    let close: () -> Void
+
+    var body: some View {
+        if let item = items.first(where: { $0.id == id }) {
+            let master = StudioPrint(preview: item)
+            let label = [AppLanguage.text("设计样张"), item.event.title, item.event.displayLocation,
+                         item.event.statusText, item.event.occurrenceText].joined(separator: "，")
+            CardInspector(title: item.event.title, label: label, closeLabel: "返回 Card Studio", onClose: close) { light in
+                StudioFace(print: master, light: light, inspecting: true)
+            } reverse: { light in
+                StudioReverse(edition: master, light: light)
+            } actions: {
+                Text("设计样张").font(.caption)
+            }
         }
     }
 }

@@ -402,7 +402,7 @@ private struct PosterWall: View {
                 }
             }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .sheet(isPresented: $studioOpen) { StudioGallery() }
+        .sheet(isPresented: $studioOpen) { StudioGallery(garage: garage) }
         .fullScreenCover(item: $archive) { MemoryArchive(garage: garage, annual: $0 == .year) }
     }
 

@@ -125,7 +125,7 @@ struct MemoryEditor: View {
         guard !isNew || event.isSample || event.canRecordAttendance(at: .now) else { return }
         do {
             var record = existing ?? AttendanceRecord(eventID: event.id, attendedAt: date,
-                cardEvent: event, issueID: UUID(), artworkVersion: 2, renderVersion: 2)
+                cardEvent: event, issueID: UUID(), artworkVersion: 3, renderVersion: 3)
             record.setDate(date, zone: zone)
             let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
             record.city = place.isEmpty ? nil : place

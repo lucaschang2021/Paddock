@@ -3,6 +3,33 @@ import SwiftData
 import EventKit
 import UIKit
 
+extension DropEvent {
+    var canPreviewSlab: Bool {
+        guard (revision ?? 0) > 0, !sources.isEmpty, category != .raceWeekend,
+              activityCategory != "race_weekend" else { return false }
+        return lifecycle == .scheduled || lifecycle == .completed
+    }
+}
+
+/// A render-only preview. Issuance is still exclusive to MemoryEditor.
+private struct SlabDetailPreview: View {
+    let event: DropEvent
+    let close: () -> Void
+
+    var body: some View {
+        let master = StudioPrint(event: event, record: nil)
+        let label = [AppLanguage.text("纪念卡预览"), event.displayTitle,
+                     event.displayLocation, event.occurrenceText].joined(separator: "，")
+        CardInspector(title: event.displayTitle, label: label, closeLabel: "返回", onClose: close) { light in
+            StudioFace(print: master, light: light, inspecting: true)
+        } reverse: { light in
+            StudioReverse(edition: master, light: light)
+        } actions: {
+            Text("纪念卡预览").font(.caption).accessibilityIdentifier("preview-only")
+        }
+    }
+}
+
 struct BookingDateLabel: View {
     let event: DropEvent
 
@@ -27,6 +54,9 @@ struct DropDetailSheet: View {
     @State private var message: String?
     @State private var copied = false
     @State private var editingMemory = false
+    @State private var previewingSlab = false
+    @Namespace private var previewZoom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var settingReminder = false
 
     private var accent: Color { Color(paddockHex: event.accentHex) }
@@ -42,6 +72,15 @@ struct DropDetailSheet: View {
         .background { LiveryMist(accent: accent, companion: event.posterInk, immersive: true) }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $editingMemory) { MemoryEditor(event: event, garage: garage) }
+        .onChange(of: event.canPreviewSlab) { _, available in
+            if !available { previewingSlab = false }
+        }
+        .fullScreenCover(isPresented: $previewingSlab) {
+            let preview = SlabDetailPreview(event: event) { previewingSlab = false }
+                .modifier(PosterMotionScope())
+            if reduceMotion { preview }
+            else { preview.navigationTransition(.zoom(sourceID: event.id, in: previewZoom)) }
+        }
         .alert("活动操作", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("好") { message = nil }
         } message: {
@@ -80,7 +119,32 @@ struct DropDetailSheet: View {
     private var detailBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                CoverArt(event: event, feature: true)
+                if !event.canPreviewSlab || event.remotePosterURL != nil {
+                    CoverArt(event: event, feature: true)
+                }
+                if event.canPreviewSlab {
+                    Button { previewingSlab = true } label: {
+                        VStack(alignment: .leading, spacing: 10) {
+                            if event.remotePosterURL == nil {
+                                let master = StudioPrint(event: event, record: nil)
+                                if previewingSlab { StudioFace(print: master) }
+                                else { StudioProof(edition: master) }
+                            }
+                            HStack {
+                                Label("纪念卡预览", systemImage: "rectangle.on.rectangle.angled")
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.caption.weight(.medium))
+                            }.frame(minHeight: event.remotePosterURL == nil ? 22 : 44)
+                        }.contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .matchedTransitionSource(id: event.id, in: previewZoom)
+                    .accessibilityLabel("纪念卡预览")
+                    .accessibilityHint("预览不会计入到场记录")
+                    .accessibilityIdentifier("event-slab-preview")
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     Text([event.team?.title, event.typeTitle].compactMap { $0 }.map(AppLanguage.text).joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)

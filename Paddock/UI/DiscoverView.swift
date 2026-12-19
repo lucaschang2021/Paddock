@@ -96,8 +96,15 @@ struct DiscoverView: View {
                                 let route = DropRoute(event, .feature)
                                 NavigationLink(value: route) {
                                     VStack(alignment: .leading, spacing: 8) {
-                                        CoverArt(event: event, feature: true)
-                                            .matchedTransitionSource(id: route, in: zoom)
+                                        Group {
+                                            if event.canPreviewSlab, event.remotePosterURL == nil {
+                                                StudioFace(print: StudioPrint(event: event, record: nil))
+                                                    .accessibilityHidden(true)
+                                            } else {
+                                                CoverArt(event: event, feature: true)
+                                            }
+                                        }
+                                        .matchedTransitionSource(id: route, in: zoom)
                                         Text(event.displayTitle).font(.title3.bold())
                                         Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.displayLocation, systemImage: "mappin").font(.subheadline).foregroundStyle(.secondary)
                                         if !event.isSample { eventFacts(event) }

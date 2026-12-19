@@ -21,7 +21,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-push = ["httpx[http2]>=0.27", "PyJWT[crypto]>=2.10.1", "cryptography>=43"]
+push = [
+    "httpx[http2]>=0.27", "PyJWT[crypto]>=2.10.1", "cryptography>=43",
+    "tzdata; platform_system == 'Windows'",
+]
 dev = [
     "httpx[http2]>=0.27",
     "PyJWT[crypto]>=2.10.1",
