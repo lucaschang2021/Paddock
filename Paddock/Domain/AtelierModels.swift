@@ -161,20 +161,25 @@ struct MeshBlock {
     }
 }
 
-/// One R8 signed distance grid per assembly. Keep the first dimension
-/// contiguous so the same bytes can be used by both 3D texture uploaders.
-enum ReflectionField {
-    static let width = 224, height = 48, depth = 88
+/// One volume per assembly. X is contiguous in both WebGL and Metal.
+/// The R8 field encodes signed distance. The second field packs the
+/// visibility of 24 lamp regions into six RGBA slices above the wet slab.
+struct AssemblyField: Sendable {
+    static let reflection = AssemblyField(magic: 0x31464450, width: 224, height: 48, depth: 88, channels: 1)
+    static let wet = AssemblyField(magic: 0x32545750, width: 256, height: 320, depth: 6, channels: 4)
+
+    private let magic: UInt32
+    let width: Int, height: Int, depth: Int, channels: Int
 
     /// Call after validating the lighting archive against the mesh.
-    static func ranges(in data: Data, lighting: Data, models: Int) throws -> [Range<Int>] {
-        let size = width * height * depth
+    func ranges(in data: Data, lighting: Data, models: Int) throws -> [Range<Int>] {
+        let size = width * height * depth * channels
         guard (1...11).contains(models), data.count == 52 + models * size, lighting.count >= 48 else {
             throw AtelierError.unavailable
         }
         let header = data.withUnsafeBytes { $0.loadUnaligned(as: SIMD4<UInt32>.self) }
         let slices = data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 16, as: UInt32.self) }
-        guard header == SIMD4<UInt32>(0x31464450, UInt32(models), UInt32(width), UInt32(height)),
+        guard header == SIMD4<UInt32>(magic, UInt32(models), UInt32(width), UInt32(height)),
               slices == UInt32(depth),
               data.dropFirst(20).prefix(32).elementsEqual(lighting.dropFirst(16).prefix(32)) else {
             throw AtelierError.unavailable

@@ -18,7 +18,7 @@ function positionStill(){
     $('#magnify path').setAttribute('d','M15 15l6 6M7 10h6'+(magnification>1?'':'M10 7v6'));
 }
 function showPhoto(i,paints=false){
-    stop();
+    if(canvas.dataset.ready)stop();
     const car=grid[idx];
     if(!portraits[car.id])return;
     const available=portraits[car.id].length===7;

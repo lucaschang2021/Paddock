@@ -366,6 +366,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
 }
 
 #ifndef BAKE_PIGMENT
+#include "wet.glsl"
 // The first pass looks up from the other side of the stage. Keep the
 // reflected height in its premultiplied alpha to soften distant contours.
 vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_ARG) {
@@ -388,7 +389,7 @@ vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_A
     vec2 hit=uv+ripple*(1.0-.54*travel);
     vec4 returnLight=REFLECTED(hit,blur);
     if(wet>.5){
-        vec2 stepY=vec2(.0,.014*min(2.,stage.y/stage.x)*travel);
+        vec2 stepY=vec2(.0,.043*min(2.,stage.y/stage.x)*(.021+.979*travel));
         vec4 nearPair=REFLECTED(hit-stepY,blur)+REFLECTED(hit+stepY,blur);
         vec4 farPair=REFLECTED(hit-2.*stepY,blur)+REFLECTED(hit+2.*stepY,blur);
         returnLight=.375*returnLight+.25*nearPair+.0625*farPair;
@@ -403,6 +404,27 @@ vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_A
     float energy=mix(levelOfLight,sqrt(max(.0,levelOfLight)),wet)*(1.-.181*travel);
     float reflected=energy*returnLight.a;
     float contactTerm=color.a*(1.0-.13*wet*reflected);
-    return vec4(returnLight.rgb*energy*vec3(.985,.967,.946),mix(contactTerm,1.0,reflected));
+    float coverage=mix(contactTerm,1.0,reflected);
+    vec3 reflectedColour=returnLight.rgb*energy*vec3(.985,.967,.946);
+    float cone=wet*smoothstep(.85,.99,-view.x)*smoothstep(.35,1.9,-p.x)
+              *(1.-smoothstep(1.09,1.4,abs(p.z)))*edge;
+    if(cone>.001 && coverage>.001){
+        vec2 floorUV=(p.xz+vec2(8.,1.4))/vec2(8.,2.8);
+        float roughScale=.942+.089*scuff+.079*grain;
+        vec3 beam=vec3(.0);
+        // WET_LAMPS
+        // Only the uncovered portion of the background can show through.
+        // Blend the filtered mirror, direct beams and concrete return in
+        // approximate display-linear space. The lamp integral uses AgX.
+        vec3 logBeam=clamp(log2(1.+256.*beam)/14.,vec3(0.),vec3(1.));
+        float shadow=smoothstep(.015,.66,contactTerm);
+        vec3 direct=DISPLAY((logBeam*31.+.5)/32.)*coverage*(1.033-.128*shadow);
+        coverage=mix(coverage,max(coverage,returnLight.a),.821*cone);
+        float scatter=mix(.114,.243,travel)*(1.-.933*shadow)*(.93+.14*grain);
+        vec3 floorReturn=vec3(1.,.969,.926)*scatter*coverage;
+        vec3 combined=floorReturn*floorReturn+direct*direct+.463*reflectedColour*reflectedColour;
+        reflectedColour=mix(reflectedColour,sqrt(combined),cone);
+    }
+    return vec4(min(vec3(coverage),reflectedColour),coverage);
 }
 #endif

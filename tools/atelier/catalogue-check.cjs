@@ -109,6 +109,19 @@ async function verify(browser){
     await page.goto(url+'?sheet=1');
     assert(await ready());
     await page.locator('.grid').screenshot({path:path.join(root,'Grid-2026.png')});
+    // A fixed-size comparison for the six independent, same-pigment takes.
+    // Use the full PNGs. The layout stays dormant on phones and tablets.
+    await page.setViewportSize({width:2928,height:1600});
+    await page.evaluate(()=>document.body.prepend(document.querySelector('#coatPrint').content.cloneNode(true)));
+    const filmstrip=page.locator('#coatSheet img');
+    assert.equal(await filmstrip.count(),6);
+    assert(await filmstrip.evaluateAll(async images=>{
+        await Promise.all(images.map(im=>im.decode()));
+        return new Set(images.map(im=>im.src)).size===6&&
+            images.every(im=>im.naturalWidth===2048&&im.naturalHeight===1280);
+    }));
+    await page.locator('#coatSheet').screenshot({path:path.join(root,'W17-Finishes.png')});
+    await page.locator('#coatSheet').evaluate(el=>el.remove());
     const links=await page.locator('a').evaluateAll(items=>items.map(x=>x.href));
     for(const link of links){
         const file = fileURLToPath(new URL(link));

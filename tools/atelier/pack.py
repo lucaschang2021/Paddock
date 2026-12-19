@@ -19,7 +19,7 @@ def sources(hdr):
              and s.suffix in ('.py','.cjs','.js','.html','.glsl','.txt','.md','.cmd')]
     files += [REPO/'docs/frontend/ATELIER.md',REPO/'Paddock/UI/Atelier.metal',
               ASSETS/'Atelier.json',ASSETS/'Insignia.png',ASSETS/'Atelier.mesh',
-              ASSETS/'Atelier.ibl',ASSETS/'Atelier.shade',ASSETS/'Atelier.light',ASSETS/'Atelier.look',ASSETS/'Atelier.field']
+              ASSETS/'Atelier.ibl',ASSETS/'Atelier.shade',ASSETS/'Atelier.light',ASSETS/'Atelier.look',ASSETS/'Atelier.field',ASSETS/'Atelier.wet']
     files.extend((ASSETS/'AtelierStills').glob('*.jpg'))
     movie=ASSETS/'AtelierStills/W17-motion.mp4'
     if movie.is_file():
@@ -50,7 +50,7 @@ def package(folder, hdr, evidence):
         members[name] = file
 
     for name in ('Index.html','Paddock-Atelier.html','Grid-2026.png','Team-Details.png','README.md',
-                 'Paints.html','Team-Paints.png','Checks/Paints.csv','Checks/Mixes.json',
+                 'Paints.html','Team-Paints.png','W17-Finishes.png','Checks/Paints.csv','Checks/Mixes.json',
                  'Sections.html','Checks/Sections.csv','Checks/Sections.json',
                  'GLB/Validation.json','STEP/Grid.json','Checks/Geometry.json','Checks/Blender.json',
                  'Checks/Parts.csv','Checks/Models.csv','Checks/Harness.json','Checks/Reflections.json',
@@ -139,6 +139,9 @@ def package(folder, hdr, evidence):
             assert row['scene']['microfinish'] and row['scene']['sha256']==sha256(blend.read_bytes()).hexdigest()
             assert row['scene']['triangles']==next(r['sourceTriangles'] for r in geometry
                                                    if r['model'].replace(' ','-')==row['stem'])
+            wet=alignment.get('wetFloor',{})
+            if row['folder']==wet.get('camera'):
+                assert wet['reference']==sha256((parent/'W17-custom.png').read_bytes()).hexdigest()
             for ext in ['.glb','-custom.png','-custom.blend']:
                 add(parent/(row['stem']+ext))
             add(parent/'camera.json')

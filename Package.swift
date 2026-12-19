@@ -9,7 +9,7 @@ let package = Package(
         .target(name: "PaddockReader", path: "Paddock",
                 exclude: ["Resources/Atelier.json", "Resources/Atelier.mesh", "Resources/Insignia.png",
                           "Resources/Atelier.ibl", "Resources/Atelier.shade", "Resources/Atelier.light", "Resources/Atelier.look",
-                          "Resources/Atelier.field",
+                          "Resources/Atelier.field", "Resources/Atelier.wet",
                           "Resources/AtelierStills",
                           "App", "UI", "Fonts", "Info.plist", "Assets.xcassets", "en.lproj", "zh-Hans.lproj", "zh-Hant.lproj"], sources: ["Domain", "Data"],
                 resources: [.copy("Resources/WorldCities.sqlite")]),

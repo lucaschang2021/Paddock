@@ -90,5 +90,11 @@ if __name__=='__main__':
     links = ('<details class="library"><summary>车漆的 Blender 工程</summary><div>'+
              ''.join(library)+'</div></details>') if len(library)==len(KEYS) else ''
     html = html.replace('__LIBRARY__',links)
+    labels = ('GLOSS','SATIN','METALLIC','PEARL','IRIDESCENT','CHROME')
+    studies_grid = ''.join(
+        f'<figure><img src="Finishes/{key}.png" alt="{name}"><figcaption><b>{name}</b>'
+        f'<span>{i:02d}　/　{label}</span></figcaption></figure>'
+        for i,(key,name,label) in enumerate(zip(KEYS,FINISHES,labels),1))
+    html = html.replace('__COAT_SHEET__',studies_grid)
     (root/'Index.html').write_text(html,encoding='utf-8',newline='\n')
     (root/'README.md').write_bytes((HERE/'guide.md').read_bytes())

@@ -85,6 +85,19 @@ h3{font-size:clamp(21px,2.2vw,32px);letter-spacing:-.034em;font-weight:800}
 #captures .collection a{font-size:13px;padding:12px 0}
 .sheet .details{display:none}
 #finishes{max-width:1120px;margin-inline:auto}
+#finishes .coatsLink{display:inline-block;color:#d3d3d7;margin-top:22px;padding:8px 0}
+#finishes .coatsLink:hover{color:white}
+#coatSheet{background:#111113;color:#f6f6f7;display:grid;grid-template-columns:repeat(3,944px);gap:18px 12px;width:2928px;padding:36px}
+#coatSheet section,#coatSheet figcaption{display:flex;align-items:center;justify-content:space-between}
+#coatSheet section{grid-column:1/-1;height:105px;padding-bottom:12px}
+#coatSheet h2{font-size:55px;letter-spacing:-.025em;line-height:1;margin:0}
+#coatSheet h2 small{font:600 31px Arial;color:#9d9da3;margin-left:29px;letter-spacing:.04em}
+#coatSheet span{font:500 27px Consolas,monospace;letter-spacing:.035em;color:#b4b4bc}
+#coatSheet section span{display:flex;align-items:center;font-size:30px;color:#dddde2}
+#coatSheet section span::before{content:"";display:inline-block;width:82px;height:32px;background:#7294a7;margin-right:20px}
+#coatSheet figure{display:block;margin:0}
+#coatSheet img{display:block;width:944px;height:590px;object-fit:cover}
+#coatSheet figcaption{height:72px;font-size:33px;margin:0;padding:0 12px}
 footer{font-size:13px;line-height:1.7;color:var(--muted);margin-top:60px;padding:26px 0 48px;border-top:1px solid var(--line)}
 footer .edition{gap:24px}
 footer a{color:var(--ink);flex-shrink:0}
@@ -152,6 +165,11 @@ __ENTRIES__
 <section id="finishes" class="details" aria-labelledby="finishTitle">
 <div class="collection"><h2 id="finishTitle">同色试漆<span class="mono">W17 / 06 FINISHES</span></h2>__PAINTBOOK__</div>
 __COMPARISON__
+<a class="coatsLink" href="W17-Finishes.png">六款漆面对照大图 ↗</a>
+<template id="coatPrint"><div id="coatSheet">
+<section><h2>同色试漆<small>W17　/　PADDOCK</small></h2><span>#7294A7　　光泽 79%</span></section>
+__COAT_SHEET__
+</div></template>
 __LIBRARY__
 </section>
 <section id="details" class="details" aria-labelledby="detailTitle">

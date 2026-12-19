@@ -30,10 +30,7 @@ vec3 radiance(vec3 d,float rough,IBL_ARG) {
 // Project the specular ray onto the real, finite area lights in photography.py.
 // Softening an edge also reduces its peak so a small strip cannot turn into
 // a broad white streak on rough paint. Coordinates here are +Y up, -X nose.
-float projectedBox(vec3 r,vec3 p,float spread,vec3 n,vec3 origin,vec3 focus,vec3 axis,vec2 size) {
-    vec3 z=normalize(origin-focus);
-    vec3 y=normalize(cross(z,axis));
-    vec3 x=cross(y,z);
+float orientedBox(vec3 r,vec3 p,float spread,vec3 n,vec3 origin,vec3 x,vec3 y,vec3 z,vec2 size) {
     vec3 offset=origin-p;
     float cosine=dot(z,r);
     float t=dot(z,offset)/max(.015,cosine);
@@ -59,6 +56,11 @@ float projectedBox(vec3 r,vec3 p,float spread,vec3 n,vec3 origin,vec3 focus,vec3
     vec2 lo=radius-d,hi=radius+d;
     vec2 edge=.5*(lo/sqrt(lo*lo+w*w)+hi/sqrt(hi*hi+w*w));
     return edge.x*edge.y*smoothstep(.04,.39,cosine);
+}
+float projectedBox(vec3 r,vec3 p,float spread,vec3 n,vec3 origin,vec3 focus,vec3 axis,vec2 size) {
+    vec3 z=normalize(origin-focus);
+    vec3 y=normalize(cross(z,axis));
+    return orientedBox(r,p,spread,n,origin,cross(y,z),y,z,size);
 }
 float softbox(vec3 r,vec3 p,float spread,vec3 origin,vec3 focus,vec3 axis,vec2 size) {
     return projectedBox(r,p,spread,vec3(.0),origin,focus,axis,size);

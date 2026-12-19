@@ -8,6 +8,55 @@ const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../../Paddock/Res
 const source=pathToFileURL(path.join(root,'Paddock-Atelier.html')).href;
 fs.mkdirSync(saved,{recursive:true});
 
+// The packed lightbox should remain useful on a machine without WebGL.
+// Catch early DOM regressions without depending on GPU compilation timing.
+async function stillsOnly(browser){
+    const page=await browser.newPage({viewport:{width:1280,height:800},offline:true,reducedMotion:'reduce'});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.addInitScript(()=>{
+        const original=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(type,...args){
+            return type==='webgl2'?null:original.call(this,type,...args);
+        };
+    });
+    await page.goto(source+'?team=mercedes&view=5',{timeout:120000});
+    await page.waitForSelector('main[data-stills] #startPrint');
+    const picture=page.locator('#startPrint img');
+    assert.match(await picture.getAttribute('alt'),/W17 · 正面/);
+    for(const width of [1280,390,320,812]){
+        await page.setViewportSize({width,height:width===812?375:width===1280?800:740});
+        await picture.evaluate(im=>im.decode());
+        const valid=await page.evaluate(()=>{
+            const box=s=>document.querySelector(s).getBoundingClientRect();
+            const header=box('header'),image=box('#startPrint'),text=box('.warn span');
+            const right=box('#next').right;
+            return [getComputedStyle(document.querySelector('main')).backgroundColor==='rgb(9, 9, 9)',
+                    right<=innerWidth+1,image.top>=header.bottom-1,text.bottom<=innerHeight+1,
+                    document.documentElement.scrollWidth<=innerWidth+1];
+        });
+        assert(valid.every(Boolean),'Offline image browser '+width+' '+JSON.stringify(valid));
+        if(width===1280||width===390)await page.screenshot({path:path.join(saved,'Stills-Offline-'+width+'.png')});
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('#next').click();
+    assert.match(await picture.getAttribute('alt'),/SF-26 · 正面/);
+    await page.locator('#startPrint').click();
+    await page.locator('#printAngles button').nth(2).click();
+    assert.match(await page.locator('#still').getAttribute('alt'),/SF-26 · 座舱/);
+    await page.locator('#paintPhotos').click();
+    await page.locator('#printAngles button').nth(2).click();
+    assert((await page.locator('#still').getAttribute('alt')).includes(manifest[1].mixes[2].name));
+    await page.locator('#closePrint').click();
+    await page.locator('#teams').selectOption('audi');
+    assert.match(await picture.getAttribute('alt'),/R26 · 正面/);
+    await page.locator('#prints').click();
+    assert.match(await page.locator('#still').getAttribute('alt'),/R26 · 正面/);
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log('PASS: offline prints, teams, alternate angles and paint sets without WebGL');
+}
+
 async function run(b){
     const page=await b.newPage({viewport:{width:720,height:580},offline:true,reducedMotion:'reduce'});
     page.setDefaultNavigationTimeout(120000);
@@ -252,10 +301,10 @@ async function run(b){
     assert.equal(await page.locator('h1').innerText(),'R26');
     assert.equal(await page.locator('#views [aria-pressed=true]').textContent(),'正面');
     assert.deepEqual(errors,[]);
-    console.log('PASS: offline, 11 cars, 22 liveries, 6 finishes, 33 team mixes, 66 swatches, 12 views, 44 stills, gestures, persistence, reduced motion, 5 layouts');
+    console.log('PASS: offline, 11 cars, 22 liveries, 6 finishes, 33 team mixes, 66 swatches, 12 views, 44 factory + 33 mix stills, H.264, gestures, persistence, reduced motion, 5 layouts');
 }
 
 (async()=>{
     const b=await chromium.launch(require('./render-options.cjs'));
-    try{await run(b)}finally{await b.close()}
+    try{await stillsOnly(b);await run(b)}finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

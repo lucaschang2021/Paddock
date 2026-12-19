@@ -86,7 +86,7 @@ final class AtelierTests: XCTestCase {
     func testReflectionFieldsUseTheCorrectAssemblyAndAxes() throws {
         let data = try Data(contentsOf: resources.appendingPathComponent("Atelier.field"), options: .mappedIfSafe)
         let lights = try Data(contentsOf: resources.appendingPathComponent("Atelier.light"), options: .mappedIfSafe)
-        let ranges = try ReflectionField.ranges(in: data, lighting: lights, models: 11)
+        let ranges = try AssemblyField.reflection.ranges(in: data, lighting: lights, models: 11)
         XCTAssertEqual(ranges.count, 11)
         var unique = Set<Data>()
         for range in ranges {
@@ -103,11 +103,46 @@ final class AtelierTests: XCTestCase {
         for index in [0, 8, 16, 20] {
             var invalid = data
             invalid[index] ^= 1
-            XCTAssertThrowsError(try ReflectionField.ranges(in: invalid, lighting: lights, models: 11))
+            XCTAssertThrowsError(try AssemblyField.reflection.ranges(in: invalid, lighting: lights, models: 11))
         }
-        XCTAssertThrowsError(try ReflectionField.ranges(in: data.dropLast(), lighting: lights, models: 11))
-        XCTAssertThrowsError(try ReflectionField.ranges(in: data, lighting: Data(), models: 11))
-        XCTAssertThrowsError(try ReflectionField.ranges(in: data, lighting: lights, models: 10))
+        XCTAssertThrowsError(try AssemblyField.reflection.ranges(in: data.dropLast(), lighting: lights, models: 11))
+        XCTAssertThrowsError(try AssemblyField.reflection.ranges(in: data, lighting: Data(), models: 11))
+        XCTAssertThrowsError(try AssemblyField.reflection.ranges(in: data, lighting: lights, models: 10))
+    }
+
+    func testWetLampVisibilityTracksBothSidesOfEachAssembly() throws {
+        let data = try Data(contentsOf: resources.appendingPathComponent("Atelier.wet"), options: .mappedIfSafe)
+        let lights = try Data(contentsOf: resources.appendingPathComponent("Atelier.light"), options: .mappedIfSafe)
+        let field = AssemblyField.wet
+        let ranges = try field.ranges(in: data, lighting: lights, models: 11)
+        XCTAssertEqual(ranges.count, 11)
+        var unique = Set<Data>()
+        for range in ranges {
+            XCTAssertTrue(unique.insert(data.subdata(in: range)).inserted)
+            func sample(_ x: Int, _ z: Int, _ slice: Int, _ channel: Int) -> UInt8 {
+                data[range.lowerBound + channel + 4 * (x + 256 * (z + 320 * slice))]
+            }
+            for channel in 0..<4 {
+                for layer in 0..<6 {
+                    // Both front contact patches are opaque to the whole bank.
+                    XCTAssertEqual(sample(201, 253, layer, channel), 0)
+                    XCTAssertEqual(sample(201, 66, layer, channel), 0)
+                }
+                // The body blocks the far strip. The near strip remains clear.
+                XCTAssertEqual(sample(240, 309, 2, channel), 255)
+                XCTAssertEqual(sample(240, 309, 5, channel), 0)
+                XCTAssertEqual(sample(240, 10, 5, channel), 255)
+                XCTAssertEqual(sample(240, 10, 2, channel), 0)
+            }
+        }
+        for index in [0, 4, 8, 12, 16, 20, 51] {
+            var invalid = data
+            invalid[index] ^= 1
+            XCTAssertThrowsError(try field.ranges(in: invalid, lighting: lights, models: 11))
+        }
+        XCTAssertThrowsError(try field.ranges(in: data.dropLast(), lighting: lights, models: 11))
+        XCTAssertThrowsError(try field.ranges(in: data, lighting: Data(), models: 11))
+        XCTAssertThrowsError(try field.ranges(in: data, lighting: lights, models: 10))
     }
 
     func testStudioLightingAndFactoryPaintGallery() throws {

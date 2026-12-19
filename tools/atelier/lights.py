@@ -54,3 +54,24 @@ def detail_panels():
                 (0,0,26),(.93,.974,1.))
     yield Panel('Silver return',(1.94,1.99,.94),(.33,.62,0.),(2.61,.074),
                 (0,0,65),(1.,.946,.874),Z)
+
+
+def panel_axes(panel):
+    """Axes of a rectangular area emitter, with local -Z along the beam."""
+    def unit(p):
+        length = sum(c*c for c in p)**.5
+        return tuple(c/length for c in p)
+
+    def cross(a,b):
+        return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+
+    z = unit(tuple(a-b for a,b in zip(panel.source,panel.aim)))
+    y = unit(cross(z,panel.axis))
+    return cross(y,z),y,z
+
+
+def wet_sources(side):
+    """The two low lamps that dominate specular return from the wet slab."""
+    return (Panel('Haze backlight',(6.28,1.78,1.35*side),(3.,.84,1.38*side),
+                  (.55,1.1),(0,64,0),(1.,.91,.69),Z),
+            next(p for p in panels() if p.name=='Shoulder grazing strip' and p.source[2]*side>0))

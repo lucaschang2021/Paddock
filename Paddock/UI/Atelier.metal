@@ -8,6 +8,7 @@ constexpr sampler studioSampler(coord::normalized,s_address::repeat,t_address::c
                                 filter::linear,mip_filter::linear);
 #define PROBE(uv,layer) probe.sample(studioSampler,uv,level(layer)).rgb
 #define DISPLAY(uvw) displayLook.sample(paintSampler,uvw,level(0.0f)).rgb
+#define WET(uvw) wetLamps.sample(paintSampler,uvw,level(0.0f))
 #define FIELD(uvw) carField.sample(paintSampler,uvw,level(0.0f)).r
 #define HAZE(uv,layer) fogImage.sample(paintSampler,uv,level(layer)).rgb
 #define CONTACT(uv) contact.sample(paintSampler,uv,level(0.0f)).r
@@ -132,10 +133,7 @@ float3 radiance(float3 d,float rough,texture2d<float> probe, texture2d<float> fo
 // Project the specular ray onto the real, finite area lights in photography.py.
 // Softening an edge also reduces its peak so a small strip cannot turn into
 // a broad white streak on rough paint. Coordinates here are +Y up, -X nose.
-float projectedBox(float3 r,float3 p,float spread,float3 n,float3 origin,float3 focus,float3 axis,float2 size) {
-    float3 z=normalize(origin-focus);
-    float3 y=normalize(cross(z,axis));
-    float3 x=cross(y,z);
+float orientedBox(float3 r,float3 p,float spread,float3 n,float3 origin,float3 x,float3 y,float3 z,float2 size) {
     float3 offset=origin-p;
     float cosine=dot(z,r);
     float t=dot(z,offset)/max(.015,cosine);
@@ -161,6 +159,11 @@ float projectedBox(float3 r,float3 p,float spread,float3 n,float3 origin,float3 
     float2 lo=radius-d,hi=radius+d;
     float2 edge=.5*(lo/sqrt(lo*lo+w*w)+hi/sqrt(hi*hi+w*w));
     return edge.x*edge.y*smoothstep(.04,.39,cosine);
+}
+float projectedBox(float3 r,float3 p,float spread,float3 n,float3 origin,float3 focus,float3 axis,float2 size) {
+    float3 z=normalize(origin-focus);
+    float3 y=normalize(cross(z,axis));
+    return orientedBox(r,p,spread,n,origin,cross(y,z),y,z,size);
 }
 float softbox(float3 r,float3 p,float spread,float3 origin,float3 focus,float3 axis,float2 size) {
     return projectedBox(r,p,spread,float3(.0),origin,focus,axis,size);
@@ -1205,9 +1208,51 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
 }
 
 #ifndef BAKE_PIGMENT
+// Four area samples in parallel. Smith masking and Fresnel are evaluated
+// independently for the wet clear layer and the rougher concrete below it.
+float4 wetGGX(float nv,float4 nl,float4 nh2,float4 schlick,float rough,float f0) {
+    float a2=rough*rough*rough*rough;
+    float4 d=1.-(1.-a2)*nh2;
+    float4 distrib=a2/(3.14159265*d*d);
+    float4 masking=(nv+sqrt(a2+(1.-a2)*nv*nv))*(nl+sqrt(a2+(1.-a2)*nl*nl));
+    return max(nl,float4(0.))*distrib*(f0+(1.-f0)*schlick)/masking;
+}
+
+// 'delta' runs across a row of the broad source or up an upright strip.
+// All locations are in world metres. Never bake the eye or the specular
+// peak into the floor map. Only emitter visibility is view independent.
+float wetRow(float3 p,float3 view,float scale,float3 source,float3 delta,float3 axisZ,bool haze,float4 visibility) {
+    if(dot(visibility,float4(1.))<.001)return 0.;
+    float4 steps=float4(-.375,-.125,.125,.375);
+    float3 r=source-p;
+    float4 x=r.x+delta.x*steps;
+    float4 y=r.y+delta.y*steps;
+    float4 z=r.z+delta.z*steps;
+    float4 invD2=1./max(x*x+y*y+z*z,float4(.0001));
+    float4 invD=sqrt(invD2);
+    x*=invD;y*=invD;z*=invD;
+    float4 cosine=clamp(x*axisZ.x+y*axisZ.y+z*axisZ.z,float4(0.),float4(1.));
+    float4 flux=invD2*cosine;
+    if(haze){
+        // Normalised cone from the .96 rad spread of the backlights.
+        float spread=.52061084;
+        float4 rel=sqrt(1.-cosine*cosine)/(spread*max(cosine,float4(.001)));
+        flux*=max(1.-rel,float4(0.))/(1.-.48/spread);
+    }
+    float nv=max(.001,view.y);
+    float4 ct2=clamp(.5+.5*(x*view.x+y*view.y+z*view.z),float4(.000001),float4(1.));
+    float4 nh2=min((nv+y)*(nv+y)/(4.*ct2),float4(1.));
+    float4 u=1.-sqrt(ct2);
+    float4 schlick=u*u*u*u*u;
+    // Effective lobe width also includes sub-pixel ripples on the slab.
+    float4 value=.55*wetGGX(nv,y,nh2,schlick,.195*scale,.0211)
+              +.48*wetGGX(nv,y,nh2,schlick,.295*scale,.04);
+    return dot(visibility,flux*value);
+}
+
 // The first pass looks up from the other side of the stage. Keep the
 // reflected height in its premultiplied alpha to soften distant contours.
-float4 reflection(float4 color,float3 p,float3 eye,float tag,float2 uv,float4 stage,texture2d<float> mirror) {
+float4 reflection(float4 color,float3 p,float3 eye,float tag,float2 uv,float4 stage,texture2d<float> mirror, texture3d<float> wetLamps, texture3d<float> displayLook) {
     if(stage.z>.5)return color*(1.0-smoothstep(.08,1.14,p.y));
     if(tag!=16.0 || stage.w<.5)return color;
     float3 view=normalize(eye-p);
@@ -1227,7 +1272,7 @@ float4 reflection(float4 color,float3 p,float3 eye,float tag,float2 uv,float4 st
     float2 hit=uv+ripple*(1.0-.54*travel);
     float4 returnLight=REFLECTED(hit,blur);
     if(wet>.5){
-        float2 stepY=float2(.0,.014*min(2.,stage.y/stage.x)*travel);
+        float2 stepY=float2(.0,.043*min(2.,stage.y/stage.x)*(.021+.979*travel));
         float4 nearPair=REFLECTED(hit-stepY,blur)+REFLECTED(hit+stepY,blur);
         float4 farPair=REFLECTED(hit-2.*stepY,blur)+REFLECTED(hit+2.*stepY,blur);
         returnLight=.375*returnLight+.25*nearPair+.0625*farPair;
@@ -1242,7 +1287,33 @@ float4 reflection(float4 color,float3 p,float3 eye,float tag,float2 uv,float4 st
     float energy=mix(levelOfLight,sqrt(max(.0,levelOfLight)),wet)*(1.-.181*travel);
     float reflected=energy*returnLight.a;
     float contactTerm=color.a*(1.0-.13*wet*reflected);
-    return float4(returnLight.rgb*energy*float3(.985,.967,.946),mix(contactTerm,1.0,reflected));
+    float coverage=mix(contactTerm,1.0,reflected);
+    float3 reflectedColour=returnLight.rgb*energy*float3(.985,.967,.946);
+    float cone=wet*smoothstep(.85,.99,-view.x)*smoothstep(.35,1.9,-p.x)
+              *(1.-smoothstep(1.09,1.4,abs(p.z)))*edge;
+    if(cone>.001 && coverage>.001){
+        float2 floorUV=(p.xz+float2(8.,1.4))/float2(8.,2.8);
+        float roughScale=.942+.089*scuff+.079*grain;
+        float3 beam=float3(.0);
+        beam+=float3(0.783771,0.713231,0.540802)*wetRow(p,view,roughScale,float3(6.355761,1.515642,1.350000),float3(-0.004649,-0.001332,-0.549979),float3(0.961265,0.275485,-0.008792),true,WET(float3(floorUV,0.08333333)));
+        beam+=float3(0.783771,0.713231,0.540802)*wetRow(p,view,roughScale,float3(6.204239,2.044358,1.350000),float3(-0.004649,-0.001332,-0.549979),float3(0.961265,0.275485,-0.008792),true,WET(float3(floorUV,0.25000000)));
+        beam+=float3(3.869869,3.343567,2.774696)*wetRow(p,view,roughScale,float3(0.570000,1.020000,1.410000),float3(-0.340978,1.212986,0.000000),float3(0.924997,0.260022,0.277073),false,WET(float3(floorUV,0.41666667)));
+        beam+=float3(0.783771,0.713231,0.540802)*wetRow(p,view,roughScale,float3(6.355761,1.515642,-1.350000),float3(0.004649,0.001332,-0.549979),float3(0.961265,0.275485,0.008792),true,WET(float3(floorUV,0.58333333)));
+        beam+=float3(0.783771,0.713231,0.540802)*wetRow(p,view,roughScale,float3(6.204239,2.044358,-1.350000),float3(0.004649,0.001332,-0.549979),float3(0.961265,0.275485,0.008792),true,WET(float3(floorUV,0.75000000)));
+        beam+=float3(3.869869,3.343567,2.774696)*wetRow(p,view,roughScale,float3(0.570000,1.020000,-1.410000),float3(-0.340978,1.212986,0.000000),float3(0.924997,0.260022,-0.277073),false,WET(float3(floorUV,0.91666667)));
+        // Only the uncovered portion of the background can show through.
+        // Blend the filtered mirror, direct beams and concrete return in
+        // approximate display-linear space. The lamp integral uses AgX.
+        float3 logBeam=clamp(log2(1.+256.*beam)/14.,float3(0.),float3(1.));
+        float shadow=smoothstep(.015,.66,contactTerm);
+        float3 direct=DISPLAY((logBeam*31.+.5)/32.)*coverage*(1.033-.128*shadow);
+        coverage=mix(coverage,max(coverage,returnLight.a),.821*cone);
+        float scatter=mix(.114,.243,travel)*(1.-.933*shadow)*(.93+.14*grain);
+        float3 floorReturn=float3(1.,.969,.926)*scatter*coverage;
+        float3 combined=floorReturn*floorReturn+direct*direct+.463*reflectedColour*reflectedColour;
+        reflectedColour=mix(reflectedColour,sqrt(combined),cone);
+    }
+    return float4(min(float3(coverage),reflectedColour),coverage);
 }
 #endif
 
@@ -1375,7 +1446,8 @@ fragment float4 paddockCarFragment(SampleVertex in [[stage_in]],constant Orbit &
                                     texture2d<float> mirror [[texture(2)]], texture2d<float> contact [[texture(3)]],
                                     texture2d<float> fogImage [[texture(4)]],
                                     texture2d<float> localScene [[texture(5)]], texture3d<float> displayLook [[texture(6)]],
-                                    texture3d<float> carField [[texture(7)]]) {
+                                    texture3d<float> carField [[texture(7)]],
+                                    texture3d<float> wetLamps [[texture(8)]]) {
     if(u.stage.z<-.5) {
         float3 samplePoint=stageProjection(in.p.xy,u.eye,u.focus,u.axis.xyz,u.stage.w);
         return float4(atlas.sample(paintSampler,samplePoint.xy).rgb,1.0)*samplePoint.z;
@@ -1390,5 +1462,5 @@ fragment float4 paddockCarFragment(SampleVertex in [[stage_in]],constant Orbit &
     float4 paintColor=paint(in.p,normalize(in.n),eye,tag,in.surface.y,u.settings,
         u.geometry,u.base.xyz,u.secondary.xyz,u.trim.xyz,float2(u.secondary.w,u.trim.w),rig,in.lighting,hit,atlas,probe,contact,fogImage,displayLook,carField);
     if(u.stage.z==.25)return float4(paintColor.rgb,axialDepth(in.p,u.eye,u.focus));
-    return reflection(paintColor,in.p,eye,tag,in.clip.xy*u.stage.xy,u.stage,mirror);
+    return reflection(paintColor,in.p,eye,tag,in.clip.xy*u.stage.xy,u.stage,mirror,wetLamps,displayLook);
 }

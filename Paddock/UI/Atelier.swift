@@ -107,6 +107,9 @@ private final class ModelStage: MTKView {
     private var fieldArchive = Data()
     private var fieldRanges: [Range<Int>] = []
     private var carField: MTLTexture?
+    private var wetArchive = Data()
+    private var wetRanges: [Range<Int>] = []
+    private var wetLamps: MTLTexture?
     private var common: MeshBuffer?
     private var model: MeshBuffer?
     private var atlas: MTLTexture?
@@ -133,6 +136,7 @@ private final class ModelStage: MTKView {
               let lighting = Bundle.main.url(forResource: "Atelier", withExtension: "ibl"),
               let colour = Bundle.main.url(forResource: "Atelier", withExtension: "look"),
               let distances = Bundle.main.url(forResource: "Atelier", withExtension: "field"),
+              let visibility = Bundle.main.url(forResource: "Atelier", withExtension: "wet"),
               let shadows = Bundle.main.url(forResource: "Atelier", withExtension: "shade"),
               let image = Bundle.main.url(forResource: "Insignia", withExtension: "png")
         else { throw AtelierError.unavailable }
@@ -141,7 +145,9 @@ private final class ModelStage: MTKView {
         lightArchive = try Data(contentsOf: irradiance, options: .mappedIfSafe)
         lightRanges = try MeshBlock.lightRanges(in: lightArchive, mesh: archive, blocks: directory)
         fieldArchive = try Data(contentsOf: distances, options: .mappedIfSafe)
-        fieldRanges = try ReflectionField.ranges(in: fieldArchive, lighting: lightArchive, models: lightRanges.count)
+        fieldRanges = try AssemblyField.reflection.ranges(in: fieldArchive, lighting: lightArchive, models: lightRanges.count)
+        wetArchive = try Data(contentsOf: visibility, options: .mappedIfSafe)
+        wetRanges = try AssemblyField.wet.ranges(in: wetArchive, lighting: lightArchive, models: lightRanges.count)
         common = try MeshBuffer(device: device, data: archive, block: directory[0])
         queue = commands
         atlas = try MTKTextureLoader(device: device).newTexture(URL: image, options: [
@@ -255,7 +261,7 @@ private final class ModelStage: MTKView {
 
     func apply(_ item: Int, _ finish: PaintChoice, preset: Int, sequence: Int, spin: Bool) throws {
         guard let device, directory.indices.contains(item + 1), CarStudy.grid.indices.contains(item),
-              lightRanges.indices.contains(item), fieldRanges.indices.contains(item) else {
+              lightRanges.indices.contains(item), fieldRanges.indices.contains(item), wetRanges.indices.contains(item) else {
             throw AtelierError.unavailable
         }
         if item != self.item {
@@ -268,23 +274,30 @@ private final class ModelStage: MTKView {
             guard let storage else { throw AtelierError.unavailable }
             // Keep only the active assembly on the GPU. A fresh texture
             // protects the last frame of the old car if it is still in flight.
-            let volume = MTLTextureDescriptor()
-            volume.textureType = .type3D
-            volume.pixelFormat = .r8Unorm
-            volume.width = ReflectionField.width
-            volume.height = ReflectionField.height
-            volume.depth = ReflectionField.depth
-            volume.usage = .shaderRead
-            guard let field = device.makeTexture(descriptor: volume) else { throw AtelierError.unavailable }
-            try fieldArchive.withUnsafeBytes { source in
-                guard let base = source.baseAddress else { throw AtelierError.unavailable }
-                let region = MTLRegionMake3D(0, 0, 0, volume.width, volume.height, volume.depth)
-                field.replace(region: region, mipmapLevel: 0, slice: 0,
-                              withBytes: base.advanced(by: fieldRanges[item].lowerBound),
-                              bytesPerRow: volume.width, bytesPerImage: volume.width * volume.height)
+            func upload(_ field: AssemblyField, data: Data, range: Range<Int>) throws -> MTLTexture {
+                let volume = MTLTextureDescriptor()
+                volume.textureType = .type3D
+                volume.pixelFormat = field.channels == 4 ? .rgba8Unorm : .r8Unorm
+                volume.width = field.width
+                volume.height = field.height
+                volume.depth = field.depth
+                volume.usage = .shaderRead
+                guard let texture = device.makeTexture(descriptor: volume) else { throw AtelierError.unavailable }
+                let stride = field.width * field.channels
+                try data.withUnsafeBytes { source in
+                    guard let base = source.baseAddress else { throw AtelierError.unavailable }
+                    let region = MTLRegionMake3D(0, 0, 0, field.width, field.height, field.depth)
+                    texture.replace(region: region, mipmapLevel: 0, slice: 0,
+                                    withBytes: base.advanced(by: range.lowerBound),
+                                    bytesPerRow: stride, bytesPerImage: stride * field.height)
+                }
+                return texture
             }
+            let field = try upload(.reflection, data: fieldArchive, range: fieldRanges[item])
+            let lamps = try upload(.wet, data: wetArchive, range: wetRanges[item])
             model = try MeshBuffer(device: device, data: archive, block: directory[item + 1])
             carField = field
+            wetLamps = lamps
             lightBuffer = storage
             if self.item >= 0 && !freeCamera && (camera == 3 || camera == 9) {
                 orbit.center.x += Float(CarStudy.grid[self.item].wheelbase - CarStudy.grid[item].wheelbase)/1000
@@ -390,7 +403,7 @@ private final class ModelStage: MTKView {
     }
 
     override func draw(_ rect: CGRect) {
-        guard let pipeline, let common, let model, let atlas, let probe, let displayLook, let carField, let lightBuffer,
+        guard let pipeline, let common, let model, let atlas, let probe, let displayLook, let carField, let wetLamps, let lightBuffer,
               let buffer = queue?.makeCommandBuffer(),
               let pass = currentRenderPassDescriptor, let screen = currentDrawable else { return }
         if fitOnDraw && drawableSize.width > 0 && drawableSize.height > 0 {
@@ -428,6 +441,7 @@ private final class ModelStage: MTKView {
             encoder.setFragmentTexture(localScene ?? atlas, index: 5)
             encoder.setFragmentTexture(displayLook, index: 6)
             encoder.setFragmentTexture(carField, index: 7)
+            encoder.setFragmentTexture(wetLamps, index: 8)
             encoder.setVertexBuffer(lightBuffer, offset: 0, index: 2)
             // Use the same pipeline and depth state for the whole pass.
             // stage.z selects the set (-1), body with local reflections

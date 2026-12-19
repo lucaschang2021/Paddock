@@ -9,13 +9,13 @@ import struct
 import sys
 from comparison import insert_comparison, insert_film
 from grid import GRID
-from lights import panels, detail_panels
+from lights import panels, detail_panels, panel_axes, wet_sources
 
 here = Path(__file__).resolve().parent
 app = here.parents[1]/'Paddock'
 assets = app/'Resources'
 surface = (here/'surface.glsl').read_text(encoding='utf-8')
-for module in ('wings','finishes','liveries'):
+for module in ('wings','finishes','liveries','wet'):
     surface = surface.replace(f'#include "{module}.glsl"', (here/f'{module}.glsl').read_text(encoding='utf-8'))
 
 
@@ -36,29 +36,75 @@ def shader_vector(values):
     return f'vec{len(values)}('+','.join(f'{v:.6f}' for v in values)+')'
 
 
-def panel_reflections():
-    # Match the Lambertian area of each Cycles emitter at the camera
-    # exposure. Unused portrait fixtures can be skipped as a group.
+def fixture_groups():
+    # Match the Lambertian area of each Cycles emitter at camera exposure.
     groups = {}
     for lamp in (*panels(),*detail_panels()):
         scale = 2.**-1.7/(math.pi*math.prod(lamp.size))
-        power = shader_vector(tuple(x*scale for x in lamp.power))
+        power = tuple(x*scale for x in lamp.power)
         active = [i for i,x in enumerate(lamp.power) if x]
         gate = ('weights.x','front','overhead')[active[0]] if len(active)==1 else ''
-        args = ','.join(map(shader_vector,(lamp.source,lamp.aim,lamp.axis,lamp.size)))
-        colour = shader_vector(lamp.colour)
-        line = f'panel+={colour}*dot(weights,{power})*projectedBox(r,p,b,n,{args});'
-        groups.setdefault(gate,[]).append(line)
-    for gate,lines in groups.items():
+        groups.setdefault(gate,[]).append((lamp,power))
+    return groups
+
+
+def panel_reflections(groups):
+    # Metal folds the fixed emitter transforms at build time.
+    for gate,lights in groups.items():
         if gate:
             yield f'if({gate}>.0)'+'{'
-        for line in lines:
-            yield ('    ' if gate else '')+line
+        for lamp,power in lights:
+            args = ','.join(map(shader_vector,(lamp.source,lamp.aim,lamp.axis,lamp.size)))
+            scale = f'{shader_vector(lamp.colour)}*dot(weights,{shader_vector(power)})'
+            yield ('    ' if gate else '')+f'panel+={scale}*projectedBox(r,p,b,n,{args});'
         if gate:
             yield '}'
 
 
-surface = surface.replace('// STUDIO_PANELS','\n    '.join(panel_reflections()))
+def browser_panels(groups):
+    # A single projection loop keeps first-open ANGLE shader compilation
+    # smaller. Upload the identical fixtures once as five vec4s per lamp.
+    values = []
+    for lights in groups.values():
+        for lamp,power in lights:
+            x,y,_ = panel_axes(lamp)
+            values.extend((*lamp.source,lamp.size[0],*x,lamp.size[1],*y,0,*power,0,*lamp.colour,0))
+    return json.dumps(values,separators=(',',':')),len(values)//4
+
+
+def wet_lamp_rows():
+    """Pack four sample locations per instruction group, in wet_floor.py order."""
+    layer = 0
+    for side in (1,-1):
+        back,strip = wet_sources(side)
+        for lamp in (back,strip):
+            x,y,z = panel_axes(lamp)
+            haze = lamp is back
+            extent = lamp.size[0] if haze else lamp.size[1]
+            axis = tuple(c*extent for c in (x if haze else y))
+            rows = (-.25,.25) if haze else (0.,)
+            energy = lamp.power[1]*2.**-1.7/(math.pi*4*len(rows))
+            colour = tuple(c*energy for c in lamp.colour)
+            for row in rows:
+                centre = tuple(p+v*lamp.size[1]*row for p,v in zip(lamp.source,y))
+                args = ','.join(map(shader_vector,(centre,axis,z)))
+                yield (f'beam+={shader_vector(colour)}*wetRow(p,view,roughScale,{args},'
+                       f'{"true" if haze else "false"},WET(vec3(floorUV,{(layer+.5)/6:.8f})));')
+                layer += 1
+
+
+surface = surface.replace('// WET_LAMPS','\n        '.join(wet_lamp_rows()))
+groups = fixture_groups()
+bank,size = browser_panels(groups)
+web_loop = """for(int i=0;i<panelCount;i++){
+        int k=i*5;
+        float w=dot(weights,panelBank[k+3].xyz);
+        if(w>.0){
+            vec4 o=panelBank[k],dx=panelBank[k+1];
+            vec3 dy=panelBank[k+2].xyz;
+            panel+=panelBank[k+4].xyz*w*orientedBox(r,p,b,n,o.xyz,dx.xyz,dy,cross(dx.xyz,dy),vec2(o.w,dx.w));
+        }
+    }"""
 assembly = surface[surface.index('vec3 assemble'):surface.index('float grain3')]
 surface += '\n'+(here/'reflections.glsl').read_text(encoding='utf-8')
 html = (here/'preview.html').read_text(encoding='utf-8')
@@ -87,9 +133,12 @@ for car in json.loads((assets/'Atelier.json').read_text(encoding='utf-8')):
     if all(p.exists() for p in images):
         portraits[car['id']] = [b64encode(p.read_bytes()).decode() for p in images]
 html = html.replace('__STILLS__',json.dumps(portraits,separators=(',',':')))
-html = html.replace('__LIGHTBOX__','\n'.join((here/name).read_text(encoding='utf-8')
-                                           for name in ['lightbox.js','darkroom.js']))
+html = html.replace('__LIGHTBOX__',(here/'lightbox.js').read_text(encoding='utf-8'))
+html = html.replace('__DARKROOM__',(here/'darkroom.js').read_text(encoding='utf-8'))
+html = html.replace('__PANEL_VECTORS__',str(size)).replace('__PANEL_BANK__',bank)
 gl = surface.replace(',TEX_ARG','').replace(',TEX_PASS','').replace(',IBL_ARG','').replace(',IBL_PASS','').replace(',MIRROR_ARG','')
+gl = gl.replace('// STUDIO_PANELS',web_loop)
+surface = surface.replace('// STUDIO_PANELS','\n    '.join(panel_reflections(groups)))
 html = html.replace('__SURFACE__',gl.replace(',LOCAL_ARG',''))
 html = html.replace('__PROBE__',b64encode(gzip.compress((assets/'Atelier.ibl').read_bytes(),mtime=0)).decode())
 html = html.replace('__SHADE__',b64encode(gzip.compress((assets/'Atelier.shade').read_bytes(),mtime=0)).decode())
@@ -109,6 +158,11 @@ if (len(field)!=52+11*224*48*88 or field[20:52]!=lighting[16:48] or
         struct.unpack_from('<5I',field)!=(0x31464450,11,224,48,88)):
     raise ValueError('Run distance_field.py after changing the mesh')
 html = html.replace('__FIELD__',b64encode(gzip.compress(field,mtime=0)).decode())
+wet = (assets/'Atelier.wet').read_bytes()
+if (len(wet)!=52+11*256*320*6*4 or wet[20:52]!=lighting[16:48] or
+        struct.unpack_from('<5I',wet)!=(0x32545750,11,256,320,6)):
+    raise ValueError('Run wet_floor.py after changing the mesh or wet lamps')
+html = html.replace('__WET__',b64encode(gzip.compress(wet,mtime=0)).decode())
 html = html.replace('__ATLAS__',b64encode((assets/'Insignia.png').read_bytes()).decode())
 Path(sys.argv[1]).write_text(html,encoding='utf-8',newline='\n')
 shader = """// Generated by tools/atelier/build.py
@@ -121,6 +175,7 @@ constexpr sampler studioSampler(coord::normalized,s_address::repeat,t_address::c
                                 filter::linear,mip_filter::linear);
 #define PROBE(uv,layer) probe.sample(studioSampler,uv,level(layer)).rgb
 #define DISPLAY(uvw) displayLook.sample(paintSampler,uvw,level(0.0f)).rgb
+#define WET(uvw) wetLamps.sample(paintSampler,uvw,level(0.0f))
 #define FIELD(uvw) carField.sample(paintSampler,uvw,level(0.0f)).r
 #define HAZE(uv,layer) fogImage.sample(paintSampler,uv,level(layer)).rgb
 #define CONTACT(uv) contact.sample(paintSampler,uv,level(0.0f)).r
@@ -133,7 +188,7 @@ constexpr sampler nearestSurface(coord::normalized,address::clamp_to_edge,filter
 shader += surface.replace("vec","float").replace("atan(","atan2(").replace(
     "TEX_ARG","texture2d<float> atlas, texture2d<float> probe, texture2d<float> contact, texture2d<float> fogImage, texture3d<float> displayLook, texture3d<float> carField").replace("TEX_PASS","atlas,probe,contact,fogImage,displayLook,carField").replace(
     "IBL_ARG","texture2d<float> probe, texture2d<float> fogImage").replace("IBL_PASS","probe,fogImage").replace(
-    "MIRROR_ARG","texture2d<float> mirror").replace("LOCAL_ARG","texture2d<float> localScene").replace(
+    "MIRROR_ARG","texture2d<float> mirror, texture3d<float> wetLamps, texture3d<float> displayLook").replace("LOCAL_ARG","texture2d<float> localScene").replace(
     "discard;","discard_fragment();")
 shader += plate.replace('vec','float')
 shader += """
@@ -164,7 +219,8 @@ fragment float4 paddockCarFragment(SampleVertex in [[stage_in]],constant Orbit &
                                     texture2d<float> mirror [[texture(2)]], texture2d<float> contact [[texture(3)]],
                                     texture2d<float> fogImage [[texture(4)]],
                                     texture2d<float> localScene [[texture(5)]], texture3d<float> displayLook [[texture(6)]],
-                                    texture3d<float> carField [[texture(7)]]) {
+                                    texture3d<float> carField [[texture(7)]],
+                                    texture3d<float> wetLamps [[texture(8)]]) {
     if(u.stage.z<-.5) {
         float3 samplePoint=stageProjection(in.p.xy,u.eye,u.focus,u.axis.xyz,u.stage.w);
         return float4(atlas.sample(paintSampler,samplePoint.xy).rgb,1.0)*samplePoint.z;
@@ -179,7 +235,7 @@ fragment float4 paddockCarFragment(SampleVertex in [[stage_in]],constant Orbit &
     float4 paintColor=paint(in.p,normalize(in.n),eye,tag,in.surface.y,u.settings,
         u.geometry,u.base.xyz,u.secondary.xyz,u.trim.xyz,float2(u.secondary.w,u.trim.w),rig,in.lighting,hit,atlas,probe,contact,fogImage,displayLook,carField);
     if(u.stage.z==.25)return float4(paintColor.rgb,axialDepth(in.p,u.eye,u.focus));
-    return reflection(paintColor,in.p,eye,tag,in.clip.xy*u.stage.xy,u.stage,mirror);
+    return reflection(paintColor,in.p,eye,tag,in.clip.xy*u.stage.xy,u.stage,mirror,wetLamps,displayLook);
 }
 """
 (app/'UI'/'Atelier.metal').write_text(shader,encoding='utf-8',newline='\n')

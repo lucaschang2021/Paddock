@@ -79,6 +79,14 @@ def read_mesh():
     assert np.all(volumes[:,83,45,132]==255)
     occupied=(volumes<63).sum(axis=(1,2,3))
     assert (occupied>25000).all() and (occupied<180000).all()
+    wet=(ASSETS/'Atelier.wet').read_bytes()
+    assert struct.unpack_from('<5I',wet)==(0x32545750,len(GRID),256,320,6)
+    assert wet[20:52]==light[16:48]
+    lamps=np.frombuffer(wet,dtype=np.uint8,offset=52).reshape(len(GRID),6,320,256,4)
+    assert len({v.tobytes() for v in lamps})==len(GRID)
+    assert not lamps[:,:,[253,66],201].any()
+    for z,near,far in ((309,2,5),(10,5,2)):
+        assert np.all(lamps[:,near,z,240]==255) and not lamps[:,far,z,240].any()
     assert (ASSETS/'Atelier.ibl').stat().st_size==sum((1024>>i)*(512>>i)*4 for i in range(8))
     look=np.fromfile(ASSETS/'Atelier.look',dtype=np.uint8).reshape(32,32,32,4)
     grey=look[np.arange(32),np.arange(32),np.arange(32),:3].astype(int)

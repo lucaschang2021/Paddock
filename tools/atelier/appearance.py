@@ -35,6 +35,31 @@ def score(first,second,mask):
     return round(float(np.abs(a-b).mean()),3)
 
 
+def floor_check(folder,live):
+    # This example was photographed through the real desktop camera.
+    # Match the whole projection and paint before scoring its ground strip.
+    report=folder/'Checks/Cameras.json'
+    if not report.is_file() or not (live/'W17-wet.png').exists():
+        return
+    for capture in json.loads(report.read_text(encoding='utf-8'))['captures']:
+        if capture['stem']!='W17':
+            continue
+        location=folder/'Renders'/capture['folder']
+        shot=json.loads((location/'camera.json').read_text(encoding='utf-8'))
+        expected=dict(team='mercedes',view=5,mode=1,recipe=2,gloss=83,colour='c4cbd0',
+                      centre=[-1.62,.468,0],aspect=1.6,yaw=-np.pi/2,pitch=-.00285,span=5.96/2.67)
+        if any(shot.get(k)!=v for k,v in expected.items()):
+            continue
+        image=location/'W17-custom.png'
+        a,b=pixels(live/'W17-wet.png',True),pixels(image)
+        first=round(SIZE[1]*.836)
+        return dict(camera=location.name,reference=sha256(image.read_bytes()).hexdigest(),
+                    firstRow=first,pixels=SIZE[0]*(SIZE[1]-first),
+                    meanAbsoluteError=score(a,b,np.s_[first:]),
+                    meanDifference=round(float((a[first:]-b[first:]).mean()),3),
+                    fullFrameError=score(a,b,np.s_[:]))
+
+
 def compare(folder,live,partial=False):
     cars=json.loads((HERE.parents[1]/'Paddock/Resources/Atelier.json').read_text(encoding='utf-8'))
     report=dict(width=SIZE[0],height=SIZE[1],gaussianSigma=SIGMA,units='display RGB 0-255',
@@ -77,6 +102,10 @@ def compare(folder,live,partial=False):
             summary['correctClosestMatch']=sum(row['frame']==row['closestReference'] for row in group)
         print(kind,summary)
         report[kind]=summary
+    wet=floor_check(folder,live)
+    if wet:
+        print('wet floor',wet)
+        report['wetFloor']=wet
     if not partial:
         assert len(rows)==4*len(cars)
         report['viewer']=sha256((folder/'Paddock-Atelier.html').read_bytes()).hexdigest()

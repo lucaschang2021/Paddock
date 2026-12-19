@@ -64,6 +64,24 @@ async function capture(browser){
         }
         console.log(stem,'feature + 3 finishes');
     }
+    // Same factory paint, gloss and framing as the W17 custom camera
+    // example. Changing the topcoat here must not affect the other 44 views.
+    const front=await page.evaluate(()=>{
+        const q=s=>document.querySelector(s);
+        q('#teams').value='mercedes';
+        q('#teams').dispatchEvent(new Event('change'));
+        q('#modes').children[1].click();
+        q('.swatches button').click();
+        q('#views').children[5].click();
+        q('#finish').value=83;
+        q('#finish').dispatchEvent(new Event('input'));
+        const canvas=q('canvas');
+        if(q('#hex').textContent!=='#C4CBD0'||q('#recipe').value!=='2'||canvas.getContext('webgl2').getError())
+            throw Error('Invalid wet floor study');
+        return canvas.toDataURL('image/png').split(',')[1];
+    });
+    fs.writeFileSync(path.join(target,'W17-wet.png'),Buffer.from(front,'base64'));
+    assert.deepEqual(errors,[]);
 }
 
 (async()=>{
