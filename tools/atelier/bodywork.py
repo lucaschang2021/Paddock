@@ -1,7 +1,14 @@
 """Body station design for the eleven display assemblies, dimensions in mm."""
 import math
 import numpy as np
-from geometry import section
+from geometry import section, sample
+
+
+def fastening(a,p,n,size=3.3):
+    """Recessed dark seat and a small titanium quarter-turn head."""
+    a.rod('Panel fastener seat',8,p-1.35*n,p+.48*n,size*1.17,size,n=12)
+    a.rod('Panel fastener head',6,p+.32*n,p+.93*n,size*.71,size*.61,n=10)
+    a.rod('Hex socket',8,p+.80*n,p+1.07*n,size*.31,n=6)
 
 
 def duct(ring, lip, run):
@@ -34,15 +41,21 @@ def monocoque(a,c):
         (-634,86,641,269),(-570,73,452,262),(-487,65,395,249),(-198,64,365,263),
         (186,64,388,288),(760,75,391,253),(1390,132,342,168),(1980,194,365,103)],
         power=.53,n=32,steps=5,around=2)
+    shell = a.pieces[-1]
     # The fairing is fixed to the tub. The two suspension types use separate stays.
     for s in (-1,1):
         a.loft('Cockpit surround',1,[(-795,249,611,63,172*s),(-653,208,667,69,195*s),
             (-440,222,646,49,239*s),(-197,215,626,46,244*s),(37,245,668,52,246*s),
             (216,232,717,78,217*s),(478,207,600,83,195*s)],.60,n=20,steps=4)
     if c.id in ('mercedes','mclaren','redbull'):
-        # Recessed nose adjustment access, following the local rise of the nose.
-        a.rod('Front adjuster bezel',7,(-2218+offset,335,0),(-2224+offset,353,0),10,9)
-        a.rod('Front adjuster socket',8,(-2224+offset,352,0),(-2225+offset,354,0),6,n=8)
+        # Locate the flush adjuster on the crown, following its actual slope.
+        p,n,_ = sample(shell)
+        crown = p.shape[1]//4
+        i = np.argmin(abs(p[:,crown,0]+2220-offset))
+        head = p[i,crown]
+        axis = n[i,crown]*np.sign(n[i,crown,1])
+        a.rod('Front adjuster bezel',6,head-3*axis,head+.8*axis,9,8)
+        a.rod('Front adjuster socket',8,head+.2*axis,head+1.1*axis,5,n=8)
 
 
 def shoulder(x,bottom,top,outer,cut,gutter,s,team):
@@ -105,6 +118,21 @@ def sidepod(a,c,s):
         profile.append(shoulder(station, low, high, outer, cut, gutter, s, team))
     # The first two spans form the recessed throat, the rim is painted.
     a.skin('Sidepod and radiator throat',2,profile,5,3,lining=((2,8),))
+    # Fastener axes follow each constructor's own rolled surface.
+    p,n,_ = sample(a.pieces[-1])
+    for i,j in ((31,10),(31,14),(31,18),(31,22),(31,26),(36,9),(40,9),(44,10),(48,11)):
+        normal = n[i,j]*np.sign(n[i,j,1])
+        fastening(a,p[i,j],normal)
+    # The shutter sits behind the rolled inlet. Its vane endpoints follow the
+    # upper and lower halves of the first section even on the P-shaped duct.
+    row = profile[0]
+    t = row[:,2]*s
+    for u in np.linspace(.10,.90,11):
+        z = t.min()+u*np.ptp(t)
+        low = np.interp(z, np.r_[t[12:],t[:1]], np.r_[row[12:,1],row[:1,1]])
+        high = np.interp(z,t[:13][::-1],row[:13,1][::-1])
+        if high-low>9:
+            a.rod('Radiator stay',6,(x+111,low-3,z*s),(x+115,high+3,z*s),2.1,1.8,n=8)
     # Small guide vanes in the mouth, including a divider in the vertical inlet.
     if team == 'audi':
         a.rod('Vertical inlet bridge',0,(x+23,440,262*s),(x+36,451,469*s),11,8,10,.24)
@@ -119,7 +147,9 @@ def sidepod(a,c,s):
         (614*s,688,751,51,-489),(648*s,694,744,32,-479)],.41,16,axis=2,steps=6)
     a.loft('Mirror glass',23,[(464*s,705,730,3,-469),(477*s,696,742,5,-459),
         (611*s,697,741,6,-432),(629*s,703,734,4,-438)],.34,12,axis=2)
-    a.rod('Mirror tip vane',4,(-511,746,482*s),(-486,747,618*s),11,8,10,.38)
+    a.rod('Mirror tip vane',0,(-511,745,482*s),(-486,746,618*s),6,4,10,.37)
+    for at in (467,621):
+        a.rod('Mirror trim screw',6,(-529,723,at*s),(-556+(at-467)*.19,723,at*s),2.4,n=8)
 
 
 def engine(a,c):

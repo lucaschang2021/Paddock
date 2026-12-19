@@ -13,6 +13,8 @@
 		000000000000000000000082 = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = UI/Atelier.metal; sourceTree = "<group>"; };
 		000000000000000000000083 = {isa = PBXBuildFile; fileRef = 000000000000000000000082; };
 		000000000000000000000084 = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Atelier.mesh; sourceTree = "<group>"; };
+		00000000000000000000008C = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Atelier.ibl; sourceTree = "<group>"; };
+		00000000000000000000008D = {isa = PBXBuildFile; fileRef = 00000000000000000000008C; };
 		000000000000000000000085 = {isa = PBXBuildFile; fileRef = 000000000000000000000084; };
 		000000000000000000000086 = {isa = PBXFileReference; lastKnownFileType = image.png; path = Resources/Insignia.png; sourceTree = "<group>"; };
 		000000000000000000000087 = {isa = PBXBuildFile; fileRef = 000000000000000000000086; };
@@ -190,6 +192,7 @@
 				000000000000000000000088,
 				000000000000000000000086,
 				000000000000000000000084,
+				00000000000000000000008C,
 				000000000000000000000082,
 				000000000000000000000080,
 				00000000000000000000008A,
@@ -464,6 +467,7 @@
 				000000000000000000000089,
 				000000000000000000000087,
 				000000000000000000000085,
+				00000000000000000000008D,
 				000000000000000000000055,
 				00000000000000000000005A,
 			);

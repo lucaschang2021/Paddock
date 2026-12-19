@@ -35,16 +35,16 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     if(mat==16.0) {
         if(eye.y<=0.0 || spread>.03) discard;
         float shade=0.0;
-        float rise=smoothstep(.0,.21,normalize(eye).y);
+        float rise=smoothstep(.0,.027,normalize(eye).y);
         vec2 floorPoint=vec2(x,z);
         float longAxis=x<0.0?-1.645+dx:1.745;
         vec2 tyrePatch=floorPoint-vec2(longAxis,x<0.0?.79:.744);
-        shade+=.79*exp(-sq(tyrePatch.x/.207)-sq(tyrePatch.y/.161));
+        shade+=1.5*exp(-sq(tyrePatch.x/.182)-sq(tyrePatch.y/.148));
         shade+=.44*exp(-sq(tyrePatch.x/.446)-sq(tyrePatch.y/.286));
         shade+=.84*exp(-pow(abs(x-.04)/1.66,4.0)-sq(z/.51));
         shade+=.41*exp(-sq(x/2.19)-sq(z/.84));
         shade+=.54*exp(-sq((x+2.36-dx)/.226)-pow(z/.84,6.0));
-        return vec4(0.0,0.0,0.0,min(.91,shade)*rise);
+        return vec4(0.0,0.0,0.0,min(.98,shade)*rise);
     }
     vec2 uv=vec2(0.0);
     bool race=settings.y>.5;
@@ -82,29 +82,41 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
                 }
             }
             if(mat==2.0){
-                float t=podLine+.501;
-                float panel=fract(t*3.49+.64*t*t);
-                float silver=1.0-smoothstep(.72,.746,panel+.30*max(t,0.0));
-                if(t<.0)silver=1.0;
-                float rim=.674-.299*smoothstep(.11,1.51,x);
-                float top=smoothstep(.16,.25,n.y)*smoothstep(.25,.294,z)*(1.0-smoothstep(rim-.021,rim-.012,z));
+                float t=podLine+.478;
+                float rate=3.17+.51*t;
+                float phase=fract(t*rate+.15);
+                float width=.388-.18*sat(t);
+                float rim=.687-.335*smoothstep(.026,1.72,x);
+                float lower=.277-.068*smoothstep(.22,1.45,x);
+                float lo=lower+.064*sq(sat(t));
+                float hi=rim-.023;
+                // A rounded die-cut mask for each shrinking silver shoulder panel.
+                vec2 distanceToEdge=vec2((abs(phase-width)-width)/rate,max(z-hi,lo-z));
+                float radius=.026;
+                float shape=length(max(distanceToEdge+radius,vec2(0.0)))+
+                    min(max(distanceToEdge.x,distanceToEdge.y)+radius,0.0)-radius;
+                float silver=1.0-smoothstep(-.0009,.0009,shape);
+                if(t<.044)silver=1.0-smoothstep(hi-.003,hi+.002,z);
+                float top=smoothstep(.13,.28,n.y)*smoothstep(lower-.017,lower+.013,z);
                 albedo=mix(second,base,silver*top);
-                albedo=mix(albedo,trim,stripe(z,rim,.009)*step(.2,n.y));
-                albedo=mix(albedo,trim,stripe(y,edge,.016-.011*smoothstep(.17,1.28,x))*smoothstep(.31,.41,z));
+                albedo=mix(albedo,trim,stripe(z,rim-.007,.010)*smoothstep(.13,.35,n.y));
+                albedo=mix(albedo,trim,stripe(y,edge,.014-.011*smoothstep(.17,1.28,x))*smoothstep(.34,.46,z)*step(n.y,.43));
                 if(x<-.38)albedo=mix(albedo,trim,stripe(podLine,-.79,.043)*step(.535,y));
+                if(n.y<.30 && x<-.40 && y<.589)albedo=second;
             }
             if(engine){
                 if(x<.176 && y>.785)albedo=trim;
-                if(mat==3.0 && x>.692 && y>.476){
-                    vec2 cell=vec2((x+.43*y)*8.6,y*12.0);
+                if(mat==3.0 && x>.711 && y>.476 && z>.018){
+                    float arc=z+.63*(.944-y);
+                    vec2 cell=vec2((x-.41*arc)*9.83,arc*10.22);
                     cell.x+=.5*2.0*fract(floor(cell.y)*.5);
                     vec2 star=fract(cell)-.5;
                     float radius=length(star);
-                    float arm=abs(sin(1.5*atan(star.y,star.x)-2.356));
-                    float badge=1.0-smoothstep(.115,.135,radius*(arm+.359));
-                    albedo=mix(albedo,pearl,badge*.86);
+                    float arm=abs(sin(1.5*atan(star.y,star.x)-2.36));
+                    float badge=1.0-smoothstep(.088,.114,radius*(arm+.312));
+                    albedo=mix(albedo,pearl,badge*(.87-.46*smoothstep(.93,1.64,x)));
                 }
-                uv=vec2(.5+side*(x-.425)/.404,(.935-y-.067*(x-.425))/.067);
+                uv=vec2(.5+side*(x-.455)/.325,(.914-y-.057*(x-.455))/.048);
                 albedo=ink(albedo,vec2(315.0,1073.0),vec2(412.0,46.0),uv);
                 uv=vec2(.5+side*(x-.56)/.288,(.797-y)/.039);
                 albedo=mix(albedo,pearl,mask(vec2(315.0,1133.0),vec2(412.0,46.0),uv));
@@ -114,6 +126,10 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
             if(mat==2.0 && z>.398 && n.z*side>.05){
                 uv=vec2(.5+(x-.295)*side/.798,(.453-y-.024*x)/.084);
                 albedo=mix(albedo,pearl,mask(vec2(7.0,row+8.0),vec2(740.0,64.0),uv));
+            }
+            if(mat==1.0 && !nose && z>.18 && n.y>.52){
+                uv=vec2(.5+side*(x+.139)/.319,(z-.219)/.034);
+                albedo=mix(albedo,pearl,mask(vec2(315.0,893.0),vec2(412.0,46.0),uv));
             }
         }else{
             albedo=livery(p,n,mat,team,race,base,second,trim,dx,TEX_PASS);
@@ -137,7 +153,10 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
             vec4 tire=READ(uv*768.0+vec2(0.0,1280.0));
             vec3 compound=team==1.0||team==8.0?vec3(1.0,.156,.114):
                           (team==2.0||team==3.0||team==6.0?vec3(1.0,.814,.18):vec3(.92));
-            albedo=mix(vec3(.104,.101,.108),compound*tire.rgb,tire.a*.89);
+            albedo=mix(vec3(.096,.092,.098),compound*tire.rgb,tire.a*.968);
+            float sidewall=step(.71,fract(atan(off.y,off.x)*166.0))*
+                (stripe(rad,.241,.009)+stripe(rad,.310,.004));
+            albedo+=vec3(.024*sidewall);
         }else if(rad>.332){
             float seam=stripe(z,x<0.0?.79:.744,.0016);
             albedo+=vec3(.009)*sin(z*2182.0)*.54+vec3(.024)*seam;
@@ -178,12 +197,12 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     }else if(mat==9.0){albedo=carbon;}
     else if(mat==10.0){
         albedo=team==1.0?base:second;
-        uv=vec2(.5+(v.x<0.0?p.z:-p.z)/.851,(.891-y+.064*z)/.088);
+        uv=vec2(.5+(n.x<0.0?p.z:-p.z)/.851,(.891-y+.064*z)/.088);
         float lettering=mask(vec2(1330.0,row+11.0),vec2(446.0,58.0),uv);
         vec3 tint=dot(albedo,vec3(.3,.59,.11))>.62?black:pearl;
         if(z>.441 && z<.464)albedo=trim;
-        if(v.x>0.0 && team==0.0)lettering=mask(vec2(8.0,893.0),vec2(288.0,46.0),uv);
-        if(eye.y>0.0)albedo=mix(albedo,tint,lettering);
+        if(n.x>0.0 && team==0.0)lettering=mask(vec2(8.0,893.0),vec2(288.0,46.0),uv);
+        albedo=mix(albedo,tint,lettering);
     }else if(mat==15.0 || mat==17.0 || mat==18.0 || mat==19.0){
         albedo=carbon;
         if(team==0.0){
@@ -199,6 +218,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
                 albedo=mix(albedo,pearl,mask(vec2(8.0,893.0),vec2(288.0,46.0),uv));
             }else if(mat==18.0){
                 if(n.y>.46)albedo=trim;
+                if(n.y>.51 && abs(x+.507+.17*(z-.505))>.030)albedo=carbon;
                 uv=vec2(.5+side*(z-.553)/.131,(.73-y)/.019);
                 albedo=mix(albedo,pearl,mask(vec2(315.0,1013.0),vec2(412.0,46.0),uv));
             }else if(mat==19.0 && side*n.z>.0){
@@ -210,7 +230,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
             if(mat==19.0)albedo=second;
             if(mat==17.0 && y<.157)albedo=trim;
             if(mat==15.0 && y<.72)albedo=second;
-            if(side*n.z>.10 && (mat==15.0||mat==17.0)){
+            if(side*n.z>.45 && (mat==15.0||(mat==17.0&&z<.716))){
                 float cx=mat==15.0?2.26:-2.29+dx;
                 float cy=mat==15.0?.793:.21;
                 uv=vec2(.5+side*(x-cx)/.285,(cy+.034-y)/.067);
@@ -260,5 +280,29 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
         rough=mat==8.0?.76:.29;
         metalness=.19;
     }
-    return vec4(finishPaint(p,n,v,albedo,occ,mat,gloss,settings.w,footprint,rough,metalness),1.0);
+#ifdef BAKE_PIGMENT
+    return vec4(albedo,1.0);
+#else
+    return vec4(finishPaint(p,n,v,albedo,occ,mat,gloss,settings.w,footprint,rough,metalness,IBL_PASS),1.0);
+#endif
 }
+
+#ifndef BAKE_PIGMENT
+// The first pass looks up from the other side of the stage. Keep the
+// reflected height in its premultiplied alpha to soften distant contours.
+vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_ARG) {
+    if(stage.z>.5)return color*(1.0-smoothstep(.026,.86,p.y));
+    if(tag!=16.0 || stage.w<.5)return color;
+    vec3 view=normalize(eye-p);
+    float grazing=1.0-sat(view.y);
+    float edge=(1.0-smoothstep(2.88,3.98,abs(p.x)))*(1.0-smoothstep(1.42,2.16,abs(p.z)));
+    float grain=grain3(floor(p*453.0));
+    float scuff=grain3(floor(p*81.0));
+    vec2 ripple=vec2(grain-.5,scuff-.5)*.004;
+    float blur=1.53+.76*grain+.47*scuff;
+    vec4 returnLight=REFLECTED(uv+ripple,blur);
+    float levelOfLight=(.117+.451*pow(grazing,3.4))*(.77+.34*grain)*edge;
+    float transmission=levelOfLight*(1.0-color.a);
+    return vec4(returnLight.rgb*transmission*vec3(.973,.941,.907),color.a+returnLight.a*transmission);
+}
+#endif

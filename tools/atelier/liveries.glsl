@@ -25,9 +25,7 @@ vec3 livery(vec3 p,vec3 n,float mat,float team,bool race,vec3 base,vec3 second,v
     float crown=smoothstep(.0,.42,n.y);
     float belt=y+.12*x-.44;
     float diagonal=x-.91*y+.47*z;
-    float shoulder=z-.61+.18*smoothstep(.14,1.43,x);
     float pin=.057+.038*smoothstep(-2.22,-.71,a);
-    float finTone=1.0;
     if(team==1.0) {
         // Maranello. A cream engine crown or twin Monza gold ribbons.
         float cap=y+.13*x-.82;
@@ -198,14 +196,14 @@ vec3 livery(vec3 p,vec3 n,float mat,float team,bool race,vec3 base,vec3 second,v
     if(pod && z>.352 && side*n.z>.19) {
         float height=.469-.094*x;
         if(team==4.0) height+=.037;
-        if(team==2.0 || team==6.0) height-=.047;
+        if(team==2.0) height-=.099;
+        if(team==6.0) height-=.047;
         if(team==10.0) height+=.061;
         float width=(team==5.0||team==7.0||team==8.0||team==9.0)?.514:.764;
         uv=vec2(.5+(x-.203)*side/width,(height+.056-y)/.113);
         float cover=mask(vec2(7.0,row+8.0),vec2(740.0,64.0),uv);
-        float lum=dot(hue,vec3(.26,.62,.12));
-        if(lum>.62 && label.r>.6)label=dark;
-        if(lum<.28 && label.r<.3)label=pearl;
+        if(team==8.0)label=dark;
+        if(team==7.0)label=vec3(.07,.13,.35);
         hue=mix(hue,label,cover);
     }
     if(engine) {
@@ -215,8 +213,7 @@ vec3 livery(vec3 p,vec3 n,float mat,float team,bool race,vec3 base,vec3 second,v
         }else{
             uv=vec2(.5+side*(x-.655)/.59,(.851-y-.119*(x-.655))/.090);
             float val=mask(vec2(780.0,row+12.0),vec2(515.0,56.0),uv);
-            if(dot(hue,vec3(.3,.6,.1))<.25)engineLabel=pearl;
-            if(dot(hue,vec3(.3,.6,.1))>.67)engineLabel=dark;
+            if(team==1.0 && !race) engineLabel=dark;
             hue=mix(hue,engineLabel,val);
         }
         uv=vec2(.5+side*(x-.409)/.235,(.935-y-.034*(x-.409))/.044);

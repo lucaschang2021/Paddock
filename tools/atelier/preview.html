@@ -89,13 +89,13 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 <section class="material"><label class="caption" for="recipe">漆面</label><label class="select"><span id="material"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="漆面" id="recipe"></select></label></section>
 <section><label class="caption" for="finish">光泽<span id="value"></span></label><input type="range" min="0" max="100" id="finish"></section></footer>
 <div class="warn" role="alert">正在载入车模…</div></main><script>
-const grid=__GRID__,mesh='__MESH__',src='data:image/png;base64,__ATLAS__';
+const grid=__GRID__,studioMap='__PROBE__',mesh='__MESH__',src='data:image/png;base64,__ATLAS__';
 const $=s=>document.querySelector(s),canvas=$('canvas'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
 const vs=`#version 300 es
 precision highp float;
 layout(location=0) in vec4 a;
 layout(location=1) in vec4 b;
-uniform vec4 eye,focus,axis,geometry;
+uniform vec4 eye,focus,axis,geometry,stage;
 out vec3 position,normal;
 out vec2 surface;
 __ASSEMBLY__
@@ -104,7 +104,9 @@ void main(){
     vec3 p=a.xyz/8000.0;
     if(group==8.0 || group==9.0)p.x+=geometry.x;
     vec3 forward=normalize(eye.xyz-focus.xyz);
-    vec3 q=assemble(p,group,geometry.z)-eye.xyz;
+    vec3 local=assemble(p,group,geometry.z);
+    if(stage.z>.5)local.y=-local.y;
+    vec3 q=local-eye.xyz;
     float z=-dot(q,forward);
     float w=mix(z,length(eye.xyz-focus.xyz),geometry.w);
     gl_Position=vec4(dot(q,axis.xyz)*eye.w,dot(q,cross(forward,axis.xyz))*focus.w,
@@ -114,13 +116,20 @@ void main(){
 precision highp float;
 in vec3 position,normal;
 in vec2 surface;
-uniform vec4 eye,settings,geometry,base,second,trim;
-uniform highp sampler2D atlas;
+uniform vec4 eye,settings,geometry,base,second,trim,stage;
+uniform highp sampler2D atlas,probe,mirror;
+#define REFLECTED(uv,layer) textureLod(mirror,uv,layer)
+#define PROBE(uv,layer) textureLod(probe,uv,layer).rgb
 out vec4 color;
 #define READ(uv) texture(atlas,(uv)/2048.0)
 __SURFACE__
-void main(){color=paint(position,normalize(normal),eye.xyz,floor(surface.x+.5),surface.y,
-                        settings,geometry,base.xyz,second.xyz,trim.xyz);}`;
+void main(){
+    vec3 camera=eye.xyz;
+    if(stage.z>.5)camera.y=-camera.y;
+    float tag=floor(surface.x+.5);
+    vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz);
+    color=reflection(result,position,camera,tag,gl_FragCoord.xy*stage.xy,stage);
+}`;
 async function load(){
  if(!gl)throw Error('请在支持 WebGL 2 的浏览器打开');
  const program=gl.createProgram();
@@ -133,7 +142,7 @@ async function load(){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const u={};
- for(let name of ['eye','focus','axis','settings','base','second','trim','geometry'])u[name]=gl.getUniformLocation(program,name);
+ for(let name of ['eye','focus','axis','settings','base','second','trim','geometry','stage','mirror'])u[name]=gl.getUniformLocation(program,name);
  const tex=new Image();tex.src=src;
  const bytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(mesh):Uint8Array.from(atob(mesh),c=>c.charCodeAt(0));
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -161,10 +170,45 @@ async function load(){
  for(const axis of [gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_S])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
  const filtering=gl.getExtension('EXT_texture_filter_anisotropic');
  if(filtering)gl.texParameterf(gl.TEXTURE_2D,filtering.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(filtering.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+ const encoded=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(studioMap):Uint8Array.from(atob(studioMap),c=>c.charCodeAt(0));
+ const lightStream=new Blob([encoded]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const radiance=await new Response(lightStream).arrayBuffer();
+ gl.activeTexture(gl.TEXTURE1);
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+ gl.uniform1i(gl.getUniformLocation(program,'probe'),1);
+ gl.texStorage2D(gl.TEXTURE_2D,8,gl.RGBA8,1024,512);
+ for(let i=0,at=0;i<8;i++){
+    const w=1024>>i,h=512>>i;
+    gl.texSubImage2D(gl.TEXTURE_2D,i,0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(radiance,at,w*h*4));
+    at+=w*h*4
+ }
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.activeTexture(gl.TEXTURE0);
+ let reflectionPass;
+ function reflector(w,h){
+    if(reflectionPass?.w===w&&reflectionPass.h===h)return reflectionPass;
+    if(reflectionPass){
+        gl.deleteTexture(reflectionPass.tex);gl.deleteFramebuffer(reflectionPass.fbo);
+        gl.deleteRenderbuffer(reflectionPass.depth)
+    }
+    const tex=gl.createTexture(),fbo=gl.createFramebuffer(),depth=gl.createRenderbuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texStorage2D(gl.TEXTURE_2D,4,gl.RGBA8,w,h);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
+    gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+    const ready=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    return reflectionPass={tex,fbo,depth,w,h,ready};
+ }
  const presets=[
   [-.733,.318,1.015,-.268,.408,0],[0,0,1.05,-.08,.46,0],[0,Math.PI/2,1.045,-.08,.38,0],
-  [-Math.PI/2,1.034,3.87,-2.356,.172,0],[0,Math.PI/2,2.60,.26,.555,0],
-  [-Math.PI/2,-.006,2.17,-1.18,.433,0],[Math.PI/2,.136,2.11,.3,.46,0],[0,-Math.PI/2,1.01,-.08,.4,0],
+  [-Math.PI/2,1.034,3.87,-2.356,.172,0],[0,Math.PI/2,2.89,.448,.555,0],
+  [-Math.PI/2,-.006,2.17,-1.18,.433,0],[Math.PI/2,.136,1.895,.3,.41,0],[0,-Math.PI/2,1.01,-.08,.4,0],
   [-1.03,.448,3.85,-.32,.477,.449],[-.27,.116,5.25,-1.645,.348,.86],[-.68,.45,.71,-.18,.49,0]
  ];
  let [yaw,pitch,zoom,cx,cy,cz]=presets[0],view=0,free=false;
@@ -188,7 +232,7 @@ async function load(){
     document.body.classList.toggle('detail',zoom>1.35||view===10||Math.abs(Math.sin(pitch))>.89);
     const aspect=W/H,d=view===5?6.0:9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
     const lens=2*d/span(aspect),car=grid[idx];
-    gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(0,0,0,0);
     gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
     gl.uniform4f(u.focus,cx,cy,cz,lens*aspect);gl.uniform4f(u.axis,co,0,-sy,0);
     gl.uniform4f(u.settings,car.row,mode,finish,recipe);
@@ -196,9 +240,30 @@ async function load(){
     for(let [n,h] of [['base',col],['second',car.second],['trim',car.trim]]){
         const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);gl.uniform4f(u[n],...rgb,1)
     }
-    for(const b of geometryBuffers){
-        gl.bindVertexArray(b.vao);gl.drawElements(gl.TRIANGLES,b.ic,b.kind,0)
+    function render(w,h,below,mirror) {
+        gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.uniform4f(u.stage,1/w,1/h,below,mirror);
+        gl.uniform1i(u.mirror,mirror?2:0);
+        for(const b of geometryBuffers){
+            gl.bindVertexArray(b.vao);gl.drawElements(gl.TRIANGLES,b.ic,b.kind,0)
+        }
     }
+    let mirrored=0;
+    if(view!==10 && cy+d*sp>.02 && sp<.82 && W>24 && H>24){
+        gl.activeTexture(gl.TEXTURE2);
+        const t=reflector(W>>1,H>>1);
+        if(t.ready){
+            gl.bindFramebuffer(gl.FRAMEBUFFER,t.fbo);
+            gl.bindTexture(gl.TEXTURE_2D,null);
+            render(t.w,t.h,1,0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+            gl.bindTexture(gl.TEXTURE_2D,t.tex);gl.generateMipmap(gl.TEXTURE_2D);
+            mirrored=1;
+        }
+        gl.activeTexture(gl.TEXTURE0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    render(W,H,0,mirrored);
  }
  const active=(s,i)=>document.querySelectorAll(s+' button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
  const palette=['','f1eee6','373b42','cf2033','ee752a','04bda1','2558cd'];

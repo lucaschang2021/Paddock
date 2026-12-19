@@ -18,130 +18,167 @@ float grain3(vec3 cell) {
 float ribbon(float d,float halfSize,float blur) {
     return 1.0-smoothstep(max(.0,halfSize-blur),halfSize+blur,abs(d));
 }
-// A studio with long white diffusion frames, dark flags, warm kicker and
-// two narrow edge strips. Parallax along the body comes from the hit point.
-vec3 studio(vec3 r,vec3 p,float rough) {
-    vec3 h=normalize(r+p*vec3(.116,.082,.144));
+// Studio Small 03, reflected from a finite room. The eight pre-integrated
+// GGX lobes keep the broad base coat separate from the polished clearcoat.
+vec3 radiance(vec3 r,vec3 p,float rough,IBL_ARG) {
+    vec3 d=normalize(r+(p-vec3(0.0,.46,0.0))*vec3(.116,.133,.151));
+    float az=atan(d.z,d.x)*.159154943+.502;
+    vec2 st=vec2(az,acos(clamp(d.y,-1.0,1.0))*.318309886);
+    float lod=rough<.15?rough*13.33333:2.0+3.0*log2(1.0+2.59*(rough-.15));
+    vec3 raw=PROBE(st,clamp(lod,0.0,7.0));
+    return (exp2(raw*12.0)-1.0)*.0625;
+}
+// Large diffusers and reflector cards at the sides of the real room. The
+// width, position and angular blur of each source determine its reflection.
+vec3 studio(vec3 r,vec3 p,float a,IBL_ARG) {
+    vec3 h=normalize(r+p*vec3(.082,.136,.129));
+    vec3 env=radiance(r,p,a,IBL_PASS);
     float y=h.y;
+    float blur=.003+1.81*a*a;
     float side=abs(h.z);
-    float roll=rough*.45+.008;
-    float ceiling=smoothstep(.06,.88,y);
-    float floorLight=1.0-smoothstep(-.41,-.04,y);
-    float skylight=.045+.41*ceiling+.094*floorLight;
-    float bank=side-.44+.225*h.x+.068*p.x;
-    float shade=ribbon(bank,.199,.075+roll)*smoothstep(.3,.78,y);
-    skylight*=1.0-.71*shade;
-    float broad=card(h,normalize(vec3(-.16,1.0,-.54)),.86,.231,.28+roll);
-    broad+=.71*card(h,normalize(vec3(.41,.93,.65)),.88,.155,.18+roll);
-    broad+=.49*ribbon(y-.27+.22*h.x,.19,.22+roll)*side;
-    float stripLights=ribbon(y-.48+.16*h.x,.049,roll)*smoothstep(.14,.47,side);
-    stripLights+=.52*ribbon(bank+.15,.025,roll)*smoothstep(.4,.62,y);
-    stripLights+=.65*ribbon(y-.077,.024,.007+roll)*smoothstep(.09,.53,side);
-    stripLights+=.63*card(h,normalize(vec3(-.995,.21,.08)),.77,.044,roll);
-    stripLights+=.92*card(h,normalize(vec3(.93,.31,-.1)),.078,.63,roll);
-    float edgeLight=ribbon(side-.75+.15*h.x,.043,.008+roll)*smoothstep(.06,.34,y);
-    float blast=pow(sat(dot(h,normalize(vec3(-.41,1.0,.4)))),62.0/(.058+rough));
-    float strength=1.0/(1.0+rough*5.6);
-    vec3 light=vec3(.99,.989,1.0)*skylight+vec3(1.0,.957,.915)*broad*.61;
-    light+=strength*vec3(1.0,.975,.946)*(4.6*stripLights+8.0*edgeLight+15.0*blast);
-    // Amber fill on the upper surfaces and cool return from the floor.
-    light+=vec3(.34,.16,.067)*ribbon(y-.12,.08,.08+roll)*sat(h.x);
-    light+=vec3(.18,.193,.213)*ribbon(y+.30,.049,.14+roll);
-    return light;
+    float lateral=ribbon(y-.245+.12*h.x,.044,blur+.008)*smoothstep(.54,.77,side);
+    float upper=ribbon(y-.664-.22*h.x,.028,blur+.012)*smoothstep(.26,.57,side);
+    float returnStrip=ribbon(y+.175-.09*h.x,.019,blur+.006)*smoothstep(.56,.78,side);
+    float back=ribbon(y-.267+.031*h.z,.032,blur+.016)*smoothstep(.76,.95,h.x);
+    float upright=ribbon(side-.46+.081*h.y,.045,blur+.027)*smoothstep(.71,.92,h.x);
+    float light=card(h,normalize(vec3(-.08,.93,-.42)),.60,.14,.157+blur);
+    float flag=1.0-.82*ribbon(h.z-.23*h.x,.061,.067+blur)*smoothstep(.36,.97,y);
+    float ceiling=.061+.39*sat(y)+.105*sat(-y);
+    vec3 panel=vec3(.99,.93,.835)*(ceiling+light*1.16)*flag;
+    panel+=vec3(.24,.195,.141)*sat(h.x)+vec3(.134,.147,.179)*sat(-h.x);
+    panel+=vec3(1.0,.928,.862)*(.9*back+2.1*upright+1.5*lateral+.77*upper+.32*returnStrip)*
+            (6.5/(1.0+sq(a*7.5)));
+    // A tinted reflector panel close to the floor. Keep the underside legible.
+    panel+=vec3(.22,.243,.287)*smoothstep(.32,.78,-y);
+    return panel+env*.163;
 }
 float twill(vec3 p,vec3 n) {
-    // Twill with alternating fibre direction, filtered below a screen pixel.
-    vec3 weights=n*n;
-    vec2 q=(vec2(p.x,p.z)*weights.y+vec2(p.y,p.z)*weights.x+vec2(p.x,p.y)*weights.z)*155.0;
-    vec2 w=vec2(q.x+q.y,q.x-q.y);
-    float crossThread=step(1.0,2.0*fract((floor(w.x)-floor(w.y))*.25));
-    float u=mix(w.x,w.y,crossThread);
-    float line=sin(fract(u)*3.14159265);
-    return (.55*line+.28*crossThread-.47+.12*sin(u*18.85));
+    vec3 w=n*n;
+    vec2 q=(p.xz*w.y+p.yz*w.x+p.xy*w.z)*166.0;
+    vec2 cell=vec2(q.x+q.y,q.x-q.y);
+    float over=step(1.0,2.0*fract((floor(cell.x)-floor(cell.y))*.25));
+    float yarn=mix(cell.x,cell.y,over);
+    return .43*sin(fract(yarn)*3.14159265)+.36*over-.449+.086*sin(yarn*18.85);
+}
+vec3 microfacet(vec3 f0,float nv,float a) {
+    // DFG fit for the integrated microfacet response at N.V.
+    vec4 k=vec4(-1.0,-.0275,-.572,.022)*a+vec4(1.0,.0425,1.04,-.04);
+    float ab=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y;
+    vec2 fit=vec2(-1.04,1.04)*ab+k.zw;
+    return max(vec3(0.0),f0*fit.x+fit.y);
+}
+vec3 tonemap(vec3 c) {
+    // Continuous shoulder for stops above middle grey. Keep shadow contrast
+    // when converting from linear radiance into the two unorm render targets.
+    vec3 v=max(vec3(.0),c);
+    vec3 hot=max(v-.38,vec3(0.0));
+    v=min(v,vec3(.38))+.62*hot/(.62+hot);
+    vec3 srgb=1.055*pow(v,vec3(.416666667))-.055;
+    return mix(v*12.92,srgb,step(vec3(.0031308),v));
 }
 vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,float occ,float mat,float gloss,
-                 float recipe,float footprint,float baseRough,float conductor) {
+                 float recipe,float footprint,float baseRough,float conductor,IBL_ARG) {
     bool body=mat==1.0 || mat==2.0 || mat==3.0 || mat==4.0 || mat==9.0 || mat==10.0 ||
         mat==11.0 || mat==13.0 || mat==15.0 || mat==17.0 || mat==18.0 || mat==19.0;
     bool rubber=mat==5.0;
     bool carbon=mat==0.0;
     bool polished=mat==6.0 || mat==7.0 || mat==23.0 || mat==24.0 || mat==25.0;
-    float facing=sat(dot(n,v));
-    float grazing=1.0-facing;
+    float nv=max(.001,sat(dot(n,v)));
+    float grazing=1.0-nv;
     float luma=dot(pigment,vec3(.26,.62,.12));
+    float dark=1.0-smoothstep(.119,.27,luma);
     float rough=baseRough;
     float metal=conductor;
+    float clear=.047+.26*sq(1.0-gloss);
     float coat=0.0;
     float flecks=0.0;
     vec3 dye=pigment;
     vec3 r=reflect(-v,n);
+    float detail=1.0-smoothstep(.0009,.0048,footprint);
+    float noise1=grain3(floor(p*1180.0));
+    float noise2=grain3(floor(p*574.0));
     if(body) {
-        // Separate optical clearcoat from the flake-bearing colour coat.
-        rough=.042+.35*sq(1.0-gloss);
-        coat=.55+.45*gloss;
-        metal=.20;
-        if(recipe==1.0) {rough=.235+.30*(1.0-gloss);metal=.41;coat=.21;}
-        if(recipe==2.0) {metal=.66;rough+=.106;flecks=.44;}
-        if(recipe==3.0) {
-            metal=.62;rough+=.035;flecks=.47;
-            vec3 pearlTint=mix(vec3(.925,1.0,1.11),vec3(1.14,1.009,.858),smoothstep(.18,.82,facing));
-            dye=mix(dye,dye*pearlTint+vec3(.185,.191,.224)*grazing,.81);
+        coat=.54+.44*gloss;
+        rough=.176+.29*sq(1.0-gloss);
+        metal=.21;
+        if(recipe==1.0){rough=.32+.25*(1.0-gloss);metal=.31;coat=.25;clear=rough*.72;}
+        if(recipe==2.0){rough=.267+.185*(1.0-gloss);metal=.82;flecks=.53;}
+        if(recipe==3.0){
+            rough=.187+.22*(1.0-gloss);metal=.59;flecks=.44;
+            vec3 pearl=mix(vec3(.856,.989,1.12),vec3(1.095,1.0,.86),smoothstep(.18,.82,nv));
+            dye=dye*pearl+vec3(.131,.124,.19)*grazing*(1.0-dark);
         }
-        if(recipe==4.0) {
-            metal=.74;flecks=.66;
-            vec3 shift=.54+.46*cos(vec3(.41,2.51,4.62)+6.55*facing+.55*r.y);
-            dye=mix(dye,shift*max(.57,luma),.15+.76*smoothstep(.05,.84,grazing));
+        if(recipe==4.0){
+            metal=.81;flecks=.56;
+            vec3 shift=.54+.46*cos(vec3(.41,2.51,4.62)+6.55*nv+.55*r.y);
+            dye=mix(dye,shift*max(.57,luma),(.105+.75*smoothstep(.05,.84,grazing))*(1.0-dark));
         }
-        if(recipe==5.0) {metal=.965;rough=.025+.27*sq(1.0-gloss);coat=.72;}
-        // Preserve black lacquer next to aluminium panels. Metal flakes do
-        // not turn a dark carbon surface into grey diffuse plastic.
-        if(luma<.145 && recipe!=5.0) { metal*=.32; rough*=.54; coat*=.68;flecks*=.18; }
+        if(recipe==5.0){metal=.979;rough=.043+.26*sq(1.0-gloss);coat=.53;}
+        // Lacquered black and vinyl lettering keep their own absorption.
+        if(recipe!=5.0){
+            metal*=1.0-.74*dark;
+            rough=mix(rough,.125+.18*sq(1.0-gloss),dark);
+            flecks*=1.0-.88*dark;
+        }
+        float print=smoothstep(.885,.96,min(pigment.r,min(pigment.g,pigment.b)));
+        metal*=1.0-.81*print;
+        clear+=.013*(noise2-.5)*detail;
     }
     if(carbon) {
-        float weave=twill(p,n)*(1.0-smoothstep(.0025,.0064,footprint));
-        dye+=vec3(weave*.245);
-        rough=.152+weave*.135;
-        coat=.25+weave*.34;
-        metal=.18;
+        float weave=twill(p,n)*(1.0-smoothstep(.0025,.0063,footprint));
+        dye=vec3(.084,.084,.087)+vec3(weave*.246);
+        metal=.34;
+        rough=.218+weave*.217;
+        clear=.112+weave*.092;
+        coat=.51+weave*.43;
     }
-    float grain=grain3(floor(p*1180.0));
-    if(rubber) {
-        rough=.58;
+    if(rubber){
+        // Moulding line, rubber marbling and torn grains are in object space.
+        float j=sin(724.0*p.z+7.3*sin(p.z*91.0)+13.0*noise1);
+        float wear=grain3(floor(p*181.0));
+        float groove=sin(462.0*p.z+1.5*sin(p.z*697.0)+sin(p.y*21.0));
+        rough=.632+.073*(wear-.5)+.031*groove;
+        dye*=.846+.19*noise1+.136*noise2+.064*j+.079*groove;
         metal=.0;
-        dye*=.96+grain*.098;
     }
-    vec3 key=normalize(vec3(-.74,1.0,.63));
-    vec3 fill=normalize(vec3(.89,.96,-.81));
-    float illum=.215+.55*sat(dot(n,key))+.35*sat(dot(n,fill))+.31*sat(n.y)
-               +.21*sat(-n.y)+.34*sat(-n.y)*sat(-v.y);
-    float ao=.072+.928*occ;
-    vec3 reflectance=studio(r,p,rough);
-    if(body && luma>.25 && recipe==2.0){
-        // Brushed control of the broad light on metallic pigments.
-        float band=abs(r.z+.072*p.x);
-        float gate=smoothstep(.18,.47,n.y);
-        vec3 silverLight=vec3(1.0,.947,.878)*(.39+.42*sat(r.y)+.37*sat(r.x));
-        silverLight+=vec3(1.64,1.51,1.39)*ribbon(band-.76,.082,.126);
-        reflectance=mix(reflectance,silverLight,gate*.81);
-        coat*=.69;
+    vec3 key=normalize(vec3(-.58,1.0,.89));
+    vec3 bounce=normalize(vec3(.91,.89,-.78));
+    float illum=.14+.53*sat(dot(n,key))+.32*sat(dot(n,bounce))+.23*sat(n.y)
+              +.18*sat(-n.y)+.27*sat(-n.y)*sat(-v.y);
+    float ao=occ*(.47+.53*occ);
+    vec3 base=pow(max(vec3(0.0),(dye+.055)/1.055),vec3(2.4));
+    vec3 diffuse=base*illum*(1.0-metal)*ao;
+    vec3 incident=studio(r,p,rough,IBL_PASS);
+    float f0=body?.009:(carbon?.013:(polished?.049:.018));
+    vec3 tint=mix(vec3(f0),base,metal);
+    vec3 brdf=microfacet(tint,nv,rough);
+    vec3 spec=incident*brdf;
+    vec3 film=vec3(0.0);
+    if(body || carbon){
+        vec3 fresnel=microfacet(vec3(.038),nv,clear);
+        // A coating attenuates the lobes below it on entry and exit.
+        vec3 transmit=1.0-coat*fresnel;
+        diffuse*=transmit*transmit;
+        spec*=transmit*transmit;
+        film=studio(r,p,clear,IBL_PASS)*fresnel*coat;
+        float scatter=pow(noise1,14.0)*detail;
+        spec+=vec3(.97,.927,.88)*flecks*scatter*(.045+.118*luma)*sat(r.y);
     }
-    float flake=pow(grain,12.0)*(1.0-smoothstep(.0007,.005,footprint));
-    float fresnel=pow(grazing,4.5);
-    vec3 base=dye*dye;
-    vec3 diffuse=base*illum*(1.0-.81*metal);
-    float f0=body?.015:(polished?.082:(carbon?.021:.018));
-    vec3 tint=mix(vec3(f0),base*.83,metal);
-    vec3 spec=tint*reflectance*(1.0-.65*rough);
-    // The surface film has its own specular lobe, independent of pigment.
-    vec3 film=(.022+.43*fresnel)*studio(r,p,.012+.12*sq(1.0-gloss))*coat;
-    if(!body && !carbon) film=vec3(0.0);
-    if(rubber) spec=vec3(.008+.075*fresnel)*reflectance;
-    if(mat==8.0 || mat==26.0 || mat==21.0) spec*=.21;
-    if(polished) spec+=.31*fresnel*reflectance;
-    vec3 result=diffuse*ao+(spec+film)*ao*ao;
-    result+=vec3(1.0,.986,.951)*flecks*flake*(.052+.24*luma)*(.52+sat(r.y))*ao;
-    // Soft shoulder for hot strip reflections, retaining the dark body of the paint.
-    vec3 knee=max(result-.59,vec3(0.0));
-    result=min(result,vec3(.59))+.41*knee/(knee+.41);
-    return sqrt(max(result,vec3(0.0)));
+    if(rubber){
+        float haze=grain3(floor(p*1438.0));
+        spec=incident*(.0057+.053*pow(grazing,3.4))*(.63+.64*haze);
+        float rim=pow(grazing,2.8)*smoothstep(.08,.22,p.y);
+        spec+=vec3(.116,.099,.081)*rim*(.74+.4*noise1);
+    }
+    if(mat==8.0 || mat==26.0 || mat==21.0)spec*=.16;
+    if(mat==26.0)diffuse+=vec3(.039,.035,.033)*(.83+.12*sin(2194.0*p.x)+.095*sin(2162.0*p.z))*sqrt(occ);
+    if(mat==5.0 && abs(p.z)<.35)diffuse+=vec3(.015,.013,.012)*sqrt(occ);
+    float visibility=sat(pow(nv+occ,exp2(-16.0*rough-1.0))-1.0+occ);
+    visibility*=mix(.38,1.0,ao);
+    if((mat==9.0 || mat==17.0 || mat==0.0) && nv<.76){
+        float edge=mix(.26,1.0,smoothstep(.34,.76,nv));
+        visibility*=edge;
+    }
+    vec3 result=diffuse+(spec+film)*visibility;
+    return tonemap(result);
 }

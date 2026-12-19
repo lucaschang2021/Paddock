@@ -58,9 +58,15 @@ final class DiscoverFlowTests: XCTestCase {
         app.buttons["atelier-full"].tap()
         XCTAssertFalse(entrance.exists)
         keepScreen("Atelier-Full")
-        app.buttons["atelier-view-3"].swipeLeft()
+        let strip = app.scrollViews["atelier-views"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 8))
+        let front = app.buttons["atelier-view-5"]
+        for _ in 0..<3 where !front.isHittable { strip.swipeLeft(velocity: .slow) }
+        XCTAssertTrue(front.isHittable)
+        front.tap()
+        keepScreen("Atelier-Front")
         let exploded = app.buttons["atelier-view-10"]
-        if !exploded.isHittable { app.buttons["atelier-view-7"].swipeLeft() }
+        for _ in 0..<4 where !exploded.isHittable { strip.swipeLeft() }
         XCTAssertTrue(exploded.isHittable)
         exploded.tap()
         keepScreen("Atelier-Exploded")

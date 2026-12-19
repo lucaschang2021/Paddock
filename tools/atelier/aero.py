@@ -150,5 +150,5 @@ def boards(a,c):
             top = 231 if split and i==0 else high
             a.loft('Tyre wake board',19,[(-999+27*i,low,top-72,11,691*s),(-883+28*i,low,top,14,726*s),
                  (-591,low+6,top-8,12,749*s),(-302,low+53,top-26,7,724*s)],.31,16,steps=7)
-        for x in (-907,-666,-491):
-            a.rod('Board hanger',0,(x,75,695*s),(x+10,267,736*s),11,8,10,.56)
+        for x,z in [(-907,708),(-666,725),(-491,727)]:
+            a.rod('Board hanger',0,(x,75,688*s),(x+10,211,z*s),10,7,10,.58)

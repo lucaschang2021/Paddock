@@ -28,9 +28,9 @@ private struct OrbitCamera {
         .init(), .init(yaw: 0, pitch: 0, zoom: 1.05, center: SIMD3(-0.08, 0.46, 0)),
         .init(yaw: 0, pitch: .pi/2, zoom: 1.045, center: SIMD3(-0.08, 0.38, 0)),
         .init(yaw: -.pi/2, pitch: 1.034, zoom: 3.87, center: SIMD3(-2.356, 0.172, 0)),
-        .init(yaw: 0, pitch: .pi/2, zoom: 2.60, center: SIMD3(0.26, 0.555, 0)),
+        .init(yaw: 0, pitch: .pi/2, zoom: 2.89, center: SIMD3(0.448, 0.555, 0)),
         .init(yaw: -.pi/2, pitch: -0.006, zoom: 2.17, center: SIMD3(-1.18, 0.433, 0)),
-        .init(yaw: .pi/2, pitch: 0.136, zoom: 2.11, center: SIMD3(0.3, 0.46, 0)),
+        .init(yaw: .pi/2, pitch: 0.136, zoom: 1.895, center: SIMD3(0.3, 0.41, 0)),
         .init(yaw: 0, pitch: -.pi/2, zoom: 1.01, center: SIMD3(-0.08, 0.4, 0)),
         .init(yaw: -1.03, pitch: 0.448, zoom: 3.85, center: SIMD3(-0.32, 0.477, 0.449)),
         .init(yaw: -0.27, pitch: 0.116, zoom: 5.25, center: SIMD3(-1.645, 0.348, 0.86)),
@@ -54,6 +54,7 @@ private struct OrbitCamera {
 
 private struct OrbitUniforms {
     var eye, focus, axis, settings, base, secondary, trim, geometry: SIMD4<Float>
+    var stage = SIMD4<Float>.zero
 }
 
 private struct MeshBuffer {
@@ -83,12 +84,16 @@ private struct MeshBuffer {
 private final class ModelStage: MTKView {
     private var queue: MTLCommandQueue?
     private var pipeline: MTLRenderPipelineState?
+    private var reflectionPipeline: MTLRenderPipelineState?
+    private var reflectionTarget: MTLTexture?
+    private var reflectionDepth: MTLTexture?
     private var depthState: MTLDepthStencilState?
     private var archive = Data()
     private var directory: [MeshBlock] = []
     private var common: MeshBuffer?
     private var model: MeshBuffer?
     private var atlas: MTLTexture?
+    private var probe: MTLTexture?
     private var item = -1
     private var camera = 0
     private var freeCamera = false
@@ -105,6 +110,7 @@ private final class ModelStage: MTKView {
         guard let device, let library = device.makeDefaultLibrary(),
               let commands = device.makeCommandQueue(),
               let source = Bundle.main.url(forResource: "Atelier", withExtension: "mesh"),
+              let lighting = Bundle.main.url(forResource: "Atelier", withExtension: "ibl"),
               let image = Bundle.main.url(forResource: "Insignia", withExtension: "png")
         else { throw AtelierError.unavailable }
         archive = try Data(contentsOf: source, options: .mappedIfSafe)
@@ -114,6 +120,25 @@ private final class ModelStage: MTKView {
         atlas = try MTKTextureLoader(device: device).newTexture(URL: image, options: [
             .SRGB: false, .generateMipmaps: true, .origin: MTKTextureLoader.Origin.topLeft
         ])
+        let radiance = try Data(contentsOf: lighting, options: .mappedIfSafe)
+        let levels = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba8Unorm, width: 1024, height: 512, mipmapped: true)
+        levels.mipmapLevelCount = 8
+        levels.usage = .shaderRead
+        guard let environment = device.makeTexture(descriptor: levels) else { throw AtelierError.unavailable }
+        try radiance.withUnsafeBytes { source in
+            guard let bytes = source.baseAddress else { throw AtelierError.unavailable }
+            var offset = 0
+            for i in 0..<8 {
+                let w = 1024 >> i, h = 512 >> i
+                guard offset + w*h*4 <= source.count else { throw AtelierError.unavailable }
+                environment.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: i,
+                                    withBytes: bytes.advanced(by: offset), bytesPerRow: w*4)
+                offset += w*h*4
+            }
+            guard offset == source.count else { throw AtelierError.unavailable }
+        }
+        probe = environment
         isOpaque = false
         layer.isOpaque = false
         backgroundColor = .clear
@@ -131,6 +156,8 @@ private final class ModelStage: MTKView {
         descriptor.depthAttachmentPixelFormat = depthStencilPixelFormat
         descriptor.rasterSampleCount = sampleCount
         pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        descriptor.rasterSampleCount = 1
+        reflectionPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         let depth = MTLDepthStencilDescriptor()
         depth.depthCompareFunction = .less
         depth.isDepthWriteEnabled = true
@@ -219,10 +246,37 @@ private final class ModelStage: MTKView {
         setNeedsDisplay()
     }
 
+    private func prepareReflection(width: Int, height: Int) -> MTLRenderPassDescriptor? {
+        guard let device, width >= 16, height >= 16 else { return nil }
+        if reflectionTarget?.width != width || reflectionTarget?.height != height || reflectionDepth == nil {
+            let color = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: colorPixelFormat,
+                width: width, height: height, mipmapped: true)
+            color.usage = [.renderTarget, .shaderRead]
+            color.storageMode = .private
+            color.mipmapLevelCount = 4
+            let depth = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: depthStencilPixelFormat,
+                width: width, height: height, mipmapped: false)
+            depth.usage = .renderTarget
+            depth.storageMode = .private
+            reflectionTarget = device.makeTexture(descriptor: color)
+            reflectionDepth = device.makeTexture(descriptor: depth)
+        }
+        guard let reflectionTarget, let reflectionDepth else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = reflectionTarget
+        pass.colorAttachments[0].clearColor = clearColor
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.depthAttachment.texture = reflectionDepth
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.clearDepth = 1
+        pass.depthAttachment.storeAction = .dontCare
+        return pass
+    }
+
     override func draw(_ rect: CGRect) {
-        guard let pipeline, let common, let model, let atlas, let buffer = queue?.makeCommandBuffer(),
-              let pass = currentRenderPassDescriptor, let screen = currentDrawable,
-              let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        guard let pipeline, let common, let model, let atlas, let probe, let buffer = queue?.makeCommandBuffer(),
+              let pass = currentRenderPassDescriptor, let screen = currentDrawable else { return }
         if fitOnDraw && drawableSize.width > 0 && drawableSize.height > 0 {
             fitOnDraw = false
             if drawableSize.height > drawableSize.width * 0.9 {
@@ -244,14 +298,34 @@ private final class ModelStage: MTKView {
             base: CarStudy.rgb(finish.color ?? car.base), secondary: CarStudy.rgb(car.second), trim: CarStudy.rgb(car.trim),
             geometry: SIMD4(Float(3390 - car.wheelbase)/1000, Float(car.sweep)/1000,
                             camera == 10 ? 1 : 0, ortho ? 1 : 0))
-        encoder.setRenderPipelineState(pipeline)
-        encoder.setDepthStencilState(depthState)
-        encoder.setVertexBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
-        encoder.setFragmentBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
-        encoder.setFragmentTexture(atlas, index: 0)
-        common.encode(encoder)
-        model.encode(encoder)
-        encoder.endEncoding()
+        func encode(_ target: MTLRenderPassDescriptor, _ state: MTLRenderPipelineState,
+                    mirror: MTLTexture? = nil) -> Bool {
+            guard let encoder = buffer.makeRenderCommandEncoder(descriptor: target) else { return false }
+            encoder.setRenderPipelineState(state)
+            encoder.setDepthStencilState(depthState)
+            encoder.setVertexBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
+            encoder.setFragmentBytes(&u, length: MemoryLayout<OrbitUniforms>.stride, index: 1)
+            encoder.setFragmentTexture(atlas, index: 0)
+            encoder.setFragmentTexture(probe, index: 1)
+            encoder.setFragmentTexture(mirror ?? atlas, index: 2)
+            common.encode(encoder)
+            model.encode(encoder)
+            encoder.endEncoding()
+            return true
+        }
+        let width = screen.texture.width, height = screen.texture.height
+        var mirror: MTLTexture?
+        if u.geometry.z == 0, u.eye.y > 0.02, orbit.radial.y < 0.82, let reflectionPipeline,
+           let reflected = prepareReflection(width: width / 2, height: height / 2), let reflectionTarget {
+            u.stage.z = 1
+            if encode(reflected, reflectionPipeline), let blit = buffer.makeBlitCommandEncoder() {
+                blit.generateMipmaps(for: reflectionTarget)
+                blit.endEncoding()
+                mirror = reflectionTarget
+            }
+        }
+        u.stage = SIMD4(1 / Float(width), 1 / Float(height), 0, mirror == nil ? 0 : 1)
+        guard encode(pass, pipeline, mirror: mirror) else { return }
         buffer.present(screen)
         buffer.commit()
     }
@@ -468,12 +542,14 @@ struct Atelier: View {
                                 Text(names[index]).font(.footnote.weight(.medium))
                                     .padding(.horizontal, 7).frame(minWidth: 44, minHeight: 44)
                                     .foregroundStyle(!free && index == preset ? Color(uiColor: .systemBackground) : .primary)
-                                    .background(!free && index == preset ? Color.primary : .clear, in: Capsule())
+                                      .background(!free && index == preset ? Color(uiColor: .label) : .clear, in: Capsule())
+                                      .contentShape(Capsule())
                             }
                             .accessibilityIdentifier("atelier-view-\(index)")
                         }
                     }.padding(.horizontal, 4)
                 }
+                .accessibilityIdentifier("atelier-views")
                 .scrollIndicators(.hidden)
                 .frame(height: 52)
                 .clipShape(Capsule())

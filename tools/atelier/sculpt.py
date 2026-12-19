@@ -73,11 +73,18 @@ def combine(meshes):
     return np.vstack(v).astype(np.float32),np.vstack(f).astype(np.uint32)
 
 
-def model(pieces):
+def model(pieces,shadow_mask=None):
     meshes = []
     for p in pieces:
         try:
             meshes.append(part_mesh(p))
+            if shadow_mask is not None:
+                # Pins are smaller than a panel vertex's interpolation area.
+                # Let them receive occlusion without projecting a triangle-
+                # sized shadow up to 90 mm wide onto the surrounding paint.
+                cast = p.name not in ('Panel fastener seat','Panel fastener head','Hex socket',
+                                      'Mirror trim screw','Front adjuster bezel','Front adjuster socket')
+                shadow_mask.append(np.full(len(meshes[-1][1]),cast))
         except Exception as exc:
             raise ValueError(f'{p.group} / {p.name}') from exc
     return combine(meshes)
@@ -90,7 +97,7 @@ def place(rows,car):
     return result
 
 
-def occlusion(common,variant,car,first,samples):
+def occlusion(common,variant,car,first,samples,shadow_mask):
     v,f = combine((common,variant))
     begin = 0 if first else len(common[0])
     if not samples:
@@ -99,7 +106,7 @@ def occlusion(common,variant,car,first,samples):
     from embreex.mesh_construction import TriangleMesh
     pos = place(v,car)
     scene = EmbreeScene()
-    scene_mesh = TriangleMesh(scene,pos,f.astype('int32'))
+    scene_mesh = TriangleMesh(scene,pos,f[np.concatenate(shadow_mask)].astype('int32'))
     normals = v[begin:,3:6]
     ao = np.zeros(len(normals))
     origin = (pos[begin:]+normals*.85).astype('f')
@@ -144,13 +151,15 @@ def encode(mesh,ao,ground=False):
 def build(target,samples):
     start = time.monotonic()
     fixed = shared()
-    common = model(fixed)
+    shared_shadows = []
+    common = model(fixed,shared_shadows)
     blocks = []
     for i,car in enumerate(GRID):
         parts = specific(car)
         print(car.code,len(parts)+len(fixed),'solids',flush=True)
-        variant = model(parts)
-        ao = occlusion(common,variant,car,i==0,samples)
+        shadows = shared_shadows.copy()
+        variant = model(parts,shadows)
+        ao = occlusion(common,variant,car,i==0,samples,shadows)
         if i==0:
             blocks.append(encode(common,ao[:len(common[0])],True))
         blocks.append(encode(variant,ao[-len(variant[0]):]))
@@ -167,7 +176,7 @@ def build(target,samples):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--samples',type=int,default=80)
+    parser.add_argument('--samples',type=int,default=128)
     parser.add_argument('--output',type=Path,default=ASSETS/'Atelier.mesh')
     options = parser.parse_args()
     build(options.output,options.samples)
