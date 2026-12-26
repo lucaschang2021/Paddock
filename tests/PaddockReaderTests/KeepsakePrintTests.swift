@@ -136,6 +136,33 @@ final class KeepsakePrintTests: XCTestCase {
         XCTAssertTrue(try PublishedSlab.read(editionData: hidden, source: "radar|https://source.invalid").isEmpty)
     }
 
+    func testOptInFinishesKeepTheFiveApprovedPlatesAndOldPhotoKeys() throws {
+        XCTAssertNil(SlabFinish.finish(for: SlabEdition.munich))
+        for mount in [SlabCut.Mount.double, .gold, .graphite, .ink] {
+            XCTAssertNil(SlabFinish.finish(for: mount))
+        }
+        XCTAssertEqual(SlabFinish.finish(for: SlabCut.Mount.lava), .apex)
+        XCTAssertEqual(SlabFinish.finish(for: SlabEdition.silverstone), .silverstone)
+        let keys = ["studio-champions", "studio-city", "studio-night"]
+        let masters = ["studio-champions", "slab-city-v3", "studio-night"]
+        let studies = ["slab-crown-v4", "slab-shanghai-v4", "slab-start-v4"]
+        for index in keys.indices {
+            XCTAssertEqual(SlabEdition.photograph(for: keys[index]), masters[index])
+            let treatment = try XCTUnwrap(SlabFinish.concept(for: keys[index]))
+            let asset = try XCTUnwrap(treatment.conceptPhoto)
+            XCTAssertEqual(asset, studies[index])
+            XCTAssertEqual(SlabEdition.photograph(for: asset), asset)
+        }
+        XCTAssertNil(SlabFinish.concept(for: nil))
+        XCTAssertNil(SlabFinish.concept(for: "https://example.invalid/studio-night"))
+        XCTAssertEqual(Set(SlabEdition.allCases.compactMap { SlabFinish.finish(for: $0) }).count, 7)
+        XCTAssertEqual(SlabFinish.allCases.map(\.rawValue), [1, 2, 3, 5, 10, 11, 12, 13, 14, 15, 16])
+        for finish in SlabFinish.allCases {
+            let data = try JSONEncoder().encode(finish)
+            XCTAssertEqual(try JSONDecoder().decode(SlabFinish.self, from: data), finish)
+        }
+    }
+
     func testArchivedPlatesResolveOnlyReviewedStillLifeAndVehiclePhotos() {
         for edition in SlabEdition.allCases {
             XCTAssertNotNil(SlabEdition.photograph(for: edition.rawValue))
@@ -149,6 +176,40 @@ final class KeepsakePrintTests: XCTestCase {
         XCTAssertEqual(SlabCut.Mount.lava.vehicle, "slab-lava-car-v3")
         XCTAssertEqual(Set(SlabCut.Pair.allCases.map(\.rawValue)),
                        Set(["slab-pair0-v3", "slab-pair1-v3", "slab-pair2-v3"]))
+    }
+
+    func testArcadeArrivalsChooseDistinctStableScreensFromTheirOwnIDs() throws {
+        func arrival(id: String, poster: String = "") throws -> DropEvent {
+            let uuid = try XCTUnwrap(UUID(uuidString: id))
+            return DropEvent(id: uuid, title: "Apex Circuit", team: nil, category: .other,
+                location: "", bookingStartTime: nil, bookingChannel: "", posterURL: poster,
+                accentHex: "77777D", summary: "", coverTitle: "", edition: "", timeZoneID: "",
+                announcedAt: nil, revision: 1, activityCategory: "f1_arcade_event")
+        }
+        let study = SlabCut(event: try arrival(id: "00000000-00CA-4000-8000-000000000010"))
+        XCTAssertEqual(study.trackScreen, .dots)
+        let expected: [SlabCut.TrackScreen] = [.chequered, .chequered, .dots, .pinstripe, .pinstripe,
+                                               .chequered, .chequered, .chequered, .pinstripe, .dots, .dots, .dots]
+        var keys = Set<String>()
+        var placements = Set<[Double]>()
+        for (i, screen) in expected.enumerated() {
+            let id = String(format: "ABCDEF00-0000-4000-8%03X-000000ABCDEF", UInt32(i + 1))
+            let original = SlabCut(event: try arrival(id: id))
+            XCTAssertEqual(original.mount, .lava)
+            XCTAssertEqual(original.trackScreen, screen)
+            keys.insert(original.key)
+            placements.insert([original.tilt, original.pitch, original.register])
+            let archived = try JSONEncoder().encode(original)
+            var event = try arrival(id: id, poster: "https://example.invalid/remote.jpg")
+            event.revision = 13
+            event.drivers = ["Sample"]
+            XCTAssertEqual(SlabPlan(event: event), .generated(original))
+            let restored = try JSONDecoder().decode(SlabCut.self, from: archived)
+            XCTAssertEqual(restored, original)
+            XCTAssertEqual(restored.trackScreen, screen)
+        }
+        XCTAssertEqual(keys.count, expected.count)
+        XCTAssertEqual(placements.count, expected.count)
     }
 
     func testVehicleColourUsesEventEnamelAndOlderPrintsKeepTheOriginalPaint() throws {

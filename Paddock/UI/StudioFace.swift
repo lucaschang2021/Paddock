@@ -7,6 +7,7 @@ struct StudioFace: View {
     var inspecting = false
     @Environment(\.wallMotion) private var source
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.displayScale) private var displayScale
     @State private var consumer = UUID()
     @State private var visible = false
 
@@ -48,7 +49,8 @@ struct StudioFace: View {
                 ZStack {
                     Color(paddockHex: print.direction.ink)
                     if let cut = print.cut, let car = cut.mount.vehicle {
-                        VehicleStock(cut: cut, car: car, light: light, live: inspecting || visible)
+                        VehicleStock(cut: cut, car: car, light: light, live: inspecting || visible,
+                                     engraved: print.finish == .apex)
                     } else if let cut = print.cut {
                         let grating = cut.grating
                         InlayStock(cut: cut, pair: print.thumbnailPlate)
@@ -58,6 +60,17 @@ struct StudioFace: View {
                                 .float3(grating.x, grating.y, grating.z)),
                                 maxSampleOffset: CGSize(width: 1.4, height: 1.4),
                                 isEnabled: inspecting || visible)
+                    } else if let art = photograph, let finish = print.finish {
+                        Image(art).resizable().scaledToFill()
+                            .frame(width: w, height: h)
+                            .clipped()
+                            .layerEffect(ShaderLibrary.printedStock(.float2(g.size),
+                                .float3(light.x, light.y, light.z), .float(Float(finish.rawValue)),
+                                .float(Float(displayScale))),
+                                maxSampleOffset: CGSize(width: 1, height: 1), isEnabled: inspecting || visible)
+                        if !inspecting && !visible {
+                            StationaryPress(finish: finish)
+                        }
                     } else if let art = photograph {
                         Image(art).resizable().scaledToFill()
                             .frame(width: w, height: h)
@@ -70,16 +83,20 @@ struct StudioFace: View {
                     } else {
                         engravedField
                     }
-                    if source == nil && !inspecting && print.cut?.mount.vehicle == nil {
+                    if print.finish == nil && source == nil && !inspecting && print.cut?.mount.vehicle == nil {
                         TransferFoil(plate: print.plate, cut: print.cut)
                     }
                     if !print.proof && print.plate == nil && print.fingerprint == nil { editionLines }
-                    LinearGradient(colors: [.clear, .white.opacity(0.03), Color(paddockHex: print.direction.foil).opacity(0.32 + print.direction.reflection * Double(light.z)),
-                                            .white.opacity(0.27), .clear],
-                                   startPoint: UnitPoint(x: -0.38 + Double(light.x) * 0.85 + print.phase * 0.35, y: 0.72),
-                                   endPoint: UnitPoint(x: 0.62 + Double(light.x) * 0.85 + print.phase * 0.35, y: Double(light.y) * 0.42))
-                        .blendMode(.softLight)
-                    if let cut = print.cut, cut.mount.vehicle != nil {
+                    if print.finish == nil {
+                        LinearGradient(colors: [.clear, .white.opacity(0.03), Color(paddockHex: print.direction.foil).opacity(0.32 + print.direction.reflection * Double(light.z)),
+                                                .white.opacity(0.27), .clear],
+                                       startPoint: UnitPoint(x: -0.38 + Double(light.x) * 0.85 + print.phase * 0.35, y: 0.72),
+                                       endPoint: UnitPoint(x: 0.62 + Double(light.x) * 0.85 + print.phase * 0.35, y: Double(light.y) * 0.42))
+                            .blendMode(.softLight)
+                    }
+                    if print.finish == .apex {
+                        StudyLettering(master: print, finish: .apex, width: w, height: h)
+                    } else if let cut = print.cut, cut.mount.vehicle != nil {
                         VehicleLettering(master: print, width: w)
                     } else if let cut = print.cut {
                         if cut.mount == .gold {
@@ -94,6 +111,8 @@ struct StudioFace: View {
                         InlayLettering(master: print, cut: cut, width: w)
                     } else if let plate = print.plate {
                         SlabLettering(edition: plate, master: print, width: w)
+                    } else if let finish = print.finish, finish.conceptPhoto != nil {
+                        StudyLettering(master: print, finish: finish, width: w, height: h)
                     } else {
                         typography(w: w, h: h)
                     }
@@ -543,6 +562,157 @@ private struct InlayLettering: View {
     }
 }
 
+/// ImageRenderer does not depend on a GPU layer. Keep the sculpted patterns
+/// visible in its neutral print, even with the motion source disconnected.
+private struct StationaryPress: View {
+    let finish: SlabFinish
+    var cut: SlabCut? = nil
+
+    var body: some View {
+        Canvas { context, size in
+            guard size.width > 1 else { return }
+            // As in the shader, one unit is the width of the physical card.
+            let h = size.height / size.width
+            context.scaleBy(x: size.width, y: size.width)
+            switch finish {
+            case .apex:
+                if let cut { Self.track(&context, height: h, cut: cut) }
+            case .silverstone:
+                Self.dials(&context, height: h)
+            case .crown:
+                Self.crescents(&context, height: h)
+            default: break
+            }
+        }
+    }
+
+    private static func track(_ context: inout GraphicsContext, height: CGFloat, cut: SlabCut) {
+        let colours: [String]
+        let pitch: CGFloat
+        switch cut.trackScreen {
+        case .chequered:
+            colours = ["83A9BD", "38B9B9", "DCE4EF", "5F8696"]
+            pitch = 1 / (36 + 12 * cut.tilt)
+        case .dots:
+            colours = ["FD4872", "FFAA56", "9A5199", "F58E65"]
+            pitch = 1 / (79 + 22 * cut.tilt)
+        case .pinstripe:
+            colours = ["B27642", "FFDB8C", "C0712A", "FFEDBE"]
+            pitch = 1 / (93 + 18 * cut.tilt)
+        }
+        let inks = colours.map { Color(paddockHex: $0) }
+        let foil = GraphicsContext.Shading.linearGradient(Gradient(colors: inks),
+            startPoint: CGPoint(x: 0, y: -0.25), endPoint: CGPoint(x: 1, y: 0.3))
+        context.translateBy(x: cut.mirrored ? 1 : 0, y: height * 0.442)
+        context.scaleBy(x: cut.mirrored ? -1 : 1, y: 1)
+        let bend = 0.281 + 0.056 * cut.register
+        let centre = 0.224 + 0.041 * cut.pitch
+        let amplitude = 0.045 + cut.tilt * 0.062
+
+        func curve(_ offset: Double, fluted: Bool = false) -> Path {
+            var path = Path()
+            for i in 0...192 {
+                let angle = Double(min(96, max(0, i - 48))) * .pi / 96
+                let arm = Double(max(0, abs(i - 96) - 48)) / 62
+                let arc = arm - min(angle, .pi - angle) * (centre + offset)
+                let ripple = fluted ? 0.0037 * sin(arc * 49 + cut.register * 6) : 0
+                let radius = centre + offset - ripple
+                let x = bend - radius * sin(angle) + arm
+                let wave = sin(6.1 * (x - bend) + 0.14 + 0.79 * cut.register)
+                let y = -radius * cos(angle) - amplitude * wave
+                let point = CGPoint(x: x, y: y)
+                if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            return path
+        }
+
+        let count = Int(0.159 / pitch)
+        for band in -count...count {
+            let offset = Double(band) * Double(pitch)
+            guard abs(offset + 0.008) > 0.029 else { continue }
+            let density = exp(-pow((offset - 0.063) / 0.041, 2)) + 0.82 * exp(-pow((offset + 0.072) / 0.048, 2))
+            let path = curve(offset, fluted: cut.trackScreen == .pinstripe)
+            context.opacity = 0.54 * density
+            switch cut.trackScreen {
+            case .chequered:
+                let phase: CGFloat = band.isMultiple(of: 2) ? 0 : pitch
+                context.stroke(path, with: foil, style: StrokeStyle(lineWidth: pitch * 0.82,
+                    dash: [pitch * 0.82, pitch * 1.18], dashPhase: phase))
+            case .dots:
+                let diameter = pitch * (0.172 + 0.566 * density)
+                context.stroke(path, with: foil, style: StrokeStyle(lineWidth: diameter,
+                    lineCap: .round, dash: [0.0001, pitch]))
+            case .pinstripe:
+                context.stroke(path, with: foil, lineWidth: pitch * 0.20)
+            }
+        }
+        context.opacity = 0.60
+        for band in -4...1 { context.stroke(curve(Double(band) / 153), with: foil, lineWidth: 0.0022) }
+        context.opacity = 0.78
+        for side in [-1.0, 1.0] {
+            context.stroke(curve(-0.008 + side * 0.027), with: foil, lineWidth: 0.0034)
+            context.stroke(curve(-0.008 + side * 0.032), with: foil, lineWidth: 0.0013)
+        }
+    }
+
+    private static func dials(_ context: inout GraphicsContext, height: CGFloat) {
+        let gold = Color(paddockHex: "DDB57C")
+        for side in [false, true] {
+            var dial = context
+            dial.translateBy(x: side ? 1 : 0, y: 0)
+            dial.scaleBy(x: side ? -1 : 1, y: 1)
+            dial.clip(to: Path(CGRect(x: 0, y: 0, width: 0.236, height: height * 0.38)))
+            dial.translateBy(x: -0.042, y: height * 0.416)
+            for i in 0...42 {
+                let a = -Double(i) * .pi / 90
+                let r = i.isMultiple(of: 5) ? 0.11 : 0.128
+                var tick = Path()
+                tick.move(to: CGPoint(x: r * cos(a), y: r * sin(a)))
+                tick.addLine(to: CGPoint(x: 0.145 * cos(a), y: 0.145 * sin(a)))
+                dial.stroke(tick, with: .color(gold.opacity(0.62)), lineWidth: 0.0014)
+            }
+            for r in [0.1478, 0.1542] {
+                let circle = CGRect(x: -r, y: -r, width: r * 2, height: r * 2)
+                dial.stroke(Path(ellipseIn: circle), with: .color(gold.opacity(0.65)), lineWidth: 0.00168)
+            }
+            for phase in [-31.0, 31.0] {
+                for i in 19...36 {
+                    let r = (Double(i) + 0.5) / 112
+                    var ring = Path()
+                    for j in 0...106 {
+                        let a = -Double(j) * .pi / 212
+                        let radius = r - 0.012 * cos(18 * a + phase * r)
+                        let pt = CGPoint(x: radius * cos(a), y: radius * sin(a))
+                        if j == 0 { ring.move(to: pt) } else { ring.addLine(to: pt) }
+                    }
+                    dial.stroke(ring, with: .color(gold.opacity(phase > 0 ? 0.29 : 0.17)), lineWidth: 0.0015)
+                }
+            }
+        }
+    }
+
+    private static func crescents(_ context: inout GraphicsContext, height: CGFloat) {
+        for n in 26...55 {
+            let ring = Double(n) + 0.5
+            let r = ring / 94.0
+            let crest = exp(-pow((r - 0.373) / 0.045, 2)) + 0.81 * exp(-pow((r - 0.476) / 0.037, 2))
+            let d = (0.224 + 0.512 * crest) / 94.0
+            var row = Path()
+            for i in -58...32 {
+                let a = (Double(i) + 0.5) / ring
+                let x = r * cos(a)
+                let y = height * 0.67 + r * sin(a)
+                guard x > 0.237, x <= 0.5, y > height * 0.1, y < height * 0.897 else { continue }
+                for centre in [0.5 - x, 0.5 + x] {
+                    row.addEllipse(in: CGRect(x: centre - d/2, y: y - d/2, width: d, height: d))
+                }
+            }
+            let ink = Color(paddockHex: r > 0.425 ? "DDB57C" : "7ADBC8")
+            context.fill(row, with: .color(ink.opacity(0.24 + 0.43 * crest)))
+        }
+    }
+}
+
 /// The empty car is its own die cut. Background diffraction is confined
 /// to the exposed ink and chrome even where it shows through suspension.
 private struct VehicleStock: View {
@@ -550,6 +720,8 @@ private struct VehicleStock: View {
     let car: String
     let light: SIMD3<Float>
     let live: Bool
+    let engraved: Bool
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { g in
@@ -557,22 +729,42 @@ private struct VehicleStock: View {
             let ink = cut.mount == .ink
             let span = (ink ? 0.79 : 0.73) + 0.045 * cut.pitch
             ZStack {
-                VehicleGround(cut: cut)
-                    .equatable()
-                    .colorEffect(ShaderLibrary.circuitLacquer(.float2(g.size),
-                        .float3(light.x, light.y, light.z), .float(Float(cut.register)), .float(ink ? 0 : 1)),
-                        isEnabled: live)
-                if !live && !ink {
-                    LinearGradient(colors: TransferFoil.tints, startPoint: .topLeading, endPoint: .bottomTrailing)
-                        .opacity(0.42).blendMode(.overlay)
+                if engraved {
+                    ZStack {
+                        Color(paddockHex: "0D0D11")
+                            .colorEffect(ShaderLibrary.hairpinStock(.float2(g.size),
+                                .float3(light.x, light.y, light.z),
+                                .float3(Float(cut.tilt), Float(cut.pitch), Float(cut.register)),
+                                .float(Float(cut.trackScreen.rawValue)),
+                                .float(Float(displayScale))), isEnabled: live)
+                        if !live {
+                            StationaryPress(finish: .apex, cut: cut)
+                                .mask(LinearGradient(stops: [
+                                    .init(color: .white.opacity(0.12), location: 0.06),
+                                    .init(color: .white, location: 0.16),
+                                    .init(color: .white, location: 0.69),
+                                    .init(color: .white.opacity(0.09), location: 0.81)
+                                ], startPoint: .top, endPoint: .bottom))
+                        }
+                    }.hueRotation(.degrees(cut.paintRotation ?? 0))
+                } else {
+                    VehicleGround(cut: cut)
+                        .equatable()
+                        .colorEffect(ShaderLibrary.circuitLacquer(.float2(g.size),
+                            .float3(light.x, light.y, light.z), .float(Float(cut.register)), .float(ink ? 0 : 1)),
+                            isEnabled: live)
+                    if !live && !ink {
+                        LinearGradient(colors: TransferFoil.tints, startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .opacity(0.42).blendMode(.overlay)
+                    }
                 }
                 vehicle(width: w * span)
                     // The overhead car has a wider rear wing. Reserve room
                     // for its raised corner under either serial stamp.
                     .rotationEffect(.degrees(ink ? 0 : -4 - 3 * cut.tilt))
                     .scaleEffect(x: cut.mirrored ? -1 : 1, y: 1)
-                    .offset(x: w * (0.065 * (cut.tilt - 0.5) + CGFloat(light.x) * 0.008),
-                            y: h * ((ink ? -0.088 : -0.075) + CGFloat(light.y) * 0.005))
+                    .offset(x: w * (0.065 * (cut.tilt - 0.5) + (engraved ? 0 : CGFloat(light.x) * 0.008)),
+                            y: h * ((ink ? -0.088 : -0.075) + (engraved ? 0 : CGFloat(light.y) * 0.005)))
                 LinearGradient(stops: [.init(color: .clear, location: 0.67),
                                        .init(color: .black.opacity(0.18), location: 0.74),
                                        .init(color: Color(paddockHex: "0A0B10"), location: 0.97)],
@@ -590,7 +782,7 @@ private struct VehicleStock: View {
             .hueRotation(.degrees(cut.paintRotation ?? 0))
             .padding(3)
             .layerEffect(ShaderLibrary.vehicleLacquer(.float(Float(width)),
-                .float3(roll, light.y, light.z), .float(Float(cut.register))),
+                .float3(roll, light.y, light.z), .float(Float(cut.register)), .float(engraved ? 1 : 0)),
                 maxSampleOffset: CGSize(width: 2.4, height: 2.4), isEnabled: live)
             .background {
                 if !live {
@@ -658,6 +850,91 @@ private struct VehicleGround: View, Equatable {
                                                  endPoint: .bottomTrailing), lineWidth: w * 0.006)
             }
             .padding(bevel)
+        }
+    }
+}
+
+/// Fixed print coordinates keep the artwork and its imprint in register.
+/// The longer venue and timing details remain on the reverse of the studies.
+private struct StudyLettering: View {
+    let master: StudioPrint
+    let finish: SlabFinish
+    let width: CGFloat
+    let height: CGFloat
+
+    private var w: CGFloat { width }
+    private var h: CGFloat { height }
+    private var title: String { master.title.replacingOccurrences(of: "\n", with: " ") }
+    private var accent: Color {
+        switch finish {
+        case .crown: Color(paddockHex: "E7C690")
+        case .shanghai: Color(paddockHex: "791A0A")
+        case .startingGrid: Color(paddockHex: "C6D4E6")
+        default: Color(paddockHex: master.direction.foil)
+        }
+    }
+
+    private func mark(_ text: String, size: CGFloat = 0.019, tracking: CGFloat = 0.003) -> some View {
+        Text(verbatim: text).font(.custom("SpaceMono-Bold", fixedSize: w * size))
+            .tracking(w * tracking).timingType().lineLimit(1).minimumScaleFactor(0.57)
+    }
+
+    private var rule: some View {
+        Rectangle().fill(accent).frame(height: w * 0.00135).opacity(0.75)
+    }
+
+    var body: some View {
+        ZStack {
+            if finish == .shanghai {
+                let paper = Color(paddockHex: "F8ECDE")
+                LinearGradient(colors: [paper.opacity(0), paper.opacity(0.94)],
+                               startPoint: UnitPoint(x: 0.5, y: 0.85), endPoint: .bottom)
+                HStack(spacing: w * 0.022) {
+                    rule
+                    mark(master.subject, size: 0.026, tracking: 0.005).layoutPriority(1)
+                    Rectangle().fill(accent).frame(width: w * 0.0016, height: w * 0.035)
+                    Text(verbatim: title.uppercased())
+                        .font(.custom("BarlowCondensed-BoldItalic", fixedSize: w * 0.057))
+                        .lineLimit(1).fixedSize()
+                    rule
+                }.foregroundStyle(accent)
+                 .padding(.horizontal, w * 0.05).position(x: w * 0.5, y: h * 0.926)
+            } else {
+                if finish == .startingGrid {
+                    LinearGradient(colors: [.black.opacity(0.66), .clear], startPoint: .top,
+                                   endPoint: UnitPoint(x: 0.5, y: 0.14))
+                }
+                LinearGradient(colors: [.clear, .black.opacity(0.87)],
+                               startPoint: UnitPoint(x: 0.5, y: finish == .crown ? 0.75 : 0.822),
+                               endPoint: .bottom)
+                let cup = finish == .crown
+                let apex = finish == .apex
+                Text(verbatim: cup ? title : title.uppercased())
+                    .font(.custom(cup ? "InstrumentSerif-Italic" : "BarlowCondensed-BoldItalic",
+                                  fixedSize: w * (cup ? 0.078 : 0.068)))
+                    .lineLimit(1).minimumScaleFactor(0.4).allowsTightening(true)
+                    .foregroundStyle(LinearGradient(colors: [.white, cup ? accent : Color(paddockHex: "D0D2DA")],
+                                                    startPoint: .top, endPoint: .bottom))
+                    .frame(width: w * 0.90)
+                    .position(x: w * 0.5, y: h * (cup ? 0.844 : (apex ? 0.822 : 0.881)))
+                HStack(spacing: w * 0.022) {
+                    rule
+                    mark(master.subject, size: 0.020, tracking: 0.006).layoutPriority(1)
+                    if let day = master.printedDay {
+                        mark(day, size: 0.020, tracking: 0.001).layoutPriority(2)
+                    }
+                    rule
+                }
+                .frame(width: w * (apex ? 0.82 : 0.53)).foregroundStyle(accent)
+                .position(x: w * 0.5, y: h * (apex ? 0.913 : 0.951))
+            }
+            HStack {
+                mark("PADDOCK", size: 0.021, tracking: 0.005)
+                Spacer(minLength: w * 0.4)
+                mark(finish == .apex ? master.serial : "SAMPLE / " + master.serial, tracking: 0.001)
+            }.foregroundStyle(accent)
+             .padding(.horizontal, w * 0.038)
+             .position(x: w * 0.5, y: h * 0.065)
         }
     }
 }

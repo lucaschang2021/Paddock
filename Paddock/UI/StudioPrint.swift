@@ -58,6 +58,9 @@ struct StudioPrint: Identifiable, Codable {
             ink: ink, foil: foil, parallax: theme == .watch ? 0.004 : 0.006, reflection: theme == .popup ? 0.21 : 0.38)
     }
     var plate: SlabEdition?
+    // Archive the treatment with the issued face. A missing field in older
+    // printData must never opt it into current lighting or typography.
+    var finish: SlabFinish?
     var printedDay: String?
     var fingerprint: String?
     // A missing cut on an archived print must continue to select the original renderer.
@@ -85,7 +88,7 @@ struct StudioPrint: Identifiable, Codable {
     }
     var customDirection: ArtDirection?
 
-    // These masters are used by both the proof gallery and UUID-based issuance.
+    // Legacy issuance keeps its original photography even as proofs evolve.
     static let masters: [UUID: StudioPrint] = Dictionary(uniqueKeysWithValues: concepts.map { print in
         (UUID(uuidString: "00000000-00CA-4000-8000-000000000" + print.serial)!, print)
     })
@@ -105,6 +108,7 @@ struct StudioPrint: Identifiable, Codable {
                 phase: 0.5, proof: true)
             if let plate {
                 sample.plate = plate
+                sample.finish = SlabFinish.finish(for: plate)
                 sample.printedDay = day
                 sample.customDirection = plate.direction(for: theme)
             } else {
@@ -117,7 +121,18 @@ struct StudioPrint: Identifiable, Codable {
             }
             return sample
         }
-        return concepts + [
+        let studies = concepts.map { original in
+            var study = original
+            if let finish = SlabFinish.concept(for: original.image) {
+                var direction = original.direction
+                direction.asset = finish.conceptPhoto
+                direction.parallax = 0
+                study.finish = finish
+                study.customDirection = direction
+            }
+            return study
+        }
+        return studies + [
             proof("004", "The Formula 1 Exhibition - Munich", .exhibition, "f1_exhibition",
                   plate: .munich, day: "2026-07-31"),
             proof("005", "Silverstone Museum Pop-Up", .exhibition, "f1_exhibition",
@@ -132,6 +147,7 @@ struct StudioPrint: Identifiable, Codable {
 
     private mutating func applyCut(_ stamp: SlabCut) {
         cut = stamp
+        finish = SlabFinish.finish(for: stamp.mount)
         fingerprint = stamp.key
         let font = stamp.mount.vehicle != nil ? "BarlowCondensed-BoldItalic" : Self.fonts[theme] ?? "SpaceMono-Bold"
         customDirection = ArtDirection(layout: theme, asset: nil,
@@ -207,6 +223,7 @@ struct StudioPrint: Identifiable, Codable {
         switch plan ?? SlabPlan(event: event) {
         case .commissioned(let edition):
             plate = edition
+            finish = SlabFinish.finish(for: edition)
             // The same event mark appears before and after attendance. A
             // generic PREVIEW label otherwise stamps just two identical Es.
             fingerprint = code
