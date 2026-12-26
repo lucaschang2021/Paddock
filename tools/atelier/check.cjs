@@ -249,6 +249,9 @@ async function run(b){
             assert.deepEqual(await toggle('bahrain'),fitted,'Reinstalling the same car changed its appearance');
         }
         const report=JSON.parse(fs.readFileSync(path.join(root,'Track','Checks','Mobile.json'),'utf8'));
+        const desktop=JSON.parse(fs.readFileSync(path.join(root,'Track','Checks','Sweeps.json'),'utf8'));
+        assert.equal(desktop.movies.length,11);
+        assert.equal(desktop.frameCount,141);assert.equal(desktop.fps,30);
         const panel=path.resolve(__dirname,'../../Paddock/Resources/Track/Stills');
         const views=['hero','front','cockpit','feature','side','angle','survey'];
         const labels=['全车','正面','座舱','特写','侧面','赛道','结构'];
@@ -297,7 +300,16 @@ async function run(b){
                 if(!mix){
                     const movie=report.assets[code+'-light.mp4'];
                     assert.equal(movie.frames,141);assert.equal(movie.fps,30);
-                    await require('./motion-check.cjs')(page,{code:car.code,size:movie.size});
+                    // The track viewer links the full local film. Only the iPhone uses the smaller encode.
+                    const full=desktop.movies.find(row=>row.name===code);
+                    assert.equal(full.video,movie.source,code+' source clip');
+                    assert.deepEqual(full.size,[1408,880]);
+                    const disk=path.join(root,'Track','Sweeps',code+'.mp4');
+                    const actual=require('node:crypto').createHash('sha256').update(fs.readFileSync(disk)).digest('hex');
+                    assert.equal(actual,full.video,code+' film checksum');
+                    await require('./motion-check.cjs')(page,{
+                        code:car.code,size:full.size,local:pathToFileURL(disk).href
+                    });
                 }
             }
             await page.locator('#closePrint').click();
@@ -311,7 +323,7 @@ async function run(b){
         }
         assert.equal(cars.size,11);assert.equal(finishes.size,33);assert.equal(photos.size,110);
         assert.deepEqual(errors,[]);
-        console.log('PASS Track interactive, R26 sidepods, AMR26 vents, 11 cars, 33 colours, 11 lighting rigs, 110 verified pictures, 11 embedded sweeps');
+        console.log('PASS Track interactive, R26 sidepods, AMR26 vents, 11 cars, 33 colours, 11 lighting rigs, 110 verified pictures, 11 local full-resolution sweeps');
         return;
     }
     const vehicles=[];

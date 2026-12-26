@@ -218,5 +218,5 @@ python tools/atelier/verify_track_package.py "$grid/Paddock-Atelier-2026.zip"
 - 图鉴的同车号参考来自 `Source/tools/atelier/same_number.json`。其中记录 11 台车的车号、车手、公开照片链接和摄影署名。原站照片不随包转移。
 - 可选巴林侧拍单独成组。每辆车在 `Track/Profiles` 中各有同名 PNG、Blender 工程和 JSON，另有按车队顺序汇总的 `Track/Checks/Profiles.json`，共 34 项。每张图的宽和高分别为 `bahrain.json` 中该车参考画幅的三倍，第一板为 3600×900，第二板为 3600×750。整组均可省略，原有 99 对图与工程及 11 张结构图仍需齐全。增减侧拍后须重新生成图鉴。
 - 可选头盔图鉴位于 `Track/Checks/Proofs/Helmets/index.html`。请使用完整的 41 项交付版，图鉴从同目录的 `Cycles` 子目录读取 35 张项目渲染，摄影资料通过来源链接查阅。图鉴首页与座舱合影按发布摘要核对，含原始参考照片的内部对照页不随包转移。同目录如有 `HelmetLibrary.blend`，请保留配对的 `Verified.json`，可核对 11 个集合、12 张内嵌涂装和工程摘要。
-- 检漆短片按整组交付。启用时应包含 11 对桌面 MP4 与 Blender 工程、11 个手机短片及 `Track/Checks/Sweeps.json`。手机可另行压缩，验收允许两版时长相差至多 1/24 秒。桌面端逐车核对 `Studio` 内的全车视角工程、检漆工程和视频摘要。
+- 检漆短片按整组交付。启用时应包含 11 对桌面 MP4 与 Blender 工程、11 个手机短片及 `Track/Checks/Sweeps.json`。赛道展厅在点播放时从 `Track/Sweeps/<车型>.mp4` 读取 1,408 × 880 原片，请保留它与网页的相对位置。手机使用独立的 1,024 × 640 压缩片。两版各 141 帧，每秒 30 帧，验收允许时长相差至多 1/24 秒。桌面端逐车核对 `Studio` 内的全车视角工程、检漆工程和视频摘要。
 - 只有道路资源恢复命令 `python tools/atelier/road_assets.py $road --fetch` 会联网，且只补齐索引中的缺失文件。默认操作全部使用本地文件。损坏或内容不同的既有素材会报错，保留原文件以便检查。
