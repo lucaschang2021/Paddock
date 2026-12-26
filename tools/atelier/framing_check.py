@@ -9,7 +9,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 from framing import transfer
-from closeups import closeup
+from closeups import closeup, paint_camera, PAINT_LENS
 from grid import GRID
 from photography import camera
 from scene_check import inspect
@@ -40,7 +40,7 @@ def check(scene,data):
     cx,cy,cz = data['centre']
     ca,sa = math.cos(a),math.sin(a)
     cb,sb = math.cos(b),math.sin(b)
-    d = 9.5 if data['view']==5 else 9.
+    d = math.dist(*PAINT_LENS[:2]) if data['view']==12 else 9.5 if data['view']==5 else 9.
     w,h = scene.render.resolution_x,scene.render.resolution_y
     errors = []
     for x in (-2.57,-.38,.7,2.42):
@@ -79,17 +79,26 @@ def suite():
     lenses=[dict(view=i,yaw=a,pitch=b,centre=[-1.03,.47,.15],
                  span=1.07 if i in (3,4,9) else 5.96) for i,(a,b) in enumerate(poses)]
     lenses.extend(dict(view=11,**closeup(car.id)) for car in GRID)
+    lenses.append(dict(view=12,**paint_camera()))
     rows=[]
     for aspect in (1.6,.52,2.147):
         for lens in lenses:
             for da,db in [(0,0),(-.27,.38)]:
                 job=dict(lens,yaw=lens['yaw']+da,pitch=lens['pitch']+db,aspect=aspect)
-                if job['view']==11:
+                if job['view'] in (11,12):
                     job['span']*=max(1.,aspect/1.6)
                 scene.render.resolution_x=2560
                 for group in body.children:
                     group.objects[0].location=(0.,0.,0.)
                 transfer(job,camera('hero'),body)
+                if job['view']==12 and da==db==0 and aspect==1.6:
+                    # Compare the live transfer with the original six study cameras.
+                    cam=scene.camera
+                    reference=camera('paint')
+                    assert (cam.location-reference.location).length < 1.e-5
+                    assert abs(cam.data.lens-reference.data.lens) < .0001
+                    assert abs(cam.rotation_euler.to_quaternion().dot(reference.rotation_euler.to_quaternion())) > .999999
+                    scene.camera=cam
                 if job['view']==10:
                     assert body.children[7].objects[0].location.z<-.37
                     assert body.children[8].objects[0].location.y>.92

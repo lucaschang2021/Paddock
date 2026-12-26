@@ -89,6 +89,21 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 @media(max-width:380px){.bar .controls button{padding:0 9px}.bar>.cluster:last-child{gap:3px}.bar .round{width:38px}}
 #prints{background:var(--surface);font-size:13px}
 #prints[hidden],#printAngles button[hidden]{display:none}
+#fitBar{margin-top:9px}
+#fitChoices{display:flex;justify-content:flex-end;gap:3px}
+#fitChoices button{pointer-events:auto;background:var(--surface);font-size:13px;padding-inline:14px;white-space:nowrap}
+#fitChoices button[hidden]{display:none}
+#sidepod:before{content:"";width:7px;height:7px;border-radius:50%;border:1px solid currentColor}
+#fitChoices [aria-pressed=true]{color:#fff;background:#17191b}
+.dark #fitChoices [aria-pressed=true]{color:#17191b;background:#fff}
+#sidepod[aria-pressed=true]:before{background:currentColor}
+#fitStatus:not(:empty){max-width:17em;margin:5px 0 0 auto}
+.detail .heading:has(#fitBar:not([hidden])){opacity:1}
+.detail .heading:has(#fitBar:not([hidden]))>div:first-child{visibility:hidden}
+.detail .edition:has(#fitBar:not([hidden]))>:is(#title,#sub){display:none}
+.tracing:not(.clean) #fitBar{visibility:visible}
+@media(max-width:760px){#fitBar{margin-top:4px}#fitChoices button{font-size:12px;padding-inline:10px;gap:6px}}
+@media(max-width:400px){#fitChoices button:not(#sidepod){font-size:11px;padding-inline:6px}}
 #pigmentName{font:inherit;color:inherit}
 #gallery{background:#101011;color:#fff;padding:0;border:0;max-width:none;max-height:none;width:100dvw;height:100dvh}
 #gallery[open]{display:grid;grid-template-rows:auto 1fr auto}
@@ -99,6 +114,14 @@ button,.select{min-height:44px}.teamSwitch .select,.teamSwitch .step{background:
 .printTools{justify-content:center;position:relative;padding-bottom:max(14px,env(safe-area-inset-bottom))}
 #printAngles,#proofViews{background:#262628;padding:4px;display:flex;border-radius:50px}
 #printAngles button,#proofViews button{background:none}
+#albumLink{display:inline-flex;align-items:center;min-height:42px;color:#dfdfe2;font-size:14px;text-decoration:none;white-space:nowrap}
+#albumLink:hover,#albumLink:focus-visible{text-decoration:underline}
+#gallery.developed #albumLink{display:none}
+@media(max-width:940px){#gallery:has(#albumLink) .printTools small{display:none}}
+@media(min-width:550px) and (max-width:710px){
+    #gallery:has(#albumLink) .printTools{gap:9px;padding-inline:10px}
+    #gallery:has(#albumLink) #printAngles button{font-size:13px;white-space:nowrap;padding-inline:9px}
+}
 #printAngles [aria-pressed=true],#proofViews [aria-pressed=true]{background:white;color:#121213}
 #printAngles button[hidden],#paintPhotos[hidden],.developed #paintPhotos{display:none}
 #paintPhotos{padding-inline:13px;font-size:14px}
@@ -142,7 +165,7 @@ main:is([aria-busy=true],[data-stills]) .warn{position:fixed;inset:92px 0 0;disp
 <label class="select"><span class="dot"></span><span id="team"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="选择车队" id="teams"></select></label>
 <button id="next" class="step" aria-label="下一车队"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div><button class="round" id="theme" aria-label="切换展厅明暗"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button></div></header>
 <div class="heading" aria-live="polite"><div><div class="kicker"><span id="year"></span> <span> / </span> <span id="number"></span></div><h1></h1><span id="signature"></span></div><div class="edition"><div id="title"></div><small id="sub"></small></div></div>
-<div class="bar"><div class="cluster"><div class="controls" id="views"><button>全车</button><button>侧面</button><button>俯视</button><button>前翼</button><button>座舱</button><button>正面</button><button>车尾</button><button>底盘</button><button>进气口</button><button>轮毂</button><button>分解</button><button>特写</button></div><span class="assist">拖动旋转　滚轮缩放</span></div>
+<div class="bar"><div class="cluster"><div class="controls" id="views"><button>全车</button><button>侧面</button><button>俯视</button><button>前翼</button><button>座舱</button><button>正面</button><button>车尾</button><button>底盘</button><button>进气口</button><button>轮毂</button><button>分解</button><button>特写</button><button>侧箱</button></div><span class="assist">拖动旋转　滚轮缩放</span></div>
 <label id="lampTray" hidden><span>检漆灯</span><input type="range" id="lampSlide" aria-label="检漆灯位置，从车头到车尾" min="-350" max="350" value="0" step="1"><output id="lampValue" for="lampSlide">0.00 m</output></label>
 <div class="cluster"><button class="round" id="lamp" aria-label="检漆灯" aria-controls="lampTray" aria-pressed="false" title="检漆灯 · 沿车身移动条形灯"><svg viewBox="0 0 24 24"><path d="M8.5 16a4 4 0 0 0-1.25-2.35 6.7 6.7 0 1 1 9.5 0A4 4 0 0 0 15.5 16zM9 19h6m-5 3h4M12 16v-5m-2-1 2 1 2-1"/></svg></button><button class="round" id="spin" aria-label="自动旋转"><svg viewBox="0 0 24 24"><path d="M8 6a10 5 0 1 1 -5 4m1-4 5-.4L7 10"/></svg></button><button class="round" id="reset" aria-label="复位镜头"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 .5 7M19 3v6h-6"/></svg></button><button class="round" id="expand" aria-label="全屏查阅" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4H9 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button></div></div>
 <footer><section><div class="caption">涂装</div><div class="options" id="modes"><button>常规</button><button>分站设计</button></div></section>
@@ -165,8 +188,10 @@ main:is([aria-busy=true],[data-stills]) .warn{position:fixed;inset:92px 0 0;disp
 <button class="round" aria-label="返回样片" autofocus><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
 __COMPARISON__
 </dialog>
+__PLATES__
 <script type="application/json" id="printData">__STILLS__</script><script>
-const grid=__GRID__,studioMap='__PROBE__',mesh='__MESH__',src='data:image/png;base64,__ATLAS__';
+const grid=__GRID__,studioMap='__PROBE__',mesh='__MESH__';
+const circuit=!!grid[0].plate,paintKey=circuit?'paddock.track.v1':'paddock.grid.v2';
 const $=s=>document.querySelector(s),canvas=$('canvas'),gl=canvas.getContext('webgl2',{
  antialias:true,alpha:true,preserveDrawingBuffer:typeof window.atelierCapture==='function'
 });
@@ -206,32 +231,45 @@ in vec3 position,normal;
 in vec2 surface;
 in vec4 lighting;
 uniform vec4 eye,focus,axis,settings,geometry,base,second,trim,stage,inspection;
-uniform highp sampler2D atlas,probe,mirror,plateImage,contact,localScene;
-uniform highp sampler3D displayLook,carField,wetLamps;
+uniform highp sampler2D atlas,probe,mirror,plateImage,localScene;
+uniform highp sampler3D opticalResponse;
+precision highp int;
+uniform highp isampler2D rayMap;
+uniform highp sampler2D pathKey;
+#define RayNode ivec4
+#define RAY_READ(i) texelFetch(rayMap,ivec2((i)&2047,(i)>>11),0)
+uniform highp sampler3D displayLook,carField,wetLamps,contact;
+uniform highp sampler2D visibilityCone;
+uniform float traceReady;
+vec4 rayPixel;
+#define CONE(uv,level) textureLod(visibilityCone,uv,level)
 uniform highp int panelCount;
 uniform vec4 panelBank[__PANEL_VECTORS__];
 #define WET(uvw) textureLod(wetLamps,uvw,0.0)
 #define FIELD(uvw) textureLod(carField,uvw,0.0).r
+#define FILM_TABLE(uv) textureLod(opticalResponse,uv,0.0)
 #define DISPLAY(uvw) textureLod(displayLook,uvw,0.0).rgb
 #define VISIBLE(uv) texelFetch(localScene,ivec2((uv)*vec2(textureSize(localScene,0))),0)
 #define GATHER(uv,layer) textureLod(localScene,uv,layer)
-#define CONTACT(uv) textureLod(contact,uv,0.0).r
+#define RETURNED(uv,layer) textureLod(localScene,uv,layer)
+#define CONTACT(uv) textureLod(contact,uv,0.0)
 #define REFLECTED(uv,layer) textureLod(mirror,uv,layer)
 #define PROBE(uv,layer) textureLod(probe,uv,layer).rgb
 #define HAZE(uv,layer) textureLod(plateImage,uv,layer).rgb
 out vec4 color;
 #define READ(uv) texture(atlas,(uv)/2048.0)
+#define IS_TRACK __SERIES_TRACK__
+#define FIELD_HALF __FIELD_RADIUS__
+#define FILM_ROWS __COATING_ROWS__.0
 __SURFACE__
 __PLATE__
+__SECONDARY__
 void main(){
     if(stage.z>1.5){
         vec3 p=stageProjection(position.xy,eye,focus,axis.xyz,stage.w);
         vec4 background=vec4(texture(plateImage,p.xy).rgb,1.0)*p.z;
-        if(stage.w<.5&&p.z<.9999){
-            vec4 slab=beyondPlate(position.xy,eye,focus,axis.xyz);
-            vec3 logLight=clamp(log2(1.+256.*slab.rgb)/14.,vec3(.0),vec3(1.));
-            background+=vec4(DISPLAY((logLight*31.+.5)/32.),1.)*((1.-p.z)*slab.a);
-        }
+        if(stage.w<.5&&(p.z<.9999||inspection.w>.5))
+            background=beyondPlate(position.xy,eye,focus,axis.xyz,geometry.w,inspection,background);
         color=background;
         return;
     }
@@ -245,17 +283,61 @@ void main(){
     }
     float tag=code-group*32.0;
     if(stage.z==.25 && tag==16.)discard;
+    rayPixel=vec4(gl_FragCoord.xy*stage.xy,axialDepth(position,eye,focus),stage.z==-.25?traceReady:0.);
     float rig=studioRig(axis.w,eye.xyz,focus.xyz);
-    vec4 hit=nearby(position,normalize(normal),eye,focus,axis,geometry,stage,tag);
-    vec4 result=paint(position,normalize(normal),camera,tag,surface.y,settings,geometry,base.xyz,second.xyz,trim.xyz,vec2(second.w,trim.w),rig,lighting,hit,arch);
+    bool returning=stage.z==.25&&traceReady>.5;
+    vec3 point=position,shadingNormal=normalize(normal);
+    vec4 energy=lighting,hit=vec4(.0);
+    float visibility=surface.y;
+    if(returning){
+        vec4 key=texelFetch(pathKey,ivec2(gl_FragCoord.xy),0);
+        if(key.x==.0&&key.y==.0)discard;
+        ReturnSurface bounce=returnedSurface(key,geometry.x);
+        point=bounce.position;
+        shadingNormal=bounce.normal;
+        tag=bounce.material;
+        energy=bounce.energy;
+        visibility=bounce.occlusion;
+        camera=position;
+        hit.w=-2.;
+    }else if(rayPixel.w>.5){
+        hit=sampleReturn(rayPixel,length(fwidth(point)),.476*length(fwidth(shadingNormal)));
+    }else{
+        hit=nearby(position,shadingNormal,eye,focus,axis,geometry,stage,tag);
+    }
+    vec4 result=paint(point,shadingNormal,camera,tag,visibility,settings,geometry,base.xyz,second.xyz,trim.xyz,vec2(second.w,trim.w),rig,energy,hit,arch);
     if(stage.z==.25){
-        color=vec4(result.rgb,axialDepth(position,eye,focus));
+        color=vec4(result.rgb,returning?1.:axialDepth(position,eye,focus));
         return;
     }
     color=reflection(result,position,camera,tag,gl_FragCoord.xy*stage.xy,stage);
 }`;
+const traceFS=`#version 300 es
+precision highp float;
+precision highp int;
+in vec3 position,normal;
+in vec2 surface;
+uniform vec4 eye,focus,geometry;
+#define RayNode ivec4
+#define RAY_READ(i) texelFetch(rayMap,ivec2((i)&2047,(i)>>11),0)
+uniform highp isampler2D rayMap;
+uniform vec4 tracing;
+__RAY_SHADER__
+layout(location=0) out vec4 color;
+layout(location=1) out vec4 keyOutput;
+void main(){
+    if(floor(surface.x+.5)==16.)discard;
+    vec3 forward=normalize(focus.xyz-eye.xyz);
+    vec3 viewRay=mix(normalize(position-eye.xyz),forward,geometry.w);
+    float depth=dot(position-focus.xyz,forward);
+    PathSample transport=traceCone(position,normalize(normal),viewRay,depth);
+    color=transport.cone;
+    keyOutput=transport.triangle;
+}`;
+__RAY_STORE__
 async function load(){
  const requested=new URLSearchParams(location.search);
+ const paintLens=__PAINT_LENS__,coatKeys=__COAT_KEYS__;
  const portraits=JSON.parse($('#printData').textContent);
  $('#printData').remove();
  // Browsing the packed Cycles sets does not require WebGL. The first
@@ -265,9 +347,14 @@ async function load(){
  const lampText=requested.get('lamp');
  const linkedLamp=/^-?(?:[0-3])(?:\.[0-9]{1,2})?$/.test(lampText)&&Math.abs(Number(lampText))<=3.5;
  const initial=Number(requested.get('view'));
- const printView=['hero','front','cockpit','feature'].indexOf(requested.get('photo'));
+ const printKeys=circuit?['hero','front','cockpit','feature','side','angle','survey']:['hero','front','cockpit','feature'];
+ const mixStart=printKeys.length;
+ const printView=printKeys.indexOf(requested.get('photo'));
+ const printAngle=()=>view===4?2:view===5?1:view===11?3:circuit&&view===1?4:0;
  let idx=firstTeam,mode=1,col,finish,recipe;
- let view=Number.isInteger(initial)&&initial>=0&&initial<=11?initial:0;
+ let view=Number.isInteger(initial)&&initial>=0&&initial<=12?initial:0;
+ const linkedCoat=()=>idx===firstTeam&&grid[idx].id==='mercedes'&&view===12&&printView<0&&mixId===null?
+    coatKeys.indexOf(requested.get('coat')):-1;
  const linkedMix=()=>idx===firstTeam&&/^[012]$/.test(mixId)?Number(mixId):-1;
  const materials=['高光清漆','丝缎哑光','金属银粉','珍珠釉','双色变色漆','液态铬'];
  const active=(s,i)=>document.querySelectorAll(s+' button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
@@ -285,17 +372,32 @@ async function load(){
     document.body.style.setProperty('--accent','#'+(idx===0?car.trim:car.base));
     $('#prints').hidden=$('#startPrint').hidden=!photos;
     if(!photos)return;
-    const index=printView>=0?printView:requestedMix>=0?4+requestedMix:({5:1,4:2,11:3}[view]||0);
+    const sample=$('#finishLab')?.sample?.(linkedCoat());
+    if(sample){
+        stillIndex=-1;
+        poster.alt=car.code+' · '+sample[0];
+        poster.src=sample[1];
+        $('.warn strong').textContent=poster.alt+' · 同色试漆';
+        return;
+    }
+    const index=printView>=0?printView:requestedMix>=0?mixStart+requestedMix:printAngle();
     stillIndex=photos[index]?index:0;
-    const caption=stillIndex>=4?car.mixes[stillIndex-4].name:angles[stillIndex];
-    poster.alt=car.team+' '+car.code+' · '+caption;
+    const caption=stillIndex>=mixStart?car.mixes[stillIndex-mixStart].name:angles[stillIndex];
+    poster.alt=car.team+' '+car.code+' · '+caption+photoBody(car,printKeys[stillIndex]);
     poster.src='data:image/jpeg;base64,'+photos[stillIndex];
-    $('.warn strong').textContent=car.code+'　'+caption+' · 光追样片';
+    $('.warn strong').textContent=car.code+'　'+caption+' · 光追样片'+photoBody(car,printKeys[stillIndex]);
  }
  $('#teams').onchange=e=>previewCar(grid.findIndex(c=>c.id===e.target.value));
  $('#previous').onclick=()=>previewCar(idx-1);
  $('#next').onclick=()=>previewCar(idx+1);
- $('#startPrint').onclick=()=>showPhoto(stillIndex>=4?stillIndex-4:stillIndex,stillIndex>=4);
+ $('#startPrint').onclick=()=>{
+    if(stillIndex>=0){showPhoto(stillIndex>=mixStart?stillIndex-mixStart:stillIndex,stillIndex>=mixStart);return}
+    $('#compareCoats').click();
+    const left=$('#finishA'),right=$('#finishB');
+    left.value=String(linkedCoat());
+    if(right.value===left.value)right.value='1';
+    left.onchange();right.onchange();
+ };
  previewCar(firstTeam);
  if(printView>=0&&portraits[grid[idx].id])showPhoto(printView);
  if(!gl){
@@ -305,54 +407,89 @@ async function load(){
     $('main').removeAttribute('aria-busy');
     return;
  }
- const program=gl.createProgram();
  const compilation=gl.getExtension('KHR_parallel_shader_compile');
- for(let [type,code] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
-    const sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);
-    gl.attachShader(program,sh)
+ const hasFloat=!!gl.getExtension('EXT_color_buffer_float');
+ function compile(fragment){
+    const result=gl.createProgram();
+    for(const [type,code] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fragment]]){
+        const sh=gl.createShader(type);
+        gl.shaderSource(sh,code);gl.compileShader(sh);gl.attachShader(result,sh);
+    }
+    gl.linkProgram(result);
+    return result;
  }
- gl.linkProgram(program);
- const tex=new Image();tex.src=src;
- function unpack(encoded){
+ const program=compile(fs),pathProgram=hasFloat?compile(traceFS):null;
+ let plateIndex=circuit?idx:0,plateSerial=0,nextIndex=idx;
+ const readPlate=i=>{
+    const im=new Image();
+    im.src='data:image/png;base64,'+document.getElementById('plate-'+i).textContent;
+    return im;
+ };
+ const tex=readPlate(plateIndex);
+ function unpack(encoded,limit){
     const bytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    let stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    if(limit)stream=stream.pipeThrough(new TransformStream({transform(chunk,controller){
+        limit-=chunk.byteLength;
+        if(limit<0)throw Error('装配数据过大');
+        controller.enqueue(chunk);
+    }}));
+    return new Response(stream).arrayBuffer();
  }
- const [data,lights,fields,wetFields]=await Promise.all([mesh,'__IRRADIANCE__','__FIELD__','__WET__'].map(unpack));
- const head=new Uint32Array(data,0,4);
- if(head[0]!==0x50444631||head[1]!==2||head[2]!==grid.length+1||head[3]!==16)throw Error('模型目录不匹配');
- const parts=Array.from({length:head[2]},(_,i)=>new Uint32Array(data,(i+1)*16,4));
- const info=new Uint32Array(lights,0,4);
- let first=48;
- const lightOffsets=grid.map((car,i)=>{
-    const start=first;first+=4*(parts[0][1]+parts[i+1][1]);return start;
- });
- if(info[0]!==0x314c5441||info[1]!==1||info[2]!==data.byteLength||info[3]!==grid.length||
-    first!==lights.byteLength)throw Error('车身光照数据不匹配');
- const meshHash=new Uint8Array(lights,16,32);
- function fieldSize(bytes,magic,w,h,d,channels){
-    const header=new Uint32Array(bytes,0,5),size=w*h*d*channels;
-    if(![magic,grid.length,w,h,d].every((v,i)=>header[i]===v)||
-       bytes.byteLength!==52+grid.length*size||!new Uint8Array(bytes,20,32).every((v,i)=>v===meshHash[i]))
-        throw Error('车身距离场或地面反光与车模不匹配');
-    return size;
+ const fieldWidth=circuit?240:224;
+ const fitBytes='__FIT_BYTES__';
+ const ventBytes='__VENT_BYTES__';
+ const encoded=[mesh,'__IRRADIANCE__','__FIELD__','__WET__','__SHADE__',fitBytes||ventBytes||pathProgram?'__RAYS__':null];
+ const originals=await Promise.all(encoded.map((x,i)=>i===5&&!pathProgram?null:unpack(x)));
+ function assembly([data,lights,fields,wetFields,shadows,rayData],count){
+    const head=new Uint32Array(data,0,4);
+    if(head[0]!==0x50444631||head[1]!==2||head[2]!==count+1||head[3]!==16)throw Error('模型目录不匹配');
+    let end=(count+2)*16;
+    const parts=Array.from({length:head[2]},(_,i)=>{
+        const part=new Uint32Array(data,(i+1)*16,4),[offset,vc,ic,stride]=part;
+        if(offset!==end||!vc||!ic||![2,4].includes(stride)||ic%3)throw Error('车模数据不完整');
+        end+=vc*16+Math.ceil(ic*stride/16)*16;
+        return part;
+    });
+    if(end!==data.byteLength)throw Error('车模数据长度无效');
+    const info=new Uint32Array(lights,0,4);
+    let first=48;
+    const lightOffsets=Array.from({length:count},(_,i)=>{
+        const start=first;first+=4*(parts[0][1]+parts[i+1][1]);return start;
+    });
+    if(info[0]!==0x314c5441||info[1]!==1||info[2]!==data.byteLength||info[3]!==count||
+       first!==lights.byteLength)throw Error('车身光照数据不匹配');
+    const meshHash=new Uint8Array(lights,16,32);
+    function fieldSize(bytes,magic,w,h,d,channels){
+        const header=new Uint32Array(bytes,0,5),size=w*h*d*channels;
+        if(![magic,count,w,h,d].every((v,i)=>header[i]===v)||
+           bytes.byteLength!==52+count*size||!new Uint8Array(bytes,20,32).every((v,i)=>v===meshHash[i]))
+            throw Error('车身距离场或地面反光与车模不匹配');
+        return size;
+    }
+    const carSize=fieldSize(fields,0x31464450,fieldWidth,48,88,1);
+    const floorSize=fieldSize(shadows,0x324C4650,512,256,4,4);
+    const wetSize=fieldSize(wetFields,0x32545750,256,320,6,4);
+    return {data,parts,lights,lightOffsets,meshHash,rayData,fields,carSize,shadows,floorSize,wetFields,wetSize};
  }
- const carSize=fieldSize(fields,0x31464450,224,48,88,1);
- const wetSize=fieldSize(wetFields,0x32545750,256,320,6,4);
+ const standard=assembly(originals,grid.length);
  // Unpack geometry and lighting during compilation. A synchronous compile
  // status query here can otherwise block the first paint of the gallery.
- while(compilation&&!gl.isContextLost()&&!gl.getProgramParameter(program,compilation.COMPLETION_STATUS_KHR))
-    await new Promise(resolve=>setTimeout(resolve,22));
- if(gl.isContextLost())throw Error('显卡暂时无法显示三维车模，请重新打开展厅');
- if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
-    const errors=gl.getAttachedShaders(program).map(s=>gl.getShaderInfoLog(s)).filter(Boolean);
-    throw Error(errors.join('\n')||gl.getProgramInfoLog(program));
+ for(const candidate of [program,pathProgram].filter(Boolean)){
+    while(compilation&&!gl.isContextLost()&&!gl.getProgramParameter(candidate,compilation.COMPLETION_STATUS_KHR))
+        await new Promise(resolve=>setTimeout(resolve,22));
+    if(gl.isContextLost())throw Error('显卡暂时无法显示三维车模，请重新打开展厅');
+    if(!gl.getProgramParameter(candidate,gl.LINK_STATUS)){
+        const errors=gl.getAttachedShaders(candidate).map(s=>gl.getShaderInfoLog(s)).filter(Boolean);
+        throw Error(errors.join('\n')||gl.getProgramInfoLog(candidate));
+    }
  }
  gl.useProgram(program);
  const lamps=new Float32Array(__PANEL_BANK__);
  gl.uniform4fv(gl.getUniformLocation(program,'panelBank[0]'),lamps);
  gl.uniform1i(gl.getUniformLocation(program,'panelCount'),lamps.length/20);
  const u={};
- for(let name of ['eye','focus','axis','settings','base','second','trim','geometry','stage','inspection','mirror','localScene'])u[name]=gl.getUniformLocation(program,name);
+ for(let name of ['eye','focus','axis','settings','base','second','trim','geometry','stage','inspection','mirror','localScene','visibilityCone','traceReady'])u[name]=gl.getUniformLocation(program,name);
  function volume(index,name,format,w,h,d){
     gl.activeTexture(gl.TEXTURE0+index);
     gl.bindTexture(gl.TEXTURE_3D,gl.createTexture());
@@ -361,13 +498,46 @@ async function load(){
     for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  }
- volume(7,'carField',gl.R8,224,48,88);
+ volume(4,'contact',gl.RGBA8,512,256,4);
+ volume(7,'carField',gl.R8,fieldWidth,48,88);
  volume(8,'wetLamps',gl.RGBA8,256,320,6);
  gl.activeTexture(gl.TEXTURE0);
+ gl.uniform1i(gl.getUniformLocation(program,'rayMap'),10);
+ gl.uniform1i(gl.getUniformLocation(program,'pathKey'),12);
+ if(!pathProgram){
+    // Keep the fallback fragment shader's integer sampler complete even
+    // on WebGL devices without a renderable half-float colour attachment.
+    gl.activeTexture(gl.TEXTURE10);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16I,1,1);
+    for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.NEAREST);
+    gl.activeTexture(gl.TEXTURE0);
+ }
+ const pathUniforms={};
+ if(pathProgram){
+    for(const key of ['eye','focus','geometry','axis','stage','rayMap','tracing'])
+        pathUniforms[key]=gl.getUniformLocation(pathProgram,key);
+ }
+ let rayExtent=null,retrace=false,scrollEnds=0;
+ let installed=null,uploadRays=null,fit=null;
  const lightBuffer=gl.createBuffer();
- function lightAssembly(index){
+ function install(model){
+    const {data,parts,lights,lightOffsets,meshHash,rayData,fields,carSize,shadows,floorSize,wetFields,wetSize}=model;
+    // A fitted assembly has a single model, but the plate, chassis settings
+    // and wheelbase still belong to the selected grid entry.
+    const index=model===standard?idx:0;
+    if(pathProgram){
+        const rays=model===installed?uploadRays:rayStore(gl,rayData,data,parts,meshHash,lights,lightOffsets);
+        rayExtent=rays(index,(3390-grid[idx].wheelbase)/1000);
+        if(rays!==uploadRays)uploadRays?.dispose();
+        uploadRays=rays;
+    }
+    if(installed!==model)upload(model,0,0);
+    upload(model,1,index+1);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,512,256,4,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(shadows,52+index*floorSize,floorSize));
     gl.activeTexture(gl.TEXTURE7);
-    gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,224,48,88,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array(fields,52+index*carSize,carSize));
+    gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,fieldWidth,48,88,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array(fields,52+index*carSize,carSize));
     gl.activeTexture(gl.TEXTURE8);
     gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,256,320,6,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(wetFields,52+index*wetSize,wetSize));
     gl.activeTexture(gl.TEXTURE0);
@@ -378,12 +548,12 @@ async function load(){
         gl.bindVertexArray(vao);gl.enableVertexAttribArray(2);
         gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,4,i?common:0);
     });
+    installed=model;
  }
  // Two draws. Keep the common running gear on the GPU across model changes.
  const geometryBuffers=[0,1].map(()=>({vao:gl.createVertexArray(),v:gl.createBuffer(),e:gl.createBuffer()}));
- function upload(slot,index) {
+ function upload({parts,data},slot,index) {
     const [offset,vc,ic,stride]=parts[index],end=offset+vc*16,b=geometryBuffers[slot];
-    if(end+ic*stride>data.byteLength||![2,4].includes(stride)||ic%3)throw Error('车模数据不完整');
     gl.bindVertexArray(b.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,b.v);
     gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(data,offset,vc*16),gl.STATIC_DRAW);
@@ -392,11 +562,19 @@ async function load(){
     for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.SHORT,false,16,i*8)}
     b.ic=ic;b.kind=stride===4?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT;
  }
- upload(0,0);
  gl.enable(gl.DEPTH_TEST);
  await tex.decode();
- gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tex);
- gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ const inkTexture=gl.createTexture();
+ function printOn(image,i){
+    if(circuit&&(image.width!==4096||image.height!==3072))throw Error('赛道印花分辨率不匹配');
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,inkTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    plateIndex=i;canvas.dataset.plate=circuit?grid[i].id:'studio';
+ }
+ printOn(tex,plateIndex);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  for(const axis of [gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_S])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
  const filtering=gl.getExtension('EXT_texture_filter_anisotropic');
  if(filtering)gl.texParameterf(gl.TEXTURE_2D,filtering.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(filtering.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
@@ -420,14 +598,16 @@ async function load(){
  gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,32,32,32,0,gl.RGBA,gl.UNSIGNED_BYTE,look);
  for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
- const shadows=new Uint8Array(await unpack('__SHADE__'));
- if(shadows.length!==512*256*grid.length)throw Error('地面光照数据不完整');
- gl.activeTexture(gl.TEXTURE4);
- gl.uniform1i(gl.getUniformLocation(program,'contact'),4);
- gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
- gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,512,256*grid.length,0,gl.RED,gl.UNSIGNED_BYTE,shadows);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
- for(const axis of [gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_S])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+ const optical='__COATING__';
+ const coefficients=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(optical):Uint8Array.from(atob(optical),c=>c.charCodeAt(0));
+ gl.activeTexture(gl.TEXTURE9);
+ gl.bindTexture(gl.TEXTURE_3D,gl.createTexture());
+ gl.uniform1i(gl.getUniformLocation(program,'opticalResponse'),9);
+ gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA16F,64,__COATING_ROWS__,5,0,gl.RGBA,gl.HALF_FLOAT,new Uint16Array(coefficients.buffer));
+ for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,axis,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+
  gl.activeTexture(gl.TEXTURE3);
  gl.uniform1i(gl.getUniformLocation(program,'plateImage'),3);
  const sets=[];
@@ -442,43 +622,61 @@ async function load(){
  }
  gl.activeTexture(gl.TEXTURE0);
  const screens=new Map();
- const hasFloat=!!gl.getExtension('EXT_color_buffer_float');
- function reflector(w,h,format=gl.RGBA8){
-    const reflectionPass=screens.get(format);
+ function reflector(w,h,format=gl.RGBA8,key=format,levels=4){
+    const reflectionPass=screens.get(key);
     if(reflectionPass?.w===w&&reflectionPass.h===h)return reflectionPass;
     if(reflectionPass){
         gl.deleteTexture(reflectionPass.tex);gl.deleteFramebuffer(reflectionPass.fbo);
+        if(reflectionPass.keys)gl.deleteTexture(reflectionPass.keys);
         gl.deleteRenderbuffer(reflectionPass.depth)
     }
     const tex=gl.createTexture(),fbo=gl.createFramebuffer(),depth=gl.createRenderbuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
     gl.bindTexture(gl.TEXTURE_2D,tex);
-    gl.texStorage2D(gl.TEXTURE_2D,4,format,w,h);
+    gl.texStorage2D(gl.TEXTURE_2D,levels,format,w,h);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
     gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
     gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+    let keys=null;
+    if(key==='cone'){
+        keys=gl.createTexture();
+        gl.activeTexture(gl.TEXTURE12);
+        gl.bindTexture(gl.TEXTURE_2D,keys);
+        gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,w,h);
+        for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.NEAREST);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,keys,0);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+        gl.activeTexture(gl.TEXTURE11);
+    }
     const ready=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
-    const target={tex,fbo,depth,w,h,ready};
-    screens.set(format,target);
+    const target={tex,fbo,depth,w,h,ready,keys};
+    screens.set(key,target);
     return target;
  }
  const presets=[
   [-.733,.318,1.015,-.268,.408,0],[0,0,1.05,-.08,.46,0],[0,Math.PI/2,1.045,-.08,.38,0],
-  [-Math.PI/2,1.034,3.87,-2.356,.172,0],[0,Math.PI/2,2.89,.448,.555,0],
+  [-Math.PI/2,1.034,3.87,-2.356,.172,0],[0,Math.PI/2,4.27*1.6/2.37,.44,.51,0],
   [-Math.PI/2,-.00285,2.67,-1.62,.468,0],[Math.PI/2,.136,1.895,.3,.41,0],[0,-Math.PI/2,1.01,-.08,.4,0],
   [-1.03,.448,3.85,-.32,.477,.449],[-.27,.116,5.25,-1.645,.348,.86],[-.68,.45,.71,-.18,.49,0]
  ];
+ if(circuit){
+    presets[0]=[-.733,.318,1.,-.268,.408,0];
+    presets[1]=[0,0,1.,-.22,.48,0];
+    presets[2]=[0,Math.PI/2,1.,-.22,.38,0];
+    presets[3]=[-Math.PI/2,1.034,3.73,-2.456,.186,0];
+    presets[4]=[0,Math.PI/2-.073,4.27*1.6/2.339,.421,.655,.021];
+    presets[5]=[-Math.PI/2,.01525914,5.96/2.172,-1.62,.404,0];
+ }
  let [yaw,pitch,zoom,cx,cy,cz]=presets[0],free=false;
- function detailCamera(car){
-    const lens=car.closeup;
+ function closeCamera(lens){
     return [lens.yaw,lens.pitch,5.96/lens.span,...lens.centre];
  }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const prefs={};
- try{Object.assign(prefs,JSON.parse(localStorage.getItem('paddock.grid.v2')||'{}'))}catch{}
+ try{Object.assign(prefs,JSON.parse(localStorage.getItem(paintKey)||'{}'))}catch{}
  if(window.atelierPalettes)Object.assign(prefs,await window.atelierPalettes());
  let inspecting=false,lampPosition=0;
  function updateLamp(redraw=true){
@@ -499,21 +697,21 @@ async function load(){
     let h=2.93+1.88*Math.abs(Math.sin(pitch)*Math.sin(yaw));
     if(!free && (view===4||view===9))h=view===4?4.27:5.24;
     if(!free && (view===5||view===6))h=view===5?3.44:3.32;
-    if(!free && view===11)h=5.96/1.6;
+    if(!free && (view===11||view===12))h=5.96/1.6;
     return Math.max(5.96,aspect*h)/zoom;
  }
  // The specular strip on a wishbone is often narrower than one pixel.
  // Supersample once when the camera settles, without continuously drawing
  // a high-resolution framebuffer during a drag or an auto-rotation.
  const edgeLimit=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_TEXTURE_SIZE));
- let polishTimer=0;
+ let polishTimer=0,stationary=null;
  function density(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     return Math.min(2,edgeLimit/Math.max(w,h,1),Math.max(1,Math.sqrt(4200000/Math.max(1,w*h))));
  }
  function refine(){
     clearTimeout(polishTimer);
-    if(spin||document.hidden||density()<=devicePixelRatio+.06)return;
+    if(spin||document.hidden||(!retrace&&density()<=devicePixelRatio+.06))return;
     polishTimer=setTimeout(()=>{
         if(!spin&&!document.hidden&&!pointers.size&&!document.querySelector('dialog[open]'))draw(true);
     },480);
@@ -525,14 +723,18 @@ async function load(){
     if(!W||!H)return;
     if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
     document.body.classList.toggle('detail',zoom>1.35||view===10||Math.abs(Math.sin(pitch))>.89);
-    const aspect=W/H,d=view===5?9.5:9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
+    const aspect=W/H,d=view===12?paintLens.distance:view===5?(circuit?5.5706485:9.5):9,sp=Math.sin(pitch),cp=Math.cos(pitch),sy=Math.sin(yaw),co=Math.cos(yaw);
     const lens=2*d/span(aspect),car=grid[idx];
     gl.clearColor(0,0,0,0);
-    gl.uniform4f(u.eye,cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens);
-    gl.uniform4f(u.focus,cx,cy,cz,lens*aspect);gl.uniform4f(u.axis,co,0,-sy,view);
-    gl.uniform4f(u.settings,car.row,mode,finish,recipe);
+    const eye=[cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens],focus=[cx,cy,cz,lens*aspect],axis=[co,0,-sy,view];
+    gl.uniform4fv(u.eye,eye);gl.uniform4fv(u.focus,focus);gl.uniform4fv(u.axis,axis);
+    // Only the Audi sidepod relocates artwork. The AMR26 vents retain row 4.
+    const fitted=!!installed&&installed!==standard;
+    const row=fitted&&idx===9?9.25:car.row;
+    gl.uniform4f(u.settings,row,mode,finish,recipe);
     gl.uniform4f(u.inspection,lampPosition,0,0,inspecting?1:0);
-    gl.uniform4f(u.geometry,(3390-car.wheelbase)/1000,car.sweep/1000,view===10?1:0,[1,2,4,7].includes(view)?1:0);
+    const geometry=[(3390-car.wheelbase)/1000,car.sweep/1000,view===10?1:0,[1,2,4,7].includes(view)?1:0];
+    gl.uniform4fv(u.geometry,geometry);
     for(let [n,h] of [['base',col],['second',car.second],['trim',car.trim]]){
         const rgb=h.match(/../g).map(x=>parseInt(x,16)/255);
         gl.uniform4f(u[n],...rgb,n==='second'?car.wingHeight/1000:n==='trim'?car.wingBow/1000:1)
@@ -545,12 +747,54 @@ async function load(){
         gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         gl.uniform4f(u.stage,1/w,1/h,below,mirror);
         gl.uniform1i(u.mirror,mirror?2:0);
+        drawAssembly();
+    }
+    function drawAssembly(){
         for(const b of geometryBuffers){
             gl.bindVertexArray(b.vao);gl.drawElements(gl.TRIANGLES,b.ic,b.kind,0)
         }
     }
     let mirrored=0,resolve=0;
     gl.uniform1i(u.localScene,0);
+    // Cache intersections in camera space. Moving a light or changing
+    // dye never moves a triangle. While the view is in motion use the
+    // signed distance field, then replace it with the measured cone.
+    gl.uniform1f(u.traceReady,0);
+    gl.uniform1i(u.visibilityCone,0);
+    retrace=false;
+    if(pathProgram&&view!==10&&W>=128&&H>=128){
+        if(spin||pointers.size||performance.now()<scrollEnds)retrace=true;
+        else{
+            gl.activeTexture(gl.TEXTURE11);
+            const target=reflector(W>>1,H>>1,gl.RGBA16F,'cone',7);
+            if(target.ready){
+                const key=[idx,fitted,W,H,view,yaw,pitch,cx,cy,cz,lens].join(',');
+                if(target.camera!==key){
+                    gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);
+                    gl.bindTexture(gl.TEXTURE_2D,null);
+                    gl.useProgram(pathProgram);
+                    gl.uniform4fv(pathUniforms.eye,eye);
+                    gl.uniform4fv(pathUniforms.focus,focus);
+                    gl.uniform4fv(pathUniforms.axis,axis);
+                    gl.uniform4fv(pathUniforms.geometry,geometry);
+                    gl.uniform4f(pathUniforms.stage,1/target.w,1/target.h,.375,0);
+                    gl.uniform4f(pathUniforms.tracing,rayExtent[0],rayExtent[1],geometry[0],0);
+                    gl.uniform1i(pathUniforms.rayMap,10);
+                    gl.viewport(0,0,target.w,target.h);
+                    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+                    drawAssembly();
+                    gl.useProgram(program);
+                    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+                    gl.bindTexture(gl.TEXTURE_2D,target.tex);
+                    gl.generateMipmap(gl.TEXTURE_2D);
+                    target.camera=key;
+                }
+                gl.uniform1i(u.visibilityCone,11);
+                gl.uniform1f(u.traceReady,1);
+            }
+            gl.activeTexture(gl.TEXTURE0);
+        }
+    }
     // Render a thin half-resolution depth/radiance layer of this car.
     // Without float targets or in exploded view, keep the studio lighting.
     if(hasFloat&&view!==10&&W>32&&H>32){
@@ -583,7 +827,7 @@ async function load(){
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     render(W,H,resolve,view===5?2*mirrored:mirrored);
     const wet=view===5, scene=sets[wet?1:0];
-    if(scene&&(wet||document.body.classList.contains('dark'))&&![1,2,4,7,10].includes(view)){
+    if(scene&&(wet||document.body.classList.contains('dark'))&&![1,7,10].includes(view)){
         gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,scene);
         gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE);
@@ -592,12 +836,13 @@ async function load(){
         gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.activeTexture(gl.TEXTURE0);
     }
     if(!finalFrame)refine();
+    stationary?.();
  }
  const palette=['',...grid[0].swatches];
  function save(){
     prefs[grid[idx].id]={mode,col,finish,recipe};
     if(window.atelierPalettes)window.atelierPalettes(grid[idx].id,prefs[grid[idx].id]).catch(e=>console.warn(e.message));
-    try{localStorage.setItem('paddock.grid.v2',JSON.stringify(prefs))}catch{}
+    try{localStorage.setItem(paintKey,JSON.stringify(prefs))}catch{}
  }
  function currentMix(car){
     return car.mixes.findIndex(m=>m.color===col.toLowerCase()&&m.recipe===recipe&&m.gloss===Math.round(finish*100));
@@ -612,7 +857,7 @@ async function load(){
     $('#team').textContent=car.team;$('#teams').value=car.id;$('h1').textContent=car.code;
     $('#prints').hidden=!portraits[car.id];
     $('#signature').textContent=car.signature;$('#number').textContent='NO. '+car.number;
-    $('#year').textContent=car.year;$('#title').textContent=mode?car.special:'赛季涂装';
+    $('#year').textContent=car.year;$('#title').textContent=mode?car.special:(circuit?'自选漆':'赛季涂装');
     paintLabel(car);
     $('#hex').textContent='#'+col.toUpperCase();$('input[type=color]').value='#'+col;
     $('#recipe').value=String(recipe);$('#material').textContent=materials[recipe];
@@ -634,21 +879,45 @@ async function load(){
  function coat(mix){
     col=mix.color;recipe=mix.recipe;finish=mix.gloss/100;
  }
- function team(i,preview=-1,inspection=false){
-    const old=grid[idx];idx=(i+grid.length)%grid.length;
+ async function team(i,preview=-1,inspection=false,sample=-1){
+    const target=(i+grid.length)%grid.length,serial=++plateSerial;
+    nextIndex=target;
+    fit?.reset();
+    if(circuit&&target!==plateIndex){
+        const image=readPlate(target);
+        canvas.setAttribute('aria-busy','true');
+        try {
+            await image.decode();
+            if(plateSerial!==serial)return;
+            printOn(image,target);
+        } catch(e) {
+            if(serial!==plateSerial)return;
+            $('#teams').value=grid[idx].id;
+            nextIndex=idx;
+            fit?.reset();
+            console.error(e);return;
+        } finally {
+            if(serial===plateSerial)canvas.removeAttribute('aria-busy');
+        }
+    }else canvas.removeAttribute('aria-busy');
+    const old=grid[idx];idx=target;
     const car=grid[idx],p=prefs[car.id];
     mixes.replaceChildren(...car.mixes.map((m,k)=>new Option(
         m.name+' · '+materials[m.recipe]+' '+m.gloss+'%','mix-'+k)));
     if([3,9].includes(view)&&!free)cx+=(old.wheelbase-car.wheelbase)/1000;
-    if(view===11&&!free)[yaw,pitch,zoom,cx,cy,cz]=detailCamera(car);
-    upload(1,idx+1);
-    lightAssembly(idx);
+    if(view===11&&!free)[yaw,pitch,zoom,cx,cy,cz]=closeCamera(car.closeup);
+    install(standard);
+    fit?.reset();
     factory();mode=1;
     if(p){
         mode=p.mode===0?0:1;
         if(/^[a-f0-9]{6}$/i.test(p.col))col=p.col;
         if(Number.isInteger(p.recipe)&&materials[p.recipe])recipe=p.recipe;
         if(Number.isFinite(p.finish)&&p.finish>=0&&p.finish<=1)finish=p.finish;
+    }
+    if(sample>=0){
+        // Match the six registered light passes without saving over a custom colour.
+        mode=1;col='7294a7';finish=.79;recipe=sample;update(false);return;
     }
     if(inspection&&!car.mixes[preview]){factory();mode=1;update(false);return}
     if(car.mixes[preview]){
@@ -663,31 +932,32 @@ async function load(){
  for(const [i,name] of materials.entries())types.append(new Option(name,i));
  $('#recipe').append(types,mixes);
  $('#teams').onchange=e=>team(grid.findIndex(c=>c.id===e.target.value));
- $('#previous').onclick=()=>team(idx-1);$('#next').onclick=()=>team(idx+1);
+ $('#previous').onclick=()=>team(nextIndex-1);$('#next').onclick=()=>team(nextIndex+1);
  $('#recipe').onchange=e=>{
     const value=e.target.value;
     if(value.startsWith('mix-')){
+        if(circuit)mode=0;
         coat(grid[idx].mixes[Number(value.slice(4))]);
     }else recipe=Number(value);
     update()
  };
  palette.forEach((_,i)=>{
     const b=document.createElement('button');
-    b.onclick=()=>{if(!i)factory();else col=palette[i];update()};
+    b.onclick=()=>{if(!i)factory();else{if(circuit)mode=0;col=palette[i]}update()};
     $('.swatches').insertBefore(b,$('.swatches label'))
  });
- $('input[type=color]').oninput=e=>{col=e.target.value.slice(1);update()};
+ $('input[type=color]').oninput=e=>{if(circuit)mode=0;col=e.target.value.slice(1);update()};
  $('#finish').oninput=e=>{
     finish=e.target.value/100;$('#value').textContent=e.target.value+'%';
     paintLabel(grid[idx]);save();draw()
  };
- document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>{mode=i;update()});
- function stop(){spin=false;cancelAnimationFrame(frame);$('#spin').setAttribute('aria-pressed','false');refine()}
+ document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>{mode=i;if(circuit&&mode)factory();update()});
+ function stop(){spin=false;cancelAnimationFrame(frame);$('#spin').setAttribute('aria-pressed','false');refine();stationary?.()}
  function choose(i){
     stop();view=i;free=false;
     const portrait=canvas.clientHeight>canvas.clientWidth*.9;
     [yaw,pitch,zoom,cx,cy,cz]=i===0&&portrait?[-.99,.57,1.2,-.27,.39,0]:
-        i===11?detailCamera(grid[idx]):presets[i];
+        i===12?closeCamera(paintLens):i===11?closeCamera(grid[idx].closeup):presets[i];
     if(i===3||i===9)cx+=(3390-grid[idx].wheelbase)/1000;
     const bar=$('#views'),target=bar.children[i];
     const shift=target.getBoundingClientRect().x-bar.getBoundingClientRect().x;
@@ -737,7 +1007,7 @@ async function load(){
    else{yaw-=dx*.008;pitch+=dy*.008;draw()}
  };
  canvas.ondblclick=()=>choose(0);
- canvas.onwheel=e=>{e.preventDefault();stop();unlock();dolly(Math.exp(-e.deltaY*.001))};
+ canvas.onwheel=e=>{e.preventDefault();scrollEnds=performance.now()+160;stop();unlock();dolly(Math.exp(-e.deltaY*.001))};
  canvas.onkeydown=e=>{
     if(e.key.startsWith('Arrow')){
         e.preventDefault();stop();unlock();
@@ -757,6 +1027,7 @@ async function load(){
     if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&document.body.classList.contains('clean'))fullScreen(false)
  });
  __DARKROOM__
+ __FIT_CODE__
  // Links from the Cycles inspection set start on the factory scheme.
  // Preserve the visitor's paint until they edit the linked car.
  const rail=linkedLamp&&idx===firstTeam;
@@ -765,7 +1036,7 @@ async function load(){
     $('#lampSlide').value=Math.round(100*Number(lampText));
     updateLamp(false);
  }
- team(idx,linkedMix(),rail);
+ await team(idx,linkedMix(),rail,linkedCoat());
  choose(view);
  $('.warn').textContent='';$('main').removeAttribute('aria-busy');canvas.dataset.ready='true';
 }

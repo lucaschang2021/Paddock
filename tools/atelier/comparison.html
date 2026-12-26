@@ -62,6 +62,7 @@
 <script>
 (()=>{
  const paints=__COATS__;
+ document.getElementById('finishLab').sample=index=>paints[index];
  const slider=document.getElementById('coatRange');
  const modal=document.getElementById('finishDialog'),open=document.getElementById('compareCoats');
  const controls=[document.getElementById('finishA'),document.getElementById('finishB')];

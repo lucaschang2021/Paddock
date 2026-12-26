@@ -11,6 +11,12 @@ from pathlib import Path
 import struct
 import tempfile
 import time
+import sys
+
+if __name__=='__main__' and '--' in sys.argv:
+    # Native Blender invocation. Also accepts the standalone bpy wheel.
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    sys.argv=[str(__file__),*sys.argv[sys.argv.index('--')+1:]]
 
 import bpy
 from mathutils import Matrix, Vector
@@ -154,10 +160,20 @@ def material_from_gltf(entry,images):
             dye = tinted(t,dye,remap(t,flakes,.922,1.078))
             wire(t,bsdf,'Coat IOR',1.48)
             wire(t,bsdf,'Coat Roughness',coat.get('clearcoatRoughnessFactor',.10)+.021)
+            if 'clearcoatRoughnessTexture' in coat:
+                assert coat['clearcoatRoughnessTexture']['index']==source['metallicRoughnessTexture']['index']
+                top=arithmetic(t,'MULTIPLY',split(t,rms)[1],coat['clearcoatRoughnessFactor'])
+                wire(t,bsdf,'Coat Roughness',top)
+                if 'clearcoatTexture' in coat:
+                    wire(t,bsdf,'Coat Weight',arithmetic(t,'MULTIPLY',mask,coat['clearcoatFactor']))
+                wire(t,bsdf,'Specular IOR Level',.235)
             thin = entry.get('extensions',{}).get('KHR_materials_iridescence')
             if thin:
                 # Vary the substrate's film thickness slightly among the
                 # flakes. Partial coverage blends the IOR toward the base.
+                film=thin['iridescenceTexture']['index']
+                if film!=source['metallicRoughnessTexture']['index']:
+                    mask=split(t,map_image(film))[0]
                 strength = thin['iridescenceFactor']
                 thickness = thin['iridescenceThicknessMaximum']
                 optical = remap(t,flakes,thickness-8,thickness+8)
@@ -201,6 +217,11 @@ def vehicle(path,season=False,mix=None):
     assert struct.unpack_from('<III',data,0)==(0x46546c67,2,len(data))
     length = struct.unpack_from('<I',data,12)[0]
     doc = json.loads(data[20:20+length])
+    meta=doc['asset'].get('extras',{})
+    if meta.get('atelierSeries')=='track':
+        bpy.context.scene['Atelier series']='track'
+        bpy.context.scene['Atelier model']=meta['code']
+        bpy.context.scene['Atelier circuit']=not (mix or season)
     mode=mix+1 if mix is not None else int(season)
     if not 0<=mode<len(doc['extensions']['KHR_materials_variants']['variants']):
         raise ValueError('Paint variant unavailable. Rebuild the team GLB with --paints.')
@@ -214,15 +235,19 @@ def vehicle(path,season=False,mix=None):
         dtype = {5126:'<f4',5123:'<u2',5125:'<u4'}[at['componentType']]
         return np.frombuffer(view(at['bufferView']),dtype).reshape(at['count'],-1)
     images = {}
+    count=len(doc['extensions']['KHR_materials_variants']['variants'])
     with tempfile.TemporaryDirectory() as td:
         for i,entry in enumerate(doc['images']):
             # The tyre sidewall always references the fixed circuit map.
-            if i//2 not in (0,mode):
+            if i>=count*2:
+                layer=doc['images'][mode*2]['name']
+                if entry['name']!=layer+'-film':continue
+            elif i//2 not in (0,mode):
                 continue
             src = Path(td)/(entry['name']+'.png')
             src.write_bytes(view(entry['bufferView']))
             img = bpy.data.images.load(str(src))
-            img.colorspace_settings.name = 'Non-Color' if i%2 else 'sRGB'
+            img.colorspace_settings.name = 'Non-Color' if i%2 or i>=count*2 else 'sRGB'
             img.pack()
             img.filepath = '//'+src.name
             images[i] = img
@@ -395,11 +420,12 @@ def studio(view,hdri,mist):
 
 
 def camera(view):
+    from closeups import PAINT_LENS
     # The 3/4 view uses a longer lens so the rear wing retains visual weight.
     locations = {
         'front':((-11.12,0,.441),(-1.62,0,.468),2.102),
         'cockpit':((.44,0,5.71),(.44,0,.51),2.37),
-        'paint':((-1.39,-2.22,2.76),(.013,-.421,.589),1.43),
+        'paint':PAINT_LENS,
         'hero':((-6.97,-7.44,3.04),(-.388,0,.389),5.56),
         'wing':((-3.96,-1.28,1.44),(-2.24,0,.185),1.887),
         'wheel':((-2.23,-2.49,.63),(-1.65,-.86,.342),1.226),
@@ -494,34 +520,57 @@ def configure(opts):
     scene.cycles.device='CPU'
 
 
-def shoot(opts,view):
-    start = time.monotonic()
+def prepare_scene(opts,view,job=None):
+    """Shared camera, film, lights and materials for the window and final prints."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     configure(opts)
     body=vehicle(opts.car,opts.season,opts.mix)
-    if opts.frame:
+    scene=bpy.context.scene
+    circuit=scene.get('Atelier series')=='track'
+    setup=view
+    arch=[]
+    if job is not None:
         from framing import lighting, transfer
-        job=json.loads(opts.frame.read_text(encoding='utf-8'))
+        if job.get('series','track' if circuit else 'studio')!=('track' if circuit else 'studio'):
+            raise ValueError('Scene does not belong to the requested series')
+        if circuit:job=dict(job,series='track')
         setup=lighting(job)
         cam=camera(setup)
         studio(setup,opts.hdri,not opts.no_haze)
-        transfer(job,cam,body)
-        view='custom'
+        arch=transfer(job,cam,body)
     else:
         camera(view)
         studio(view,opts.hdri,not opts.no_haze)
-    scene = bpy.context.scene
-    key=opts.car.stem+'-'+view
-    if opts.microfinish:
+    if opts.microfinish or circuit:
         from microfinish import apply, lens_response
         apply(scene)
-        if opts.frame:
+        if job is not None or circuit:
             from optics import overhead, wet_lights
             if setup=='front' and not opts.no_haze:
                 wet_lights(scene)
             elif setup=='cockpit':
                 overhead(scene)
-        lens_response(scene)
+        if circuit:
+            from track_finish import finish
+            from track_lens import tune
+            finish(scene)
+            if scene.get('Atelier model')=='W17':
+                from track_straps import fit as harness_trim
+                harness_trim(scene,'W17')
+            tune(scene,setup,frame=job is None)
+            if setup=='front' and scene.get('Atelier circuit'):
+                from track_helmet import fit
+                code=scene['Atelier model'].replace(' ','-')
+                fit(scene,code,silver=code=='W17')
+        lens_response(scene,circuit and setup=='front')
+    return scene,arch
+
+
+def shoot(opts,view):
+    start = time.monotonic()
+    job=json.loads(opts.frame.read_text(encoding='utf-8')) if opts.frame else None
+    scene,_=prepare_scene(opts,view,job)
+    key=opts.car.stem+'-'+('custom' if job is not None else view)
     print('Scene ready:',key,flush=True)
     for m in bpy.data.materials:
         if m.node_tree:

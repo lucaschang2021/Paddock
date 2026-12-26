@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>白模精修 · 2026 / Paddock Atelier</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif;color:#191a1b;background:#f5f4f0;font-size:16px;--rule:#cececa;--gray:#616461}
+*{box-sizing:border-box}body,p,h1,h2,figure,dl,dd{margin:0}body{width:94%;max-width:1672px;margin:auto;padding:30px 0}
+a,button{font:inherit;color:inherit}a{text-underline-offset:5px;text-decoration-thickness:1px}
+button{cursor:pointer;background:none;border:0;padding:0}
+small,.technical,dt,#count,#serial,nav button,.info{font:600 12px/1.4 "SFMono-Regular",Consolas,monospace;letter-spacing:.07em;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;justify-content:space-between;padding-bottom:23px;border-bottom:1px solid #161719}
+.word{font-size:19px;font-weight:800;letter-spacing:-.045em}.word span{font-weight:400;color:var(--gray);margin-left:12px;letter-spacing:-.025em}
+header a{font-size:14px}
+nav{display:flex;overflow-x:auto;scrollbar-width:thin;justify-content:space-between;gap:8px;padding:14px 0}
+nav button{flex:1 0 auto;padding:12px 14px;font-size:14px;letter-spacing:0;border-radius:1px}
+nav button[aria-pressed=true],a.file{color:white;background:#191a1b}
+nav button:hover:not([aria-pressed=true]),.options button:hover:not([aria-pressed=true]){background:#e8e8e4}
+#cover{width:100%;height:auto;display:block;aspect-ratio:2.09;object-fit:contain;background:#292b2c}
+#hero,#open{display:block;position:relative}
+#rule{position:absolute;bottom:22px;right:4%;box-shadow:0 0 0 1px #0007;border:solid #fff;border-width:0 2px 2px;height:12px}
+#rule span{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);color:#fff;background:#191a1bcf;font:600 13px/1.3 Consolas,monospace;padding:3px 6px;white-space:nowrap}
+#opticnote{font-size:15px;line-height:1.8;color:var(--gray);padding:12px 0 0}
+#switches{display:flex;gap:3px;position:absolute;left:14px;bottom:14px;padding:4px;background:#f5f4f0;color:#161719}
+#switches button{font-size:14px;font-weight:550;padding:8px 13px}
+#switches button[aria-pressed=true]{color:#fff;background:#191a1b}
+#findings{display:grid;grid-template-columns:1fr 1fr;gap:48px}
+#findings h3{font-size:16px;font-weight:650;margin:0 0 11px}
+#findings p{font-size:15px;line-height:1.83;color:var(--gray);font-variant-numeric:tabular-nums}
+#findings a{display:inline-block;font-size:14px;margin-top:16px;margin-right:19px}
+@media(max-width:680px){#switches{flex-wrap:wrap}#rule{bottom:11px}#rule span{font-size:10px}#opticnote{font-size:13px}#findings{grid-template-columns:1fr;gap:28px}#switches{position:static;padding:12px 0 0;gap:0}#switches button{padding:6px 10px;font-size:13px}.desk{flex-wrap:wrap}}
+div[hidden],a[hidden],figure[hidden]{display:none}
+#intro{display:grid;grid-template-columns:1.08fr 1.6fr auto;align-items:center;gap:36px;padding:38px 0 48px}
+h1{font-size:clamp(44px,5vw,92px);font-weight:650;letter-spacing:-.065em;line-height:1}
+#team{font-size:20px;margin-top:10px;font-weight:520}
+#serial,.info,dt,small{color:var(--gray)}#serial{margin-bottom:12px}
+#notes{max-width:46em;line-height:1.9;font-size:clamp(15px,1.13vw,18px);text-wrap:pretty}
+.actions{display:flex;gap:22px;align-items:center;flex-wrap:wrap;justify-content:flex-end;font-size:14px}
+a.file{text-decoration:none;padding:15px 22px;font-weight:600;white-space:nowrap}
+section{padding:34px 0;border-top:1px solid var(--rule)}
+.bar,.options,.row,footer{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.bar,footer{justify-content:space-between}h2{font-weight:600;font-size:clamp(25px,2.4vw,40px);letter-spacing:-.04em}
+#count{margin-right:20px;color:var(--gray)}
+.options{gap:6px;font-size:14px}
+.options button{padding:9px 13px;color:var(--gray);white-space:nowrap;line-height:1.4;border-bottom:2px solid transparent}
+.options [aria-pressed=true]{color:#111;border-color:currentColor;font-weight:600}
+#views{flex-wrap:nowrap;overflow-x:auto;margin:12px 0 20px;scrollbar-width:thin}
+#picture{isolation:isolate;position:relative;width:100%;overflow:hidden;background:#d2d2d1;--cut:50%;user-select:none}
+#picture:focus-within{outline:2px solid #2360cc;outline-offset:2px}
+#picture img{display:block;position:absolute;width:200%;height:auto;top:var(--shift);pointer-events:none}
+#base{left:0}#base.other{left:-100%}
+#pair{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:3px 14px;font-size:15px;margin-bottom:12px}
+#pair label{display:flex;gap:9px;align-items:center}
+#against{font:inherit;font-weight:600;color:inherit;background-color:transparent;border:0;border-bottom:1px solid var(--rule);padding:8px 19px 8px 1px;cursor:pointer}
+#onRight{font-weight:600}
+#layers{flex-wrap:nowrap;gap:0}
+@media(max-width:680px){#pair{font-size:13px}.bar>.row{overflow-x:auto;max-width:100%}#layers button{padding:8px 9px}#against{padding-right:4px}}#cutout{position:absolute;inset:0;clip-path:inset(0 0 0 var(--cut))}
+#result{left:-100%}
+#line{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:white}
+#line span{position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);width:42px;height:42px;text-align:center;line-height:39px;border:1px solid #aaa;border-radius:50%;background:#fff;font-weight:700;font-size:20px}
+#scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figcaption{display:flex;justify-content:space-between;gap:14px;align-items:center;padding-top:14px;color:var(--gray);font-size:14px}
+figcaption button{font-size:15px;color:#1a1a1a;font-weight:600;padding:6px 0}
+dl{display:grid;grid-template-columns:repeat(5,1fr);gap:24px}dd{font-size:clamp(20px,2.1vw,38px);letter-spacing:-.035em;font-weight:520;font-variant-numeric:tabular-nums;margin-top:8px}
+dd span{font-size:14px;letter-spacing:0;color:var(--gray)}
+footer{border-top:1px solid var(--rule);padding:27px 0;font-size:14px;line-height:1.9;color:var(--gray)}
+#top{text-decoration:none;font-weight:600}.desk{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+@media(max-width:1050px){#intro{grid-template-columns:1fr 2fr;gap:23px}.actions{grid-column:1/-1;justify-content:flex-start}nav{justify-content:start}body{width:92%}dl{gap:14px}}
+@media(max-width:680px){body{padding:17px 0}.word{font-size:16px}.word span{font-size:13px;margin-left:7px}header{padding-bottom:14px}header a{font-size:13px}nav{padding:8px 0}nav button{padding:10px}#intro{display:block;padding:22px 2px 27px}#team{font-size:17px;margin-top:6px}#notes{margin:14px 0;line-height:1.8}.actions{padding-top:3px}#cover{width:100%}.bar,.row{gap:10px}#count{display:none}.options{font-size:13px;gap:2px}.options button{padding:8px}#views{margin:9px 0 12px}figcaption{font-size:12px;gap:7px}figcaption button{font-size:13px}#line span{width:28px;height:28px;font-size:15px;line-height:25px}dl{grid-template-columns:repeat(2,1fr);row-gap:23px}section{padding:22px 0}footer{font-size:13px}a.file{padding:12px 18px}.desk{gap:12px}}
+@media(prefers-reduced-motion:no-preference){nav button,.options button{transition:background .13s}}
+#lineup{margin-top:24px;border-top:1px solid var(--rule)}
+#lineup summary{cursor:pointer;font-size:17px;font-weight:650;padding:18px 0 6px}
+#lineup summary span{font-size:15px;color:var(--gray);font-weight:400;margin-left:12px}
+#lineup p{margin:7px 0 15px;line-height:1.65;font-size:14px;color:var(--gray)}
+#contact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}
+#contact button{display:flex;flex-direction:column;gap:8px;position:relative}
+#contact canvas{display:block;width:100%;height:auto;background:#dededa}
+#contact button:not(:disabled):hover canvas,#contact button[aria-pressed=true] canvas{outline:2px solid #171818;outline-offset:2px}
+#contact span{display:flex;align-items:baseline;width:100%;text-align:left;gap:10px;font-size:14px}
+#contact small{letter-spacing:0;font-weight:700;font-size:14px}
+#contact b{margin-left:auto;font-size:12px;font-weight:500}
+#contact button:disabled{cursor:default;color:#191a1b}
+#contact button:disabled b{background:#191a1b;color:#fff;padding:2px 6px}
+@media(min-width:1490px){#contact{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:947px){#contact{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:575px){#contact{grid-template-columns:minmax(0,1fr)}#lineup summary span{margin-left:6px;font-size:14px}}
+#local[hidden],#closeViews [hidden]{display:none}
+#local{scroll-margin-top:12px}
+#local .bar{align-items:baseline;gap:8px 22px}
+#local .options{flex-wrap:wrap}
+#focusKey{font-size:clamp(19px,1.52vw,25px);font-weight:600;margin:0;letter-spacing:-.025em}
+#closeHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px 22px;flex-wrap:wrap;padding:21px 0 12px}
+#closeReadout{font-size:15px;font-variant-numeric:tabular-nums;line-height:1.65}
+#closePair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+#closePair canvas{display:block;width:100%;height:auto}
+#closePair[aria-busy=true] canvas{visibility:hidden}
+#closePair figcaption{display:block;text-align:left;line-height:1.5;font-size:14px;color:var(--gray);margin:0 0 6px}
+#closePair figure+figure figcaption{color:#006458;font-weight:650}
+#closeFoot{display:flex;justify-content:space-between;align-items:baseline;gap:6px 16px;flex-wrap:wrap;padding-top:15px;color:var(--gray);font-size:14px;line-height:1.65}
+#closeFoot a{white-space:nowrap;color:#191a1b}
+@media(max-width:700px){#closePair{grid-template-columns:1fr}#local .bar{gap:7px}#local .options{gap:0}#local .options button{padding:8px 9px}#closeReadout{font-size:14px}#closeHead{padding-top:14px}#closePair figcaption{font-size:13px}}
+</style>
+</head>
+<body>
+<header id="start"><div class="word">PADDOCK<span>白模精修 / 2026</span></div><a href="Comparison.jpg" target="_blank" rel="noopener">全车队对照 ↗</a></header>
+<nav id="teams" aria-label="选择车队"></nav>
+<main>
+<figure id="hero">
+<a id="open" target="_blank" rel="noopener"><img id="cover" alt="" decoding="async"><span id="rule" hidden><span id="rulervalue"></span></span></a>
+<div id="switches" role="group" aria-label="棚拍镜头"><button id="wide" type="button">整车</button><button id="detail" type="button">局部</button><button id="micro" type="button">微距</button></div>
+</figure>
+<p id="opticnote" aria-live="polite" hidden></p>
+<div id="intro">
+<div><div id="serial"></div><h1 id="code"></h1><p id="team"></p></div>
+<p id="notes"></p>
+<div class="actions"><a id="png" target="_blank" rel="noopener">高清图 ↗</a><a id="blend" class="file" download>Blender 工程  ↓</a></div>
+</div>
+<section id="local" hidden aria-labelledby="localTitle">
+<div class="bar">
+<h2 id="localTitle">鼻锥、Halo 与前悬架</h2>
+<div class="options" id="closeZones" role="group" aria-label="选择本轮精修部件"></div>
+<div class="options" id="closeViews" role="group" aria-label="切换精修部件的检查方式"></div>
+</div>
+<div id="closeHead"><h3 id="focusKey"></h3><span id="closeReadout" aria-live="polite"></span></div>
+<div id="closePair" aria-busy="true">
+<figure><figcaption>精修前</figcaption><canvas id="closeBefore" role="img"></canvas></figure>
+<figure><figcaption>精修后</figcaption><canvas id="closeAfter" role="img"></canvas></figure>
+</div>
+<div id="closeFoot"><span id="closeNote"></span><a id="openSheet" target="_blank" rel="noopener">看 11 台车的整张图 ↗</a></div>
+</section>
+<section>
+<div class="bar"><h2>同机位对照</h2><div class="row"><span id="count"></span><div class="options" id="layers"><button type="button">外形</button><button type="button">装配</button><button type="button">反射线</button><button type="button">线框</button></div></div></div>
+<div class="options" id="views" aria-label="选择对照部位"></div>
+<div id="pair"><label>左侧<select id="against" aria-label="与原版或另一车队的精修版对照"></select></label><span id="onRight"></span></div>
+<figure><div id="picture">
+<img id="base" alt="精修前"><div id="cutout"><img id="result" alt="精修后"></div>
+<div id="line"><span aria-hidden="true">↔</span></div>
+<input id="scrub" type="range" min="0" max="100" value="50" aria-label="精修前图像占比">
+</div>
+<figcaption><button id="old" type="button">← 看原版</button><button id="split" type="button">左右拖动对比</button><button id="new" type="button">看精修版 →</button></figcaption></figure>
+<details id="lineup"><summary>看 11 台车的同一部位<span id="field"></span></summary>
+<p id="hint"></p>
+<div id="contact" role="group" aria-label="同机位车队阵列"></div>
+</details>
+</section>
+<section><dl>
+<div><dt>轴距</dt><dd id="axle"></dd></div><div><dt>含轮胎外宽</dt><dd id="width"></dd></div>
+<div><dt>封闭零件</dt><dd id="countParts"></dd></div><div><dt>四边面</dt><dd id="quads"></dd></div>
+<div><dt>独立倒角修改器</dt><dd id="bevels"></dd></div>
+</dl></section>
+<section id="findings">
+<div><h3>曲面与机构</h3><p id="actuation"></p><p id="skin"></p><a href="Continuity.json">曲面检查</a><a href="Measurements.json">装配与量测</a><a href="Details.json">微距量测</a><a id="travel" hidden>前后翼逐帧间隙 ↗</a><a id="poses" href="Actuation.json">翼面与推拉杆</a></div>
+<div><h3>对照实拍</h3><p id="residuals"></p><a id="step" download>STEP 工程 ↓</a><a id="glb" download>涂装模型 ↓</a></div>
+</section>
+</main>
+<footer><p>按公开照片重建。曲面反射与机构行程用于外观检查。<br>在 Blender 中切换第 1 和 25 帧观察翼片及连杆。第 2 个视图层用于检查反射线。</p>
+<div class="desk"><a href="Details.jpg" target="_blank" rel="noopener" id="sheetlink">机械微距拼图 ↗</a><a href="Endplates.jpg" target="_blank" rel="noopener">W17 端板 ↗</a><a href="CameraPlan.jpg" target="_blank" rel="noopener">W17 相机 ↗</a><a href="Crests.jpg" target="_blank" rel="noopener">三队前翼 ↗</a><a href="Roots.jpg" target="_blank" rel="noopener">鼻锥后段 ↗</a><a href="Halos.jpg" target="_blank" rel="noopener">Halo 弧线 ↗</a><a href="Pitots.jpg" target="_blank" rel="noopener">空速管 ↗</a><a href="Seats.jpg" target="_blank" rel="noopener">杆端收口 ↗</a><a href="Noses.jpg" target="_blank" rel="noopener">鼻锥与支架 ↗</a><a href="Stern.jpg" target="_blank" rel="noopener">全队尾翼 ↗</a><a id="report">白模检查</a><a id="top" href="#start">回到顶部 ↑</a></div></footer>
+<script id="records" type="application/json">__CARS__</script>
+<script>
+'use strict';
+const cars=JSON.parse(document.getElementById('records').textContent),proof=__PROOF__;
+const $=id=>document.getElementById(id);
+let active,mode=0,view=0,hold=false;
+// Coordinates in the four contact plates from white_roots.py.
+// Store no thumbnails. Reuse a single decoded plate until the region changes.
+const zones=[
+  {title:'鼻锥',key:'nose',src:'Roots.jpg',shape:[4353,4666],width:648,height:360},
+  {title:'Halo',key:'halo',src:'Halos.jpg',shape:[5249,3676],width:648,height:270},
+  {title:'空速管',key:'pitot',src:'Pitots.jpg',shape:[3777,4732],width:552,height:366},
+  {title:'杆端',key:'seats',src:'Seats.jpg',shape:[4785,4556],width:720,height:350}
+];
+const styles=['白模','反射线','线框','俯视接头'],stylesKey=['clay','zebra','wire','brow'];
+const route=location.hash.slice(1).split('/');
+let region=Math.max(0,zones.findIndex(item=>item.key===route[1]));
+let technique=Math.max(0,stylesKey.indexOf(route[2]));
+let sheetImage=null,requestNumber=0;
+function localAddress(){
+ return '#'+active.code+'/'+zones[region].key+'/'+stylesKey[technique];
+}
+function detailTab(z,t){
+ region=z;technique=t;
+ closeups(active);
+ history.replaceState(null,'',localAddress());
+}
+tabs($('closeZones'),zones.map(z=>z.title),i=>detailTab(i,technique));
+tabs($('closeViews'),styles,i=>detailTab(region,i));
+async function closeups(car){
+ if(proof||!car.focusStudy)return;
+ const token=++requestNumber,box=$('closePair'),z=zones[region];
+ if(technique===3&&region!==1)technique=0;
+ $('local').hidden=false;
+ $('closeViews').lastElementChild.hidden=region!==1;
+ choices($('closeZones'),region);choices($('closeViews'),technique);
+ const [before,after]=car.focusStudy;
+ const delta=(i,k)=>before[i].toFixed(k)+' → '+after[i].toFixed(k);
+ const seats=car.sleeveExposed;
+ const messages=[
+  ['前轴前 292 mm 处的高度　'+delta(0,1)+' mm','鼻背上缘与侧照的平均偏差为 '+delta(1,2)+' px。从鼻尖沿上缘看向座舱，比较后段的起伏。'],
+  ['侧照内外缘平均偏差　'+delta(2,2)+' px',technique===3?'观察弓顶转入中央立柱的圆角。上方数值取自实车侧照。':'对照前柱内弧，再切到俯视接头，沿顶环看向中央支柱。'],
+  ['探头数量　'+delta(3,0),'本车前后用相同倍率观察根部和管口。各车取景范围不同，不能横向推算长度。'],
+  ['露出点　上叉臂 '+seats[0][0]+' → '+seats[1][0]+'　推拉杆 '+seats[0][1]+' → '+seats[1][1],
+   '每格左看上叉臂，右看推杆或拉杆。两版用相同的车壳，白色表示整流罩。单侧每圈检查 28 个点，统计露在整流罩和车身之外的端面点。']
+ ];
+ $('focusKey').textContent=car.code+'　'+z.title+' · '+styles[technique];
+ $('closeReadout').textContent=messages[region][0];
+ $('closeNote').textContent=messages[region][1];
+ $('openSheet').href=z.src;
+ const w=technique===3?432:z.width,h=z.height;
+ const sx=350+technique*(z.width*2+32),sy=340+cars.indexOf(car)*(h+22);
+ box.setAttribute('aria-busy','true');
+ box.dataset.key=localAddress();delete box.dataset.ready;
+ const boards=[$('closeBefore'),$('closeAfter')];
+ for(const canvas of boards){
+   canvas.width=w;canvas.height=h;
+   canvas.setAttribute('aria-label',$('focusKey').textContent+' · '+canvas.previousElementSibling.textContent);
+ }
+ if(!sheetImage||sheetImage.getAttribute('src')!==z.src){
+   sheetImage=new Image();sheetImage.src=z.src;
+ }
+ const source=sheetImage;
+ try{
+   await source.decode();
+   if(token!==requestNumber)return;
+   if(source.naturalWidth!==z.shape[0]||source.naturalHeight!==z.shape[1])throw Error('图版尺寸有变 '+z.src);
+   for(const [i,canvas] of boards.entries()){
+     const context=canvas.getContext('2d',{alpha:false});
+     context.drawImage(source,sx+i*(w+4),sy,w,h,0,0,w,h);
+   }
+   box.dataset.ready=box.dataset.key;
+   box.setAttribute('aria-busy','false');
+ }catch(err){
+   if(token!==requestNumber)return;
+   box.setAttribute('aria-busy','false');
+   $('closeNote').textContent='请核对本地白模图版 '+z.src+' 后重新打开。';
+   sheetImage=null;
+   throw err;
+ }
+}
+
+function opponent(){return cars.find(c=>c.code===$('against').value)}
+function choices(el,i){Array.from(el.children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))}
+function tabs(el,labels,action){
+ el.replaceChildren(...labels.map((text,i)=>{
+   const b=document.createElement('button');b.textContent=text;b.type='button';b.onclick=()=>action(i);return b;
+ }));
+}
+function reveal(n){
+ $('scrub').value=n;
+ $('picture').style.setProperty('--cut',n+'%');
+ const other=opponent();
+ $('scrub').setAttribute('aria-valuetext',(other?other.code:'原版')+' '+n+'%，'+active.code+' 精修版 '+(100-n)+'%');
+}
+let ticket=0;
+async function lineup(){
+ const run=++ticket,grid=$('contact'),m=mode,i=view,right=active;
+ const target=right.forms[m].rows[i],label=target.label;
+ $('field').textContent=label+' · '+$('layers').children[m].textContent;
+ grid.replaceChildren();
+ if(!$('lineup').open)return;
+ $('hint').textContent='选一张放到左侧，与 '+right.code+' 的精修版叠放比较。所有画面保留原机位和比例。';
+ const group=[right,...cars],tiles=[];
+ for(const [index,car] of group.entries()){
+   const original=index===0,locked=!original&&car===right,f=car.forms[m],row=f.rows[i];
+   if(row.k!==target.k||row.registration!==target.registration||row.h!==target.h||f.w!==right.forms[m].w)
+     throw Error('机位或图幅未配准 '+car.code);
+   const button=document.createElement('button'),photo=document.createElement('canvas');
+   button.type='button';button.disabled=locked;
+   const mark=original?'':car.code;
+   button.setAttribute('aria-pressed',String(!locked&&$('against').value===mark));
+   button.setAttribute('aria-label',car.code+' '+(original?'原版':'精修')+' · '+label+(locked?'，当前右图':'，设为左图'));
+   photo.width=Math.min(812,f.w);photo.height=Math.round(photo.width*row.h/f.w);
+   photo.setAttribute('aria-hidden','true');
+   const text=document.createElement('span'),name=document.createElement('small'),badge=document.createElement('b');
+   name.textContent=car.code;
+   badge.textContent=locked?'右图':mark===$('against').value?'左图':'';
+   text.append(name,original?'原版':car.name,badge);
+   button.append(photo,text);grid.append(button);
+   button.onclick=()=>{
+     if(locked)return;
+     $('against').value=mark;
+     $('lineup').open=false;
+     $('against').dispatchEvent(new Event('change'));
+     $('scrub').focus({preventScroll:true});
+     $('picture').scrollIntoView({block:'center'});
+   };
+   tiles.push({photo,row,f,original});
+ }
+ // Decode one sheet at a time. Retain only twelve view-sized canvases.
+ for(const {photo,row,f,original} of tiles){
+   if(run!==ticket)return;
+   const source=new Image();
+   source.src=f.file;
+   try{
+     await source.decode();
+     if(run!==ticket)return;
+     const draw=photo.getContext('2d',{alpha:false});
+     draw.imageSmoothingQuality='high';
+     draw.drawImage(source,original?0:f.w,row.y,f.w,row.h,0,0,photo.width,photo.height);
+     photo.dataset.ready=f.file+'/'+row.k+(original?'/before':'/after');
+   }catch(err){
+     if(run!==ticket)return;
+     $('hint').textContent='图版加载失败，请检查 '+f.file+' 是否与图册放在一起。';
+     throw err;
+   }
+ }
+}
+$('lineup').ontoggle=()=>lineup();
+function show(i){
+ view=i;
+ const p=active.forms[mode],r=p.rows[i];
+ choices($('views'),i);
+ const v=$('picture');
+ v.style.aspectRatio=p.w+' / '+r.h;v.style.setProperty('--shift',(-100*r.y/r.h)+'%');
+ $('count').textContent=String(i+1).padStart(2,'0')+'  /  '+p.rows.length;
+ const other=opponent(),a=other?other.forms[mode]:p;
+ const q=a.rows[i];
+ if(q.k!==r.k||q.mode!==r.mode||q.y!==r.y||q.h!==r.h||q.registration!==r.registration)throw Error('检测机位不一致');
+ $('base').classList.toggle('other',!!other);
+ $('old').textContent=other?'← '+other.code:'← 看原版';
+ $('new').textContent=other?active.code+' →':'看精修版 →';
+ $('onRight').textContent='右侧　'+active.code+' 精修';
+ $('scrub').setAttribute('aria-label','调整'+(other?other.code:'精修前')+'图像占比');
+ for(const [id,sheet,car,which] of [['base',a,other||active,other?'精修':'原版'],['result',p,active,'精修']]){
+   const img=$(id);if(img.getAttribute('src')!==sheet.file)img.src=sheet.file;
+   img.alt=car.code+' · '+r.label+' · '+which;
+ }
+ reveal(50);
+ lineup();
+}
+function layer(i,keep=false){
+ const part=keep?active.forms[mode].rows[view].k:null;
+ mode=i;
+ const p=active.forms[i];
+ choices($('layers'),i);tabs($('views'),p.rows.map(r=>r.label),j=>{hold=true;show(j)});
+ const match=p.rows.findIndex(r=>r.k===part);
+ const j=match>=0?match:i===0?active.start:0;
+ show(j);
+ const node=$('views').children[j];
+ $('views').scrollLeft=Math.max(0,node.offsetLeft-$('views').offsetLeft-8);
+}
+function picture(tab){
+ const c=active,optic=c.optics;
+ const url=[c.code+'.png',c.macro,c.code+'-micro.png'][tab];
+ $('open').href=$('png').href=$('cover').src=url;
+ $('cover').alt=c.name+' '+c.code+' · '+['棚拍白模',c.caption,optic.caption][tab];
+ $('cover').style.aspectRatio=['2.09','auto','5/3'][tab];
+ $('rule').hidden=$('opticnote').hidden=tab!==2;
+ if(tab===2){
+   const span=optic.widthMM,bar=span<160?20:span<320?30:50;
+   const limits=c.tread.flatMap(p=>p.crestMM);
+   const precision=x=>x.toFixed(3);
+   $('rule').style.width=(100*bar/span)+'%';
+   $('rulervalue').textContent=bar+' mm';
+   const state=optic.cutaway||'';
+   const detail=c.code==='RB22'?'前后胎壁共 40 个模压字符，最高点相对橡胶表面沿车身横向凸出 '+precision(Math.min(...limits))+' 至 '+precision(Math.max(...limits))+' mm。':'';
+   $('opticnote').textContent=optic.caption+'　/　画面横向宽度 '+span+' mm。'+state+detail+'标尺对应与成像面平行的长度。';
+ }
+ choices($('switches'),tab);
+}
+$('wide').onclick=()=>picture(0);
+$('detail').onclick=()=>picture(1);
+$('micro').onclick=()=>picture(2);
+function select(i){
+ const pinned=opponent(),last=active;
+ active=cars[i];const t=active,c=t.code,m=t.measured;
+ closeups(t);
+ const left=pinned===active?last:pinned;
+ $('against').replaceChildren(new Option('本车原版',''),...cars.filter(x=>x!==t).map(x=>new Option(x.code+' 精修',x.code)));
+ $('against').value=left?left.code:'';
+ choices($('teams'),i);
+ $('serial').textContent='CHASSIS   /   '+String(i+1).padStart(2,'0')+'   +   '+t.focus;
+ document.title=c+' · 白模精修 / Paddock Atelier';
+ $('code').textContent=c;$('team').textContent=t.name;$('notes').textContent=t.edits.join('');
+ $('sheetlink').hidden=proof;
+ $('report').href=c+'.json';$('hero').hidden=proof;$('opticnote').hidden=true;document.querySelector('.actions').hidden=proof;
+ if(!proof){
+   $('detail').textContent=t.caption;picture(0);
+   $('blend').href=c+'.blend';
+ }
+ $('step').href='../STEP/'+c+'.step';$('glb').href='../GLB/'+c+'.glb';
+ const areas={wing:'前翼',rear:'尾翼',intake:'进气口',halo:'Halo',mirrors:'后视镜',nose:'鼻锥'};
+ const p=t.photo;
+ $('poses').hidden=$('actuation').hidden=proof;
+ $('travel').hidden=proof;
+ if(!proof)$('travel').href='Travel.html#'+c+'/fore/25/f1-f2';
+ if(!proof){
+  const span=t.trimSpan,tilt=a=>(a<0?'向下':'向上')+Math.abs(a).toFixed(1)+'°';
+  const reach=span.length===2?'左右分段，中间固定段宽 '+(span[1][0]-span[0][1]).toFixed(1):'跨过中线，活动段宽 '+(span[0][1]-span[0][0]).toFixed(1);
+  $('actuation').textContent='从车内向轮端量，前杆'+tilt(t.rodAngle[0])+'，后杆'+tilt(t.rodAngle[1])+'。上襟翼'+reach+' mm。车顶相机外壳宽 '+t.mast[0].toFixed(1)+' mm，进气罩宽 '+t.mast[1].toFixed(1)+' mm。数值取自白模。';
+ }
+ $('skin').textContent='前悬架用'+(t.rod==='pull'?'拉杆':'推杆')+'，后悬架用推杆。前翼宽 '+t.wing.toFixed(2)+' mm，'+(t.fore===1?'鼻脚所在翼面固定，仅上襟翼可动。':'两层襟翼联动。')+'在 '+t.skins+' 张 STEP 曲面内做了 '+t.probes.toLocaleString('en-US')+' 次结点两侧曲率比较。另将 '+t.mirror.samples.toLocaleString('en-US')+' 个点沿车身中面镜像，距对侧最近样点的最大偏差小于 0.001 mm。仅检查所列外壳，未计独立分件接缝。';
+ $('residuals').textContent='侧拍标记平均偏差 '+p.sideMeanPx.toFixed(2)+' px，斜拍 '+p.obliqueMeanPx.toFixed(2)+' px。斜拍偏差最大处为'+areas[p.worstArea]+'，相差 '+p.obliqueWorstPx.toFixed(2)+' px。侧拍基准宽 1,200 px，斜拍 768 px，读数包含镜头、转向及载荷差异。';
+ for(const id of ['axle','width','countParts','quads','bevels']){
+   const unit=['axle','width'].includes(id)?' <span>mm</span>':'';
+   $(id).innerHTML=m[id==='countParts'?'count':id].toLocaleString('en-US')+unit;
+ }
+ const node=$('teams').children[i];
+ $('teams').scrollLeft=Math.max(0,node.offsetLeft-$('teams').offsetLeft-8);
+ layer(hold?mode:0,hold);
+}
+$('against').onchange=()=>{hold=true;show(view)};
+tabs($('teams'),cars.map(t=>t.code),i=>{select(i);history.replaceState(null,'',location.hash.includes('/')?localAddress():'#'+active.code)});
+Array.from($('layers').children).forEach((e,i)=>e.onclick=()=>{hold=true;layer(i,true)});
+$('old').onclick=()=>reveal(100);$('new').onclick=()=>reveal(0);$('split').onclick=()=>reveal(50);
+$('scrub').oninput=e=>reveal(e.target.value);
+select(Math.max(0,cars.findIndex(c=>c.code===route[0])));
+if(!proof&&zones.some(z=>z.key===route[1]))window.addEventListener('load',()=>$('local').scrollIntoView());
+</script>
+</body></html>

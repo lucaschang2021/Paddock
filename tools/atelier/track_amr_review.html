@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AMR26 巴林百叶 · Paddock 赛车馆</title>
+<style>
+:root{color-scheme:light;--ink:#151718;--paper:#f5f4f0;--muted:#5f6161;--line:#d7d6d0;--red:#00675d;--mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.58 system-ui,"Microsoft YaHei",sans-serif}a{color:inherit;text-underline-offset:4px}
+main{max-width:1570px;margin:auto;padding:18px clamp(16px,4vw,68px) 52px}small,output,.num,th,td{font:13px/1.4 var(--mono);font-variant-numeric:tabular-nums}
+header,.bar,.tabs,.options,.row,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}header{padding:8px 0 17px;border-bottom:1px solid var(--line)}header strong{letter-spacing:.13em;font:700 13px var(--mono)}
+h1,h2,p{margin:0}h1{font-size:clamp(29px,4.25vw,60px);letter-spacing:-.05em;line-height:1.15}h2{font-size:clamp(21px,2.2vw,30px);line-height:1.3;letter-spacing:-.02em}
+.head{margin:32px 0 22px}.head p{margin-top:10px;color:var(--muted);max-width:58em}.head i{font:600 1em var(--mono);color:var(--red);margin-right:.32em}
+button,.file{font:inherit;font-weight:540;cursor:pointer;border:1px solid var(--line);background:none;color:inherit;padding:8px 14px;border-radius:24px}
+button:hover,.file:hover{border-color:currentColor}button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+:focus-visible{outline:3px solid #cc583d;outline-offset:3px}
+.tabs{margin:0 0 14px;gap:6px}.tabs button{font-size:14px}.viewport{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(292px,1fr);column-gap:clamp(16px,2.1vw,38px)}
+#stage{position:relative;overflow:hidden;aspect-ratio:8/5;background:#141619;cursor:ew-resize;touch-action:pan-y;isolation:isolate;user-select:none;--cut:50%}
+#stage img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}#stage #before{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#divider{position:absolute;top:0;bottom:0;left:var(--cut);width:1px;background:white;pointer-events:none}
+#divider:after{content:"‹  ›";width:42px;height:32px;position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:21px;background:white;color:#151718;text-align:center;font:bold 21px/29px system-ui}
+.chip{position:absolute;top:10px;left:10px;color:white;background:#141619da;padding:5px 10px;font-size:12px;pointer-events:none}#right{left:auto;right:10px}
+.range{display:flex;gap:12px;align-items:center;padding:11px 0 5px}
+.range input{min-width:66px;flex:auto;margin:0;height:32px;accent-color:var(--ink)}.range button{font-size:13px;padding:5px 10px}.range output{min-width:40px;text-align:right}
+h3{font-size:16px;margin:0}aside{border-top:2px solid var(--ink);padding-top:14px}
+aside .row{margin-top:10px;color:var(--muted);font-size:13px}.key:before{content:'';display:inline-block;vertical-align:middle;margin-right:6px;width:24px;border-top:2px dashed #566575}.new:before{border-top:3px solid var(--red)}
+svg{display:block;width:100%;max-height:350px;margin:8px auto 0}
+.note,.lower p,footer{color:var(--muted);font-size:14px;line-height:1.74}.note{min-height:3.5em}.red{color:var(--red);font-weight:650}
+aside p{margin-top:8px}aside b{font:600 clamp(16px,1.48vw,23px)/1.35 var(--mono)}aside output{font-size:17px}
+.compact{align-items:end;justify-content:space-between}.plain{font-size:13px;padding:6px 11px}.file{font-size:13px}.options{margin-top:12px}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,72px);margin:32px 0 20px}
+section{border-top:1px solid var(--line);padding:24px 0 12px}
+section h2{margin:0 0 14px}section p{margin-top:10px}section nav{margin-top:19px;gap:12px 18px}
+table{width:100%;border-collapse:collapse;margin:13px 0 10px}td,th{padding:10px 4px;text-align:right;border-bottom:1px solid var(--line)}th{color:var(--muted)}
+td:first-child,th:first-child{text-align:left;font-family:inherit}code{font:13px var(--mono);word-break:break-word}
+footer{border-top:1px solid var(--line);padding-top:14px}.muted{color:var(--muted)}[hidden]{display:none!important}#error{font-size:14px;color:var(--red)}
+@media(max-width:880px){.viewport{grid-template-columns:100%}aside{margin-top:24px}svg{max-height:280px}.lower{grid-template-columns:100%;gap:8px}.head{margin:24px 0 16px}}
+@media(max-width:470px){.tabs button,.plain,.range button{padding:6px 9px;font-size:13px}.range{gap:7px}.head p{font-size:14px}.chip{padding:4px 7px;top:7px;left:7px}.note{min-height:0}main{padding-top:8px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>PADDOCK / ATELIER</strong><a href="Track.html#aston_martin">车队图鉴</a></header>
+<div class="head"><h1><i>AMR26</i>巴林百叶</h1><p>从高处看，八片叶片随肩部下弯，远侧不再越过引擎盖。拖动白线，比较同一机位下的百叶、外壳与侧箱下沿。</p></div>
+<div id="tabs" class="tabs" role="group" aria-label="对照视角"></div>
+<div class="viewport">
+<div>
+<div id="stage">
+<img id="after" draggable="false" alt="巴林百叶试装">
+<img id="before" draggable="false" alt="原车侧箱">
+<span id="left" class="chip">原版</span><span id="right" class="chip">巴林试装</span><i id="divider"></i>
+</div>
+<div class="range">
+<button id="oldOnly">只看原版</button>
+<input type="range" min="0" max="100" id="cut" value="50" aria-label="左侧原版占比">
+<button id="newOnly">只看试装</button>
+<button id="mid">平分</button>
+</div>
+<p class="note" id="caption"></p>
+<div class="options">
+<a id="source" target="_blank" rel="noopener noreferrer">查看实拍</a>
+<button id="upload" class="plain">载入本机实拍</button>
+<input type="file" id="photo" hidden accept="image/*">
+<button class="plain" id="detach" hidden>移除实拍</button>
+<a id="full" download>保存试装图</a>
+</div><p id="error" role="status"></p>
+</div>
+<aside>
+<div class="bar"><h2>肩部与侧箱截面</h2><output id="x"></output></div>
+<div class="row"><span class="key">原版</span><span class="key new">巴林试装</span><span>车外侧朝右</span></div>
+<svg viewBox="0 0 365 286" id="svg" role="img" aria-label="原版和试装侧箱截面，等比例，横轴为离中线距离，纵轴为离地高度"></svg>
+<div class="range"><button id="back" aria-label="前一截面">−</button><input type="range" min="0" max="13" value="6" id="position" aria-label="截面位置"><button id="forward" aria-label="后一截面">＋</button></div>
+<div class="bar compact"><span class="muted">上壳半宽</span><b id="width"></b></div>
+<div class="bar compact"><span class="muted">下壳半宽</span><b id="extent"></b></div>
+<p id="station" class="note"></p>
+<p class="note">每个位置截取上下两片外壳，纵横等比例绘制。上壳向内收，下壳在侧箱后半段向外展开。两条曲线各取 192 个样点，单位为毫米。</p>
+</aside>
+</div>
+<div class="lower">
+<section>
+<h2>照片里的边界</h2>
+<p>前两行来自高机位图，图宽折算到 1200 像素。后两行来自 3200 像素宽的对侧照片。所有数值均为像素，同一行内越小越好。</p>
+<table><thead><tr><th>观察位置</th><th>点数</th><th>原版</th><th>试装</th></tr></thead><tbody id="readings"></tbody></table>
+<p>百叶两端与对侧轮廓计算平均绝对偏差。远侧只统计突出背景的部分，下沿只统计未能覆盖可见字标的部分。后两项降至零，表示通过单向检查。</p>
+<p id="sensitivity"></p>
+</section>
+<section>
+<h2>在原车上换装</h2>
+<p>两侧共 66 件，包括两排百叶、下托盘和移位的紧固件。相邻叶片之间最小净距为 <span class="num" id="clearance"></span>。固定结构和未见的背面由现有曲面推定。</p>
+<p>用 Blender 5.2 打开 <code>Studio/AMR26-survey.blend</code>，在场景的自定义属性中切换 <code>AMR26 • Bahrain vents</code>。主场景 <code>AMR26-hero.blend</code> 需留在同一目录。</p>
+<p>整车 STEP 保留原版。试装件按原坐标与件号替换。手机和离线展厅也可在原版与巴林百叶之间切换。</p>
+<nav><a href="STEP/AMR26-Vents.step" download>试装件 STEP</a><a href="Checks/AMR26-Vents.json">件号与截面</a><a href="Studio/AMR26-survey.blend" download>可切换的 Blender 场景</a></nav>
+</section>
+</div>
+<footer>同一组对照使用相同的光源、机位、焦距和曝光。两套外壳共用同一涂装。曲面由公开照片和现有控制截面拟合，尺寸为模型测量值。自选实拍只在本机读取，切换机位后释放。</footer>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),data=JSON.parse($('data').textContent);
+const labels={survey:'高机位',opposite:'对侧',rear:'后上方',clay:'白模',zebra:'斑马纹',wire:'线框'};
+const captions={
+ survey:'沿百叶前缘看向车外侧。叶片先升后降，最外端沿着肩部卷下去。留意另一侧外壳是否还越过引擎盖。',
+ opposite:'参考照片为同日的 18 号车，开口状态可能不同。用它核对肩线和侧箱轮廓，试装车仍保留 14 号涂装。',
+ rear:'这是检查结构的辅助机位。观察两排叶片与托盘的关系，以及外侧的上壳如何过渡到侧箱。',
+ clay:'车漆换成白色后，更容易看到百叶外端的弯折和上壳收窄的幅度。',
+ zebra:'条纹随表面法线变化。看大面的反射是否平顺，也留意叶片开口与真实分缝处的中断。',
+ wire:'显示渲染三角网格。检查叶片边缘和外壳转折处的细分。精确曲面见下方 STEP。'
+};
+const views=Object.keys(labels),buttons=new Map();
+let active='',upload='',generation=0;
+function cut(n){
+ $('cut').value=n;
+ $('stage').style.setProperty('--cut',n+'%');
+ $('left').hidden=n<15;$('right').hidden=n>83;
+ $('divider').hidden=n===0||n===100;
+}
+function detach(){
+ generation++;
+ if(upload) URL.revokeObjectURL(upload);
+ upload='';
+ $('before').style.cssText='';$('photo').value='';
+ $('left').textContent='原版';$('before').alt='原车侧箱';
+ $('detach').hidden=true;$('error').textContent='';
+ if(active)$('before').src=data.images[active].before;
+}
+function choose(name,update=true){
+ if(!views.includes(name))name='survey';
+ active=name;detach();
+ for(const [key,button] of buttons)button.setAttribute('aria-pressed',String(key===name));
+ $('after').src=data.images[name].after;
+ $('full').href=$('after').src;$('full').download='AMR26-'+name+'.webp';
+ $('caption').textContent=captions[name];
+ const frame=data.frames[name];
+ $('source').hidden=$('upload').hidden=!frame;
+ if(frame)$('source').href=frame.source;
+ cut(50);
+ if(update&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);
+}
+for(const [key,label] of Object.entries(labels)){
+ const button=document.createElement('button');
+ button.textContent=label;button.dataset.mode=key;button.onclick=()=>choose(key);
+ $('tabs').append(button);buttons.set(key,button);
+}
+$('cut').oninput=e=>cut(+e.target.value);
+$('oldOnly').onclick=()=>cut(100);$('newOnly').onclick=()=>cut(0);$('mid').onclick=()=>cut(50);
+const stage=$('stage');
+function pointer(e){const b=stage.getBoundingClientRect();cut(Math.round(Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*100))}
+stage.onpointerdown=e=>{if(e.button!==0)return;stage.setPointerCapture(e.pointerId);pointer(e)};
+stage.onpointermove=e=>{if(stage.hasPointerCapture(e.pointerId))pointer(e)};
+$('upload').onclick=()=>$('photo').click();
+$('detach').onclick=()=>{detach();cut(50)};
+$('photo').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ detach();
+ const frame=data.frames[active],id=generation;
+ upload=URL.createObjectURL(file);
+ try{
+   const img=new Image();img.src=upload;await img.decode();
+   if(id!==generation)return;
+   if(img.naturalWidth!==frame.width||img.naturalHeight!==frame.height)throw new Error('当前实拍需为 '+frame.width+' × '+frame.height+' 像素');
+   const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
+   if(id!==generation)return;
+   if(hash!==frame.photo)throw new Error('当前照片与标定原图不符，已保留模型对照。');
+   const c=document.createElement('canvas');c.width=data.width;c.height=data.height;
+   const [x,y,w]=frame.box,h=w*.625;
+   c.getContext('2d').drawImage(img,x-w/2,y-h/2,w,h,0,0,c.width,c.height);
+   $('before').src=c.toDataURL('image/png');
+   $('left').textContent='实拍';$('before').alt='同机位实拍';$('detach').hidden=false;cut(50);
+ }catch(error){if(id!==generation)return;detach();$('error').textContent=error.message}
+};
+const fmt=x=>Number(x).toFixed(2),cuts=data.cuts;
+function show(i){
+ i=Math.max(0,Math.min(cuts.length-1,i));$('position').value=i;
+ const [x,a,b,c,d]=cuts[i];
+ const px=y=>30+(y-32)*.412,py=z=>264-(z-124)*.412;
+ const route=pts=>pts.map(([y,z],j)=>(j?'L':'M')+fmt(px(y))+' '+fmt(py(z))).join(' ')+'Z';
+ let grid='';
+ for(let t=200;t<=600;t+=100){
+    grid+='<path d="M26 '+py(t)+'H354 M'+px(t)+' 15V268" stroke="#d7d6d0" stroke-width=".8"/>';
+    if(t%200===0)grid+='<text x="1" y="'+(py(t)+4)+'">'+t+'</text><text x="'+(px(t)-11)+'" y="283">'+t+'</text>';
+ }
+ const group=(arr,saved)=>arr.map(p=>'<path d="'+route(p)+'" '+(saved?'fill="none" stroke="#566575" stroke-width="1.6" stroke-dasharray="5 4"':'fill="#00675d" fill-opacity=".06" stroke="#00675d" stroke-width="2.2"')+'/>').join('');
+ $('svg').innerHTML='<g font-family="monospace" fill="#646768" font-size="11">'+grid+'</g>'+group([d,b],false)+group([c,a],true);
+ const max=p=>Math.max(...p.map(q=>q[0]));
+ const widths=(first,last)=>max(first).toFixed(1)+' → '+max(last).toFixed(1)+' mm';
+ $('width').textContent=widths(a,b);
+ $('extent').textContent=widths(c,d);
+ $('x').textContent='X '+x+' mm';
+ const change=(p,q)=>Math.abs(max(p)-max(q))<.05?'基本不变':(max(p)>max(q)?'向内收 ':'向外展 ')+Math.abs(max(p)-max(q)).toFixed(1)+' mm';
+ $('station').textContent='此处上壳'+change(a,b)+'，下壳'+change(c,d)+'。';
+ $('back').disabled=i===0;$('forward').disabled=i===cuts.length-1;
+}
+$('position').oninput=e=>show(+e.target.value);
+$('back').onclick=()=>show(+$('position').value-1);$('forward').onclick=()=>show(+$('position').value+1);
+for(const [name,n,a,b]of data.measurements){
+ const tr=$('readings').insertRow();
+ for(const value of [name,n,fmt(a),fmt(b)])tr.insertCell().textContent=value;
+ tr.cells[3].className='red';
+}
+$('sensitivity').textContent='这两张照片参与了定形。对侧最大的轮廓偏差仍在上部出风口，约 '+fmt(data.residual)+' 像素。视角和遮挡会影响读数，不能直接换算成实车公差。';
+$('clearance').textContent=data.clearance.toFixed(3)+' mm';
+window.onhashchange=()=>choose(location.hash.slice(1),false);
+show(6);choose(location.hash.slice(1),false);
+</script>
+</body>
+</html>

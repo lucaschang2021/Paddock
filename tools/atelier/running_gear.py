@@ -2,24 +2,36 @@
 import math
 import numpy as np
 from geometry import section
+from edition import TRACK
 
 # Common parts are uploaded once. Only the front axle needs a longitudinal
 # translation on the shorter display chassis. These are model dimensions.
-AXLES = [(-1645, 790, 280, 353), (1745, 744, 375, 355)]
+# Track uses a 6 mm narrower station on each front stub axle. Keep the
+# design studies, wheel seat widths and static tyre diameters unchanged.
+AXLES = [(-1645, 784 if TRACK else 790, 280, 353), (1745, 744, 375, 355)]
 
 
-def corners(a,c=None):
+def corners(a,c=None,*,circuit=False,prior_root=False):
     for axle,(station,z,width,y) in enumerate(AXLES):
         for s in (-1,1):
             a.group = 8+axle*2+int(s>0)
             if c is None:
-                wheel(a,station,y,z,width/2,s)
+                wheel(a,station,y,z,width/2,s,circuit=circuit)
             else:
                 x = station if axle else c.front
                 # Keep the wheels in axle-local coordinates until assembly.
-                spokes(a,c,station,y,z,width/2,s)
+                if circuit:
+                    from track_wheels import seats
+                    inner=-seats(axle)[0]
+                else:
+                    spokes(a,c,station,y,z,width/2,s)
+                    inner=width/2
                 a.group = 0
-                suspension(a,c,x,y,z,width/2,s,axle)
+                if circuit:
+                    from track_links import suspension as circuit_suspension
+                    circuit_suspension(a,c,x,y,z,inner,s,axle,prior_root=prior_root)
+                else:
+                    suspension(a,c,x,y,z,inner,s,axle)
 
 
 def brake_ducts(a,x,y,z,d,s):
@@ -35,7 +47,7 @@ def brake_ducts(a,x,y,z,d,s):
         a.skin('Rotor cooling vane',6,rows,steps=3,around=1)
 
 
-def wheel(a,x,y,z,d,s):
+def wheel(a,x,y,z,d,s,*,circuit=False):
     def turn(name,mat,profile,n=72,smooth=False):
         a.lathe(name,mat,x,y,z*s,s,profile,n,smooth)
     # The tyre returns through the bead. Its rounded crown is tangent to the road.
@@ -44,28 +56,39 @@ def wheel(a,x,y,z,d,s):
         (y,d-67),(y,d-33),(y-3,d-17),(y-11,d-6),(y-27,d+1),(y-49,d+6),
         (269,d+6),(241,d+2),(226,d-9),(226,0)],112,True)
     # Leave an uninterrupted print band across the outboard sidewall.
-    for r,lip in [(243,d+.88),(255,d+3.83),(320,d+2.22),(323,d+1.39)]:
+    ribs=[(257,d+5.5)] if circuit else [(243,d+.88),(255,d+3.83),(320,d+2.22),(323,d+1.39)]
+    for r,lip in ribs:
         turn('Tyre sidewall rib',5,[(r-1.2,lip-2.8),(r-1.1,lip+.36),
             (r,lip+1.11),(r+1.1,lip+.45),(r+1.35,lip-2.9)],96,True)
-    turn('Rim barrel',6,[(205,-d),(229,-d),(231,-d+13),(226,-d+25),
-        (226,d-12),(231,d-8),(230,d+3),(218,d+7),(207,d+3),(202,d-10),
-        (201,d-22),(213,d-30),(216,-d+8)],80)
-    turn('Rim bright lip',7,[(212,d+3),(215,d+7.3),(217,d+8.2),(221,d+7.6),
-         (223,d+6.6),(222,d+2)],104)
-    turn('Bead register',6,[(218,d+6.8),(218.4,d+8.3),(219.3,d+8.3),(219.7,d+6.6)],96)
-    turn('Rim seat',6,[(183,d-26),(191,d-9),(204,d-5),(208,d-21),(202,d-33),(185,d-34)])
-    turn('Brake shroud',0,[(47,d-104),(180,d-104),(199,d-111),(200,-d+1),(44,-d+1)])
+    if circuit:
+        from track_wheels import wheel_rim
+        wheel_rim(a,x,y,z,d,s)
+        from track_stamp import emboss
+        emboss(a,x,y,z,d,s)
+    else:
+        turn('Rim barrel',6,[(205,-d),(229,-d),(231,-d+13),(226,-d+25),
+            (226,d-12),(231,d-8),(230,d+3),(218,d+7),(207,d+3),(202,d-10),
+            (201,d-22),(213,d-30),(216,-d+8)],80)
+        turn('Rim bright lip',7,[(212,d+3),(215,d+7.3),(217,d+8.2),(221,d+7.6),
+             (223,d+6.6),(222,d+2)],104)
+        turn('Bead register',6,[(218,d+6.8),(218.4,d+8.3),(219.3,d+8.3),(219.7,d+6.6)],96)
+        turn('Rim seat',6,[(183,d-26),(191,d-9),(204,d-5),(208,d-21),(202,d-33),(185,d-34)])
+    if circuit:
+        from track_brake import carrier
+        carrier(turn,d)
+    else:
+        turn('Brake shroud',0,[(47,d-104),(180,d-104),(199,d-111),(200,-d+1),(44,-d+1)],72)
     turn('Rotor inboard face',24,[(65,d-104),(161,d-104),(164,d-101),(164,d-94),(65,d-94)])
     turn('Rotor outboard face',24,[(65,d-72),(164,d-72),(164,d-65),
-        (161,d-62),(155,d-62),(154,d-62.85),(112,d-62.85),(111,d-62),(65,d-62)],88)
+        (161,d-62),(155,d-62),(154,d-62.85),(112,d-62.85),(111,d-62),(65,d-62)],56 if circuit else 88)
     brake_ducts(a,x,y,z,d,s)
     turn('Brake rotor bell',6,[(33,d-69),(104,d-69),(99,d-56),(58,d-51),(54,d-34),(33,d-32)],48)
     turn('Hub',7,[(24,d+8),(45,d+9),(53,d+4),(56,d-28),(47,d-48),(24,d-49)],48)
     turn('Hub recess',6,[(16,d+11),(29,d+13),(36,d+7),(34,d-16),(16,d-17)],36)
-    turn('Centre lock',20,[(16,d+12),(19,d+17),(29,d+17),(35,d+13),(35,d+8),(16,d+8)],12)
+    turn('Centre lock',4 if circuit else 20,[(16,d+12),(19,d+17),(29,d+17),(35,d+13),(35,d+8),(16,d+8)],12)
     turn('Spindle ferrule',7,[(12,d+11),(12,d+16),(14,d+17),(16,d+16),(16,d+11)],32)
     a.rod('Wheel spindle',8,(x,y,s*(z+d-62)),(x,y,s*(z+d+12)),16,n=24)
-    turn('Rotor retaining lip',7,[(98,d-58),(99,d-55),(102,d-56),(103,d-62),(98,d-62)],72)
+    turn('Rotor retaining lip',7,[(98,d-58),(99,d-55),(102,d-56),(103,d-62),(98,d-62)],44 if circuit else 72)
     # A service valve seated against the inside of the barrel.
     a.rod('Tyre valve',6,(x-159,y+113,s*(z+d-21)),(x-158,y+112,s*(z+d+3)),5,4,n=10)
     a.rod('Valve cap',7,(x-158,y+112,s*(z+d+2)),(x-158,y+112,s*(z+d+7)),4.7,n=8)
@@ -80,6 +103,10 @@ def wheel(a,x,y,z,d,s):
         px,py = x+88*math.cos(t),y+88*math.sin(t)
         a.rod('Rotor fixing',7,(px,py,s*(z+d-65)),(px,py,s*(z+d-52)),6.7,n=8)
         a.rod('Rotor hex socket',8,(px,py,s*(z+d-54)),(px,py,s*(z+d-51.4)),3.6,n=6)
+    if circuit:
+        from track_brake import caliper
+        caliper(a,x,y,z,d,s)
+        return
     # Visible through wheel apertures in wheel inspection.
     a.loft('Brake caliper',25,[(y-104,x+72,x+135,18,s*(z+d-82)),
         (y-62,x+97,x+184,37,s*(z+d-78)),(y+76,x+89,x+182,35,s*(z+d-78)),
@@ -195,7 +222,7 @@ def harness(a, s):
     a.box('Buckle blade',7,-243,451,39*s,23,7,34)
 
 
-def cockpit(a):
+def cockpit(a,studio_harness=True):
     a.group = 0
     a.rod('Pitot stem',6,(-1170,584,0),(-1185,803,0),4,2.5)
     for y in (759,789):
@@ -209,17 +236,19 @@ def cockpit(a):
         a.loft('Bolster',5,[(-509,333,503,22,s*170),(-409,326,539,48,s*171),
                (-122,308,536,41,s*183),(78,394,624,48,s*178),(135,434,658,36,s*156)],
                .69,16,steps=4)
-        harness(a,s)
+        if studio_harness:
+            harness(a,s)
         a.rod('Seat rail',6,(-422,478,151*s),(-109,472,144*s),5.5,n=10)
         a.pipe('Bolster piping',6,[(-430,518,170*s),(-253,534,172*s),
                 (-102,535,177*s),(68,626,176*s),(119,642,159*s)],3,n=8,steps=4)
-    a.rod('Harness release',6,(-243,403,0),(-243,467,0),31,n=24)
-    a.rod('Buckle',6,(-243,466,0),(-243,470,0),19,n=16)
-    for i in range(6):
-        t = math.tau*i/6
-        x,z = -243+24*math.cos(t),24*math.sin(t)
-        a.rod('Harness fixing',7,(x,464,z),(x,469,z),2.8,n=8)
-    a.box('Release tab',12,-241,472,0,8,4,18)
+    if studio_harness:
+        a.rod('Harness release',6,(-243,403,0),(-243,467,0),31,n=24)
+        a.rod('Buckle',6,(-243,466,0),(-243,470,0),19,n=16)
+        for i in range(6):
+            t = math.tau*i/6
+            x,z = -243+24*math.cos(t),24*math.sin(t)
+            a.rod('Harness fixing',7,(x,464,z),(x,469,z),2.8,n=8)
+        a.box('Release tab',12,-241,472,0,8,4,18)
     a.rod('Steering column',6,(-562,467,0),(-419,589,0),23)
     a.box('Steering wheel',0,-415,580,0,48,131,216)
     a.box('Instrument surround',6,-389,598,0,12,68,121)

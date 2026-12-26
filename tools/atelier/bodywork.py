@@ -86,9 +86,13 @@ def shoulder(x,bottom,top,outer,cut,gutter,s,team):
     return frame
 
 
-def sidepod(a,c,s):
+def sidepod(a,c,s,*,stations=None):
     a.group = 3 if s<0 else 4
     x,inside,outside,bottom,top,projection = c.inlet
+    if stations is not None:
+        from track_radiators import pod
+        pod(a,c,s,stations)
+        return mirrors(a,s,x,top,outside)
     team = c.id
     t = np.arange(24)*math.tau/24
     power = {'haas':.29,'cadillac':.43,'audi':.59,'rb':.88,'alpine':.8,
@@ -138,6 +142,10 @@ def sidepod(a,c,s):
         a.rod('Vertical inlet bridge',0,(x+23,440,262*s),(x+36,451,469*s),11,8,10,.24)
     elif team in ('williams','alpine','cadillac','haas'):
         a.rod('Inlet stay',0,(x+36,bottom+1,448*s),(x+14,top-3,456*s),8,5,10,.36)
+    mirrors(a,s,x,top,outside)
+
+
+def mirrors(a,s,x,top,outside):
     # Mirrors have two tapered carbon supports with an optical insert and a cap.
     a.rod('Mirror stalk',0,(x+68,top-15,(min(514,outside-29))*s),
           (-508,714,513*s),9,6,10,.56)

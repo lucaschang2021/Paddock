@@ -78,6 +78,11 @@ if __name__=='__main__':
     detail = studies(root)
     html = html.replace('__OPTICS__',detail)
     html = html.replace('__COVER_SET__','Studio/Optics' if detail else 'Studio')
+    rail=(root/'Inspection.html').is_file()
+    html=html.replace('__RAIL_NAV__','<a class="railLink" href="Inspection.html">检漆灯</a>' if rail else '')
+    html=html.replace('__RAIL_LINK__','<a class="quiet" href="Inspection.html">11 队检漆短片 ↗</a>' if rail else '')
+    compare='<a id="movingCoats" class="coatsLink" href="Inspection.html?left=satin&amp;right=metal">移动检漆灯对比 ↗</a>'
+    html=html.replace('__RAIL_COMPARE__',compare if rail else '')
     section_link='<a class="quiet" href="Sections.html">侧箱截面对照 ↗</a>'
     html = html.replace('__SECTIONS_LINK__',section_link if (root/'Sections.html').is_file() else '')
     paint_link='<a class="quiet" href="Paints.html">33 款车队特调 ↗</a>'

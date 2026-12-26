@@ -15,10 +15,10 @@ from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 import numpy as np
 
-from assembly import shared, specific
+from mobile_geometry import common as shared, unique as specific
 from grid import GRID
 from lights import panels, detail_panels
-from sculpt import ASSETS, combine, model, place
+from sculpt import ASSETS, combine, model, place, encode
 
 LIMITS = (6.,6.,6.,4.)
 
@@ -90,9 +90,15 @@ def transfer(scene,o,n,vertices,faces,lighting,car,count):
     return value/count
 
 
-def bake(car,common,common_mask,samples,bounces):
+def bake(car,common,common_mask,samples,bounces,raw,index):
     masks = common_mask.copy()
-    variant = model(specific(car),masks)
+    layout=[]
+    variant = model(specific(car),masks,layout)
+    check_mesh(raw,index,variant,layout)
+    return bake_assembly(car,common,variant,masks,samples,bounces)
+
+
+def bake_assembly(car,common,variant,masks,samples,bounces):
     vertices,faces = combine([common,variant])
     faces = faces[np.concatenate(masks)].astype('i')
     p = place(vertices,car)*.001
@@ -111,30 +117,31 @@ def bake(car,common,common_mask,samples,bounces):
     # The final four vertices of the common draw form the contact plane.
     split = len(common[0])
     return (packed[:split].tobytes()+bytes(16)+packed[split:].tobytes(),
-            variant[0],np.percentile(values,(50,95,99.9,100),axis=0).round(3))
+            np.percentile(values,(50,95,99.9,100),axis=0).round(3))
 
 
-def check_mesh(raw,index,rows):
-    """Never attach a mesh fingerprint to results from stale CAD geometry."""
+def check_mesh(raw,index,mesh,layout):
+    """Repack using the actual display tessellator. Only AO may differ."""
     assert struct.unpack_from('<4I',raw)==(0x50444631,2,len(GRID)+1,16)
-    offset,count,_,_=struct.unpack_from('<4I',raw,16*(1+index))
-    assert len(rows)+(4 if index==0 else 0)==count
-    packed=np.frombuffer(raw,dtype='<i2',count=8*len(rows),offset=offset).reshape(-1,8)
-    assert np.allclose(packed[:,:3],rows[:,:3]*8,atol=.501,rtol=0.)
-    assert np.allclose(packed[:,3:6],rows[:,3:6]*32767,atol=.501,rtol=0.)
-    assert np.array_equal(packed[:,6],rows[:,6])
+    offset,count,indices,stride=struct.unpack_from('<4I',raw,16*(1+index))
+    descriptor,data=encode(mesh,np.zeros(len(mesh[0])),index==0,layout)
+    assert descriptor==(count,indices,stride)
+    expected=np.frombuffer(data,dtype='<i2',count=count*8).reshape(-1,8)
+    packed=np.frombuffer(raw,dtype='<i2',count=count*8,offset=offset).reshape(-1,8)
+    assert np.array_equal(packed[:,:7],expected[:,:7]), 'Display positions, normals or materials changed'
+    assert raw[offset+count*16:offset+len(data)]==data[count*16:], 'Display topology changed'
 
 
 def build(output,samples,bounces):
     raw=(ASSETS/'Atelier.mesh').read_bytes()
     binary=bytearray(struct.pack('<4I',0x314C5441,1,len(raw),len(GRID))+sha256(raw).digest())
     mask=[]
-    common=model(shared(),mask)
-    check_mesh(raw,0,common[0])
+    layout=[]
+    common=model(shared(),mask,layout)
+    check_mesh(raw,0,common,layout)
     for idx,car in enumerate(GRID):
         start=time.monotonic()
-        data,rows,stats=bake(car,common,mask,samples,bounces)
-        check_mesh(raw,idx+1,rows)
+        data,stats=bake(car,common,mask,samples,bounces,raw,idx+1)
         binary.extend(data)
         assert (stats[1]>.001).all() and (stats[2]<LIMITS).all()
         print(car.code,round(time.monotonic()-start,2),'s, 50/95/99.9/100%',stats.tolist(),flush=True)

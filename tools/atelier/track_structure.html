@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'self' file: 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>整车剖面 · Paddock</title>
+<style>
+:root{color-scheme:light;--f:#181a1d;--muted:#575c61;--red:#d60519;--mono:"SF Mono","Consolas",monospace;--pad:clamp(18px,2.7vw,48px)}
+*{box-sizing:border-box}
+body{--gap:clamp(14px,2.1vw,36px);margin:0;color:var(--f);background:#f5f5f7;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--red)}
+button,select{height:40px;padding:0 14px;font-size:14px;line-height:1;background:#e6e8eb;border:0;border-radius:20px;max-width:100%}
+select{padding-right:28px;text-overflow:ellipsis;min-width:0;background-color:#e6e8eb}
+button,select,a{transition:transform .18s,background-color .18s,color .18s}
+button:active{transform:scale(.95)}
+:focus-visible{outline:3px solid #1686e7;outline-offset:3px}
+button:disabled{cursor:default;opacity:.4}
+button[aria-pressed=true]{background:var(--f);color:white}
+.icon{width:40px;flex:none;display:inline-grid;place-items:center;padding:0}
+svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+[hidden]{display:none!important}
+nav,header,.line,.set,.bar,footer,.meta{display:flex;align-items:center;gap:10px;min-width:0}
+nav,header,.line,.bar,footer{justify-content:space-between}
+nav{min-height:58px;border-bottom:1px solid #d7d8db;margin:0 var(--pad);font-weight:550;font-size:14px}
+nav a{display:inline-flex;align-items:center;gap:5px;min-height:42px}
+nav .set{gap:24px}
+nav .home{font-size:17px;font-weight:700;letter-spacing:-.4px}
+header{padding:0 var(--pad);min-height:82px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,2.3vw,40px);letter-spacing:-.035em;line-height:1.22}
+h2{font-size:21px;font-weight:620}
+#model{min-width:0;font-weight:650;font-size:16px;max-width:min(40vw,380px)}
+.vehicle{display:flex;gap:7px;min-width:0;align-items:center}
+#maker{font-size:14px;color:var(--muted)}
+#index{font:14px var(--mono);color:var(--muted);margin-right:10px}
+main{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);min-height:clamp(586px,calc(100svh - 202px),1040px)}
+main>section{position:relative;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+#surface{background:#e0e4e7;isolation:isolate}
+.bar,.outside{padding:var(--gap) var(--pad)}
+.bar{flex-wrap:wrap;gap:10px}
+.bar button,.bar select{background-color:#f7f8f9}
+.bar button[aria-pressed=true]{background-color:#17191e}
+#look{max-width:154px}
+#photo{flex:1;min-height:266px;position:relative;overflow:hidden;touch-action:pan-y;user-select:none}
+#photo[data-side]{cursor:crosshair;touch-action:none}
+#modelImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;-webkit-user-drag:none}
+#rule{position:absolute;top:0;width:2px;background:var(--red);pointer-events:none;transform:translateX(-1px)}
+#rule::before,#rule::after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:9px;height:9px;background:var(--red);border-radius:50%}
+#rule::before{top:0}#rule::after{bottom:0}
+#problem{margin:auto;color:#9f0011;position:absolute;width:100%;top:40%;text-align:center;padding:20px}
+#pos{font:600 clamp(24px,2.15vw,36px)/1.1 var(--mono);letter-spacing:-1.1px;white-space:nowrap}
+#pos i{font:14px var(--mono);letter-spacing:0;margin-left:4px}
+.track{margin-top:16px;display:flex;align-items:center;gap:12px}
+.track input{width:100%;min-width:0;margin:0;height:33px}
+.track button{background:#f7f8f9}
+.meta{justify-content:space-between;color:var(--muted);font:13px/1.5 var(--mono);margin:0 54px}
+.jump{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.jump button{background:none;border:none;padding:0 2px;border-radius:0;height:32px;font-weight:600;font-size:13px}
+.jump button[aria-pressed=true]{color:#b70014;border-bottom:2px solid}
+#cut{color-scheme:dark;background:#171a1f;color:#f5f7f9;--muted:#babec4;min-height:510px}
+#cut button,#cut select{background-color:#30343b}
+#cut button[aria-pressed=true]{color:#14171a;background:#f5f6f7}
+#cut .bar{padding-bottom:4px}
+#cut h2{white-space:nowrap}
+#plane{width:100%;height:100%;position:absolute;display:block;inset:0;cursor:grab;touch-action:none}
+#chart{position:relative;min-height:294px;flex:1}
+#chart.measuring canvas{cursor:crosshair}
+#chart.dragging canvas{cursor:grabbing}
+#cut .outside{padding-top:4px;display:grid;gap:12px}
+#cut .info,.aux{color:var(--muted);font-size:13px}
+#cut .aux{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+#cut .aux output{font-family:var(--mono)}
+#pick{width:100%;max-width:100%;flex:1}
+#focus{flex:none}
+#group{max-width:135px}
+.tools{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+#part{font-size:15px;line-height:1.4;min-height:22px;overflow-wrap:anywhere}
+#scale{font:13px var(--mono);color:#bbc3cb;white-space:nowrap}
+#note{color:#fcba72;font-size:13px}
+#dataError{color:#ffc8bd}
+footer{padding:15px var(--pad);font-size:13px;color:var(--muted);gap:18px}
+footer a{text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+#cutOnly,#photoOnly{display:none}
+body.enlarged main{grid-template-columns:minmax(0,1fr)}
+body.enlarged #surface{min-height:max(640px,calc(100svh - 151px))}
+body.enlarged #cut{display:none}
+body.enlarged #photo{min-height:390px}
+body.enlarged #modelImg{object-fit:contain}
+@media(hover:hover){
+ button:not(:disabled):hover,select:hover{transform:translateY(-2px)}
+ .jump button:hover,nav a:hover,footer a:hover{color:var(--red)}
+ #cut button:not(:disabled):hover{background-color:#444952;color:white}
+}
+@media(max-width:1160px){
+ body{--pad:22px;--gap:18px}
+ #cut .bar{gap:12px}
+ .line{flex-wrap:wrap}
+ #index{margin-right:2px}
+ .set{gap:7px}
+}
+@media(max-width:900px){
+ body{--pad:clamp(15px,3.7vw,30px);--gap:17px}
+ main{grid-template-columns:minmax(0,1fr)}
+ header{min-height:76px}
+ #index{display:none}
+ #surface{min-height:420px}
+ #photo{min-height:clamp(198px,41vw,400px)}
+ #cut{min-height:535px}
+ #chart{min-height:clamp(282px,47vw,494px)}
+ .track{margin-top:8px}
+ #model{max-width:54vw}
+ footer{align-items:flex-start}
+}
+@media(max-width:590px){
+ nav{min-height:48px;font-size:13px}
+ nav .set{gap:14px}
+ nav .home{font-size:15px}
+ header{flex-wrap:wrap;padding-block:13px;gap:12px}
+ h1{font-size:24px}
+ .vehicle{width:100%;justify-content:space-between}
+ #model{max-width:calc(100% - 96px);flex:1}
+ button,select{height:40px;font-size:13px;padding-inline:14px}
+ .bar{gap:8px;padding-block:13px}
+ #surface{min-height:340px}
+ #photo{min-height:max(151px,40vw)}
+ #pos{font-size:22px}
+ .outside{padding-block:14px}
+ #surface .line{gap:3px}
+ .jump{gap:8px}
+ .jump button{font-size:12px}
+ .meta{font-size:12px}
+ #cut{min-height:446px}
+ #chart{min-height:249px}
+ h2{font-size:18px}
+ #look{max-width:119px}
+ #part{font-size:14px}
+ body.enlarged #surface{min-height:0}
+ body.enlarged #photo{min-height:64svh;touch-action:none}
+ footer{display:block;font-size:12px}
+ footer a{display:inline-block;margin-top:12px}
+}
+@media(max-width:375px){
+ body{--pad:12px}
+ #look{max-width:102px}
+ button,select{padding-inline:10px}
+ #surface .bar .set{gap:6px}
+ #cut .bar{flex-wrap:wrap}
+ .icon{width:38px}
+ .jump{gap:7px}
+ nav .set{gap:12px}
+ #stepLink span{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<nav aria-label="图鉴导航">
+ <a href="Track.html" class="home"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg>Paddock</a>
+ <div class="set"><a href="Sections.html">侧箱对照</a><a href="Alignment.html">轮廓校准</a><a id="stepLink" download><span>下载 </span>STEP</a></div>
+</nav>
+<header>
+ <h1>整车剖面</h1>
+ <div class="vehicle"><span id="index"></span>
+  <button id="previous" class="icon" aria-label="上一台车"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button>
+  <select id="model" aria-label="选择车队和车型"></select>
+  <button id="next" class="icon" aria-label="下一台车"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button>
+ </div>
+</header>
+<main>
+ <section id="surface" aria-label="整车视图">
+  <div class="bar">
+   <div class="set"><select id="look" aria-label="灰模视角"></select>
+    <button id="finish" aria-pressed="false" title="切换车漆和灰模">查看车漆</button></div>
+   <div class="set">
+    <button class="icon" id="expand" aria-label="放大整车视图" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+    <a id="original" aria-label="打开原尺寸图片" target="_blank" rel="noopener" class="icon" title="打开原图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9m-1-8H5v14h14v-5"/></svg></a>
+   </div>
+  </div>
+  <div id="photo"><img id="modelImg" alt="" draggable="false"><div id="rule" hidden></div><p id="problem" hidden></p></div>
+  <div class="outside">
+   <div class="line"><output id="pos" for="position"></output>
+    <div class="jump" id="jump"><button data-x="1750">后轴</button><button data-x="900">散热段</button><button data-x="0">座舱</button><button data-x="-1650">前轴</button></div>
+   </div>
+   <div class="track">
+    <button class="icon" id="left" aria-label="切面向车尾移动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button>
+    <input type="range" id="position" aria-label="切面位置，向左靠近车尾" min="0" max="105" value="0" step="1">
+    <button class="icon" id="right" aria-label="切面向车头移动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button>
+   </div>
+   <div class="meta"><span id="aft"></span><span id="fore"></span></div>
+  </div>
+ </section>
+ <section id="cut" aria-label="横截面绘图">
+  <div class="bar"><h2>横截面</h2>
+   <div class="set"><select id="group" aria-label="筛选总成"></select>
+    <select id="compare" aria-label="选择叠加对照车辆"></select></div>
+  </div>
+  <div id="chart"><canvas id="plane" aria-label="从车尾向前的横截面，可点选零件、滚轮或双指缩放">需要支持 Canvas 的浏览器。</canvas></div>
+  <div class="outside">
+   <div class="tools">
+    <div class="set"><button id="zoomOut" class="icon" aria-label="缩小剖面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+     <span id="scale"></span>
+     <button id="zoomIn" class="icon" aria-label="放大剖面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+     <button id="reset">复位</button></div>
+    <button id="measure" aria-pressed="false">测量两点</button>
+   </div>
+   <p id="part"></p>
+   <div class="set"><select id="pick" aria-label="当前切面的零件"></select><button id="focus" disabled>定位零件</button></div>
+   <div class="aux"><output id="counts"></output><span class="info" id="method"></span></div>
+   <div id="note" hidden></div><p id="dataError" role="alert" hidden></p>
+  </div>
+ </section>
+</main>
+<footer><span id="scope">模型基于公开照片重建。剖面沿车长每 50 mm 取自同一份 STEP，左右按车手视角。尺寸为模型值，内部遮挡区域为估算。</span><a href="Track.html">返回赛道图鉴</a></footer>
+<script id="inventory" type="application/json">__INSPECTOR__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), D=JSON.parse($('inventory').textContent);
+const cars=D.cars, model=$('model'), look=$('look'), group=$('group'), cmp=$('compare');
+const slider=$('position'), canvas=$('plane'), ctx=canvas.getContext('2d'), pick=$('pick');
+const photo=$('photo'), img=$('modelImg'), rule=$('rule'), content=$('chart');
+const option=(el,txt,val)=>el.add(new Option(txt,String(val)));
+const clamp=(n,lo,hi)=>Math.min(hi,Math.max(n,lo));
+const sign=n=>n>0?'+'+n:String(n).replace('-','−');
+const url=new URLSearchParams(location.hash.slice(1));
+const status=(id,text)=>{$(id).hidden=!text;$(id).textContent=text};
+const pressed=(id,v)=>$(id).setAttribute('aria-pressed',String(v));
+const size=v=>v.toLocaleString('zh-CN');
+const byStem=stem=>cars.find(c=>c.stem===stem)||cars[0];
+let car=byStem(url.get('car')),compare=null,main=null,second=null,plan=[],ghost=[],index=0,station=Number(url.get('x'))||0;
+let generation=0,selected=-1,hover=-1,paint=url.get('paint')==='1',measuring=false,marks=[];
+let width=1,height=1,unit=1,zoom=1,centre=[0,534],dragged=false,scheduled=0;
+const pending=new Map(), contacts=new Map();
+window.PaddockSections=data=>{
+ const dest=pending.get(data.id);
+ if(!dest)return;
+ const valid=data.stepSHA256===dest.hash && data.pitch===50 && data.sections.length===dest.n;
+ if(valid)dest.resolve(data);
+ else dest.reject(new Error('版本不符，请重新导出 '+data.code+' 的截面。'));
+ pending.delete(data.id);
+};
+function fetchSections(c){
+ if(main?.id===c.id)return Promise.resolve(main);
+ if(second?.id===c.id)return Promise.resolve(second);
+ if(pending.has(c.id))return pending.get(c.id).promise;
+ const meta={hash:c.step,n:c.stations};
+ meta.promise=new Promise((resolve,reject)=>{meta.resolve=resolve;meta.reject=reject});
+ pending.set(c.id,meta);
+ const js=document.createElement('script');
+ js.src='Structure/'+c.stem+'.js';
+ js.onerror=js.onload=()=>{
+  if(pending.get(c.id)===meta){
+   pending.delete(c.id);meta.reject(new Error('无法加载 '+c.code+'，请检查同目录下的 Structure 文件夹。'));
+  }
+  js.remove();
+ };
+ document.head.append(js);
+ return meta.promise;
+}
+function syncURL(){
+ const params=new URLSearchParams({car:car.stem,x:station,view:look.value});
+ if(paint)params.set('paint','1');
+ if(compare)params.set('compare',compare.stem);
+ try{history.replaceState(null,'','#'+params)}catch{}
+}
+function photographed(){
+ const v=look.value;
+ const file=v==='side'?'Profiles/'+car.stem+'.png':('Studio/'+car.stem+'-'+v+'.png');
+ return file;
+}
+function plate(){
+ const v=look.value,ok=D.painted&&['side','angle','survey'].includes(v);
+ if(!ok)paint=false;
+ const path=paint?photographed():'Structure/'+car.stem+'-'+v+'.png';
+ img.alt=car.team+' '+car.code+' · '+D.views[v]+(paint?'涂装':'灰模');
+ $('original').href=path;
+ $('finish').hidden=!D.painted;
+ $('finish').disabled=!ok;
+ $('finish').textContent=paint?'查看灰模':'查看车漆';
+ $('finish').title=ok?'切换车漆和灰模':'正侧面、前侧和辅助视角可切换车漆';
+ pressed('finish',paint);
+ photo.toggleAttribute('data-side',v==='side');
+ rule.hidden=true;
+ status('problem','');
+ img.src=path;
+ syncURL();
+}
+function imgRect(){
+ const w=photo.clientWidth,h=photo.clientHeight;
+ if(!img.naturalWidth||!w||!h)return null;
+ const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight);
+ const a=img.naturalWidth*scale,b=img.naturalHeight*scale;
+ return [(w-a)/2,(h-b)/2,a,b];
+}
+function marker(){
+ const r=imgRect();
+ if(!main||look.value!=='side'||!r||!img.complete){rule.hidden=true;return}
+ rule.hidden=false;
+ rule.style.left=(r[0]+r[2]*(car.origin+car.slope*station))+'px';
+ rule.style.top=r[1]+'px';rule.style.height=r[3]+'px';
+}
+img.onload=marker;
+img.onerror=()=>{rule.hidden=true;status('problem','未能加载这张图。请检查图鉴内的原图文件。')};
+let photoDrag=null;
+function scrub(e){
+ const r=imgRect();
+ if(!r||look.value!=='side'||!main)return;
+ const p=(e.clientX-photo.getBoundingClientRect().left-r[0])/r[2];
+ nearest((p-car.origin)/car.slope);
+}
+photo.onpointerdown=e=>{
+ if(look.value!=='side'||e.button!==0)return;
+ photoDrag=e.pointerId;photo.setPointerCapture(e.pointerId);scrub(e);
+};
+photo.onpointermove=e=>{if(photoDrag===e.pointerId)scrub(e)};
+photo.onlostpointercapture=()=>{photoDrag=null};
+look.onchange=plate;
+$('finish').onclick=()=>{paint=!paint;plate()};
+$('expand').onclick=()=>{
+ const active=document.body.classList.toggle('enlarged');
+ pressed('expand',active);
+ $('expand').setAttribute('aria-label',active?'恢复分栏视图':'放大整车视图');
+ marker();schedule();
+};
+function populate(){
+ cars.forEach((c,i)=>option(model,c.code+'  ·  '+c.team,i));
+ Object.entries(D.views).forEach(([k,v])=>option(look,v,k));
+ option(group,'全部总成',-1);D.groups.forEach((g,i)=>option(group,g,i));
+ if(Object.hasOwn(D.views,url.get('view')))look.value=url.get('view');
+ if(cars.some(c=>c.stem===url.get('compare')))compare=byStem(url.get('compare'));
+}
+async function choose(i){
+ const seq=++generation;
+ car=cars[(i+cars.length)%cars.length];
+ const j=cars.indexOf(car);
+ if(compare===car)compare=null;
+ model.value=String(j);
+ $('index').textContent=String(j+1).padStart(2,'0')+' / '+cars.length;
+ $('stepLink').href='STEP/'+car.stem+'.step';
+ document.title=car.code+' · 整车剖面 · Paddock';
+ cmp.replaceChildren();option(cmp,'叠加对照','');
+ for(const c of cars)if(c!==car)option(cmp,c.code,c.stem);
+ cmp.value=compare?.stem||'';
+ status('dataError','');
+ $('cut').setAttribute('aria-busy','true');
+ const first=fetchSections(car), ref=compare?fetchSections(compare):Promise.resolve(null);
+ const same=main?.id===car.id;
+ if(!same){main=null;selected=-1;plan=[];ghost=[];pick.replaceChildren();$('focus').disabled=true;
+  $('counts').textContent='';$('method').textContent='';$('part').textContent='读取 '+car.code+' 截面…';
+  status('note','');reset();plate()}
+ slider.disabled=true;
+ try{
+  const pair=await Promise.all([first,ref]);
+  if(seq!==generation)return;
+  [main,second]=pair;
+  const list=main.sections;
+  slider.max=String(list.length-1);slider.disabled=false;
+  $('aft').textContent='车尾 '+sign(list.at(-1).x);
+  $('fore').textContent=sign(list[0].x)+' 车头';
+  document.querySelector('#jump button:last-child').dataset.x=String(Math.round(car.front/50)*50);
+  nearest(station,true);
+ }catch(e){
+  if(seq!==generation)return;
+  status('dataError',e.message);
+  if(same){second=null;ghost=[];slider.disabled=false;schedule()}
+  else $('part').textContent='截面未载入';
+ }finally{if(seq===generation)$('cut').removeAttribute('aria-busy')}
+}
+model.onchange=()=>choose(Number(model.value));
+$('previous').onclick=()=>choose(cars.indexOf(car)-1);
+$('next').onclick=()=>choose(cars.indexOf(car)+1);
+cmp.onchange=()=>{compare=cmp.value?byStem(cmp.value):null;choose(cars.indexOf(car))};
+function nearest(x,force=false){
+ if(!main)return;
+ const k=clamp(Math.round((x-main.sections[0].x)/main.pitch),0,main.sections.length-1);
+ if(!force&&k===index&&station===main.sections[k].x)return;
+ index=k;station=main.sections[k].x;
+ slider.value=String(main.sections.length-1-k);
+ slider.setAttribute('aria-valuetext','X '+sign(station)+' 毫米');
+ $('left').disabled=k===main.sections.length-1;$('right').disabled=k===0;
+ $('pos').replaceChildren('X '+sign(station),Object.assign(document.createElement('i'),{textContent:'mm'}));
+ for(const button of $('jump').children)button.setAttribute('aria-pressed',String(Number(button.dataset.x)===station));
+ marks=[];marker();assemble();syncURL();
+}
+slider.oninput=()=>nearest(main.sections[Number(slider.max)-Number(slider.value)].x);
+$('left').onclick=()=>nearest(station+50);$('right').onclick=()=>nearest(station-50);
+for(const el of $('jump').children)el.onclick=()=>{
+ if(look.value!=='side'){look.value='side';plate()}
+ nearest(Number(el.dataset.x));
+};
+function geometry(data,row){
+ const byPart=new Map(),g=Number(group.value);
+ for(const loop of row?.loops||[]){
+  const i=loop.part,meta=data.parts[i];
+  if(g!==-1&&meta.group!==g)continue;
+  if(!byPart.has(i))byPart.set(i,{i,meta,path:new Path2D(),minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity,mesh:false});
+  const p=byPart.get(i);
+  p.mesh||=loop.method==='mesh';
+  for(let j=0;j<loop.points.length;j++){
+   // STEP Y already equals -Z of the render model. STEP Z is up.
+   const [x,y]=loop.points[j];
+   if(j===0)p.path.moveTo(x,y);else p.path.lineTo(x,y);
+   p.minX=Math.min(p.minX,x);p.maxX=Math.max(p.maxX,x);
+   p.minY=Math.min(p.minY,y);p.maxY=Math.max(p.maxY,y);
+  }
+  p.path.closePath();
+ }
+ return [...byPart.values()].map(p=>({...p,area:(p.maxX-p.minX)*(p.maxY-p.minY)})).sort((a,b)=>b.area-a.area);
+}
+function assemble(){
+ if(!main)return;
+ const row=main.sections[index], other=second?.sections.find(r=>r.x===station);
+ plan=geometry(main,row);ghost=second?geometry(second,other):[];
+ pick.replaceChildren();option(pick,'选择零件 · '+plan.length,-1);
+ for(const p of [...plan].sort((a,b)=>a.i-b.i))option(pick,D.groups[p.meta.group]+'  /  '+p.meta.name,p.i);
+ if(!plan.some(p=>p.i===selected))selected=-1;
+ hover=-1;pick.value=String(selected);
+ $('counts').textContent=size(main.parts.length)+' 件  /  '+main.pitch+' mm  /  '+(index+1)+' / '+main.sections.length;
+ const mesh=plan.filter(p=>p.mesh).length;
+ const refMesh=ghost.filter(p=>p.mesh).length;
+ const notes=[];
+ if(mesh)notes.push(car.code+' 有 '+mesh+' 件采用同一 STEP 的网格截线，图中以橙色标出。');
+ if(refMesh)notes.push(second.code+' 有 '+refMesh+' 件采用网格截线。');
+ if(second&&!other)notes.push('对照车在此位置无截面。');
+ else if(second&&!ghost.length)notes.push('此处没有可叠加的对照零件。');
+ status('note',notes.join(' '));
+ $('method').textContent=second?'青色虚线 · '+second.code:mesh?'曲面与网格求交':'STEP 曲面求交';
+ $('method').style.color=second?'#6fdcdb':'';
+ details();schedule();
+}
+group.onchange=()=>{selected=-1;assemble()};
+pick.onchange=()=>{selected=Number(pick.value);hover=-1;details();schedule()};
+function details(){
+ $('focus').disabled=selected<0;
+ let label='';
+ if(measuring){
+  if(marks.length<2)label=marks.length?'选择第二个端点':'在截面内选择两个端点';
+  else{
+   const a=marks[0],b=marks[1];
+   label='距离 '+Math.hypot(a[0]-b[0],a[1]-b[1]).toFixed(1)+' mm   ·   横向 '+Math.abs(a[0]-b[0]).toFixed(1)+'   ·   高度 '+Math.abs(a[1]-b[1]).toFixed(1);
+  }
+ }else{
+  const p=plan.find(z=>z.i===(hover>=0?hover:selected));
+  if(p)label=D.groups[p.meta.group]+'  /  '+p.meta.name+'   ·   '+(p.maxX-p.minX).toFixed(1)+' × '+(p.maxY-p.minY).toFixed(1)+' mm';
+  else label=plan.length?'点选零件，拖动或双指缩放剖面':'这一切面未穿过所选总成';
+ }
+ $('part').textContent=label;
+}
+function schedule(){
+ if(!scheduled)scheduled=requestAnimationFrame(draw);
+}
+function xy(a,b){return [(a-centre[0])*unit+width/2,(centre[1]-b)*unit+height/2]}
+function inv(x,y){return [centre[0]+(x-width/2)/unit,centre[1]-(y-height/2)/unit]}
+function segment(a,b){
+ ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
+}
+function draw(){
+ scheduled=0;
+ if(!content.clientWidth||!content.clientHeight)return;
+ width=content.clientWidth;height=content.clientHeight;
+ const ratio=Math.min(3,devicePixelRatio||1);
+ const w=Math.round(width*ratio),h=Math.round(height*ratio);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+ ctx.clearRect(0,0,width,height);
+ unit=Math.min((width-42)/2060,(height-61)/1150)*zoom;
+ if(!(unit>0))return;
+ const lo=inv(0,height),hi=inv(width,0);
+ const gaps=[.25,.5,1,2,5,10,20,25,50,100,200,250,500,1000,2000];
+ const gap=gaps.find(d=>unit*d>=27)||2000;
+ ctx.strokeStyle='#2c3138';ctx.lineWidth=.75;
+ for(let x=Math.ceil(lo[0]/gap)*gap;x<=hi[0];x+=gap)segment(xy(x,lo[1]),xy(x,hi[1]));
+ for(let y=Math.ceil(lo[1]/gap)*gap;y<=hi[1];y+=gap)segment(xy(lo[0],y),xy(hi[0],y));
+ ctx.strokeStyle='#687581';
+ ctx.setLineDash([6,5]);segment(xy(0,lo[1]),xy(0,hi[1]));
+ ctx.setLineDash([]);segment(xy(lo[0],0),xy(hi[0],0));
+ ctx.save();ctx.translate(width/2,height/2);ctx.scale(unit,-unit);ctx.translate(-centre[0],-centre[1]);
+ ctx.lineJoin='round';ctx.lineCap='round';
+ for(const p of plan){
+  const hi=p.i===selected||p.i===hover;
+  ctx.fillStyle=hi?'#f25254':(p.mesh?'#9d5625':p.meta.rgb);
+  ctx.globalAlpha=hi ? .67 : selected>=0 ? .17 : .64;
+  ctx.fill(p.path,'evenodd');
+  ctx.globalAlpha=hi||selected<0?1:.49;
+  ctx.strokeStyle=hi?'#ff7b77':p.mesh?'#ffba69':'#e3e9ef';
+  ctx.lineWidth=(hi?1.9:.89)/unit;ctx.stroke(p.path);
+ }
+ ctx.setLineDash([4/unit,3/unit]);ctx.lineWidth=1.3/unit;ctx.globalAlpha=.96;
+ for(const p of ghost){ctx.strokeStyle=p.mesh?'#ffb565':'#6fdcdb';ctx.stroke(p.path)}
+ ctx.restore();
+ const ruler=gaps.find(d=>unit*d>=50)||2000;
+ ctx.strokeStyle='#dee4e9';ctx.lineWidth=1.3;
+ const rx=20,ry=height-20,end=rx+ruler*unit;
+ segment([rx,ry],[end,ry]);segment([rx,ry-4],[rx,ry+4]);segment([end,ry-4],[end,ry+4]);
+ ctx.font='12px "SF Mono",Consolas,monospace';ctx.fillStyle='#dce6ee';
+ ctx.fillText(ruler+' mm',rx,ry-9);
+ ctx.textAlign='right';ctx.fillText('X '+sign(station)+' mm',width-19,ry+3);ctx.textAlign='left';
+ ctx.strokeStyle='#ffbd6e';ctx.lineWidth=1.8;ctx.fillStyle=ctx.strokeStyle;
+ if(marks.length===2)segment(xy(...marks[0]),xy(...marks[1]));
+ for(const p of marks){
+  const [x,y]=xy(...p);
+  ctx.beginPath();ctx.arc(x,y,4,0,2*Math.PI);ctx.fill();
+  segment([x,y-10],[x,y+10]);segment([x-10,y],[x+10,y]);
+ }
+ $('scale').textContent=Math.round(zoom*100)+'%';
+ $('zoomOut').disabled=zoom<=1;$('zoomIn').disabled=zoom>=50;
+}
+function reset(){zoom=1;centre=[0,534];marks=[];schedule()}
+function bound(){
+ centre[0]=clamp(centre[0],-1100,1100);centre[1]=clamp(centre[1],-100,1230);
+}
+function magnify(f,x=width/2,y=height/2,aim=[x,y]){
+ const from=inv(x,y),next=clamp(zoom*f,1,50);
+ unit*=next/zoom;zoom=next;
+ const to=inv(...aim);
+ centre=[centre[0]+from[0]-to[0],centre[1]+from[1]-to[1]];
+ if(zoom===1)centre=[0,534];
+ bound();schedule();
+}
+$('zoomIn').onclick=()=>magnify(1.5);$('zoomOut').onclick=()=>magnify(1/1.5);
+$('reset').onclick=()=>{selected=hover=-1;pick.value='-1';reset();details()};
+$('focus').onclick=()=>{
+ const p=plan.find(p=>p.i===selected);
+ if(!p)return;
+ centre=[(p.minX+p.maxX)/2,(p.minY+p.maxY)/2];
+ zoom=clamp(Math.min((width-65)/Math.max(1,p.maxX-p.minX),(height-88)/Math.max(1,p.maxY-p.minY))/(unit/zoom)*.81,1,50);
+ bound();schedule();
+};
+$('measure').onclick=()=>{
+ measuring=!measuring;marks=[];hover=-1;
+ content.classList.toggle('measuring',measuring);
+ $('measure').textContent=measuring?'结束测量':'测量两点';
+ pressed('measure',measuring);details();schedule();
+};
+function loc(e){const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function hit(v){
+ const [x,y]=inv(...v);
+ ctx.save();ctx.resetTransform();ctx.lineWidth=7/unit;
+ let best=-1,edge=-1;
+ for(let i=plan.length-1;i>=0;i--){
+  const p=plan[i];
+  if(x<p.minX-4/unit||x>p.maxX+4/unit||y<p.minY-4/unit||y>p.maxY+4/unit)continue;
+  if(ctx.isPointInPath(p.path,x,y,'evenodd')){best=p.i;break}
+  if(edge<0&&ctx.isPointInStroke(p.path,x,y))edge=p.i;
+ }
+ ctx.restore();return best>=0?best:edge;
+}
+canvas.addEventListener('wheel',e=>{
+ if(!e.ctrlKey&&matchMedia('(pointer:coarse)').matches)return;
+ e.preventDefault();magnify(Math.exp(-clamp(e.deltaY,-135,135)*.004),...loc(e));
+},{passive:false});
+const pinch=()=>{
+ const [a,b]=contacts.values();
+ return [Math.max(.1,Math.hypot(a[0]-b[0],a[1]-b[1])),(a[0]+b[0])/2,(a[1]+b[1])/2];
+};
+let anchor=null;
+canvas.onpointerdown=e=>{
+ if(e.button!==0||contacts.size>=2)return;
+ canvas.setPointerCapture(e.pointerId);
+ const p=loc(e);contacts.set(e.pointerId,p);anchor=p;
+ dragged=contacts.size>1;content.classList.add('dragging');
+};
+canvas.onpointermove=e=>{
+ const pos=loc(e),pre=contacts.get(e.pointerId);
+ if(!pre){
+  if(!contacts.size&&!measuring&&e.pointerType==='mouse'){
+   const k=hit(pos);if(k!==hover){hover=k;details();schedule()}
+  }
+  return;
+ }
+ const old=contacts.size===2?pinch():null;
+ contacts.set(e.pointerId,pos);
+ dragged||=Math.hypot(anchor[0]-pos[0],anchor[1]-pos[1])>4;
+ if(old){
+  const [r,x,y]=pinch();magnify(r/old[0],old[1],old[2],[x,y]);
+ }else if(dragged){centre[0]-=(pos[0]-pre[0])/unit;centre[1]+=(pos[1]-pre[1])/unit;bound();schedule()}
+};
+function end(e){
+ if(!contacts.has(e.pointerId))return;
+ contacts.delete(e.pointerId);
+ if(contacts.size)return;
+ content.classList.remove('dragging');
+ if(!dragged&&e.type==='pointerup'){
+  const p=loc(e);
+  if(measuring){
+   if(marks.length===2)marks=[];
+   marks.push(inv(...p));
+  }else{
+   const k=hit(p);
+   selected=k===selected?-1:k;hover=-1;pick.value=String(selected);
+  }
+  details();schedule();
+ }
+}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=end;
+canvas.onpointerleave=()=>{hover=-1;details();schedule()};
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+  if(measuring)$('measure').click();
+  else if(document.body.classList.contains('enlarged'))$('expand').click();
+  else $('reset').click();
+  return;
+ }
+ if(e.altKey||e.metaKey||e.ctrlKey||/INPUT|SELECT/.test(e.target.tagName))return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault();nearest(station+(e.key==='ArrowLeft'?50:-50));
+ }
+});
+const resize=new ResizeObserver(()=>{marker();schedule()});
+resize.observe(content);resize.observe(photo);
+populate();choose(cars.indexOf(car));
+</script>
+</body>
+</html>

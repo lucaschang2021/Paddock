@@ -1,11 +1,12 @@
-// Test the shipped, disconnected WebGL viewer. Usage: node check.cjs path/to/Grid
+// Test the shipped, disconnected WebGL viewer. Usage: node check.cjs path/to/Grid [--track]
 const {chromium}=require('playwright-core');
 const {pathToFileURL}=require('node:url');
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]);
 const saved=path.join(root,'Checks');
-const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../../Paddock/Resources/Atelier.json'),'utf8'));
-const source=pathToFileURL(path.join(root,'Paddock-Atelier.html')).href;
+const track=process.argv.includes('--track');
+const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../../Paddock/Resources',track?'Track':'','Atelier.json'),'utf8'));
+const source=pathToFileURL(path.join(root,track?'Paddock-Track.html':'Paddock-Atelier.html')).href;
 fs.mkdirSync(saved,{recursive:true});
 
 // The packed lightbox should remain useful on a machine without WebGL.
@@ -52,6 +53,14 @@ async function stillsOnly(browser){
     assert.match(await picture.getAttribute('alt'),/R26 · 正面/);
     await page.locator('#prints').click();
     assert.match(await page.locator('#still').getAttribute('alt'),/R26 · 正面/);
+    await page.goto(source+'?team=mercedes&view=12&coat=metal&lamp=1.30',{timeout:120000});
+    await page.waitForSelector('main[data-stills] #startPrint');
+    assert.match(await picture.getAttribute('alt'),/W17 · 金属银粉/);
+    await page.locator('#startPrint').click();
+    await page.locator('#finishDialog').waitFor({state:'visible'});
+    assert.equal(await page.locator('#finishA').inputValue(),'2');
+    assert.equal(await page.locator('#finishB').inputValue(),'1');
+    assert.equal(await page.locator('#coatLeft').evaluate(img=>img.src===document.querySelector('#startPrint img').src),true);
     assert.deepEqual(errors,[]);
     await page.close();
     console.log('PASS: offline prints, teams, alternate angles and paint sets without WebGL');
@@ -77,12 +86,18 @@ async function run(b){
     assert.equal(await page.locator('#recipe optgroup:last-child option').count(),3);
     assert.equal(new Set(manifest.flatMap(c=>c.swatches)).size,66);
     assert.equal(new Set(manifest.flatMap(c=>c.mixes.map(m=>m.name))).size,33);
-    assert.equal(await page.locator('#views button').count(),12);
+    assert.equal(await page.locator('#views button').count(),13);
     assert.equal(await page.locator('#spin').isVisible(),false);
     const capture=async name=>page.screenshot({path:path.join(saved,name+'.png'),timeout:60000});
     // Read pixels in the same task as the draw. Browsers may discard a
     // backbuffer once it is presented. Avoid forcing preserveDrawingBuffer.
     async function draw(action,value){
+        if(track&&action==='select'){
+            // A plate switch commits only after its local PNG has decoded.
+            await page.locator('#teams').selectOption(value);
+            await page.waitForFunction(id=>document.querySelector('canvas:not([aria-busy])')?.dataset.plate===id,value);
+            action='redraw';
+        }
         const info=await page.evaluate(([action,value])=>{
             const q=s=>document.querySelector(s);
             const c=q('canvas'),gl=c.getContext('webgl2');
@@ -152,7 +167,159 @@ async function run(b){
                    'Wrong Cycles file '+car.code+' '+name);
         }
     }
+    if(track){
+        const kits={
+            audi:{button:'#sidepod',stock:'#sidepod',view:12,row:9.25},
+            aston_martin:{button:'#vents',stock:'#stockVents',view:4,row:4}
+        };
+        async function checkFit(car,kit){
+            const button=page.locator(kit.button),stock=page.locator(kit.stock),canvas=page.locator('canvas');
+            async function buffers(){
+                return page.evaluate(async()=>{
+                    // The last draw at these cameras is the non-shared chassis VAO.
+                    const gl=document.querySelector('canvas').getContext('webgl2');
+                    const program=gl.getParameter(gl.CURRENT_PROGRAM);
+                    const uniform=name=>Array.from(gl.getUniform(program,gl.getUniformLocation(program,name)));
+                    const previous=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+                    function read(index){
+                        gl.bindBuffer(gl.ARRAY_BUFFER,gl.getVertexAttrib(index,gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING));
+                        const bytes=new Uint8Array(gl.getBufferParameter(gl.ARRAY_BUFFER,gl.BUFFER_SIZE));
+                        gl.getBufferSubData(gl.ARRAY_BUFFER,0,bytes);
+                        return bytes;
+                    }
+                    const vertices=read(0),irradiance=read(2);
+                    gl.bindBuffer(gl.ARRAY_BUFFER,previous);
+                    const result={settings:uniform('settings'),eye:uniform('eye'),focus:uniform('focus'),geometry:uniform('geometry')};
+                    for(const [name,data] of Object.entries({vertices,irradiance})){
+                        if(!data.length)throw Error('Missing chassis '+name);
+                        result[name]=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)));
+                    }
+                    return result;
+                });
+            }
+            async function toggle(name){
+                await (name==='standard'?stock:button).click();
+                await page.waitForFunction(([name,id])=>document.querySelector('canvas').dataset.fit===name&&
+                    document.querySelector(id).getAttribute('aria-busy')==='false',[name,kit.button],{timeout:60000});
+                assert.equal(await button.getAttribute('aria-pressed'),String(name==='bahrain'));
+                if(kit.stock!==kit.button)assert.equal(await stock.getAttribute('aria-pressed'),String(name==='standard'));
+                assert.equal(await canvas.getAttribute('data-plate'),car.id);
+                return draw('redraw');
+            }
+            assert.equal(await canvas.getAttribute('data-fit'),'standard');
+            const original=await draw('view',kit.view),base=await buffers();
+            assert.equal(base.settings[0],car.row);
+            if(car.id==='aston_martin'){
+                assert.equal(await stock.textContent(),'原版百叶');
+                assert.equal(await button.textContent(),'巴林百叶');
+                assert.equal(await stock.getAttribute('aria-pressed'),'true');
+            }
+            // Simulate a local decompression failure once. The original GPU
+            // resources must survive, and the next click must retry normally.
+            await button.evaluate(el=>{
+                const saved=window.DecompressionStream;
+                try{
+                    window.DecompressionStream=class {constructor(){throw Error('Unavailable test archive')}};
+                    el.click();
+                }finally{window.DecompressionStream=saved}
+            });
+            await page.waitForFunction(()=>document.querySelector('#fitStatus').textContent.includes('保留原版'));
+            assert.equal(await canvas.getAttribute('data-fit'),'standard');
+            assert.deepEqual(await draw('redraw'),original,car.code+' failed fit changed the frame');
+            assert.deepEqual(await buffers(),base,car.code+' failed fit changed the resources');
+            // Cancel the first valid decode by leaving, then immediately
+            // return while the other team's ink and the fitted car are pending.
+            await button.evaluate(el=>{
+                el.click();
+                for(const id of ['next','previous'])document.getElementById(id).click();
+            });
+            assert.equal(await canvas.getAttribute('data-fit'),'standard');
+            const fitted=await toggle('bahrain'),body=await buffers();
+            assert.notEqual(fitted.hash,original.hash,car.code+' fit invisible at the same camera');
+            assert.notDeepEqual(body.vertices,base.vertices,car.code+' vertices did not change');
+            assert.notDeepEqual(body.irradiance,base.irradiance,car.code+' irradiance did not change');
+            assert.deepEqual(body.settings,[kit.row,...base.settings.slice(1)]);
+            for(const key of ['eye','focus','geometry'])assert.deepEqual(body[key],base[key],key);
+            await draw('click','#expand');
+            assert.equal(await canvas.getAttribute('data-fit'),'bahrain');
+            assert.equal(await button.isVisible(),false);
+            assert.equal((await draw('click','#expand')).hash,fitted.hash);
+            assert.deepEqual(await toggle('standard'),original,car.code+' original frame was not restored');
+            assert.deepEqual(await buffers(),base,car.code+' original resources were not restored');
+            assert.deepEqual(await toggle('bahrain'),fitted,'Reinstalling the same car changed its appearance');
+        }
+        const report=JSON.parse(fs.readFileSync(path.join(root,'Track','Checks','Mobile.json'),'utf8'));
+        const panel=path.resolve(__dirname,'../../Paddock/Resources/Track/Stills');
+        const views=['hero','front','cockpit','feature','side','angle','survey'];
+        const labels=['全车','正面','座舱','特写','侧面','赛道','结构'];
+        const photos=new Set(),cars=new Set(),finishes=new Set();
+        assert.equal(await page.locator('script[id^=sweep-]').count(),11);
+        assert.equal(await page.locator('#modes button').nth(1).textContent(),'赛道涂装');
+        for(const car of manifest){
+            const code=car.code.replaceAll(' ','-');
+            assert.equal((await draw('select',car.id)).code,car.code);
+            assert.equal(await page.locator('#sidepod').isVisible(),car.id==='audi');
+            for(const id of ['#stockVents','#vents'])
+                assert.equal(await page.locator(id).isVisible(),car.id==='aston_martin');
+            if(!kits[car.id])assert.equal(await page.locator('canvas').getAttribute('data-fit'),null);
+            const race=await draw('mode',1);
+            cars.add(race.hash);
+            if(kits[car.id])await checkFit(car,kits[car.id]);
+            await inspect(car.id,await draw('view',11));
+            await draw('view',0);
+            await page.locator('#prints').click();
+            for(const mix of [false,true]){
+                if(mix)await page.locator('#paintPhotos').click();
+                const keys=mix?['mix1','mix2','mix3']:views;
+                for(const [n,key]of keys.entries()){
+                    await page.locator('#printAngles button').nth(n).click();
+                    const name=code+'-'+key+'.jpg',meta=report.assets[name];
+                    const bytes=fs.readFileSync(path.join(panel,name));
+                    const result=await page.locator('#still').evaluate(async(im,ref)=>{
+                        await im.decode();
+                        return [im.naturalWidth,im.naturalHeight,im.src.endsWith(ref),
+                            document.querySelector('#printAngles [aria-pressed=true]')?.textContent];
+                    },bytes.toString('base64'));
+                    assert.deepEqual(result,[...meta.size,true,mix?car.mixes[n].name:labels[n]],name);
+                    if(car.id==='audi')assert((await page.locator('#printFinish').textContent()).includes(
+                        key==='angle'||key==='survey'?'巴林侧箱':'原版侧箱'),name);
+                    if(car.id==='aston_martin')assert((await page.locator('#printFinish').textContent()).includes(
+                        key==='survey'?'巴林弧形百叶':'原版百叶'),name);
+                    assert.equal(await page.locator('#albumLink').getAttribute('href'),
+                        key==='survey'?'Track/Review.html#'+car.id+'/survey':'Track/Track.html#'+car.id+'/'+key);
+                    if(key==='survey'){
+                        assert([1080,1279,1281].includes(meta.size[1]),name+' camera proportions');
+                        const p=page.locator('#printAngles');
+                        assert(await p.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'All seven cameras fit');
+                    }
+                    photos.add(name);
+                }
+                if(!mix){
+                    const movie=report.assets[code+'-light.mp4'];
+                    assert.equal(movie.frames,141);assert.equal(movie.fps,30);
+                    await require('./motion-check.cjs')(page,{code:car.code,size:movie.size});
+                }
+            }
+            await page.locator('#closePrint').click();
+            await draw('mode',0);
+            for(const [k,paint]of car.mixes.entries()){
+                const c=await draw('recipe','mix-'+k);
+                assert.equal(c.hex,'#'+paint.color.toUpperCase(),code);
+                assert.equal(+c.gloss,paint.gloss,code);
+                finishes.add(c.hash);
+            }
+        }
+        assert.equal(cars.size,11);assert.equal(finishes.size,33);assert.equal(photos.size,110);
+        assert.deepEqual(errors,[]);
+        console.log('PASS Track interactive, R26 sidepods, AMR26 vents, 11 cars, 33 colours, 11 lighting rigs, 110 verified pictures, 11 embedded sweeps');
+        return;
+    }
     const vehicles=[];
+    const passes=await page.locator('script[id^=sweep-]').count();
+    const filmReport=path.join(root,'Checks','Sweeps.json');
+    if(fs.existsSync(filmReport))assert.equal(passes,11);
+    const sweeps=passes?JSON.parse(fs.readFileSync(filmReport)).movies:[];
+    if(passes)assert.equal(sweeps.length,17);
     for (const [i,car] of manifest.entries()){
         const selected=await draw('select',car.id);
         assert.equal(selected.code,car.code);
@@ -163,7 +330,7 @@ async function run(b){
         vehicles.push(selected.hash);
         await page.locator('#prints').click();
         await checkPhoto(car,0);
-        assert.equal(await page.locator('#playMotion').isVisible(),car.id==='mercedes');
+        assert.equal(await page.locator('#playMotion').isVisible(),passes>0||car.id==='mercedes');
         if(!i){
             await require('./motion-check.cjs')(page);
             await checkPhoto(car,0);
@@ -175,6 +342,11 @@ async function run(b){
         await page.keyboard.press('ArrowRight');
         await checkPhoto(car,3);
         assert((await page.locator('#printFinish').textContent()).includes(car.signature));
+        if(passes){
+            const entry=sweeps.find(row=>row.name===car.code.replaceAll(' ','-'));
+            await require('./motion-check.cjs')(page,{code:car.code,size:entry.size});
+            await checkPhoto(car,3);
+        }
         await page.locator('#paintPhotos').click();
         await checkPhoto(car,0,true);
         await page.locator('#magnify').click();
@@ -244,6 +416,11 @@ async function run(b){
     assert.equal(await page.locator('#lampValue').textContent(),'-0.65 m');
     assert.equal(await page.locator('#lampSlide').inputValue(),'-65');
     assert.equal(await page.locator('#lampSlide').isVisible(),true);
+    await page.goto(source+'?team=mercedes&view=12&coat=pearl&lamp=0.00');await ready();
+    const firstCoat=await draw('current');
+    assert.equal(firstCoat.hex,'#7294A7');assert.equal(+firstCoat.recipe,3);assert.equal(+firstCoat.gloss,79);
+    assert.equal(firstCoat.active,'侧箱');
+    assert.equal(await page.locator('#lampValue').textContent(),'0.00 m');
     await page.goto(source+'?team=mercedes&mix=0&lamp=3.51');await ready();
     assert.equal(await page.locator('#lampSlide').isVisible(),false);
     const visit=await draw('current');
@@ -258,6 +435,7 @@ async function run(b){
     await draw('view',4);
     await page.locator('#prints').click();
     await checkPhoto(manifest[0],2);
+    if(passes)await require('./motion-check.cjs')(page);
     await require('./comparison-check.cjs')(page,saved,true);
     await checkPhoto(manifest[0],2);
     await page.locator('#magnify').click();
@@ -271,8 +449,9 @@ async function run(b){
     assert.equal(original.active,'座舱');assert.equal(original.hex,prefs.hex);assert.equal(original.recipe,prefs.recipe);
     assert.equal((await draw('click','.swatches button:first-child')).hex,'#C4CBD0');
     const cameras=[];
-    for(let i=0;i<12;i++)cameras.push((await draw('view',i)).hash);
-    assert.equal(new Set(cameras).size,12);
+    for(let i=0;i<13;i++)cameras.push((await draw('view',i)).hash);
+    assert.equal(new Set(cameras).size,13);
+    await draw('view',11);
     const ferrariDetail=await draw('select','ferrari');
     assert.equal(ferrariDetail.active,'特写');
     assert.equal(ferrariDetail.hash,(await draw('view',11)).hash);
@@ -342,10 +521,10 @@ async function run(b){
     assert.equal(await page.locator('h1').innerText(),'R26');
     assert.equal(await page.locator('#views [aria-pressed=true]').textContent(),'正面');
     assert.deepEqual(errors,[]);
-    console.log('PASS: offline, 11 cars, 22 liveries, 6 finishes, 33 team mixes, 66 swatches, 12 views, 17 moving light checks, 44 factory + 33 mix stills, H.264, gestures, persistence, reduced motion, 5 layouts');
+    console.log('PASS: offline, 11 cars, 22 liveries, 6 finishes, 33 team mixes, 66 swatches, 13 views, 17 moving light checks, 44 factory + 33 mix stills, H.264, gestures, persistence, reduced motion, 5 layouts');
 }
 
 (async()=>{
     const b=await chromium.launch(require('./render-options.cjs'));
-    try{await stillsOnly(b);await run(b)}finally{await b.close()}
+    try{if(!track)await stillsOnly(b);await run(b)}finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

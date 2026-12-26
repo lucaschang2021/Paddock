@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "ATELIER_SERIES=studio"
 set "ROOT=%~dp0"
 set "ENGINE=%ROOT%..\Engine"
 set "NODE_PATH=%ENGINE%\node_modules"

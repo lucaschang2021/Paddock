@@ -12,7 +12,23 @@ float card(vec3 r, vec3 axis,float w, float h,float blur) {
 #define mask(origin,size,coord) (sampleMark(origin,size,coord).a*rect(coord))
 #define ink(color,origin,size,coord) mix(color,sampleMark(origin,size,coord).rgb,mask(origin,size,coord))
 #include "wings.glsl"
+#include "cone.glsl"
+// Geometry and lighting run unchanged in Metal and WebGL. Work in metres.
+vec3 assemble(vec3 p,float g,float separation) {
+    vec3 shift=vec3(0.0);
+    if(g==1.0) shift=vec3(-.69,.11,0.0);
+    if(g==2.0) shift=vec3(.57,.375,0.0);
+    if(g==3.0 || g==4.0) shift=vec3(0.0,.20,g==3.0?-.87:.87);
+    if(g==5.0) shift=vec3(.17,.87,0.0);
+    if(g==6.0) shift=vec3(-.10,.55,0.0);
+    if(g==7.0) shift=vec3(0.0,-.38,0.0);
+    if(g>=8.0) shift=vec3(0.0,0.0,sign(p.z)*.93);
+    return p+shift*separation;
+}
+#include "microsurface.glsl"
+#include "track.glsl"
 #include "finishes.glsl"
+#include "floor.glsl"
 #include "liveries.glsl"
 // Analytic version of the 156 texel nose mark. The spoke edges stay
 // sharp at maximum zoom and taper toward the same ring as in Cycles.
@@ -61,7 +77,10 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     float x=p.x;
     float y=p.y;
     float z=abs(p.z);
-    float team=settings.x;
+    // The exact quarter-step is reserved for the R26 Bahrain assembly.
+    // Resolve it before any lookup in the eleven independent artwork rows.
+    bool bahrain=IS_TRACK&&settings.x==9.25;
+    float team=bahrain?9.:settings.x;
     float row=team*80.0;
     float side=sign(p.z);
     float gloss=settings.z;
@@ -79,13 +98,16 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
 #ifdef BAKE_PIGMENT
         return vec4(0.0);
 #else
-        // One precomputed soft light field per assembly. Clamp in the
-        // team's tile before sampling to keep adjacent shadows independent.
-        vec2 st=clamp(.5+p.xz/vec2(7.04,3.52),vec2(.002),vec2(.998));
-        float shade=CONTACT(vec2(st.x,(st.y+team)/11.0));
+        // Only this assembly's volume is resident. Half a low-resolution
+        // texel inside each edge keeps the four tiled fixtures independent.
+        vec2 st=clamp(.5+p.xz/vec2(7.04,3.52),vec2(.002,.004),vec2(.998,.996));
+        vec4 field=floorField(st,TEX_PASS);
+        float wetLoss=1.-(1.-field.y*.74)*(1.-.957*field.z);
+        float dryLoss=rig<1.?concreteLoss(p,v,st,sat(-rig),field,arch,TEX_PASS):.0;
+        float shade=mix(dryLoss,wetLoss,sat(rig));
         float rise=smoothstep(.0,.025,normalize(eye).y);
         vec3 spill=vec3(.0);
-        if(arch.w>.5){
+        if(arch.w>.5&&rig>.0){
             vec3 up=vec3(.0,1.,.0),ref=reflect(-v,up);
             vec3 lamp=archLight(p-arch.xyz,up,ref,ref,.49,.225,.0);
             float glossFloor=mix(.031*lamp.y,.13*lamp.z,sat(rig));
@@ -98,7 +120,31 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     vec2 uv=vec2(0.0);
     bool race=settings.y>.5;
     vec3 black=vec3(.033,.041,.049);
-    if(mat==1.0 || mat==2.0 || mat==3.0 || mat==13.0){
+    bool painted=mat==1.||mat==2.||mat==3.||mat==4.||mat==9.||mat==10.||
+                 mat==11.||mat==13.||mat==15.||mat==17.||mat==18.||mat==19.||mat==29.||mat==30.;
+    if(IS_TRACK && painted){
+        // The Bahrain mould keeps the primary print atlas. Raise the
+        // transfer along the shoulder in the part frame only. All light,
+        // ray, distance and paint response calculations use the real p.
+        bool transfer=bahrain&&race&&mat==2.&&abs(p.z)>.415&&p.x>-.284&&p.x<.445&&p.y>.235&&p.y<.644;
+        vec3 lay=p;
+        if(transfer){
+            float run=min(1.,min((p.x+.284)/.077,(.445-p.x)/.039));
+            float shoulder=smoothstep(.235,.38,p.y)*(1.-smoothstep(.548,.644,p.y));
+            lay.y-=.149*(.114-p.x)*run*shoulder;
+        }
+        albedo=circuitInk(lay,n,mat,team,dx,race,base,second,trim,TEX_PASS);
+        if(transfer&&p.x>-.205&&p.x<.432&&lay.y>.373&&lay.y<.563){
+            // 2.7 mm keyline, 730 print texels per metre on either hand.
+            vec2 st=vec2(1901.5-lay.x*730.,815.-lay.y*730.);
+            if(p.z>0.)st=vec2(4096.-st.x,832.+st.y);
+            vec2 d=vec2(1.971,.0);
+            float edge=min(min(PRINT_AT(st+d).g,PRINT_AT(st-d).g),
+                           min(PRINT_AT(st+d.yx).g,PRINT_AT(st-d.yx).g));
+            float pale=smoothstep(.143,.516,albedo.g)*(1.-smoothstep(.138,.491,edge));
+            albedo=mix(albedo,vec3(.968,.982,.991),pale);
+        }
+    }else if(mat==1.0 || mat==2.0 || mat==3.0 || mat==13.0){
         bool nose=mat==1.0 && x<-.63;
         bool engine=mat==3.0 || mat==13.0;
         if(team==0.0) {
@@ -210,19 +256,24 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     else if(mat==5.0){
         float ax=x<0.0?-1.645+dx:1.745;
         vec2 off=vec2((x-ax)*side,(x<0.0?.353:.355)-y);
+        if(IS_TRACK)off=wheelPoint(p,dx)*vec2(1.,-1.);
         float rad=length(off);
         albedo=vec3(.069,.067,.073);
         if(z>.904 && rad>.222 && rad<.349){
             uv=off/.712+.5;
-            vec4 tire=READ(uv*768.0+vec2(0.0,1280.0));
+            vec4 tire=IS_TRACK?PRINT_AT(uv*768.0+vec2(0.,2296.)):READ(uv*768.0+vec2(0.0,1280.0));
             vec3 compound=team==1.0||team==8.0?vec3(1.0,.156,.114):
                           (team==2.0||team==3.0||team==6.0?vec3(1.0,.814,.18):vec3(.92));
+            if(IS_TRACK){
+                compound=(team==2.||team==3.||team==4.)?vec3(1.,.135,.111):
+                         ((team==5.||team==6.||team==9.)?vec3(.989,.789,.15):vec3(.936));
+            }
             albedo=mix(vec3(.096,.092,.098),compound*tire.rgb,tire.a*.968);
             float sidewall=step(.71,fract(atan(off.y,off.x)*166.0))*
                 (stripe(rad,.241,.009)+stripe(rad,.310,.004));
             albedo+=vec3(.024*sidewall);
         }else if(rad>.332){
-            float seam=stripe(z,x<0.0?.79:.744,.0016);
+            float seam=stripe(z,x<0.0?(IS_TRACK?.784:.79):.744,.0016);
             albedo+=vec3(.009)*sin(z*2182.0)*.54+vec3(.024)*seam;
         }
     }else if(mat==6.0){albedo=vec3(.155,.157,.166);rough=.173;metalness=.88;}
@@ -342,7 +393,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
         float marks=.056*sin(rad*6180.)*(1.0-smoothstep(.00044,.0018,footprint))
                     +.037*sin(rad*937.)*(1.0-smoothstep(.002,.005,footprint));
         albedo=vec3(.43,.42,.41)+marks;
-        rough=.319-.6*marks;
+        rough=.312-.60*marks;
         metalness=.63;
     }
     else if(mat==25.0){albedo=vec3(.532,.365,.275);rough=.249;metalness=.80;}
@@ -368,7 +419,7 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
 #ifdef BAKE_PIGMENT
     return vec4(albedo,1.0);
 #else
-    return vec4(finishPaint(p,n,v,albedo,base,occ,mat,gloss,settings.w,footprint,angular,rough,metalness,
+    return vec4(finishPaint(p,n,v,albedo,base,occ,mat,gloss,settings.w,settings.y,footprint,angular,rough,metalness,
                            spread>.0?-1.:team,rig,lighting,nearbyLight,arch,TEX_PASS),1.0);
 #endif
 }
@@ -413,8 +464,8 @@ vec4 reflection(vec4 color,vec3 p,vec3 eye,float tag,vec2 uv,vec4 stage,MIRROR_A
     float energy=mix(levelOfLight,sqrt(max(.0,levelOfLight)),wet)*(1.-.181*travel);
     float reflected=energy*returnLight.a;
     float contactTerm=color.a*(1.0-.13*wet*reflected);
-    float coverage=mix(contactTerm,1.0,reflected);
-    vec3 reflectedColour=returnLight.rgb*energy*vec3(.985,.967,.946);
+    float coverage=mix(contactTerm,1.0,reflected*mix(.095,1.,wet));
+    vec3 reflectedColour=returnLight.rgb*energy*vec3(.985,.967,.946)*mix(.73,1.,wet);
     float cone=wet*smoothstep(.85,.99,-view.x)*smoothstep(.35,1.9,-p.x)
               *(1.-smoothstep(1.09,1.4,abs(p.z)))*edge;
     if(cone>.001 && coverage>.001){

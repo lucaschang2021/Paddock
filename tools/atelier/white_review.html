@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>十一台车 · 曲面检验台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171819;color:#f7f7f4;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1576px,96vw);margin:0 auto;padding:24px 0 66px}
+header,.bar,nav,footer{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;align-items:flex-end;margin-bottom:19px}h1{margin:0;font-size:clamp(25px,3.5vw,44px);font-weight:550;line-height:1.25;letter-spacing:-.03em}
+i,small,output,footer,figcaption{color:#b1b4b7;font:13px/1.6 ui-monospace,Consolas,monospace;font-style:normal}
+i{letter-spacing:.18em;color:#efbe77}button,select,a{font:inherit;background:#2a2c2e;border:0;color:inherit;padding:9px 16px;border-radius:5px;text-decoration:none;cursor:pointer}
+button:hover,a:hover,select:hover{background:#3a3d40}button[aria-pressed=true]{color:#181a1c;background:#eaeae6}button:disabled{color:#888;cursor:default;background:#212224}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #efbe77;outline-offset:2px}select{min-width:140px}
+nav{padding:10px 0 13px;border-top:1px solid #333639;gap:5px}nav button{padding:7px 13px;background:none}
+.bar{justify-content:space-between;margin:0 0 12px;gap:8px}.group{display:flex;gap:3px;flex-wrap:wrap}.group button{font-size:14px}
+figure{margin:0}#stage{position:relative;background:#212327;isolation:isolate;overflow:hidden;user-select:none;touch-action:pan-y}
+#stage>img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#after,#divider,#slide{position:absolute;inset:0}
+#divider{border-right:2px solid #e8c391;pointer-events:none}#divider:after{content:'↔';background:#e8c391;color:#18191a;border-radius:20px;padding:3px 8px;position:absolute;right:-18px;top:46%;font:bold 20px system-ui}
+#slide{opacity:0;width:100%;height:100%;cursor:ew-resize;margin:0}#stage:focus-within{outline:2px solid #efbe77}
+[hidden]{display:none!important}.badge{position:absolute;top:13px;padding:4px 11px;border-radius:3px;font:12px monospace;background:#121417cc;color:white;pointer-events:none}
+#lh{left:12px}#rh{right:12px}figcaption,footer{display:flex;gap:8px 20px;justify-content:space-between;flex-wrap:wrap;margin:12px 0}
+#photo{position:relative;overflow:hidden;background:#111}#photo img{width:100%;position:absolute;display:block}
+details{border-top:1px solid #383a3d;margin:14px 0}summary{cursor:pointer;padding:14px 0;color:#dededc}
+#photos{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin:10px 0}#photos img{width:100%;max-height:68vh;object-fit:contain}
+#spec{border-left:2px solid #efbe77;padding:0 0 0 12px;color:#dadbda;margin:15px 0}footer span{flex:auto}
+#model{background:#eaeae6;color:#202123;font-size:17px}footer a{font-size:13px}#warn{color:#efbe77}
+@media(max-width:740px){main{width:94vw;padding-top:16px}nav{display:grid;grid-template-columns:repeat(4,1fr)}button,nav button{padding:7px 9px}#photos{grid-template-columns:1fr}.group button{font-size:12px}header .group{width:100%}select{flex:1;max-width:78vw}small{font-size:11px}#divider:after{font-size:16px;right:-16px}}
+</style></head>
+<body><main>
+<header><div><i>PADDOCK &nbsp; / &nbsp; 2026 &nbsp;&nbsp; SURFACING</i><h1>曲面检验台</h1></div>
+<div class="group"><button id="prev" aria-label="上一台车">←</button><select id="model" aria-label="选择底盘"></select><button id="next" aria-label="下一台车">→</button></div></header>
+<nav id="views" aria-label="检测机位"></nav>
+<div class="bar"><div class="group" id="modes"></div><div class="group" id="parts"></div></div>
+<figure><div id="stage"><img id="before" alt="修前图"><img id="after" alt="精修图"><div id="divider"></div><span id="lh" class="badge"></span><span id="rh" class="badge">修后</span>
+<input type="range" value="50" id="slide" aria-label="拖动分屏比较"></div>
+<figcaption><output id="distance"></output><span id="warn"></span><span id="key"></span></figcaption></figure>
+<p id="spec"></p><details><summary>查看初审记录</summary><p id="findings"></p></details>
+<details id="photoWrap"><summary>实拍对照 · 正侧、斜前及辅助角度</summary><div id="photo"><img id="profile" alt="同队实车侧面"></div>
+<div id="photos"><a id="url0"><img id="p0" alt="斜前参照"></a><a id="url1"><img id="p1" alt="辅助参照"></a></div>
+<small>实拍由独立镜头记录，仅供外形对照。点击斜角图打开照片来源。正交检测图使用固定机位，无法与透视照片逐像素重合。</small></details>
+<footer><span>方向键切换车辆 &nbsp; · &nbsp; 空格切换修前 / 修后 &nbsp; · &nbsp; 可拖动分隔线</span><a id="original">打开原尺寸</a><a id="pair" hidden>打开对比拼图</a><a id="source" hidden>Blender 读回</a></footer>
+</main>
+<script>
+const list=__TEAMS__, cameras=__VIEWS__, $=s=>document.getElementById(s);
+const q=new URLSearchParams(location.search);
+let car=Math.max(0,list.findIndex(t=>t.code===q.get('car'))),view=cameras[q.get('view')]?q.get('view'):'fore45',type=['clay','zebra','wire'].includes(q.get('layer'))?q.get('layer'):'clay',phase='split';
+const active=(b,x)=>b.setAttribute('aria-pressed',String(x));
+function chips(id,opts,click){for(const [k,v] of Object.entries(opts)){let b=document.createElement('button');b.textContent=v;b.id='btn'+k;b.onclick=()=>{click(k);render()};$(id).append(b)}}
+chips('views',Object.fromEntries(Object.entries(cameras).map(([k,v])=>[k,v[0]])),k=>view=k);
+const styles={clay:'白模',zebra:'反射斑马纹',wire:'三角线框'}, layouts={before:'修前',split:'分屏',after:'修后'};
+chips('modes',styles,k=>type=k);chips('parts',layouts,k=>phase=k);
+list.forEach((t,i)=>$('model').add(new Option(t.code+'  ·  '+t.label,i)));
+function wipe(){const v=+$('slide').value;$('after').style.clipPath='inset(0 0 0 '+v+'%)';$('divider').style.width=v+'%'}
+$('slide').oninput=wipe;
+function photos(){if(!$('photoWrap').open)return;let t=list[car],src='../../shared/reference/',p=t.profile;
+ $('photo').style.aspectRatio=p.frame.join('/');$('profile').src=src+p.file;$('profile').style.top=(1-p.row)*100+'%';
+ t.refs.forEach((r,i)=>{$('p'+i).src=src+r.file;$('url'+i).href=r.url})}
+$('photoWrap').ontoggle=photos;
+function render(){
+ const t=list[car],cam=cameras[view];$('model').value=car;
+ if(!cam[2])type='clay';
+ const ready=t.done.includes(view),comparison=ready&&phase==='split',show=ready&&phase==='after'?'after':'before';
+ for(const k in cameras)active($('btn'+k),k===view);
+ for(const k in styles){active($('btn'+k),type===k);$('btn'+k).disabled=k!=='clay'&&!cam[2]}
+ for(const k in layouts){active($('btn'+k),k===(ready?phase:'before'));$('btn'+k).disabled=k!=='before'&&!ready}
+ const name=t.code+'-'+view+'-'+type+'.webp';
+ $('stage').style.aspectRatio=cam[1];$('before').src=show+'/'+name;$('before').alt=t.code+' '+cam[0]+' '+layouts[show];
+ $('lh').textContent=t.code+'  /  '+layouts[show];
+ for(const id of ['after','rh','divider','slide'])$(id).hidden=!comparison;
+ if(comparison){$('after').src='after/'+name;wipe()}
+ $('distance').textContent='轴距 '+t.base+' mm  ·  最外宽 '+t.before+' mm'+(ready?' → '+t.after+' mm':'');
+ $('warn').textContent=['link','caliper'].includes(view)?'近侧制动组件剖视':ready?'同机位 · 同光照':'修前基线';
+ $('key').textContent=cam[3]+' px  /  '+view;
+ $('spec').textContent=ready?t.repair.join(' '):t.notes;
+ $('findings').textContent=t.notes;
+ $('original').href=show+'/'+name;$('pair').href='compare/'+name;$('pair').hidden=!ready||type==='wire';
+ $('source').href='original/'+name;$('source').hidden=!t.original||Object.keys(cameras).indexOf(view)>=14;
+ photos()
+}
+function shift(n){car=(car+list.length+n)%list.length;render()}
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('model').onchange=e=>{car=+e.target.value;render()};
+window.onkeydown=e=>{if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName))return;
+ if(e.key==='ArrowLeft')shift(-1);if(e.key==='ArrowRight')shift(1);
+ if(e.code==='Space'){e.preventDefault();phase=phase==='before'?'after':'before';render()}};
+render()
+</script></body></html>

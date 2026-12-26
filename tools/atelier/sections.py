@@ -21,12 +21,21 @@ from OCP.GProp import GProp_GProps
 from OCP.TopAbs import TopAbs_FACE, TopAbs_SOLID
 from OCP.TopoDS import TopoDS
 
+from edition import TRACK
 from grid import GRID
 from step import planar, shapes
 from verify import open_assembly
 
 STATIONS = list(range(25,1626,25))
 PART = 'Sidepod and radiator throat 01'
+
+
+def stations(car):
+    if not TRACK:
+        return STATIONS
+    from track_sections import stations as rings
+    end = float(rings(car,-1)[-1][0][0])
+    return [x for x in STATIONS if x<=end]
 
 
 def cut(body, x, drawing):
@@ -87,7 +96,7 @@ def sample(root, car):
     faces = [BRep_Tool.Surface_s(TopoDS.Face(f)) for f in shapes(body,TopAbs_FACE)]
     skin, = [f for f in faces if f.IsUPeriodic()]
     drawing = ezdxf.new('R2010',units=4)
-    rows = [cut(skin,x,drawing) for x in STATIONS]
+    rows = [cut(skin,x,drawing) for x in stations(car)]
     drawing.set_modelspace_vport(height=1920,center=(0,0))
     view = drawing.viewports.get('*Active')[0]
     view.dxf.target = (825,400,340)
@@ -129,13 +138,17 @@ def sample(root, car):
 def publish(root, cars):
     assert [item['id'] for item in cars]==[car.id for car in GRID]
     # Cache and generated pages are tied to the exact physical documents.
-    for item in cars:
+    for item,car in zip(cars,GRID):
         assert hashlib.sha256((root/item['step']).read_bytes()).hexdigest()==item['sha256']
         assert hashlib.sha256((root/item['dxf']).read_bytes()).hexdigest()==item['dxfHash']
         assert item['dxfError']<1e-5
-        assert [row['x'] for row in item['sections']]==STATIONS
-    for i in range(len(STATIONS)):
-        assert len({tuple(map(tuple,car['sections'][i]['yz'])) for car in cars})==len(GRID)
+        assert [row['x'] for row in item['sections']]==stations(car)
+    shared = stations(max(GRID,key=lambda c:len(stations(c))))
+    for i,x in enumerate(shared):
+        items = [c['sections'][i] for c in cars if i<len(c['sections'])]
+        assert all(r['x']==x for r in items)
+        assert len({tuple(map(tuple,r['yz'])) for r in items})==len(items)
+    curves = sum(len(c['sections']) for c in cars)
     reports = root/'Checks'
     reports.mkdir(parents=True,exist_ok=True)
     with (reports/'Sections.csv').open('w',encoding='utf-8-sig',newline='') as stream:
@@ -146,13 +159,37 @@ def publish(root, cars):
             for row in item['sections']:
                 data.writerow([item['team'],item['code'],PART]+[row[k] for k in
                               ('x','width','height','outer','bottom','top','area')])
-    evidence = dict(solid=PART,units='mm',stations=STATIONS,curves=len(cars)*len(STATIONS),
-                    samplesPerCurve=97,comparisons=len(cars)*len(STATIONS)*97,
+    evidence = dict(solid=PART,units='mm',stations=shared,curves=curves,
+                    samplesPerCurve=97,comparisons=curves*97,
                     models=[{k:v for k,v in car.items() if k!='sections'} for car in cars])
+    for model,car in zip(evidence['models'],GRID):
+        model['planes'] = len(stations(car))
+        model['lastX'] = stations(car)[-1]
     (reports/'Sections.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     payload = json.dumps(cars,ensure_ascii=False,separators=(',',':'),allow_nan=False)
     assert '</' not in payload
     page = Path(__file__).with_name('sections.html').read_text(encoding='utf-8')
+    page = page.replace('__COUNT__',str(curves))
+    if TRACK:
+        if not (root/'Checks/Models.csv').is_file():
+            page=page.replace('<a href="Checks/Models.csv" download>整车尺寸 ↓</a>','')
+        # The sidepod links stay useful even on a machine with only the CAD
+        # set installed. Carry the pair over to the nearest whole-car cut.
+        page=page.replace('href="Index.html"','href="../Index.html"')
+        page=page.replace('Index.html#collection">赛车图鉴','Alignment.html">轮廓校准')
+        page=page.replace('Paddock-Atelier.html">三维展厅','Structure.html">整车截面')
+        page=page.replace("image.src='Studio/'","image.src='Structure/'").replace("+'-hero.png'","+'-intake.png'")
+        page=page.replace('打开三维特写','查看同位置的整车截面')
+        page=page.replace("    panel.querySelector('.photo').href='Paddock-Atelier.html?team='+c.id+'&view=11';",'')
+        page=page.replace(" const x=+slider.value, idx=(x-25)/25;", """ const x=+slider.value, idx=(x-25)/25;
+ pair.forEach((c,i)=>{
+    const cut=Math.round(x/50)*50;
+    const href='Structure.html#'+new URLSearchParams({car:c.code.replaceAll(' ','-'),view:'intake',
+      compare:pair[1-i].code.replaceAll(' ','-'),x:cut});
+    const link=panels[i].querySelector('.photo');
+    link.href=href;
+    link.title='查看整车对照 · X = '+cut+' mm';
+ });""")
     (root/'Sections.html').write_text(page.replace('__SECTIONS__',payload),encoding='utf-8',newline='\n')
     print('PASS',evidence['curves'],'splines,',evidence['comparisons'],'DXF probe comparisons')
 

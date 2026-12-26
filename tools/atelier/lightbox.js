@@ -5,6 +5,13 @@ const held=new Map();
 let magnification=1,tx=0,ty=0,shot=0;
 let paintStudy=false,lastAngle=0,lastPaint=0;
 const angles=Array.from($('#printAngles').children,b=>b.textContent);
+// Photographs record a specific build, independently of the current 3D selection.
+function photoBody(car,key){
+    if(!circuit)return '';
+    if(car.id==='audi')return key==='angle'||key==='survey'?' · 巴林侧箱':' · 原版侧箱';
+    if(car.id==='aston_martin')return key==='survey'?' · 巴林弧形百叶':' · 原版百叶';
+    return '';
+}
 function positionStill(){
     if(!still.naturalWidth)return;
     const w=table.clientWidth,h=table.clientHeight;
@@ -21,10 +28,10 @@ function showPhoto(i,paints=false){
     if(canvas.dataset.ready)stop();
     const car=grid[idx];
     if(!portraits[car.id])return;
-    const available=portraits[car.id].length===7;
+    const available=portraits[car.id].length===mixStart+3;
     const preserve=gallery.open&&paintStudy&&paints;
     if(!gallery.open){
-        lastAngle=view===4?2:view===5?1:view===11?3:0;
+        lastAngle=printAngle();
         lastPaint=Math.max(0,currentMix(car));
         gallery.showModal();
     }
@@ -44,13 +51,30 @@ function showPhoto(i,paints=false){
     $('#printName').textContent=name;
     const mix=car.mixes[shot];
     $('#printFinish').textContent=paintStudy?
-        '赛季涂装 · '+materials[mix.recipe]+' '+mix.gloss+'% · #'+mix.color.toUpperCase():
-        '原漆光追样片 · '+(shot===3?car.signature:car.special);
+        (circuit?'车队特调 · ':'赛季涂装 · ')+materials[mix.recipe]+' '+mix.gloss+'% · #'+mix.color.toUpperCase():
+        (circuit?(shot===5?'赛道光追 · ':'赛道涂装 · '):'原漆光追样片 · ')+(shot===3?car.signature:car.special);
+    const body=photoBody(car,paintStudy?null:printKeys[shot]);
+    if(body)$('#printFinish').textContent+=body;
+    const book=$('#albumLink');
+    if(book){
+        const survey=!paintStudy&&printKeys[shot]==='survey';
+        book.textContent=survey?'看复审':'摄影册';
+        book.href=survey?'Track/Review.html#'+car.id+'/survey':
+                          'Track/Track.html#'+car.id+'/'+(paintStudy?'mix'+(shot+1):printKeys[shot]);
+    }
     const movie=$('#playMotion');
-    if(movie)movie.hidden=car.id!=='mercedes';
-    still.alt=name+' · '+$('#printAngles').children[shot].textContent;
+    if(movie){
+        const key='sweep-'+car.code.replaceAll(' ','-');
+        const rail=!paintStudy&&(circuit||shot===3||car.id!=='mercedes')&&document.getElementById(key);
+        movie.hidden=!rail&&(circuit||car.id!=='mercedes');
+        movie.dataset.light=rail?key:'';
+        movie.dataset.name=name;
+        movie.title=rail?'检漆短片':'光追短片';
+        movie.setAttribute('aria-label',movie.title);
+    }
+    still.alt=name+' · '+$('#printAngles').children[shot].textContent+body;
     still.onload=positionStill;
-    still.src='data:image/jpeg;base64,'+portraits[car.id][shot+(paintStudy?4:0)];
+    still.src='data:image/jpeg;base64,'+portraits[car.id][shot+(paintStudy?mixStart:0)];
     if(!preserve){
         magnification=1;tx=ty=0;
         still.style.transform='';
@@ -60,8 +84,8 @@ function showPhoto(i,paints=false){
 }
 $('#prints').onclick=()=>{
     const car=grid[idx],mix=mode? -1:currentMix(car);
-    if(mix>=0&&portraits[car.id].length===7)showPhoto(mix,true);
-    else showPhoto(view===4?2:view===5?1:view===11?3:0);
+    if(mix>=0&&portraits[car.id].length===mixStart+3)showPhoto(mix,true);
+    else showPhoto(printAngle());
 };
 $('#paintPhotos').onclick=()=>showPhoto(paintStudy?lastAngle:lastPaint,!paintStudy);
 $('#closePrint').onclick=()=>gallery.close();

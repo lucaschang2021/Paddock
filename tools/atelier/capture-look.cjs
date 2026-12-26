@@ -27,9 +27,10 @@ async function capture(browser){
     console.log(backend);
     fs.mkdirSync(target,{recursive:true});
     fs.writeFileSync(path.join(target,'Device.json'),JSON.stringify(backend));
+    const stations=(process.argv.includes('--lamps')||fs.existsSync(path.join(root,'Checks','Sweeps.json')))?[-200,-100,0,100,200]:[];
     for(const car of cars){
         const stem=car.code.replaceAll(' ','-');
-        const photos=await page.evaluate(car=>{
+        const photos=await page.evaluate(([car,stations])=>{
             const q=s=>document.querySelector(s);
             const select=(id,value)=>{
                 q(id).value=value;
@@ -46,6 +47,17 @@ async function capture(browser){
             if(q('#title').textContent!==car.special||q('#hex').textContent!=='#'+car.base.toUpperCase())
                 throw Error('Expected a factory feature for '+car.code);
             const frames=[read()];
+            const lit=[];
+            if(stations.length){
+                q('#lamp').click();
+                for(const station of stations){
+                    q('#lampSlide').value=station;
+                    q('#lampSlide').dispatchEvent(new Event('input'));
+                    lit.push(read());
+                }
+                q('#lamp').click();
+                if(read()!==frames[0])throw Error('Lighting was not restored: '+car.code);
+            }
             q('#views').children[0].click();
             q('#modes button:first-child').click();
             for(const [k,mix] of car.mixes.entries()){
@@ -54,12 +66,12 @@ async function capture(browser){
                     throw Error('Unexpected finish for '+car.code);
                 frames.push(read());
             }
-            return frames;
-        },car);
-        assert.equal(new Set(photos).size,4);
+            return frames.concat(lit);
+        },[car,stations]);
+        assert.equal(new Set(photos).size,4+stations.length);
         assert.deepEqual(errors,[]);
         for(const [i,data] of photos.entries()){
-            const name=stem+'-'+(i?'mix'+i:'feature')+'.png';
+            const name=stem+'-'+(i>=4?'light-'+stations[i-4]:i?'mix'+i:'feature')+'.png';
             fs.writeFileSync(path.join(target,name),Buffer.from(data,'base64'));
         }
         console.log(stem,'feature + 3 finishes');
@@ -72,15 +84,57 @@ async function capture(browser){
         q('#teams').dispatchEvent(new Event('change'));
         q('#modes').children[1].click();
         q('.swatches button').click();
-        q('#views').children[5].click();
+        const photograph=view=>{
+            q('#views').children[view].click();
+            return q('canvas').toDataURL('image/png').split(',')[1];
+        };
+        const cockpit=photograph(4),front=photograph(5);
         q('#finish').value=83;
         q('#finish').dispatchEvent(new Event('input'));
         const canvas=q('canvas');
         if(q('#hex').textContent!=='#C4CBD0'||q('#recipe').value!=='2'||canvas.getContext('webgl2').getError())
             throw Error('Invalid wet floor study');
-        return canvas.toDataURL('image/png').split(',')[1];
+        return {cockpit,front,wet:canvas.toDataURL('image/png').split(',')[1]};
     });
-    fs.writeFileSync(path.join(target,'W17-wet.png'),Buffer.from(front,'base64'));
+    fs.writeFileSync(path.join(target,'W17-wet.png'),Buffer.from(front.wet,'base64'));
+    for(const key of ['front','cockpit'])
+        fs.writeFileSync(path.join(target,'W17-reference-'+key+'.png'),Buffer.from(front[key],'base64'));
+    // Register the six sidepod shots on the same physical lens and the
+    // same livery. This is also the view linked by the moving split screen.
+    const keys=['enamel','satin','metal','pearl','flip','chrome'];
+    for(const [recipe,stem] of keys.entries()){
+        const samples=await page.evaluate(([recipe,stations])=>{
+            const q=s=>document.querySelector(s),canvas=q('canvas');
+            const set=(id,value,action='input')=>{
+                const el=q(id);
+                el.value=value;
+                el.dispatchEvent(new Event(action));
+            };
+            const snap=()=>{
+                if(canvas.width!==848||canvas.height!==530||canvas.getContext('webgl2').getError())
+                    throw Error('Unexpected paint study surface');
+                return canvas.toDataURL('image/png').split(',')[1];
+            };
+            q('#views').children[12].click();
+            set('input[type=color]','#7294a7');
+            set('#finish',79);set('#recipe',recipe,'change');
+            if(q('#hex').textContent!=='#7294A7'||+q('#recipe').value!==recipe||q('#value').textContent!=='79%')
+                throw Error('Wrong common paint '+recipe);
+            const images=[snap()];
+            if(stations.length){
+                q('#lamp').click();
+                for(const x of stations){set('#lampSlide',x);images.push(snap())}
+                q('#lamp').click();
+            }
+            return images;
+        },[recipe,stations]);
+        assert.equal(new Set(samples).size,1+stations.length);
+        for(const [i,data] of samples.entries()){
+            const filename=stem+(i?'-light-'+stations[i-1]:'')+'.png';
+            fs.writeFileSync(path.join(target,filename),Buffer.from(data,'base64'));
+        }
+    }
+    console.log('Sidepod, six finishes, '+stations.length+' lamp positions each');
     assert.deepEqual(errors,[]);
 }
 

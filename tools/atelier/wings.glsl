@@ -23,7 +23,7 @@ float wakePanel(vec3 p,vec3 r,float width,vec4 a,vec4 b){
 float wakeBoard(vec3 p,vec3 r,float width,vec4 a,vec4 b,vec4 c,vec4 d){
     return wakePanel(p,r,width,a,b)+wakePanel(p,r,width,b,c)+wakePanel(p,r,width,c,d);
 }
-float wakeShadow(vec3 p,vec3 r,float width,float team){
+float wakeShadow(vec3 p,vec3 r,float width,float team,bool trackEdition){
     r.z*=sign(p.z);
     p.z=abs(p.z);
     if(r.z<.018 || p.z>.743 || p.y<.11 || p.x>1.1)return .0;

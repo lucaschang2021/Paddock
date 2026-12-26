@@ -13,6 +13,7 @@ final class DiscoverFlowTests: XCTestCase {
         let stage = app.descendants(matching: .any).matching(identifier: "atelier-stage").firstMatch
         XCTAssertTrue(stage.waitForExistence(timeout: 25), app.debugDescription)
         XCTAssertTrue(app.staticTexts["W17"].waitForExistence(timeout: 8))
+        inspectTrackCollection(in: app)
         keepScreen("Atelier-W17")
         app.buttons["atelier-photos"].tap()
         let proof = app.descendants(matching: .any).matching(identifier: "atelier-print").firstMatch
@@ -54,8 +55,10 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(angles.buttons.element(boundBy: 2).isSelected)
         app.buttons["atelier-close-print"].tap()
         app.buttons["atelier-view-4"].tap()
+        waitForCar("W17", in: app)
         keepScreen("Atelier-Cockpit")
         app.buttons["atelier-view-3"].tap()
+        waitForCar("W17", in: app)
         keepScreen("Atelier-Wolf")
         app.buttons["atelier-reset"].tap()
         stage.swipeRight()
@@ -66,9 +69,11 @@ final class DiscoverFlowTests: XCTestCase {
         glacier.tap()
         XCTAssertTrue(app.staticTexts["#9DB5C6"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["冰川蓝银"].waitForExistence(timeout: 5))
+        waitForCar("W17", in: app, tint: "#9DB5C6")
         keepScreen("Atelier-Glacier")
         app.buttons["paint-cf2033"].tap()
         XCTAssertTrue(app.staticTexts["#CF2033"].waitForExistence(timeout: 5))
+        waitForCar("W17", in: app, tint: "#CF2033")
         keepScreen("Atelier-Paint")
         let next = app.buttons["atelier-next"]
         XCTAssertTrue(next.waitForExistence(timeout: 8))
@@ -76,6 +81,7 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["SF-26"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["#E10B19"].waitForExistence(timeout: 5))
         app.buttons["atelier-reset"].tap()
+        waitForCar("SF-26", in: app)
         keepScreen("Atelier-Ferrari")
         let material = app.buttons["atelier-material"]
         XCTAssertTrue(material.waitForExistence(timeout: 5))
@@ -89,7 +95,15 @@ final class DiscoverFlowTests: XCTestCase {
         for code in ["MCL40","RB22","AMR26","A526","FW48","VCARB 03","VF-26","R26","MAC-26","W17"] {
             next.tap()
             XCTAssertTrue(app.staticTexts[code].waitForExistence(timeout: 5), code)
-            if code == "R26" { keepScreen("Atelier-Audi") }
+            if code == "AMR26" {
+                waitForCar(code, in: app)
+                XCTAssertFalse(app.segmentedControls["atelier-louvers"].exists)
+            }
+            if code == "R26" {
+                waitForCar(code, in: app)
+                XCTAssertFalse(app.segmentedControls["atelier-sidepods"].exists)
+                keepScreen("Atelier-Audi")
+            }
         }
         XCTAssertTrue(app.staticTexts["#CF2033"].waitForExistence(timeout: 5))
         XCTAssertEqual(material.value as? String, "金属银粉")
@@ -104,6 +118,7 @@ final class DiscoverFlowTests: XCTestCase {
         edition.buttons.element(boundBy: 1).tap()
         app.buttons["atelier-full"].tap()
         XCTAssertFalse(entrance.exists)
+        waitForCar("W17", in: app)
         keepScreen("Atelier-Full")
         let strip = app.scrollViews["atelier-views"]
         XCTAssertTrue(strip.waitForExistence(timeout: 8))
@@ -112,6 +127,7 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(front.isHittable)
         front.tap()
         XCTAssertTrue(front.isSelected)
+        waitForCar("W17", in: app)
         keepScreen("Atelier-Front")
         app.buttons["atelier-photos"].tap()
         XCTAssertTrue(proof.waitForExistence(timeout: 10))
@@ -121,11 +137,19 @@ final class DiscoverFlowTests: XCTestCase {
         for _ in 0..<4 where !exploded.isHittable { strip.swipeLeft() }
         XCTAssertTrue(exploded.isHittable)
         exploded.tap()
+        waitForCar("W17", in: app)
         keepScreen("Atelier-Exploded")
+        let sidepod = app.buttons["atelier-view-12"]
+        if !sidepod.isHittable { strip.swipeLeft() }
+        sidepod.tap()
+        XCTAssertTrue(sidepod.isSelected)
+        waitForCar("W17", in: app)
+        keepScreen("Atelier-Sidepod")
         let detail = app.buttons["atelier-view-11"]
         if !detail.isHittable { strip.swipeLeft() }
         detail.tap()
         XCTAssertTrue(detail.isSelected)
+        waitForCar("W17", in: app)
         keepScreen("Atelier-Feature")
         let lamp = app.buttons["atelier-lamp"]
         lamp.tap()
@@ -144,11 +168,296 @@ final class DiscoverFlowTests: XCTestCase {
         XCTAssertTrue(proof.waitForExistence(timeout: 10))
         XCTAssertTrue(angles.buttons.element(boundBy: 3).isSelected)
         keepScreen("Atelier-PrintFeature")
+        app.buttons["atelier-play"].tap()
+        XCTAssertTrue(movie.waitForExistence(timeout: 15))
+        XCTAssertTrue(movie.label.contains("W17"))
+        let position = app.staticTexts["atelier-film-position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 8))
+        keepScreen("Atelier-Sweep")
+        let previousFrame = app.buttons["atelier-prior-frame"]
+        XCTAssertTrue(previousFrame.isEnabled)
+        previousFrame.tap()
+        let pausedPosition = position.label
+        app.buttons["atelier-next-frame"].tap()
+        XCTAssertNotEqual(pausedPosition, position.label)
+        app.buttons["atelier-film-close"].tap()
+        XCTAssertTrue(angles.buttons.element(boundBy: 3).isSelected)
         app.buttons["atelier-close-print"].tap()
         app.buttons["atelier-reset"].tap()
         app.buttons["atelier-full"].tap()
         XCTAssertTrue(entrance.waitForExistence(timeout: 10))
+        chooseCollection("track", title: "赛道版", in: app)
+        XCTAssertTrue(app.staticTexts["#CF2033"].waitForExistence(timeout: 5))
+        app.buttons["atelier-factory"].tap()
+        XCTAssertTrue(edition.buttons.element(boundBy: 1).isSelected)
+        XCTAssertTrue(app.staticTexts["#CF2033"].waitForNonExistence(timeout: 5))
         app.buttons["tab-discover"].tap()
+    }
+
+    @MainActor
+    private func waitForCar(_ code: String, in app: XCUIApplication, collection: String? = nil,
+                            tint: String? = nil, sidepods: String? = nil) {
+        var query = app.descendants(matching: .any).matching(identifier: "atelier-stage")
+            .matching(NSPredicate(format: "value ENDSWITH %@", code))
+        if let collection { query = query.matching(NSPredicate(format: "value BEGINSWITH %@", collection)) }
+        if let tint { query = query.matching(NSPredicate(format: "value CONTAINS %@", tint)) }
+        if let sidepods { query = query.matching(NSPredicate(format: "value CONTAINS %@", sidepods)) }
+        XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 20), "Missing Metal frame for \(code) \(tint ?? "")")
+    }
+
+    @MainActor
+    private func chooseCollection(_ key: String, title: String, in app: XCUIApplication) {
+        let picker = app.buttons["atelier-series"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        picker.tap()
+        let option = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR identifier == %@", title, "atelier-series-" + key)).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 8))
+        option.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        XCTAssertEqual(picker.value as? String, title)
+        waitForCar("W17", in: app, collection: title)
+    }
+
+    @MainActor
+    private func checkTrackPrint(_ key: String, title: String, in app: XCUIApplication, capture: String? = nil) {
+        // This identifier belongs to the decoded image and names its actual
+        // bundle resource. A selected button alone could mask a missing JPEG.
+        let image = app.descendants(matching: .any)
+            .matching(identifier: "atelier-track-print-W17-" + key).firstMatch
+        let choice = app.buttons["atelier-print-choice-" + key]
+        guard image.waitForExistence(timeout: 10), image.frame.intersects(app.frame),
+              choice.waitForExistence(timeout: 5), choice.isSelected, choice.label == title else {
+            XCTFail("Missing W17 track print \(key) or selected control \(title)\n\(app.debugDescription)")
+            return
+        }
+        guard let capture else { return }
+        // UIKit can expose the canvas before the first image has been composited.
+        let deadline = Date().addingTimeInterval(3)
+        repeat {
+            if hasPrintDetail(image.screenshot()) {
+                keepScreen(capture)
+                return
+            }
+        } while Date() < deadline
+        keepScreen(capture)
+        XCTFail("Blank W17 track print \(key)")
+    }
+
+    @MainActor
+    private func hasPrintDetail(_ shot: XCUIScreenshot) -> Bool {
+        guard let cg = shot.image.cgImage else { return false }
+        // Stay inside the fitted photo, excluding black bars in either orientation.
+        let w = CGFloat(cg.width), h = CGFloat(cg.height), side = min(w, h)
+        let center = CGRect(x: w / 2 - side * 0.4, y: h / 2 - side * 0.175,
+                            width: side * 0.8, height: side * 0.35)
+        guard let crop = cg.cropping(to: center) else { return false }
+        var luma = [UInt8](repeating: 0, count: 64 * 32)
+        luma.withUnsafeMutableBytes { bytes in
+            let context = CGContext(data: bytes.baseAddress, width: 64, height: 32, bitsPerComponent: 8,
+                                    bytesPerRow: 64, space: CGColorSpaceCreateDeviceGray(),
+                                    bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            context?.draw(crop, in: CGRect(x: 0, y: 0, width: 64, height: 32))
+        }
+        // Ignore isolated bright pixels and tolerate dark bodywork.
+        luma.sort()
+        let low = luma[luma.count / 20], high = luma[luma.count * 19 / 20]
+        return high >= 12 && high - low >= 8
+    }
+
+    @MainActor
+    private func inspectTrackAlbum(in app: XCUIApplication) {
+        let photos = app.buttons["atelier-photos"]
+        guard photos.waitForExistence(timeout: 8) else {
+            XCTFail("Missing W17 Track gallery")
+            return
+        }
+        let factory = app.staticTexts["#C6C7C8"]
+        let material = app.buttons["atelier-material"]
+        XCTAssertTrue(factory.exists)
+        XCTAssertEqual(material.value as? String, "金属银粉")
+        photos.tap()
+        checkTrackPrint("front", title: "正面", in: app, capture: "Atelier-Track-PrintFront")
+        XCTAssertFalse(app.buttons["atelier-compare"].exists)
+        let play = app.buttons["atelier-play"]
+        if play.exists {
+            XCTAssertEqual(play.label, "检漆短片")
+            play.tap()
+            XCTAssertTrue(app.staticTexts["atelier-film-time"].waitForExistence(timeout: 15))
+            XCTAssertFalse(app.staticTexts["atelier-film-position"].exists)
+            XCTAssertFalse(app.buttons["atelier-next-frame"].exists)
+            app.buttons["atelier-film-close"].tap()
+            checkTrackPrint("front", title: "正面", in: app)
+        }
+        let cameras = app.scrollViews["atelier-print-views"]
+        let angle = app.buttons["atelier-print-choice-angle"]
+        for _ in 0..<3 where !angle.isHittable { cameras.swipeLeft(velocity: .slow) }
+        XCTAssertTrue(angle.isHittable)
+        angle.tap()
+        checkTrackPrint("angle", title: "赛道机位", in: app)
+        let toggle = app.buttons["atelier-print-paints"]
+        toggle.tap()
+        checkTrackPrint("mix1", title: "冰川蓝银", in: app)
+        XCTAssertFalse(play.exists)
+        app.buttons["atelier-print-choice-mix2"].tap()
+        checkTrackPrint("mix2", title: "曜石黑", in: app)
+        toggle.tap()
+        checkTrackPrint("angle", title: "赛道机位", in: app)
+        let survey = app.buttons["atelier-print-choice-survey"]
+        for _ in 0..<3 where !survey.isHittable { cameras.swipeLeft(velocity: .slow) }
+        XCTAssertTrue(survey.isHittable)
+        survey.tap()
+        checkTrackPrint("survey", title: "结构机位", in: app, capture: "Atelier-Track-PrintSurvey")
+        toggle.tap()
+        checkTrackPrint("mix2", title: "曜石黑", in: app)
+        toggle.tap()
+        checkTrackPrint("survey", title: "结构机位", in: app)
+        let close = app.buttons["atelier-close-print"]
+        close.tap()
+        XCTAssertTrue(photos.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["atelier-view-5"].isSelected)
+        XCTAssertTrue(app.staticTexts["atelier-special"].exists)
+        XCTAssertTrue(factory.exists)
+        XCTAssertEqual(material.value as? String, "金属银粉")
+
+        // Opening a selected team paint goes straight to its render. Browsing
+        // other prints leaves both the live paint and the live camera alone.
+        material.tap()
+        let peacock = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier == %@", "孔雀青", "atelier-mix-2")).firstMatch
+        XCTAssertTrue(peacock.waitForExistence(timeout: 8))
+        peacock.tap()
+        let shade = app.staticTexts["#00AD9B"]
+        XCTAssertTrue(shade.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.segmentedControls["atelier-edition"].buttons.element(boundBy: 0).isSelected)
+        photos.tap()
+        checkTrackPrint("mix3", title: "孔雀青", in: app, capture: "Atelier-Track-PrintPeacock")
+        toggle.tap()
+        checkTrackPrint("front", title: "正面", in: app)
+        close.tap()
+        XCTAssertTrue(shade.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["atelier-view-5"].isSelected)
+        XCTAssertEqual(material.value as? String, "双色变色漆")
+        app.buttons["atelier-factory"].tap()
+        XCTAssertTrue(app.staticTexts["atelier-special"].waitForExistence(timeout: 5))
+        XCTAssertTrue(shade.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(factory.exists)
+        XCTAssertEqual(material.value as? String, "金属银粉")
+    }
+
+    @MainActor
+    private func inspectR26Sidepods(in app: XCUIApplication) {
+        inspectTrackKit("R26", id: "sidepods", names: ("原版侧箱", "巴林侧箱"),
+                        camera: 1, view: "Side", printKey: "angle", in: app)
+    }
+
+    @MainActor
+    private func inspectTrackKit(_ code: String, id: String, names: (original: String, bahrain: String),
+                                 camera: Int, view: String, printKey: String, in app: XCUIApplication) {
+        let options = app.segmentedControls["atelier-" + id]
+        let capture = "Atelier-Track-" + code
+        XCTAssertTrue(options.waitForExistence(timeout: 8))
+        let original = options.buttons.element(boundBy: 0), bahrain = options.buttons.element(boundBy: 1)
+        XCTAssertEqual(original.label, names.original)
+        XCTAssertEqual(bahrain.label, names.bahrain)
+        XCTAssertTrue(original.isSelected)
+        let strip = app.scrollViews["atelier-views"]
+        let preset = app.buttons["atelier-view-\(camera)"]
+        for _ in 0..<3 where !preset.isHittable { strip.swipeLeft(velocity: .slow) }
+        preset.tap()
+        XCTAssertTrue(preset.isSelected)
+        waitForCar(code, in: app, collection: "赛道版", sidepods: names.original)
+        keepScreen(capture + "-Original-" + view)
+        bahrain.tap()
+        waitForCar(code, in: app, collection: "赛道版", sidepods: names.bahrain)
+        XCTAssertTrue(bahrain.isSelected)
+        XCTAssertTrue(preset.isSelected)
+        keepScreen(capture + "-Bahrain-" + view)
+
+        app.buttons["atelier-photos"].tap()
+        let printBody = app.staticTexts["atelier-print-" + id]
+        let angle = app.descendants(matching: .any)
+            .matching(identifier: "atelier-track-print-" + code + "-" + printKey).firstMatch
+        XCTAssertTrue(angle.waitForExistence(timeout: 10))
+        XCTAssertEqual(printBody.label, names.bahrain)
+        keepScreen(capture + "-Bahrain-Print")
+        app.buttons["atelier-print-paints"].tap()
+        XCTAssertEqual(printBody.label, names.original)
+        app.buttons["atelier-print-paints"].tap()
+        XCTAssertTrue(angle.waitForExistence(timeout: 10))
+        XCTAssertEqual(printBody.label, names.bahrain)
+        app.buttons["atelier-close-print"].tap()
+        XCTAssertTrue(options.waitForExistence(timeout: 8))
+        XCTAssertTrue(bahrain.isSelected)
+        XCTAssertTrue(preset.isSelected)
+        original.tap()
+        waitForCar(code, in: app, sidepods: names.original)
+        XCTAssertTrue(preset.isSelected)
+        app.buttons["atelier-reset"].tap()
+        for _ in 0..<3 where !app.buttons["atelier-view-0"].isHittable { strip.swipeRight() }
+        waitForCar(code, in: app, sidepods: names.original)
+        // Move to the next team while another fit may still be loading.
+        bahrain.tap()
+    }
+
+    @MainActor
+    private func inspectTrackCollection(in app: XCUIApplication) {
+        let picker = app.buttons["atelier-series"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        XCTAssertEqual(picker.value as? String, "赛道版")
+        let edition = app.segmentedControls["atelier-edition"]
+        XCTAssertTrue(edition.buttons.element(boundBy: 1).isSelected)
+        let next = app.buttons["atelier-next"]
+        for code in ["W17", "SF-26", "MCL40", "RB22", "AMR26", "A526", "FW48",
+                     "VCARB 03", "VF-26", "R26", "MAC-26"] {
+            if code != "W17" { next.tap() }
+            XCTAssertTrue(app.staticTexts[code].waitForExistence(timeout: 10), code)
+            waitForCar(code, in: app)
+            keepScreen("Atelier-Track-" + code.replacingOccurrences(of: " ", with: "-"))
+            if code == "R26" { inspectR26Sidepods(in: app) }
+            else { XCTAssertFalse(app.segmentedControls["atelier-sidepods"].exists) }
+            if code == "AMR26" {
+                inspectTrackKit(code, id: "louvers", names: ("原版百叶", "巴林百叶"),
+                                camera: 4, view: "Cockpit", printKey: "survey", in: app)
+            } else {
+                XCTAssertFalse(app.segmentedControls["atelier-louvers"].exists)
+            }
+        }
+        next.tap()
+        waitForCar("W17", in: app)
+        let views = app.scrollViews["atelier-views"]
+        for (index, name) in [(4, "Cockpit"), (5, "Front")] {
+            let button = app.buttons["atelier-view-\(index)"]
+            for _ in 0..<3 where !button.isHittable { views.swipeLeft(velocity: .slow) }
+            XCTAssertTrue(button.isHittable)
+            button.tap()
+            XCTAssertTrue(button.isSelected)
+            waitForCar("W17", in: app)
+            keepScreen("Atelier-Track-" + name)
+        }
+        let lamp = app.buttons["atelier-lamp"]
+        lamp.tap()
+        let position = app.sliders["atelier-lamp-position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 8))
+        position.adjust(toNormalizedSliderPosition: 0.28)
+        keepScreen("Atelier-Track-Light")
+        lamp.tap()
+        inspectTrackAlbum(in: app)
+        app.buttons["atelier-reset"].tap()
+        for _ in 0..<3 where !app.buttons["atelier-view-0"].isHittable { views.swipeRight() }
+        waitForCar("W17", in: app)
+        let red = app.buttons["paint-cf2033"]
+        red.tap()
+        XCTAssertTrue(app.staticTexts["#CF2033"].waitForExistence(timeout: 5))
+        XCTAssertTrue(edition.buttons.element(boundBy: 0).isSelected)
+        waitForCar("W17", in: app, collection: "赛道版", tint: "#CF2033")
+        keepScreen("Atelier-Track-Custom")
+        edition.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["#CF2033"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["atelier-special"].exists)
+        red.tap()
+        chooseCollection("studio", title: "创意版", in: app)
+        XCTAssertFalse(app.staticTexts["#CF2033"].exists)
     }
 
     @MainActor

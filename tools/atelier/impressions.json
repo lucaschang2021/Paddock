@@ -1,0 +1,2422 @@
+{
+  "00": {
+    "box": [
+      1629,
+      1354,
+      1949,
+      1475
+    ],
+    "sha256": "fa9d881348ae01e637f0a6ff7bd0d328d6db4bd5ce26bfdcfc40dae89e6dff20",
+    "url": "https://www.asahideutschland.de/files/images/downloads/Peroni/Logos/PNA_0_0_WHITE.png"
+  },
+  "adidas": {
+    "box": [
+      212,
+      666,
+      532,
+      867
+    ],
+    "sha256": "8146a3fe96818132897ca15a0c182835d75547f62b325c64aece2eca7056fe94",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/4vKhF2WaawDDle4QActUGU/0b6f62e261189e1e45fa4e4254585533/Footer_Adidas.png"
+  },
+  "airia": {
+    "box": [
+      0,
+      1715,
+      320,
+      1815
+    ],
+    "sha256": "96101827d8e9161dcd1d1cdce5cbf401385c5feb3a60677245b82df373c6e266",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/fb96ebf977967f4942de502d52e3aedfbcf24c01-59x47.svg"
+  },
+  "akkodis": {
+    "box": [
+      2371,
+      2453,
+      2691,
+      2494
+    ],
+    "sha256": "56b13fee86e201be96c0d76fa4eb497bb5acebbbc6fbb0a3c010d14f007e57ac",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/3uZrXaWfORnVl1y8CwjQTr/1779bffa77961f4b494034edd130b006/AKKODIS__White.png"
+  },
+  "allwyn": {
+    "box": [
+      2282,
+      2003,
+      2556,
+      2076
+    ],
+    "sha256": "29daae19c6caa563a2b40b1cb4c3d3c2631e6d43b23295613a77d85a434bcc52",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/4UTq3cmiXU9eV5yct5TIbj/708fd483d4c3df8daf73ce91b1a5d058/Allwyn-Blk-320x180.png"
+  },
+  "alpine": {
+    "box": [
+      1343,
+      2401,
+      1439,
+      2449
+    ],
+    "sha256": "f568ce983937e64115874b4fdc8dd27d8893a50d245c6eb46a9ec6f6f2966f55",
+    "url": "https://media.formula1.com/image/upload/v1740000001/common/f1/2026/alpine/2026alpinelogowhite.webp"
+  },
+  "alpineword": {
+    "box": [
+      2865,
+      2157,
+      3525,
+      2217
+    ],
+    "sha256": "ff0478dfe8276d6263d049589e1edc4bfffe08c368943e1ff23a9ace9b8468e3",
+    "url": "https://alpinef1-assets.dropt.app/04_BWTA_F1_TEAM_COLOUR_REVERSE_PINK_RGB_8d6484707f.png"
+  },
+  "ambipar": {
+    "box": [
+      2584,
+      1914,
+      2904,
+      1993
+    ],
+    "sha256": "ae3a9d05b56fa09375394ec79a788f75c2e022faf2db54d65bcfbec00871515f",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/67af0f4edd622500100d7c75-2025-ferrari-sponsor-ambipar-cover-mob"
+  },
+  "amd": {
+    "box": [
+      3286,
+      2453,
+      3450,
+      2493
+    ],
+    "sha256": "9d637304a0ff0fbac8ab0c2b014926ab006d9068993bddd0df53bc4581d4a26c",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/4YlojU3vEAe28HOGZg0XPe/d37403dc437bb89c8f8e811546ba1041/AMD_footer_logo.png"
+  },
+  "amg": {
+    "box": [
+      646,
+      2500,
+      1036,
+      2539
+    ],
+    "sha256": "962ef53dd0daed9764eb608538349c7fd97b9e26b0e68b1b6bbf32d4a869d2eb",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/AMG_logo.svg"
+  },
+  "android": {
+    "box": [
+      1430,
+      2453,
+      1503,
+      2496
+    ],
+    "sha256": "edf9895b42fdf2d2f2774bb83f39b370ace8ce9114b4467aa46354cc0efbeeb5",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/VIT4d9fNnxO7AUHCDCoi7/c22adea3a96662979fbaa0f4e6a8e2d0/Android-Blk320x180_2024.png"
+  },
+  "androidtext": {
+    "box": [
+      222,
+      2453,
+      495,
+      2497
+    ],
+    "sha256": "edf9895b42fdf2d2f2774bb83f39b370ace8ce9114b4467aa46354cc0efbeeb5",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/VIT4d9fNnxO7AUHCDCoi7/c22adea3a96662979fbaa0f4e6a8e2d0/Android-Blk320x180_2024.png"
+  },
+  "aramco": {
+    "box": [
+      1292,
+      1487,
+      1982,
+      1599
+    ],
+    "sha256": "d4744045a9c77daa2edfdb6335ba286f3473b215936729f4e6f735f12f1f2520",
+    "url": "https://assets.astonmartinf1.com/public/cms/2Vr7YrtlzaYgBRCQV0AKfE/0651369e0ec01c5d8b710c75e4836a6c/Aramco-Mono-Black.svg"
+  },
+  "arcticwolf": {
+    "box": [
+      969,
+      1487,
+      1289,
+      1600
+    ],
+    "sha256": "8989a4901fe2a72da56974af759658259e2f47c5dfb1ddbfd9b32e884cbdca41",
+    "url": "https://arcticwolf.com/wp-content/uploads/2025/01/AW-Logo-Main-AuroraFY25.png"
+  },
+  "arm": {
+    "box": [
+      3220,
+      1818,
+      3504,
+      1905
+    ],
+    "sha256": "949cb38a013a12cc3236c5226ae5941b9fffc46186ab123babe8e510f88d9d88",
+    "url": "https://assets.astonmartinf1.com/public/cms/2o9Jd94k74Rc0z0jK1K5eg/4872c2d357ac3ab92c9e488d12d65883/Arm-Mono-Black.svg"
+  },
+  "arrow": {
+    "box": [
+      793,
+      2401,
+      1017,
+      2449
+    ],
+    "sha256": "48f660f15c6404758129f0abf2c45c92ee30131dafa2bc927cabb68e8e27989f",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/1szJZ9yooAjuhn0ZzsS21a/4612c4330e910837699251b1637ec756/Arrow-Blk320x180.png"
+  },
+  "aston": {
+    "box": [
+      2348,
+      2346,
+      2848,
+      2395
+    ],
+    "sha256": "75359240f0809c3301e41b2aabe40c9c05e3a0ce3282f9b60fe193ad87298f0c",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Aston_Martin_wordmark.svg"
+  },
+  "atlassian": {
+    "box": [
+      2902,
+      2084,
+      2969,
+      2151
+    ],
+    "sha256": "3f5d08733089eb5dffff43c59896293d1fb24db0e2dbfec84cfc248f650fe957",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/5a40f25bc8a94b9316175815aeae5bec5ee464a0-59x47.svg"
+  },
+  "atlword": {
+    "box": [
+      2959,
+      2224,
+      3408,
+      2281
+    ],
+    "sha256": "3f5d08733089eb5dffff43c59896293d1fb24db0e2dbfec84cfc248f650fe957",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/5a40f25bc8a94b9316175815aeae5bec5ee464a0-59x47.svg"
+  },
+  "att": {
+    "box": [
+      185,
+      1607,
+      505,
+      1712
+    ],
+    "sha256": "b8f14c565c794face69b20eaa25aae0b1ede4259871fbde959f0474565abdf7d",
+    "url": "https://a.storyblok.com/f/250901/300x98/8ceaa0b49d/at-t.svg"
+  },
+  "avatrade": {
+    "box": [
+      1082,
+      1354,
+      1402,
+      1476
+    ],
+    "sha256": "96ccc4f82b1e0331d74059de1240989edc037268bb9e075ac31421a23ada8d90",
+    "url": "https://a.storyblok.com/f/250901/300x114/5f1cb84209/avatrade.svg"
+  },
+  "avature": {
+    "box": [
+      1378,
+      1607,
+      1908,
+      1710
+    ],
+    "sha256": "be001397290ddc270dc1ab983b5eaeed0932d1a1ad4991eab448835effe13d7f",
+    "url": "https://alpinef1-assets.dropt.app/Partners_F1_Website_1920x1080_Avature_07864416e0.jpg"
+  },
+  "azzurro": {
+    "box": [
+      1913,
+      2500,
+      2233,
+      2536
+    ],
+    "sha256": "fa9d881348ae01e637f0a6ff7bd0d328d6db4bd5ce26bfdcfc40dae89e6dff20",
+    "url": "https://www.asahideutschland.de/files/images/downloads/Peroni/Logos/PNA_0_0_WHITE.png"
+  },
+  "barclays": {
+    "box": [
+      1783,
+      2287,
+      2103,
+      2341
+    ],
+    "sha256": "4e830929cd014b8ccc30203b1924f8976dea16ebdb1041e41e3d418b6b8679c0",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/af173ff8033c0fd7f52cb7fb1afda722ebaf06a2-59x47.svg"
+  },
+  "benz": {
+    "box": [
+      1081,
+      0,
+      1401,
+      320
+    ],
+    "sha256": "be9f132184cf11645bfb4f721761e72499578d474e3d4d8eb5f7d42d2799b7e5",
+    "url": "https://www.mercedes-benz.com/logos/mb-star-white.svg"
+  },
+  "betway": {
+    "box": [
+      1290,
+      1818,
+      1610,
+      1908
+    ],
+    "sha256": "ffbf8da6fb160c0ba6f45de41767964873f60a9220f4bdb07a430e8b578f2fd4",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/044a68a3e24dd0929cbf7d82bbb9e57241a94195-59x47.svg"
+  },
+  "bingx": {
+    "box": [
+      2546,
+      1607,
+      2866,
+      1709
+    ],
+    "sha256": "d80a9050e536d1cce69eb073b8393ae8685f2a6c10b2b1cccb0636ae7fa666f5",
+    "url": "https://bingx.com/en/support/articles/14901675036303#bottom-logo"
+  },
+  "bitdefender": {
+    "box": [
+      1765,
+      2401,
+      2085,
+      2448
+    ],
+    "sha256": "f562d3ac94ac6f3bd4be0466232a42f648971628b8c5ce1b6b3cd0e30358d5d2",
+    "url": "https://cdn.worldvectorlogo.com/logos/bitdefender-2.svg"
+  },
+  "bny": {
+    "box": [
+      3205,
+      2003,
+      3525,
+      2073
+    ],
+    "sha256": "50fa2e3b20e2837f7da119061924e27f1f9e139b4934c346e68171c3c71b9db6",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/69a96d38f8d78e19a0d1b097df8ad0e308ec5bba-59x47.svg"
+  },
+  "bonvoy": {
+    "box": [
+      0,
+      1818,
+      320,
+      1911
+    ],
+    "sha256": "e21334d059fc1f2e7e00abe2f26856ec2a67f7216baef286674ef953fc222f10",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/7FJV1Juy3v58TjM3G9E6qn/9fe2bf4b69b4a331e3e0dc3235d18335/BONVOY_LOGO_WO_1x.png"
+  },
+  "boss": {
+    "box": [
+      2259,
+      1818,
+      2571,
+      1906
+    ],
+    "sha256": "b5cf1aa6e51d72f9685c7042bd950443ea8554fd4f276340f79ab58cbff7ddc2",
+    "url": "https://assets.astonmartinf1.com/public/cms/2VhTsMtt0J3ZwdEeZAWvUZ/5a5be491baa9c242752f31d56ce92ecd/Boss-Mono-Black.svg"
+  },
+  "bp": {
+    "box": [
+      1546,
+      1050,
+      1795,
+      1206
+    ],
+    "sha256": "3aa22ba33f3b481106148811b532bcfa9254cd60fb0a84f2c8702522806e9817",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_bp_logo_teaser_01-841x230.png"
+  },
+  "bradesco": {
+    "box": [
+      2236,
+      2500,
+      2380,
+      2534
+    ],
+    "sha256": "51abe439ee3c7dec9351f0a3dc6d58110a685479c83fad4c2990d9844b51db4c",
+    "url": "https://cdn.haasf1team.com/styles/partners_x1/s3/2026-11/bradesco-logo.jpg?VersionId=GgzIB0CIsk4H8LDbYDcXxdsCqOJM7DcK"
+  },
+  "braun": {
+    "box": [
+      1823,
+      1212,
+      2143,
+      1347
+    ],
+    "sha256": "b4073e2ab18ea6072194ae4cdda83a5ea54d86571bfcfec8afb80717d6a2bf0b",
+    "url": "https://cdn11.bigcommerce.com/s-61qnoipi5/content/img/Navigation/Braun-Logo.svg"
+  },
+  "breitling": {
+    "box": [
+      1506,
+      2453,
+      1896,
+      2496
+    ],
+    "sha256": "053c25b316e3a613ef41cd15643c06fac34315e36d4633e8eae6d6e422073676",
+    "url": "https://assets.astonmartinf1.com/public/cms/6t1DyaPfbaDlWY5Pn9FVyB/4910a11201739b3b1120cee5bfe55daa/Breitling-Mono-Black.svg?w=280&h=120&fit=thumb"
+  },
+  "brillio": {
+    "box": [
+      1500,
+      1212,
+      1820,
+      1347
+    ],
+    "sha256": "7f41552885726d3712ac8d76df068a705004c2a9d789f618cbabb44c1a02bb74",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/6709ea65ca60c836374918cd97930c7d5a874b5f-59x47.svg"
+  },
+  "bull": {
+    "box": [
+      0,
+      0,
+      755,
+      407
+    ],
+    "sha256": "5a75e05bfeeb94f86c9fc37fbf64ec32361244bb9a57fef2c46230398723e322",
+    "url": "https://www.visacashapprb.com/_next/static/media/red-bull.aaa14f5d.svg"
+  },
+  "businessolver": {
+    "box": [
+      0,
+      2401,
+      320,
+      2450
+    ],
+    "sha256": "a9262fad9614fbf3dfd36537afb125d52fa07202fd8211144db0a090e0a65da0",
+    "url": "https://alpinef1-assets.dropt.app/Businessolver_d907a85556.png"
+  },
+  "bwt": {
+    "box": [
+      1673,
+      410,
+      2339,
+      632
+    ],
+    "sha256": "5ee0d13c746f13f213c18bb86dd831ec7c508e88ae993e8ff4aa6a1a710a0c91",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/BWT_Logo_2024.svg"
+  },
+  "bwtdrop": {
+    "box": [
+      3342,
+      0,
+      3532,
+      260
+    ],
+    "sha256": "5ee0d13c746f13f213c18bb86dd831ec7c508e88ae993e8ff4aa6a1a710a0c91",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/BWT_Logo_2024.svg"
+  },
+  "bwtfull": {
+    "box": [
+      1985,
+      1487,
+      2305,
+      1596
+    ],
+    "sha256": "5ee0d13c746f13f213c18bb86dd831ec7c508e88ae993e8ff4aa6a1a710a0c91",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/BWT_Logo_2024.svg"
+  },
+  "cadillac": {
+    "box": [
+      2242,
+      666,
+      2692,
+      842
+    ],
+    "sha256": "07a1557d6abbbac8a8300fccdda7b14ea0086d95730c5ee90e8daa6596904ad7",
+    "url": "https://www.cadillac.com/content/dam/cadillac/na/us/english/ux/share-nav-assets/cadillac-logo.svg"
+  },
+  "cadscript": {
+    "box": [
+      782,
+      1212,
+      1302,
+      1349
+    ],
+    "sha256": "c6edadb6e6dd2817c456e9f1804a7482df83d1ad4647aefbb89c538077bb3c27",
+    "url": "https://logos-world.net/wp-content/uploads/2021/04/Cadillac-Logo-2014.png"
+  },
+  "cadword": {
+    "box": [
+      0,
+      2543,
+      320,
+      2571
+    ],
+    "sha256": "7ed3a1b8bfd3dceed7bcd9b3028e71e216ff5068fc0ce7ab15ffdf2a66f2d12a",
+    "url": "https://www.cadillac.com/content/dam/cadillac/na/us/english/index/vehicles/future-and-concept/electric-vehicles/lyriq-reserve-now/svg/25-cadillac-footer-wordmark.svg"
+  },
+  "carlyle": {
+    "box": [
+      0,
+      2500,
+      320,
+      2540
+    ],
+    "sha256": "0bf1fc23309c216d4ec6ab4c491d2c1caa2b09e0f7f46cf6dd5731217baf6bed",
+    "url": "https://a.storyblok.com/f/250901/300x37/583f815f1d/carlyle.svg"
+  },
+  "cashapp": {
+    "box": [
+      1959,
+      2003,
+      2279,
+      2078
+    ],
+    "sha256": "e8e1c1103c0838c01a70ccea0cc3162f415e5d2fa84228448f723ebffe720af0",
+    "url": "https://www.visacashapprb.com/_next/static/media/cash-app.a0187d18.svg"
+  },
+  "castrol": {
+    "box": [
+      1124,
+      2346,
+      1379,
+      2397
+    ],
+    "sha256": "1d63937004580d95c506e81ce53142d62bbdea366210df316961389450040f28",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_castrol_logo_teaser_01-841x230.png"
+  },
+  "cato": {
+    "box": [
+      969,
+      1914,
+      1289,
+      1998
+    ],
+    "sha256": "6c9f14298de3dcd586f1d9854b8b10e2eb775746810742446643aa5b38ff1055",
+    "url": "https://alpinef1-assets.dropt.app/Partners_F1_Website_1920x1080_Catonetwork_59db499138.jpg"
+  },
+  "ceva": {
+    "box": [
+      323,
+      1818,
+      643,
+      1911
+    ],
+    "sha256": "aa019676955073e03905e034b93bbc28791adb6e37a93fb626716f0877166fea",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/61f10a4ec41e405ed2460d21-ceva_cover_desktop"
+  },
+  "circle8": {
+    "box": [
+      646,
+      2003,
+      966,
+      2081
+    ],
+    "sha256": "f816905091c38a51a1e8c2595056f4518c4aa785ce90fc76c89caba5daa99b6e",
+    "url": "https://www.circle8group.com/assets/brand-logos/circle8.svg"
+  },
+  "cisco": {
+    "box": [
+      2040,
+      874,
+      2360,
+      1043
+    ],
+    "sha256": "7beebe76827b1f471a0279f508a7041a6c106073bd1f5a0761f26dac49964e7a",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/lddJvicGzddQ1dilGYGIh/5c8d905a7f89b6f7933e2315fe629bae/Cisco-Logo-Blk.png"
+  },
+  "claro": {
+    "box": [
+      0,
+      1487,
+      320,
+      1604
+    ],
+    "sha256": "76c8a221e95a298e8dbcc4286b345fc4a8f8a0dd2bde13c7676ad9e8c4da8107",
+    "url": "https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/5BBaB0CJeJQWoxmPaHuANH/6146cf2bd4c5d6dc0b78fb07d319c7d4/CLARO.png"
+  },
+  "claude": {
+    "box": [
+      1292,
+      2084,
+      1612,
+      2153
+    ],
+    "sha256": "392330fb786fac990593dd2d3101fd8bb6f3142d9a7c189a9d813ed9899a1a8e",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/1aa4e001b5dd66caabb1d45f3cd9a32a9f77dc56-59x47.svg"
+  },
+  "clear": {
+    "box": [
+      819,
+      1715,
+      1139,
+      1812
+    ],
+    "sha256": "eea149f6a3831c9c332461f337dce50159192439a6b4da30d914cff2c525e9cf",
+    "url": "https://a.storyblok.com/f/250901/300x91/24562ad591/clear.svg"
+  },
+  "cognizant": {
+    "box": [
+      1667,
+      2224,
+      1987,
+      2282
+    ],
+    "sha256": "12b70817ff44deefdf3f348f3da81fd51d9b8b994c89a5fb9fa6831d87925d4d",
+    "url": "https://assets.astonmartinf1.com/public/cms/6KdqGgji7lWN7ZjjwEHeJO/72a018b1f0e6482edfdad08eed8fa1cd/Cognizant_withicon_-Mono-Black.svg"
+  },
+  "cohere": {
+    "box": [
+      1278,
+      2287,
+      1598,
+      2342
+    ],
+    "sha256": "8026bb9daca25da020d9d029cf9cb9478237c81f7e4ca062240391b7a694cc66",
+    "url": "https://assets.astonmartinf1.com/public/cms/7HVFR0anQPCaVSqi4vziVz/b767cf3f32281b75b2ebaa2bf7168331/Cohere-Mono-Black.svg"
+  },
+  "coinbase": {
+    "box": [
+      1990,
+      2224,
+      2310,
+      2282
+    ],
+    "sha256": "145ece13184611cd874c923e34344fd72c9195fa1652c158a0fd69938fec8279",
+    "url": "https://assets.astonmartinf1.com/public/cms/5H1G2cXlFG8eOvSxca2SE/326cc442f4cea204772e7362d19456fb/Coinbase-Mono-Black.svg"
+  },
+  "coinpayments": {
+    "box": [
+      2896,
+      874,
+      3216,
+      1040
+    ],
+    "sha256": "345b7c378f66220cda787fc240d93b23acb2cdc0488d7c3977b786ffeaa5aa2a",
+    "url": "https://assets.astonmartinf1.com/public/cms/460T5rzyBmZD29NAKPiqFB/7d92b77c0674f0477039910c79990602/Coinpayments-Mono-Black.svg"
+  },
+  "core": {
+    "box": [
+      2106,
+      2287,
+      2426,
+      2341
+    ],
+    "sha256": "33a63ff77718dad1eacda151953be297bd51f0d1bdeae052d5d9d80a9a4fb117",
+    "url": "https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/2ZBiJ5vro5p125kLhWJ1pI/05798aafdf1fb83a01ed77b91d8dfde4/CORE_SCEINTIFIC.png"
+  },
+  "coreweave": {
+    "box": [
+      498,
+      2453,
+      781,
+      2497
+    ],
+    "sha256": "edb2ea6702750c16642361deb9512fdb0a70790ab5ace44949579e82d7535568",
+    "url": "https://assets.astonmartinf1.com/public/cms/3HnntrEM9uIDjKMMNFmNd0/cb9bea93276d9848c482c76bebfeba64/Coreweave-Mono-Black.svg"
+  },
+  "coreweaveicon": {
+    "box": [
+      217,
+      1354,
+      433,
+      1483
+    ],
+    "sha256": "edb2ea6702750c16642361deb9512fdb0a70790ab5ace44949579e82d7535568",
+    "url": "https://assets.astonmartinf1.com/public/cms/3HnntrEM9uIDjKMMNFmNd0/cb9bea93276d9848c482c76bebfeba64/Coreweave-Mono-Black.svg"
+  },
+  "crowdstrike": {
+    "box": [
+      2636,
+      2224,
+      2956,
+      2281
+    ],
+    "sha256": "5351399477515fc46a0d52b93d4e6704d5525b92d7771c7402ac73f755f9d279",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/7kV12gdw6Rkq79wGV9MLVX/c989cfa87af6e69364161d081abced18/crowdstrike.png"
+  },
+  "crowdword": {
+    "box": [
+      2735,
+      2500,
+      3055,
+      2529
+    ],
+    "sha256": "5351399477515fc46a0d52b93d4e6704d5525b92d7771c7402ac73f755f9d279",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/7kV12gdw6Rkq79wGV9MLVX/c989cfa87af6e69364161d081abced18/crowdstrike.png"
+  },
+  "damac": {
+    "box": [
+      1463,
+      2500,
+      1783,
+      2538
+    ],
+    "sha256": "f1c89ca6047e7f297b8f5543731aaf5435cad79395d1fac46b751529d4ae615d",
+    "url": "https://images.ctfassets.net/zoq5l15g49wj/7DGi2D8VGvN2aV02ir8v27/aa9560b0cb32e7f690c913eebce06fb9/damac-white.svg"
+  },
+  "dell": {
+    "box": [
+      0,
+      1607,
+      182,
+      1712
+    ],
+    "sha256": "027fb90623259fd7280038faee5f648d5438de198910346d6cb785c2dd19e871",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/01o0VUyYNunzSU40fL0xle/1f524ddd787dabe9ef0d24640bea8a71/Dell-Blk320x180.png"
+  },
+  "deloitte": {
+    "box": [
+      545,
+      2543,
+      685,
+      2569
+    ],
+    "sha256": "e9e284057d8044df783f39413bd87c89b251a004ece65d7b31862d5792d479e6",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/61M4pK17JMG7C3NlscNHLD/0222c28469082e0db785099ab4e54275/Deloitte-160x90.png"
+  },
+  "delphi": {
+    "box": [
+      2363,
+      874,
+      2893,
+      1042
+    ],
+    "sha256": "cbe65fa1bfa8114769613a6347ef965c9abdfcf25c026ad5b405133e57c86fd5",
+    "url": "https://alpinef1-assets.dropt.app/Delphi_d10e4bed67.png"
+  },
+  "dewalt": {
+    "box": [
+      2614,
+      2500,
+      2732,
+      2530
+    ],
+    "sha256": "31623170e619704d5f16bb6d5c3d9d9f8052cf24c4d80129810cb44ea7448d5b",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/6nrDwgl9GJjtWXksF0TChZ/a7581356a5b25b944decc72bcd94ae97/2022-160x90-DeWalt-Blk.png"
+  },
+  "dpworld": {
+    "box": [
+      323,
+      2543,
+      542,
+      2570
+    ],
+    "sha256": "85a3bc554396e27483f8232f4497dd0b0b1274c3b37c2b4859ab134227107c80",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/3SqbFGNOHeMr2GQpoDOyJS/2368fbdc4b32bbb85c5b4e502870cc86/DPWorld-Blk-320x180.png"
+  },
+  "dropbox": {
+    "box": [
+      2657,
+      2287,
+      2926,
+      2340
+    ],
+    "sha256": "e22d19bbedd43bec780852c1121371b8a110fb31345ee8d73512f1520633abb7",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/3XanD7IsZwmoZfLougOL3l/4c67c232879ea9a1241eb76fbf973256/Dropbox-Blk320x180.png"
+  },
+  "duracell": {
+    "box": [
+      1442,
+      2401,
+      1762,
+      2448
+    ],
+    "sha256": "c7e061f8711ef698da3f57759262e6d3fb7153d90affd5737f0909ddb4c7e12e",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/8ac66914d652c910a6eaf54c153ec082beb53fca-59x47.svg"
+  },
+  "dxc": {
+    "box": [
+      3252,
+      2287,
+      3572,
+      2339
+    ],
+    "sha256": "56b08cde6fc03e142d726cb877c28797fae2b0cba62082881a417d87b8d3544e",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/6/6b/DXC-Logo-2025.svg"
+  },
+  "dynatrace": {
+    "box": [
+      751,
+      2287,
+      1071,
+      2343
+    ],
+    "sha256": "2819beff2dddccf9e2e024c3db94b6d9be5780d3fd0e453433957e4a8caa37d0",
+    "url": "https://www.visacashapprb.com/_next/static/media/dynatrace.01cf7ae7.svg"
+  },
+  "einhell": {
+    "box": [
+      0,
+      2453,
+      219,
+      2497
+    ],
+    "sha256": "68a6f9562c14b4c3e38138243fbcbe668d3ebb5175ba9ff60258ee12f0c7ec22",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/2x05cClGyAzg9OYpA3TYtE/12e12965ac20591d5fbd08cd21780d5c/Einhell_footer_logo.png"
+  },
+  "elevenlabs": {
+    "box": [
+      2048,
+      2453,
+      2368,
+      2495
+    ],
+    "sha256": "48931bca0a9b5bfffc2a8f8a53b5ac484d6dea27f738855a0ce7df52abdd736f",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_elevenlabs_logo_teaser_01-399x180.png"
+  },
+  "eni": {
+    "box": [
+      2695,
+      666,
+      3139,
+      839
+    ],
+    "sha256": "35a235b50c23f0d553d56fd4c5067004efc22ff966cb1e6f0e3e7421a782dce0",
+    "url": "https://alpinef1-assets.dropt.app/ENI_52abbd9129.png"
+  },
+  "eniicon": {
+    "box": [
+      533,
+      874,
+      733,
+      1047
+    ],
+    "sha256": "35a235b50c23f0d553d56fd4c5067004efc22ff966cb1e6f0e3e7421a782dce0",
+    "url": "https://alpinef1-assets.dropt.app/ENI_52abbd9129.png"
+  },
+  "eniword": {
+    "box": [
+      1405,
+      1354,
+      1626,
+      1475
+    ],
+    "sha256": "35a235b50c23f0d553d56fd4c5067004efc22ff966cb1e6f0e3e7421a782dce0",
+    "url": "https://alpinef1-assets.dropt.app/ENI_52abbd9129.png"
+  },
+  "estrella": {
+    "box": [
+      0,
+      410,
+      320,
+      663
+    ],
+    "sha256": "4ceacd680457613d6791777d06bce5fbc82f497d83c8ee4a560660df50e87050",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/ba151de50c2e4f50279f14fc6601b1a5a6c62f39-59x47.svg"
+  },
+  "etihad": {
+    "box": [
+      2639,
+      2084,
+      2899,
+      2151
+    ],
+    "sha256": "5a34ee1ba2ea455d56a3d45c9b91d73ef069466d7f0f5becd4e93526512eeddf",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/1MqwB9Tyj7OVRmfVjJ1mpf/fdfab065c8bd5e8ef1cd07158f5a24be/Etihad-Blk-320x180.png"
+  },
+  "fia": {
+    "box": [
+      3343,
+      264,
+      3411,
+      310
+    ],
+    "sha256": "45e8beeba1af649aa71193205ddfa5e5fe6e2267e04996ad1641c774c0b59124",
+    "url": "https://www.fia.com/sites/all/themes/penceo_theme/images/fia-footer-logo.png"
+  },
+  "fix": {
+    "box": [
+      1055,
+      666,
+      1288,
+      858
+    ],
+    "sha256": "17108398bba4cd53f28d6b6a93a91a08c664d40e699cf1dc4dc91bfd1fd14769",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2026-01/fix-network_logo_1.jpg"
+  },
+  "ford": {
+    "box": [
+      2173,
+      1354,
+      2493,
+      1474
+    ],
+    "sha256": "3278a9903360da90fda9adc2f7aecfb95534ca3fd8ba9a5f940a31e7b1835922",
+    "url": "https://a.storyblok.com/f/250901/300x145/ee66c44e8d/ford-racing.svg"
+  },
+  "fordblue": {
+    "box": [
+      0,
+      1050,
+      320,
+      1209
+    ],
+    "sha256": "196c0eae2496c1ef2f779c0c406444722765565fc5892d27bb62bc4b3a02cbb4",
+    "url": "https://www.visacashapprb.com/_next/static/media/ford-racing.4ade7038.svg"
+  },
+  "fordfull": {
+    "box": [
+      3219,
+      874,
+      3539,
+      1033
+    ],
+    "sha256": "3278a9903360da90fda9adc2f7aecfb95534ca3fd8ba9a5f940a31e7b1835922",
+    "url": "https://a.storyblok.com/f/250901/300x145/ee66c44e8d/ford-racing.svg"
+  },
+  "fwa": {
+    "box": [
+      2496,
+      1354,
+      2867,
+      1474
+    ],
+    "sha256": "4912893c074c058453e0cc61aa790f06213ef34270acbf996421de639435a175",
+    "url": "https://motorsportuk.s3.eu-west-2.amazonaws.com/wp-content/uploads/2024/07/Revolution-2024-JULY_SP.pdf#page=46"
+  },
+  "g42": {
+    "box": [
+      1435,
+      666,
+      1755,
+      854
+    ],
+    "sha256": "0ef61955af2b3dfd7aa547fb2945e95989199e2967ef875dc069e8a16dee9e44",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/3CTf9unRjuaxrerCdWO4jH/409a825d380e91d7920a6aaaee4b0765/G42_Logo_White_RGB.png"
+  },
+  "gate": {
+    "box": [
+      1292,
+      1914,
+      1612,
+      1997
+    ],
+    "sha256": "1fb0b09b619ee02c54a0a12da428df9f20e84c2f58ff49dd9593a70c034247cc",
+    "url": "https://a.storyblok.com/f/250901/300x78/1895967ae0/gate.svg"
+  },
+  "gemini": {
+    "box": [
+      692,
+      2287,
+      748,
+      2343
+    ],
+    "sha256": "ecf7467064caac08a9ed1f27dbc8a7ff7e0122a07f04d3446eb1c47e609fb891",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/1j70U37xISpoFPFeGUKDCx/d7af6507c1b0d229f3691549a47d48de/Gemini-Blk-320x180.png"
+  },
+  "geminiblack": {
+    "box": [
+      323,
+      2287,
+      572,
+      2343
+    ],
+    "sha256": "ecf7467064caac08a9ed1f27dbc8a7ff7e0122a07f04d3446eb1c47e609fb891",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/1j70U37xISpoFPFeGUKDCx/d7af6507c1b0d229f3691549a47d48de/Gemini-Blk-320x180.png"
+  },
+  "geminiword": {
+    "box": [
+      2407,
+      2401,
+      2586,
+      2446
+    ],
+    "sha256": "ecf7467064caac08a9ed1f27dbc8a7ff7e0122a07f04d3446eb1c47e609fb891",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/1j70U37xISpoFPFeGUKDCx/d7af6507c1b0d229f3691549a47d48de/Gemini-Blk-320x180.png"
+  },
+  "genesys": {
+    "box": [
+      1270,
+      2157,
+      1590,
+      2218
+    ],
+    "sha256": "bb6bda55f6a4c339dc24401f22b7b0cb485a723cc0e5559620402ff4f8b0c943",
+    "url": "https://www.genesys.com/wp-content/themes/genesys-kraken/logo/genesys-com-full-color.svg"
+  },
+  "gillette": {
+    "box": [
+      323,
+      2003,
+      643,
+      2081
+    ],
+    "sha256": "2de08f41865049230a619d4c5beba3f39719bc232830e40d467c55f9a67ac407",
+    "url": "https://www.gillette.co.uk/"
+  },
+  "google": {
+    "box": [
+      2972,
+      2084,
+      3170,
+      2150
+    ],
+    "sha256": "d641397e8ae25ae4fba1fb8627e2c0fa76a6a3c18d14e3cec2732e65d1a505e9",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/3HXrvxa39dhIBGtNGK2xTJ/0e84d036180e3ac6ab9fa97d34845c18/TEST-320x180-Google__1_.png"
+  },
+  "gr": {
+    "box": [
+      1798,
+      1050,
+      2118,
+      1205
+    ],
+    "sha256": "0dfa3c3ad8ee49770a2538df9d9ca94e05133486f875d88e89805ad883453453",
+    "url": "https://toyota-racing.com/wp-content/uploads/2025/12/toyota-gazoo-racing-logo.svg"
+  },
+  "greenetweed": {
+    "box": [
+      1142,
+      1715,
+      1402,
+      1812
+    ],
+    "sha256": "cb0b570ab55010e354e24685012ac372692a36024b99440b7d2d9518ebaa0e2b",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/1jMz7rKtjnV8WwXEe7AEUh/0840dc38a71ebe7482f8c97607eee610/GreeneTweed-Blk-320x180.png"
+  },
+  "groq": {
+    "box": [
+      1786,
+      2500,
+      1910,
+      2536
+    ],
+    "sha256": "621d602bb6d49ca846e44b0a62f4d6d93f0fda40a5ff28c7e242440e0d12cb16",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/35bcCSFYgFFRmM0E82nbdz/bb0b8cf85c66adfd23e823c122bbe75a/Groq_2025_Update_V2-160x90.png"
+  },
+  "gulf": {
+    "box": [
+      2373,
+      0,
+      2693,
+      295
+    ],
+    "sha256": "ee25f1b554d00e096ad16d15805619999f5b981db1031a7f4d3576f2996e54e8",
+    "url": "https://assets.gulfoilltd.com/gulfegypt/gulf-logo.png"
+  },
+  "h": {
+    "box": [
+      2696,
+      0,
+      3016,
+      282
+    ],
+    "sha256": "37edb3462957d443c661f3e6e3a57d4897a6d2d0596dd38057a775169977a8ac",
+    "url": "https://www.haasf1team.com/themes/haas/assets/logos/new/TGRHF1_Team_Logo_Full_Vert.svg"
+  },
+  "haas": {
+    "box": [
+      1074,
+      2287,
+      1275,
+      2342
+    ],
+    "sha256": "7ecbb03c11349af7f092f51e41a23496ccab170b87e843b5122f7721fd0ca0a8",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2020-03/Haas%20Automation%402x.png"
+  },
+  "haastooling": {
+    "box": [
+      323,
+      2401,
+      467,
+      2450
+    ],
+    "sha256": "0351eb80eda494b1a8cea8457c066bdfdd92136f55b7c3c29dcf28df53b57b72",
+    "url": "https://cdn.haasf1team.com/s3fs-public/styles/partners_x1/public/2022-04/haas-tooling.jpg?VersionId=cjdHUG7ifHY7fbtsApn96MwIdfimv14W"
+  },
+  "hahnair": {
+    "box": [
+      2313,
+      2224,
+      2633,
+      2282
+    ],
+    "sha256": "7d7c732e831f7eac310edcb45a24a48864624f43b250bfb5d77a1edabd49b991",
+    "url": "https://www.visacashapprb.com/_next/static/media/hahnair.258ce8b6.svg"
+  },
+  "hardrock": {
+    "box": [
+      1758,
+      666,
+      2078,
+      854
+    ],
+    "sha256": "2196eaebad877cd4b2141313038c5e16cab824856b8ffb77290fa49e2b19c56c",
+    "url": "https://a.storyblok.com/f/250901/256x150/b22a6fbbd0/hard-rock.svg"
+  },
+  "hexagon": {
+    "box": [
+      1613,
+      1818,
+      1933,
+      1908
+    ],
+    "sha256": "6fa3ad7421b95ae205f842ecf4c83fe2ad92e54a591fe8dbfd020fee5b3d2761",
+    "url": "https://a.storyblok.com/f/250901/300x84/a3f754990d/hexagon.svg"
+  },
+  "hilton": {
+    "box": [
+      2746,
+      2157,
+      2862,
+      2217
+    ],
+    "sha256": "07b1e5c74080e242840dd8212fb88af71051c11baca7f0b6a807ca939b0b3278",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/30buomrn1SVqkjUrRlUp7B/4d7c2abd7f051b11b2985c9cf21d5a48/HiltonFTS-Blk160x90.png"
+  },
+  "honda": {
+    "box": [
+      3131,
+      2500,
+      3345,
+      2528
+    ],
+    "sha256": "2175b3912a7dd9399dae5809806227c8c89a5ef0aa8f11de53432c831f16884f",
+    "url": "https://assets.astonmartinf1.com/public/cms/4I22VQemmpgTuuZAS35QXY/30692b2206ce17bbbfcfaeb4e624b761/Honda_2026-Mono-Black__1_.svg"
+  },
+  "hondaicon": {
+    "box": [
+      1305,
+      1212,
+      1497,
+      1348
+    ],
+    "sha256": "2175b3912a7dd9399dae5809806227c8c89a5ef0aa8f11de53432c831f16884f",
+    "url": "https://assets.astonmartinf1.com/public/cms/4I22VQemmpgTuuZAS35QXY/30692b2206ce17bbbfcfaeb4e624b761/Honda_2026-Mono-Black__1_.svg"
+  },
+  "hp": {
+    "box": [
+      535,
+      666,
+      729,
+      860
+    ],
+    "sha256": "0de2d24806b5a77a318bd728206d2eeb9c2fb610a17627bbf0dbd2b30211ea2a",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/695795050955ca006a145f61-2026-scuderia-ferrari-partners-hp-desk"
+  },
+  "hugo": {
+    "box": [
+      969,
+      2003,
+      1289,
+      2080
+    ],
+    "sha256": "08ab9b4a29e2729921e91977c1a22df1887981702a654571b57e68db605a70ba",
+    "url": "https://www.visacashapprb.com/_next/static/media/hugo.cc2fc965.svg"
+  },
+  "ibm": {
+    "box": [
+      2897,
+      1212,
+      3203,
+      1342
+    ],
+    "sha256": "5f2074a5f5bcc8de51aec9c6fe91cd01a1991e72c5d223ec6edf0b2d930e84f1",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/6781289c4e5f24001074a60d-2024-ferrari-sponsor-ibm-regal-cover-desk"
+  },
+  "ic": {
+    "box": [
+      3058,
+      2500,
+      3128,
+      2529
+    ],
+    "sha256": "4e7ba6f29cb2185ea8ec828cd7460d3ceba2b75b6e1d7592c64e9964fcba51c8",
+    "url": "https://cdn.haasf1team.com/s3fs-public/styles/partners_x1/public/2025-12/ic.jpg?VersionId=AC4UoQp1Cqxyyf1y2kGIPB_RdDNOaN5f"
+  },
+  "ifs": {
+    "box": [
+      3053,
+      1050,
+      3373,
+      1196
+    ],
+    "sha256": "f3a310ad2acae3ffe39dfb248e7d6afeeef63fb3b3c5ca95a8a16e4ffd85a956",
+    "url": "https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/VCRgj5ZedA6JziK0CuNbf/07feac7095f6c8b30cb77f15f0fe2022/IFS.png"
+  },
+  "ifsicon": {
+    "box": [
+      0,
+      666,
+      209,
+      871
+    ],
+    "sha256": "f3a310ad2acae3ffe39dfb248e7d6afeeef63fb3b3c5ca95a8a16e4ffd85a956",
+    "url": "https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/VCRgj5ZedA6JziK0CuNbf/07feac7095f6c8b30cb77f15f0fe2022/IFS.png"
+  },
+  "ifsletter": {
+    "box": [
+      0,
+      1354,
+      214,
+      1484
+    ],
+    "sha256": "f3a310ad2acae3ffe39dfb248e7d6afeeef63fb3b3c5ca95a8a16e4ffd85a956",
+    "url": "https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/VCRgj5ZedA6JziK0CuNbf/07feac7095f6c8b30cb77f15f0fe2022/IFS.png"
+  },
+  "indramind": {
+    "box": [
+      323,
+      2500,
+      643,
+      2540
+    ],
+    "sha256": "9c23eb066f5ff7189495e4e33bcce03ccfdf6c8188326f69127ac21c63d0f8d7",
+    "url": "https://www.indramind.com/cms-content/2025/10/indramind-logo-white.svg"
+  },
+  "ineos": {
+    "box": [
+      323,
+      1914,
+      643,
+      1999
+    ],
+    "sha256": "c18203b9aa5f9c66ce01b896cf25f6830360363f21fce0dd59e5e0e41fa73944",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/663FCePRDuRpey2IYG8997/229fe947e6467d99538f70e6d5aaeab4/ineos.png"
+  },
+  "iwc": {
+    "box": [
+      1039,
+      2500,
+      1137,
+      2538
+    ],
+    "sha256": "f774f51846f517f007fb016a410cb8e8e4e5b942439992bd14b8d310698291da",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/1nVI8i2OPpTbQZy9VuIMP2/41c7115ecbce6b0712567147a76ea2b4/iwc_storage_footer_logo.png"
+  },
+  "iwcfull": {
+    "box": [
+      3173,
+      2084,
+      3341,
+      2148
+    ],
+    "sha256": "f774f51846f517f007fb016a410cb8e8e4e5b942439992bd14b8d310698291da",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/1nVI8i2OPpTbQZy9VuIMP2/41c7115ecbce6b0712567147a76ea2b4/iwc_storage_footer_logo.png"
+  },
+  "jaaq": {
+    "box": [
+      2631,
+      1487,
+      2951,
+      1596
+    ],
+    "sha256": "519e76139580b7ce7c85000881f3b16df9f6b666f062079bd50e958c26fc15b4",
+    "url": "https://alpinef1-assets.dropt.app/JAAQ_0b5c071b81.png"
+  },
+  "jackpot": {
+    "box": [
+      0,
+      1914,
+      320,
+      2000
+    ],
+    "sha256": "94164351ad95054652c0651005cfa01efbbbe02ee57d784e9b3b3282f8225224",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/646693403ff0df6b48de20e989aef6060a275742-59x47.svg"
+  },
+  "jcb": {
+    "box": [
+      3068,
+      1607,
+      3388,
+      1707
+    ],
+    "sha256": "645ffb1268a939344827d17171ede8ad0ac04b666c59346523c4ac6cf9fef1e7",
+    "url": "https://assets.astonmartinf1.com/public/cms/4XKupe6Ae6eOHJetXyS5I0/338e380ea883144d2e3fdab3eee1abff/JCB-Mono-Black.svg"
+  },
+  "jimbeam": {
+    "box": [
+      323,
+      410,
+      643,
+      658
+    ],
+    "sha256": "3f7c9eb698a4e1df64a1e98f46fc41a09a31547367900e4c6bab2c616401e138",
+    "url": "https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/3oBk8yJoMYf90Rqok6BXzv/c1bfaa6457b30803bf3b0e0d881f7205/JIM_BEAN.png"
+  },
+  "keeper": {
+    "box": [
+      1636,
+      2003,
+      1956,
+      2078
+    ],
+    "sha256": "1682e1812ab14b16eb3d622e1fab03c935140cf37306252261ee75e81d2fb0f2",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/723547b40af3650da29d498e339dcb2f0de0e80e-59x47.svg"
+  },
+  "komatsu": {
+    "box": [
+      508,
+      1607,
+      1052,
+      1711
+    ],
+    "sha256": "cdabac39d6ff493997aaef0a24dc158a8e10fc6f9f863031744c85f34c2fa5e3",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/35efb13a044a1fe3451e27a34065190afd989d10-59x47.svg"
+  },
+  "kraken": {
+    "box": [
+      3174,
+      2346,
+      3494,
+      2395
+    ],
+    "sha256": "478e76eef82fe48a485f4a1a6bd98099d68d0d536de7b145a469707e34539eb6",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/40120b92af948b5f2b9f56690fd18cc62a316653-59x47.svg"
+  },
+  "libertex": {
+    "box": [
+      2088,
+      2401,
+      2404,
+      2447
+    ],
+    "sha256": "4847b8ef7b1989cbcebb920a52b40dbc21c678115b36b65b8e325748755933ca",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_libertex_logo_teaser_01-399x180.png"
+  },
+  "maaden": {
+    "box": [
+      1140,
+      2500,
+      1460,
+      2538
+    ],
+    "sha256": "57afd772628b118e870ce1f09bdd8fba1d789f453f70a0035de887cd9ce5b2e1",
+    "url": "https://assets.astonmartinf1.com/public/cms/1QIhcqwD249VsOMmJp2vwa/85aea92448921b16eda5c380e8768b8e/Maaden-Mono-Black_2.svg"
+  },
+  "maadenicon": {
+    "box": [
+      646,
+      1715,
+      816,
+      1813
+    ],
+    "sha256": "57afd772628b118e870ce1f09bdd8fba1d789f453f70a0035de887cd9ce5b2e1",
+    "url": "https://assets.astonmartinf1.com/public/cms/1QIhcqwD249VsOMmJp2vwa/85aea92448921b16eda5c380e8768b8e/Maaden-Mono-Black_2.svg"
+  },
+  "mastercard": {
+    "box": [
+      1292,
+      1050,
+      1543,
+      1206
+    ],
+    "sha256": "1d5c4e7c256d82b48390d668fe4f41930bfdf1271d7e4b90f89c1a799b5f6bdd",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/1wzHYafq413hRXGYwjncdB/5283141e79a3687a077bdcb1a9802f1d/McL-MC-3-320x180.png"
+  },
+  "mauijim": {
+    "box": [
+      2730,
+      1050,
+      3050,
+      1203
+    ],
+    "sha256": "4dd5825b39b5a040f3fae9037d167da8b70dc64a877c5de20411f83b2bd64d58",
+    "url": "https://a.storyblok.com/f/250901/260x150/b64d5ae21a/maui-jim.svg"
+  },
+  "mbword": {
+    "box": [
+      2223,
+      2157,
+      2743,
+      2217
+    ],
+    "sha256": "d56b2179d5961ec8974f98be5d16a49ca2550b67ec030094318a408d6dab170a",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/1/19/Mercedes_Benz_wordmark.svg"
+  },
+  "mc-star": {
+    "box": [
+      1404,
+      0,
+      1724,
+      320
+    ],
+    "sha256": "39010b73c849aa971cb34d45ca6b28b396bd8c110f07f6742b85a8a723e88498",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/2yqkq7wdz2V0Bwk6Co1GX/fb0be6de7e0ff748fb4b3836024a49d7/MF1_team_logo_Registered-Negative_full_colour.png"
+  },
+  "mclaren": {
+    "box": [
+      470,
+      2401,
+      790,
+      2449
+    ],
+    "sha256": "f8e63801557641ebedb64a56f7371fd8a54462128ba1fe66846ff9cc761b770c",
+    "url": "https://www.mclaren.com/images/mclaren-logo.svg"
+  },
+  "mercadolibre": {
+    "box": [
+      1938,
+      1914,
+      2258,
+      1995
+    ],
+    "sha256": "eac888b94cf95796814fd34903bc96192195aee7c5259b89d9a90edde0fb3b22",
+    "url": "https://alpinef1-assets.dropt.app/Mercado_Libre_5c308d6b38.png"
+  },
+  "microsoft": {
+    "box": [
+      323,
+      2084,
+      643,
+      2153
+    ],
+    "sha256": "573ac2f4e1765c4eb0cf60761c68ff3b423868cbb20b130118e3236fba6441b8",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/1ifH43gKsnYGRO5Vpus4Db/c66d4fbda2a1f60e6da7fa933974e143/microsoft.png"
+  },
+  "mission": {
+    "box": [
+      3243,
+      2401,
+      3563,
+      2446
+    ],
+    "sha256": "3e52b047dc8deb7409f78edf87b97f1225964b63439a1829f2351c05ee28b50d",
+    "url": "https://alpinef1-assets.dropt.app/Mission_af61ec5db1.png"
+  },
+  "mobil": {
+    "box": [
+      323,
+      1715,
+      643,
+      1813
+    ],
+    "sha256": "32e81460597dcd7322dc76e6e3f13355725b159fc06db20aacbe5d0aa05c18b6",
+    "url": "https://a.storyblok.com/f/250901/300x91/c970d5a129/mobil.svg"
+  },
+  "mobil1": {
+    "box": [
+      646,
+      2084,
+      966,
+      2153
+    ],
+    "sha256": "9a2044b55cc1692424504f00e32af17da2c72df69249330c2dc54d8a9569b9a1",
+    "url": "https://a.storyblok.com/f/250901/300x64/e39a08454e/mobil-1.svg"
+  },
+  "modo": {
+    "box": [
+      0,
+      874,
+      530,
+      1047
+    ],
+    "sha256": "7d70d21d6fd6de6c1b56c9391e7de52f89f5cbb64927d7aab302be7c5b29f721",
+    "url": "https://alpinef1-assets.dropt.app/Partners_F1_Website_1920x1080_Modo_0160cfa59f.jpg"
+  },
+  "moser": {
+    "box": [
+      0,
+      2224,
+      530,
+      2284
+    ],
+    "sha256": "561e255328792f34e6295d3cb6d1ef740313a646d0688f1d911859ab93006c2f",
+    "url": "https://alpinef1-assets.dropt.app/Moser_bb4780708d.png"
+  },
+  "ms": {
+    "box": [
+      1916,
+      2157,
+      2220,
+      2217
+    ],
+    "sha256": "573ac2f4e1765c4eb0cf60761c68ff3b423868cbb20b130118e3236fba6441b8",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/1ifH43gKsnYGRO5Vpus4Db/c66d4fbda2a1f60e6da7fa933974e143/microsoft.png"
+  },
+  "msc": {
+    "box": [
+      736,
+      874,
+      1265,
+      1046
+    ],
+    "sha256": "69e0923abad8dd7e5e81f8b67ecdcc0c607acf91fee9d6c6aa31da18b1398e54",
+    "url": "https://alpinef1-assets.dropt.app/MSC_7ad607c874.png"
+  },
+  "msccompass": {
+    "box": [
+      1727,
+      0,
+      2047,
+      320
+    ],
+    "sha256": "f2b125ce57e34a1048400a571a757828774929f42dcb5d1a2a94dc1af75def48",
+    "url": "https://www.mscpressarea.com/en_INT/"
+  },
+  "nastro": {
+    "box": [
+      784,
+      2453,
+      1104,
+      2497
+    ],
+    "sha256": "fa9d881348ae01e637f0a6ff7bd0d328d6db4bd5ce26bfdcfc40dae89e6dff20",
+    "url": "https://www.asahideutschland.de/files/images/downloads/Peroni/Logos/PNA_0_0_WHITE.png"
+  },
+  "neat": {
+    "box": [
+      646,
+      1818,
+      966,
+      1910
+    ],
+    "sha256": "ae91d73a82113588ce912ff4e70d02d36b44be593b9c0ba21bf411735ac30445",
+    "url": "https://a.storyblok.com/f/250901/300x86/fadf4746d1/neat.svg"
+  },
+  "neft": {
+    "box": [
+      3226,
+      410,
+      3546,
+      621
+    ],
+    "sha256": "e407987a7e1003c87578851c67ee5b91d49f0aba3ed6cba2e37dc3a1e07b1948",
+    "url": "https://www.visacashapprb.com/_next/static/media/neft-vodka.d242b66d.svg"
+  },
+  "netapp": {
+    "box": [
+      856,
+      2224,
+      1176,
+      2283
+    ],
+    "sha256": "99fd7650c725bf3b7edeb41e2721440997f355c2cf2c05c267c8581d352e3a0f",
+    "url": "https://assets.astonmartinf1.com/public/cms/9oNKyAVK4lwhHYn0K9MJR/904db3772ee349292385bf7a1d5d1f3f/Netapp-Mono-Black.svg"
+  },
+  "nexgenlogo": {
+    "box": [
+      2081,
+      666,
+      2239,
+      844
+    ],
+    "sha256": "25aba401e79cdb6c85c372ccb55e09a287721446515b7d6720aa5cb25b206318",
+    "url": "https://companieslogo.com/img/orig/NXE_BIG-d50509ea.svg?t=1720244493&download=true"
+  },
+  "nexgenword": {
+    "box": [
+      2882,
+      2003,
+      3202,
+      2075
+    ],
+    "sha256": "25aba401e79cdb6c85c372ccb55e09a287721446515b7d6720aa5cb25b206318",
+    "url": "https://companieslogo.com/img/orig/NXE_BIG-d50509ea.svg?t=1720244493&download=true"
+  },
+  "nexo": {
+    "box": [
+      0,
+      2157,
+      320,
+      2221
+    ],
+    "sha256": "687a35e2096815d9a3126f8ac71a8a3b3cb0b0a869233b6870b892646d6b9803",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_nexo_logo_teaser_01-399x180.png"
+  },
+  "ninjaone": {
+    "box": [
+      323,
+      2157,
+      621,
+      2221
+    ],
+    "sha256": "37ae9325beab810412657875ad5fe789ebe54147e9e153acfee57c4cdeddc16f",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_ninjaone_logo_teaser_01-399x180.png"
+  },
+  "nmc2": {
+    "box": [
+      3227,
+      625,
+      3525,
+      755
+    ],
+    "sha256": "d47738f3bc57ae9efefc965481e482997b414a1508c4c4efb2b32c3fb1263c10",
+    "url": "https://nmc2.com/fonts/nmc2-logo.svg"
+  },
+  "nouryon": {
+    "box": [
+      2559,
+      2003,
+      2879,
+      2076
+    ],
+    "sha256": "e4d0894b74e83653ad768310c629956b8b19b108ba3727809e893af60844f881",
+    "url": "https://www.visacashapprb.com/_next/static/media/nouryon.140ec3af.svg"
+  },
+  "nu": {
+    "box": [
+      2254,
+      2346,
+      2345,
+      2395
+    ],
+    "sha256": "aa12b44125a45531c800013aead4d51735206bc92ca8b9f5165dbc979b0f28b7",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/7xEHg0cUBnhoq4MZWOwm8J/aa6277db7965ee0d9e5ec4474678f723/NU_Footer.png"
+  },
+  "nuveen": {
+    "box": [
+      0,
+      2003,
+      320,
+      2081
+    ],
+    "sha256": "cd184e7924f3acaf371d1ed09d8f8bda2355a6c61ada96704542203a475538c5",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/a2d6f1c9cf5605ac8cabbe23059739204627ba67-59x47.svg"
+  },
+  "octave": {
+    "box": [
+      801,
+      2346,
+      1121,
+      2397
+    ],
+    "sha256": "8018c77b97999d1ec88b3f08720c76dc6a34890f765d769beba0bbf8d5464f04",
+    "url": "https://www.visacashapprb.com/_next/static/media/octave.f2cb191a.svg"
+  },
+  "okx": {
+    "box": [
+      1601,
+      2287,
+      1780,
+      2341
+    ],
+    "sha256": "b0827bcb3fed624ce6c4628673d784591e399593f842486ec07cc331a3deced6",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/7GtdXiUvxoozRm823EYw7u/efad0599932e7eb087e859bc338ae022/TEST-320x180-OKX__1_.png"
+  },
+  "oneflight": {
+    "box": [
+      2429,
+      2287,
+      2654,
+      2341
+    ],
+    "sha256": "a411fcdf0a7da79c095ad6954a4d11e06cc4b65482557b2a438f6d76cee2f982",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/ah7ng4e0LHc8M1rlhXDNs/cdb5f8e6c854f4df8d8c568a36fce20e/OneFlight-Blk-320x180.png"
+  },
+  "oracle": {
+    "box": [
+      2569,
+      1715,
+      3288,
+      1809
+    ],
+    "sha256": "30539af230e27949a2ccc3eb27f3971837c2065f10bf3bf136eb4f125c5ef377",
+    "url": "https://a.storyblok.com/f/250901/300x39/97ecacafec/oracle.svg"
+  },
+  "orion": {
+    "box": [
+      646,
+      1487,
+      966,
+      1600
+    ],
+    "sha256": "8e16e1fd271f1e5c89fd09c7dc718ab30e5a35f50b6c1cd32a0576a3c2ea82a5",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2024-10/website_logos_orion180_black_hoz.jpg"
+  },
+  "password": {
+    "box": [
+      624,
+      2157,
+      944,
+      2219
+    ],
+    "sha256": "4a2a016cf9e6f0662140fa52610a4e0e6057f25cd19fcf9d5b3bb17fafb4eee3",
+    "url": "https://a.storyblok.com/f/250901/300x57/fe8402b912/1password.svg"
+  },
+  "pegasus": {
+    "box": [
+      3376,
+      1038,
+      3550,
+      1165
+    ],
+    "sha256": "61d96ea917b4a823e0f3f587f6741903f7ffec2135c5747bd92eadacfbe2a774",
+    "url": "https://cdn.freebiesupply.com/logos/large/2x/mobil-pegasus-logo-png-transparent.png"
+  },
+  "pepperstone": {
+    "box": [
+      2851,
+      2346,
+      3171,
+      2395
+    ],
+    "sha256": "8c34a8e013ab6ce751f8cd0f97f87358e6ee0a18f2e46d7c3aaf29f8a366715a",
+    "url": "https://assets.astonmartinf1.com/public/cms/IpeXi3TfvC3O3X8mrMTmO/d2eca828f25743e15bdb5153686bea53/Pepperstone-Mono-Black.svg"
+  },
+  "pepperstoneicon": {
+    "box": [
+      2146,
+      1212,
+      2294,
+      1345
+    ],
+    "sha256": "8c34a8e013ab6ce751f8cd0f97f87358e6ee0a18f2e46d7c3aaf29f8a366715a",
+    "url": "https://assets.astonmartinf1.com/public/cms/IpeXi3TfvC3O3X8mrMTmO/d2eca828f25743e15bdb5153686bea53/Pepperstone-Mono-Black.svg"
+  },
+  "perk": {
+    "box": [
+      2869,
+      1607,
+      3065,
+      1709
+    ],
+    "sha256": "12f26cceb882cbfac19bab3786f9d33451a685f8547b7c4573ac31c7336f4dc1",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_perk_logo_teaser_01-399x180.png"
+  },
+  "peroni": {
+    "box": [
+      2907,
+      1914,
+      3267,
+      1993
+    ],
+    "sha256": "fa9d881348ae01e637f0a6ff7bd0d328d6db4bd5ce26bfdcfc40dae89e6dff20",
+    "url": "https://www.asahideutschland.de/files/images/downloads/Peroni/Logos/PNA_0_0_WHITE.png"
+  },
+  "petronas": {
+    "box": [
+      900,
+      410,
+      1101,
+      645
+    ],
+    "sha256": "ed2a0b6eb26d61f3d2d2a6ab453c9fcd01e53365e21b13cd3a2b183e629bf173",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/pA4cma2WAAEuEOuDHAGEJ/d0d04553f435a9be9798abafd44c49ed/petronas_footer_logo.png"
+  },
+  "petronastext": {
+    "box": [
+      1826,
+      1715,
+      2566,
+      1809
+    ],
+    "sha256": "39010b73c849aa971cb34d45ca6b28b396bd8c110f07f6742b85a8a723e88498",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/2yqkq7wdz2V0Bwk6Co1GX/fb0be6de7e0ff748fb4b3836024a49d7/MF1_team_logo_Registered-Negative_full_colour.png"
+  },
+  "pirelli": {
+    "box": [
+      969,
+      2084,
+      1289,
+      2153
+    ],
+    "sha256": "12736ea29e7b1f20a19947586e992608e77ea492ea8ffd9558aafbe10a396793",
+    "url": "https://a.storyblok.com/f/250901/300x64/2b47c59162/pirelli.svg"
+  },
+  "player": {
+    "box": [
+      2261,
+      2084,
+      2636,
+      2152
+    ],
+    "sha256": "ada5965152ab15d98930011fac85c340deb0e936d1dbb37e6426a47393e87b78",
+    "url": "https://www.heinekenmalaysia.com/wp-content/uploads/2024/09/EN-Player0.0-Press-Release.pdf#object=35"
+  },
+  "playngo": {
+    "box": [
+      2574,
+      1818,
+      2894,
+      1906
+    ],
+    "sha256": "ebfbccb54e6d511f3eef5be6d532fdf6cc5bd401cec144ed8c4cea1f33f1723e",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2024-01/png_colour.jpg"
+  },
+  "playngocolour": {
+    "box": [
+      2897,
+      1818,
+      3217,
+      1906
+    ],
+    "sha256": "ebfbccb54e6d511f3eef5be6d532fdf6cc5bd401cec144ed8c4cea1f33f1723e",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2024-01/png_colour.jpg"
+  },
+  "pressC": {
+    "box": [
+      1292,
+      2003,
+      1368,
+      2079
+    ],
+    "sha256": "5351399477515fc46a0d52b93d4e6704d5525b92d7771c7402ac73f755f9d279",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/7kV12gdw6Rkq79wGV9MLVX/c989cfa87af6e69364161d081abced18/crowdstrike.png"
+  },
+  "primax": {
+    "box": [
+      1011,
+      2543,
+      1147,
+      2568
+    ],
+    "sha256": "e98408042bb4b5124d5fb9692fd8fb4d0460d5445481357b2a7c63cc878d2ba8",
+    "url": "https://www.mymesra.com.my/sites/default/files/uploads/content/2025/dynamic-diesel/petronas-primax-97-logo.png"
+  },
+  "proforce": {
+    "box": [
+      1615,
+      2084,
+      1935,
+      2153
+    ],
+    "sha256": "9cf23c13c84089f00ce66236277ba981d24b54883ac4bf00afc6caf3b5af5f40",
+    "url": "https://www.aramcoestaciones.cl/images/new-fuels/pro-force-white.svg"
+  },
+  "proofpoint": {
+    "box": [
+      533,
+      2224,
+      853,
+      2284
+    ],
+    "sha256": "d2f97220590cfbc6384f625f3b338bf4356c06ba4f3909c64289ab142c48ee19",
+    "url": "https://www.proofpoint.com/themes/custom/proofpoint/dist/app-drupal/assets/header-nav__logo-white.svg"
+  },
+  "puma": {
+    "box": [
+      3206,
+      1212,
+      3373,
+      1342
+    ],
+    "sha256": "6eb3af9a4c11afc28773ba4ff7be4e11a5d8f4a2e74a854f0b7c1cc422253851",
+    "url": "https://assets.astonmartinf1.com/public/cms/3wY7XG8ffZ2ytNd7BUeCDc/845bbb8a356e990b018b1cc7a98a2060/Puma-Mono-Black.svg"
+  },
+  "pzero": {
+    "box": [
+      2672,
+      2401,
+      3240,
+      2446
+    ],
+    "sha256": "f850de77cc50a3ed1e45a1953517acf3d40b580c675bcac433cba42d3bd5b843",
+    "url": "https://tyre24.pirelli.com/dynamic_engine/velo/assets/images/others/heritage_logo_pzero.svg"
+  },
+  "qatar": {
+    "box": [
+      1591,
+      874,
+      2037,
+      1044
+    ],
+    "sha256": "342cce22bd58a52a50e40d8aca0d234f5d407ac5d60154b416739b7397f42a3a",
+    "url": "https://alpinef1-assets.dropt.app/Qatar_Airways_4c4a27bb4e.png"
+  },
+  "raybanplain": {
+    "box": [
+      969,
+      1050,
+      1289,
+      1208
+    ],
+    "sha256": "ae319bfbefeb768d2205271db57cd765bc658f520d87c7a10ce600aae75c64c7",
+    "url": "https://cdn.worldvectorlogo.com/logos/ray-ban.svg"
+  },
+  "rb": {
+    "box": [
+      646,
+      410,
+      897,
+      648
+    ],
+    "sha256": "8d83044d5ceab4ffdcf85b50df338736c0fe0693b69bededbb6d63020e43e2af",
+    "url": "https://www.visacashapprb.com/_next/static/media/visacashapprb.2417cc46.svg"
+  },
+  "redbull": {
+    "box": [
+      259,
+      1212,
+      779,
+      1349
+    ],
+    "sha256": "f27edc7f56ccdfa991c63aa406fa95f28666d0b9b2607d77d38d0c55b5d88867",
+    "url": "https://www.redbullracing.com/_next/static/media/ORBR_logo_2026.4059dac5.svg"
+  },
+  "redpair": {
+    "box": [
+      732,
+      666,
+      1052,
+      859
+    ],
+    "sha256": "5a75e05bfeeb94f86c9fc37fbf64ec32361244bb9a57fef2c46230398723e322",
+    "url": "https://www.visacashapprb.com/_next/static/media/red-bull.aaa14f5d.svg"
+  },
+  "redplain": {
+    "box": [
+      2870,
+      1354,
+      3370,
+      1472
+    ],
+    "sha256": "5a75e05bfeeb94f86c9fc37fbf64ec32361244bb9a57fef2c46230398723e322",
+    "url": "https://www.visacashapprb.com/_next/static/media/red-bull.aaa14f5d.svg"
+  },
+  "revolut": {
+    "box": [
+      2297,
+      1212,
+      2894,
+      1344
+    ],
+    "sha256": "2a31a4b5cdac8e91147bb7008b67aa872ea4375609899221ed2018e86ef5da15",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_revolut_logo_teaser_01-1280x460.png"
+  },
+  "revolutr": {
+    "box": [
+      758,
+      0,
+      1078,
+      401
+    ],
+    "sha256": "af6f517e376d5765a6a7c8f9ffc6eb2e3e07b1752ceaec01a8e5984c6c82b659",
+    "url": "https://developer.revolut.com/assets/oba/Main%28Retail%29-Logo-package.zip"
+  },
+  "richardmille": {
+    "box": [
+      688,
+      2543,
+      1008,
+      2568
+    ],
+    "sha256": "a9e917f7e7219e2c818033a7bb78d00dc0ef6390e88a4faba46bab2d08fe1c35",
+    "url": "https://www.richardmille.com/_nuxt/img/logo.41ca974.svg"
+  },
+  "rings": {
+    "box": [
+      2308,
+      1487,
+      2628,
+      1596
+    ],
+    "sha256": "7406592382afd6b872f741051d5ad000c7eb46e8b29d8b38b6fa7912013e80ba",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_audi_logo_teaser_01-1280x460.png"
+  },
+  "rokt": {
+    "box": [
+      1936,
+      1818,
+      2256,
+      1907
+    ],
+    "sha256": "4b968f4660bc4846d4eb4ecccfbab2266f62ad81787ba6d437b0962b90b7e2f0",
+    "url": "https://a.storyblok.com/f/250901/300x84/ce73e28078/rokt.svg"
+  },
+  "rubrik": {
+    "box": [
+      1371,
+      2003,
+      1633,
+      2079
+    ],
+    "sha256": "a0d5f4197ca928c93028bab1c680cdcb4e9b9888fe945e0910d90a5cf19017d5",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/6cNVIGaGRvMZonF76gly28/31e7634705154c0e007014af2f75892c/Rubrik-Blk-320x180.png"
+  },
+  "ruckus": {
+    "box": [
+      1405,
+      1715,
+      1725,
+      1811
+    ],
+    "sha256": "a14288b51090c61a160225eb1c426f1ae15a018b5c3990be8aa0f1efebab6af1",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2026-12/ruckus-logo_black_02_new.jpg"
+  },
+  "salesforce": {
+    "box": [
+      1350,
+      410,
+      1670,
+      634
+    ],
+    "sha256": "c5b17b145c06cb21e6c260c884870c609cb98711c4fb35848cb21c082957909d",
+    "url": "https://www.visacashapprb.com/_next/static/media/salesforce.80cb37e0.svg"
+  },
+  "sap": {
+    "box": [
+      323,
+      1050,
+      643,
+      1208
+    ],
+    "sha256": "6183afb3835527dd89c60aa4830f9f57ade13b1f6f5599b744bc951c059369b6",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/Xxh6IBUZh64gsG6yHqIUl/2eacd7a0b3aeeb2e8a58fece6031d2e7/SAP_2.png"
+  },
+  "scores": {
+    "box": [
+      1179,
+      2224,
+      1499,
+      2283
+    ],
+    "sha256": "26ce8c98842f2cc16080e51705a8fb69d82291637ddf326949b673d2e508656c",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/dc/1e/81/dc1e817e-f47f-d1dd-9d53-0b2676e93cbc/AppIcon-1x_U007ephone-0-1-0-0-85-220-0.png/1024x1024bb.png"
+  },
+  "servicenow": {
+    "box": [
+      1020,
+      2401,
+      1340,
+      2449
+    ],
+    "sha256": "86a1d3bcf31856a021b7826fed625fcfc8bada74b6a1a0ada3dfef26d775433d",
+    "url": "https://assets.astonmartinf1.com/public/cms/v2QLlQde9GaCjqjBcMtJT/e9560d3b777297925f9a2848378ac4fb/ServiceNow-Mono-Black.svg"
+  },
+  "shell": {
+    "box": [
+      1104,
+      410,
+      1347,
+      635
+    ],
+    "sha256": "cf01a8b1dbd7c221884bf6002dc9f93d78ba37272d89797d04a9a685ae278549",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/5e285006f248930ab70baef7-ferrari-partner-shell-cover-desk"
+  },
+  "shell-outline": {
+    "box": [
+      2665,
+      410,
+      2900,
+      627
+    ],
+    "sha256": "cf01a8b1dbd7c221884bf6002dc9f93d78ba37272d89797d04a9a685ae278549",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/5e285006f248930ab70baef7-ferrari-partner-shell-cover-desk"
+  },
+  "shield": {
+    "box": [
+      1291,
+      666,
+      1432,
+      856
+    ],
+    "sha256": "480301f7dabf6d40547fdb03c33929204020459a2182018e9e6f21e8b2592648",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/6b1fb1cff6fe35002124b2e6-ferrari-scuderia-f1-hp"
+  },
+  "siemens": {
+    "box": [
+      1931,
+      2346,
+      2251,
+      2396
+    ],
+    "sha256": "fe0e29e20dff8fd883ff125368571cdd84382bb28f8eada133a860c045225f47",
+    "url": "https://a.storyblok.com/f/250901/300x46/94c8dc9afe/siemens.svg"
+  },
+  "signify": {
+    "box": [
+      2261,
+      1914,
+      2581,
+      1993
+    ],
+    "sha256": "8c6e56a78e01d57ecffffe400dec7e220bab8324b75dfe7338edccc681fe0d80",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/6b5xBXlA72EuBjYztJ3h1K/cceee2f24e27ffdfdb4c087434b2773b/SIGNIFY_LOGO_MONO_W.png"
+  },
+  "singha": {
+    "box": [
+      2050,
+      0,
+      2370,
+      298
+    ],
+    "sha256": "e49af2da2513ce6b5242ca636f118516356629b0cba5903e5cb1f590a00e9458",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2026-02/singha_logo.jpg"
+  },
+  "snapdragon": {
+    "box": [
+      1593,
+      2157,
+      1913,
+      2217
+    ],
+    "sha256": "111d43b21d6bee2255df545fc58d2a53f4a812478b7efc929812cddbd96a139c",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/zVLeaFlwtPShBiJLlQICh/d82231f05029755c8c43e95d9154373d/snapdragon_footer_logo.png"
+  },
+  "solera": {
+    "box": [
+      2383,
+      2500,
+      2611,
+      2532
+    ],
+    "sha256": "6cf8a2a0147a416c2ff532a694312b2a1b0fafe872ccbbc2e0a8e6ef53a94d60",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/4pPFW7Y73xPJE9bYkVQieh/ce12562a5eaa087f9f39989ea241fbc9/Solera_footer_logo.png"
+  },
+  "speedmark": {
+    "box": [
+      1952,
+      1354,
+      2170,
+      1474
+    ],
+    "sha256": "2f1d0fe68ab48de59c61e6d3a48caaea1c1e3b44774f6cb6dfc8101d50567248",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/4nqLuY9q8p9ntkFCnpH7TJ/a4a09b55b398034c4eaeaff6062e0b97/McLF1_Speedmark.png"
+  },
+  "stephens": {
+    "box": [
+      646,
+      1914,
+      966,
+      1999
+    ],
+    "sha256": "9080c22318360bca3bca18061e1842b84c56e9af3c20c3a5fbbcbf65e5e1e75b",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/da3b33047b414b1a178808f7cfd05cdba9da4633-59x47.svg"
+  },
+  "syntium": {
+    "box": [
+      2234,
+      1607,
+      2543,
+      1710
+    ],
+    "sha256": "fcf2eb4265d216337f23fa276ad5988fb4bfadd1d26681aec8f5288307fd843f",
+    "url": "https://www.mymesra.com.my/sites/default/files/uploads/content/2026/Syntium-logo_0.svg"
+  },
+  "tag": {
+    "box": [
+      3019,
+      0,
+      3339,
+      277
+    ],
+    "sha256": "71305b0cccb78f8f87b67c219d94aa935b8f92289c57a82b559d1691a0575ef4",
+    "url": "https://a.storyblok.com/f/250901/173x150/7d5cb278ae/tag-heuer.svg"
+  },
+  "teamviewer": {
+    "box": [
+      1107,
+      2453,
+      1427,
+      2496
+    ],
+    "sha256": "b88a0cb2266a6ec459ae80835047f1a4b6914928284bf395e8c9ad270ff72efe",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/70qJmSBxhRaBpgzktp4r0o/f8f1672a8ed5a607428daad8d7425512/MF1_230217_Web_Split_logos_TeamViewer_WHT__1_.png"
+  },
+  "tenneco": {
+    "box": [
+      255,
+      2346,
+      575,
+      2398
+    ],
+    "sha256": "6818f0e762ec96a6fa65efe7ac68da4856bd3916b81332e0a802b387c4576c20",
+    "url": "https://www.tenneco.com/content/experience-fragments/tenneco/language-masters/en/header/header-overlay/_jcr_content/root/header_copy/image.coreimg.svg/1786373689942/logo.svg"
+  },
+  "tgr": {
+    "box": [
+      1938,
+      2084,
+      2258,
+      2152
+    ],
+    "sha256": "37edb3462957d443c661f3e6e3a57d4897a6d2d0596dd38057a775169977a8ac",
+    "url": "https://www.haasf1team.com/themes/haas/assets/logos/new/TGRHF1_Team_Logo_Full_Vert.svg"
+  },
+  "tmobile": {
+    "box": [
+      0,
+      2346,
+      252,
+      2398
+    ],
+    "sha256": "ea187350afbee62de47fc12073adf071b8d86cd743bd9f678a219d0a3fa0b4fa",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/3FHflCducKpUhQmLBviDSD/584f3613c39ec97b2451067720df13d2/TMobile-Blk320x180.png"
+  },
+  "tommy": {
+    "box": [
+      2903,
+      410,
+      3223,
+      623
+    ],
+    "sha256": "3a0e7f34980dd16ecf08c21d38594598e474c6bec10748ed5fdf52866a736700",
+    "url": "https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/7jQ91m5k73JdE36uaUzDk8/8d52acd3f74a6896b982a0a12c772d1f/TOMMY_H.png"
+  },
+  "trakracer": {
+    "box": [
+      2929,
+      2287,
+      3249,
+      2340
+    ],
+    "sha256": "f99596c7de0ad7c746dbd1df66000228382cb2a5d1fb6d9dbc17af4f0afaa44c",
+    "url": "https://alpinef1-assets.dropt.app/Trak_Racer_4ab6e554d3.png"
+  },
+  "tudor": {
+    "box": [
+      1268,
+      874,
+      1588,
+      1046
+    ],
+    "sha256": "ab75a54bebff16a18f9d06c24d6931b6475e599ca64ab27a42d0fea7917d80be",
+    "url": "https://www.visacashapprb.com/_next/static/media/tudor.1f54192b.svg"
+  },
+  "twg": {
+    "box": [
+      2121,
+      1050,
+      2727,
+      1203
+    ],
+    "sha256": "79db0e4de1ef11d27b7db7dfe8229c4194ee749dd66c6f9808aafb40fc5e8538",
+    "url": "https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/rVgZnBclx9dp89ToLdOSa/d6f34d0b35395c690579a722206c7b6f/TWG_AI_PARTER_UPDATE.png"
+  },
+  "ubs": {
+    "box": [
+      1502,
+      2224,
+      1664,
+      2282
+    ],
+    "sha256": "fe80e772952231f7cab86498c33147fd35f34aec72d70b84abab2252f83b54b1",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/5e0RNBRzfD9G81osnG3gzH/dc80f5e5ecc4f4fcc5adbbea42bb2b20/UBS_footer_logo.png"
+  },
+  "uc": {
+    "box": [
+      1728,
+      1715,
+      1823,
+      1810
+    ],
+    "sha256": "f0213a6578db9c136bee725e4da9a7df4b300d25c7614c3287436755e82af23e",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/678e2f024e5f24001074a76d-2025-ferrari-sponsor-unicredit-regal-cover-desk"
+  },
+  "ucm": {
+    "box": [
+      1899,
+      2453,
+      2045,
+      2496
+    ],
+    "sha256": "0dcb26a1f157d688ba7e30fb025195c5457ced56fa40bcb07af0809a8c79e1f8",
+    "url": "https://cdn.haasf1team.com/s3fs-public/styles/partners_x1/public/2024-11/ucm_logo.jpg?VersionId=w7OooJJm7li3HzbVjeMsWsxHQTF8zuWr"
+  },
+  "ukg": {
+    "box": [
+      1062,
+      1818,
+      1287,
+      1908
+    ],
+    "sha256": "87a98863797ff6f911e0fecbf95b02c9849393768e6e23b7287b0cbac220572c",
+    "url": "https://assets.astonmartinf1.com/public/cms/2rfkiWiXdLzK4HE03SzyIr/d271b1e4c172a7bcee8b4dae9010525b/UKG-Mono-Black.svg"
+  },
+  "unicredit": {
+    "box": [
+      1705,
+      2346,
+      1928,
+      2396
+    ],
+    "sha256": "f0213a6578db9c136bee725e4da9a7df4b300d25c7614c3287436755e82af23e",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/678e2f024e5f24001074a76d-2025-ferrari-sponsor-unicredit-regal-cover-desk"
+  },
+  "valvoline": {
+    "box": [
+      2694,
+      2453,
+      2960,
+      2494
+    ],
+    "sha256": "3c4a632759208d8847f90e1e491f04b4e70426c4f8caed593a6852fa927462c9",
+    "url": "https://assets.astonmartinf1.com/public/cms/1yNvEu5GYc4Dafe4wL32lK/9c1167f3e7c676cbf8193c99bf72a307/Valvoline-Mono-Black.svg"
+  },
+  "valvolineicon": {
+    "box": [
+      646,
+      1050,
+      966,
+      1208
+    ],
+    "sha256": "3ce27bf0dcebebf8c8b17e811230e05f378118251afb55e9ce1e4859358c0f89",
+    "url": "https://www.valvolineglobal.com/493765/globalassets/vcom/us_valvoline_logo_horizontal_pms_nav.svg"
+  },
+  "vast": {
+    "box": [
+      2342,
+      410,
+      2662,
+      628
+    ],
+    "sha256": "6009de6f64f238c54941aa7a0bd0db9068236bc2bdb90018011e6100587cc271",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/7d32f2ca38011a2e6c9b4eba477fb0098f4a9195-59x47.svg"
+  },
+  "vellamo": {
+    "box": [
+      3106,
+      342,
+      3575,
+      402
+    ],
+    "sha256": "96ac0df3e0d79b3c95a5be8a6618433f317418017f2b673344a0223117ca2972",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2025-10/vellamo.jpg?VersionId=LGnAVNggGRXOmO.0peT6ekO2_2k28nuO"
+  },
+  "velo": {
+    "box": [
+      1615,
+      1914,
+      1935,
+      1996
+    ],
+    "sha256": "27efe86e8f6af1006d3c30496c38b9f9d740829e343029a0f96f6793d102538a",
+    "url": "https://pouchpick.com/wp-content/themes/pouchpick/assets/img/brands/velo.png"
+  },
+  "visa": {
+    "box": [
+      1055,
+      1607,
+      1375,
+      1710
+    ],
+    "sha256": "825ed642631e0d1bfbaf1c0b18c6d1942f982cc327822a3801f7bcd9f8c6f97f",
+    "url": "https://a.storyblok.com/f/250901/300x97/3dd7c6ae1c/visa.svg"
+  },
+  "visacolour": {
+    "box": [
+      1911,
+      1607,
+      2231,
+      1710
+    ],
+    "sha256": "fd142c9bad2b5fd7808f237eb97c2425545588d90d40adff7bb766332caa8fbe",
+    "url": "https://www.visacashapprb.com/_next/static/media/visa.d9ba188f.svg"
+  },
+  "visit": {
+    "box": [
+      0,
+      1212,
+      256,
+      1351
+    ],
+    "sha256": "621574fd2b3b87c0c53d7c734bedbec4f38895e6bc34b4b02fed06de4799bf91",
+    "url": "https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_visitqatar_logo_teaser_01-841x230.png"
+  },
+  "vpower": {
+    "box": [
+      0,
+      2287,
+      320,
+      2343
+    ],
+    "sha256": "9528466db4629023b0f3ac5428cffbf8cf5dacae3b7274f6a20583a820acc29f",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/e/e2/Shell_vpower_logo.png"
+  },
+  "w": {
+    "box": [
+      2589,
+      2401,
+      2669,
+      2446
+    ],
+    "sha256": "b943f2c3999ebe6c9ff747f43b3b294bdda17dff5b148fa71af8107626d6486c",
+    "url": "https://media.formula1.com/image/upload/v1740000001/common/f1/2026/williams/2026williamslogowhite.webp"
+  },
+  "wa": {
+    "box": [
+      578,
+      2346,
+      798,
+      2397
+    ],
+    "sha256": "7fb68624e6eeab1fb7806f5e40a9a6b1a292de224510b3c7109e321848b59cd6",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/1lsSuDEpIVQcmRnmEaX5ZT/a6af2b3ae22d7b77950d294e2c74c0c7/WhatsApp_footer.png"
+  },
+  "whoop": {
+    "box": [
+      1382,
+      2346,
+      1702,
+      2397
+    ],
+    "sha256": "3ba48e54e79a78c2241917a9c83bdf1a7916aa6ce48d77eccce61d9502644d20",
+    "url": "https://developer.whoop.com/assets/files/WHOOP%20-%20Logos-771dd7bce35d93f93653f2ae3225916a.zip#Logo/Wordmark/WHOOP%20Logo%20White.svg"
+  },
+  "wilkinson": {
+    "box": [
+      436,
+      1354,
+      756,
+      1483
+    ],
+    "sha256": "46a35ab08fda09fff9959be9732c036342c7846ef60a2f6d95740c812c6a7a6b",
+    "url": "https://cdn.sanity.io/images/fnx611yr/productionv2/3e4968e3bd7d37c77f8ce13a75bd660e77181bc6-59x47.svg"
+  },
+  "windows": {
+    "box": [
+      969,
+      1818,
+      1059,
+      1909
+    ],
+    "sha256": "573ac2f4e1765c4eb0cf60761c68ff3b423868cbb20b130118e3236fba6441b8",
+    "url": "https://images.ctfassets.net/1fvlg6xqnm65/1ifH43gKsnYGRO5Vpus4Db/c66d4fbda2a1f60e6da7fa933974e143/microsoft.png"
+  },
+  "wings": {
+    "box": [
+      2954,
+      1487,
+      3424,
+      1595
+    ],
+    "sha256": "f412c123e6110baf9f8c3804efe4adbcef9527706b712b469eb1621fa4e43bbc",
+    "url": "https://assets.astonmartinf1.com/public/cms/29S4paAKB9c3x7bCuLWApv/ecd8fe87c0f069d3f33ad1e5a66d7760/2025_AMF1_Team__logo_wide_white_RGB_BG.svg"
+  },
+  "workday": {
+    "box": [
+      575,
+      2287,
+      689,
+      2343
+    ],
+    "sha256": "d0b158e295e180ccf14d96375979994b4e8120129897568a4815e73d6f5e7d3b",
+    "url": "https://images.ctfassets.net/gy95mqeyjg28/3Rav9uo3lEl8HJonfFZMQo/fd2be4456b93842bb7d94d47769fc1c5/Workday_2025_Updated-Blk160x90.png"
+  },
+  "xerox": {
+    "box": [
+      0,
+      2084,
+      320,
+      2154
+    ],
+    "sha256": "f508a41cbb300315ad3a378a3d4ff52b261e949e6825138ea5c8d1bcd4f31d2d",
+    "url": "https://assets.astonmartinf1.com/public/cms/b1GRhgjKRVk1IKHeavdBq/b532a84571e8e8e14175e113090a7ad4/Xerox-Mono-Black.svg?w=280&h=120&fit=thumb"
+  },
+  "xmtrading": {
+    "box": [
+      2963,
+      2453,
+      3283,
+      2494
+    ],
+    "sha256": "bb8414fcd3cb86ade68c3f407a5b41be7029ab69538b22146c62c147cb95e87a",
+    "url": "https://www.visacashapprb.com/_next/static/media/xmtrading.65400282.svg"
+  },
+  "yugo": {
+    "box": [
+      3449,
+      1680,
+      3583,
+      1814
+    ],
+    "sha256": "837c1bac6b1a9596e484b87bfc21d92fea0af45f0026c10c0e3378907e638f85",
+    "url": "https://yugo.com/resource/blob/707970/fcebc98c10cc080c4f3ac6340fc2524a/fact-sheet-data.pdf"
+  },
+  "zcg": {
+    "box": [
+      323,
+      1487,
+      643,
+      1603
+    ],
+    "sha256": "304e0d10605454ff660e44aa486472f6f38406be36d0ac7b3c6e637887e1ec2e",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/6878b348ad97bd0020a9887d-2025-scuderia-ferrari-partner-zgc-desk"
+  },
+  "zoomex": {
+    "box": [
+      947,
+      2157,
+      1267,
+      2218
+    ],
+    "sha256": "ddc7f3b8a59cf2130d6516ad70f07ec57a1801d85aa8bc669e6b19bbfb2a63a4",
+    "url": "https://cdn.haasf1team.com/s3fs-public/2025-03/zoomex_logo.jpg"
+  },
+  "zyn": {
+    "box": [
+      759,
+      1354,
+      1079,
+      1482
+    ],
+    "sha256": "32f58aea25b7fd6500d2b909c4367171cd23c1e12424f3ebefda8cec02259c4f",
+    "url": "https://cdn.ferrari.com/cms/network/media/img/resize/6a4e5062c5a73d00212f002b-2026-scuderia-ferrari-sponsor-zyn-desk"
+  }
+}

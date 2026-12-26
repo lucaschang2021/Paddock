@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-Hans"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>形面复审 · Paddock Atelier</title>
+<style>
+#instrumentGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,354px),1fr));gap:13px;margin:11px 0}
+#instrumentGrid a{display:block;line-height:0;padding:0;overflow:hidden;border-radius:9px}
+#instrumentGrid img{display:block;width:100%;height:auto}
+:root{color-scheme:dark;--fg:#f5f5f5;--dim:#a4a5ac;--rule:#363637;--car:#1bbcaa;--bg:#111112;--surface:#212123;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--fg);background:var(--bg)}
+main{width:min(1512px,95%);margin:auto;padding:12px 1.15% 32px}
+button,a,select{color:inherit;font:inherit}
+button,select{cursor:pointer;border:0;background:none;border-radius:6px;white-space:nowrap;padding:8px 14px}
+select{background-color:var(--surface);color:var(--fg);border-right:10px solid var(--surface);height:39px}
+button:hover,select:hover{background:var(--surface)}
+:focus-visible{outline:2px solid #ffede0;outline-offset:2px}
+header,.controls,.head,.foot,.tool,.index,.steps,.segment,.position,.stats{display:flex;align-items:center;gap:11px}
+header,.controls,.head,.foot{justify-content:space-between}
+header{padding:6px 0 13px;border-bottom:1px solid var(--rule)}
+.mark{font:900 italic 20px/1 Arial,sans-serif;letter-spacing:-1.05px}
+.mark b{display:inline-block;background:#ef191d;height:14px;width:24px;transform:skew(-25deg);margin:0 8px 0 2px}
+small,.minor,.index,.position,.foot,.technical,th{color:var(--dim);font-size:13px;font-weight:450}
+.mark small{font:550 12px/1 Arial,sans-serif;margin-left:12px;letter-spacing:.16em}
+.num,.index,.stats strong,td{font-variant-numeric:tabular-nums}
+.index{gap:12px}
+.steps{gap:4px}
+.steps button{font:20px/1.15 Arial;padding:6px 12px;border:1px solid var(--rule)}
+nav{display:flex;overflow:auto;gap:6px;margin:10px -2px 0;padding:4px 2px;scrollbar-width:thin;scrollbar-color:#49494a var(--bg)}
+nav button{flex:1;padding:9px 10px;color:#c7c7cb;background:transparent;position:relative;font:600 15px/1.26 'Segoe UI',Arial,sans-serif}
+nav button::before{content:"";display:inline-block;width:4px;transform:skew(-11deg);height:12px;margin:0 8px 0 0;background:var(--tone)}
+nav button[aria-pressed=true]{background:#313134;color:white}
+h1,h2,p,figure{margin:0}
+h1{font:700 clamp(38px,4.25vw,63px)/1.04 'Segoe UI',Arial,sans-serif;letter-spacing:-.047em}
+h2{font-size:20px;font-weight:650}
+.head{margin:20px 0;align-items:flex-end;flex-wrap:wrap}
+h1 span{display:inline-block;color:var(--dim);font:500 16px/1.4 'Microsoft YaHei',sans-serif;margin-left:16px;letter-spacing:0}
+.tool{gap:8px;flex-wrap:wrap}
+.segment{padding:3px;gap:2px;background:var(--surface);border-radius:9px;overflow:auto}
+.segment button{color:#c9c9cf;font-size:14px;padding:6px 14px}
+.segment button:hover{background:#333}
+.segment button[aria-pressed=true]{background:#efefef;color:#151517;font-weight:550}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,25%);gap:clamp(18px,2.15vw,35px);align-items:start}
+#view{min-width:0}
+.screen{overflow:hidden;position:relative;aspect-ratio:16/9;isolation:isolate;background:#1b1b1c}
+.mask{position:absolute;inset:0;overflow:hidden}
+.mask img{position:absolute;display:block;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#stack{position:absolute;inset:0;z-index:2;touch-action:pan-y;user-select:none}
+#stack.live{cursor:ew-resize}
+.screen .cap{position:absolute;top:13px;z-index:3;padding:3px 10px;letter-spacing:.04em;background:#0a0a0bcc;color:#f5f5f7;font-size:13px;border-radius:4px;pointer-events:none}
+#earlier{left:13px}#recent{right:13px}
+#seam{position:absolute;z-index:4;inset:0 auto 0 50%;width:1px;background:#fffffff0;pointer-events:none}
+#seam::before{content:"‹  ›";white-space:pre;position:absolute;inset:50% auto auto 0;transform:translate(-50%,-50%);width:40px;height:40px;text-align:center;color:#141415;background:#f5f5f7;border-radius:50%;font:600 21px/38px Arial}
+#reference{width:100%;margin-top:14px}
+#reference figcaption{font-size:13px;margin-top:6px;color:var(--dim)}
+.controls{flex-wrap:wrap;margin-top:12px}
+.controls select{font-size:14px}
+.position{flex:1;min-width:172px}
+.position output{min-width:38px;text-align:right}
+input[type=range]{width:100%;min-width:48px;cursor:pointer;accent-color:#ebebee}
+#fail{padding:36px 10px;color:#ff9d90}
+.side{padding:4px 0}
+.kicker{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin-bottom:9px}
+.kicker::before{content:"";height:12px;width:4px;background:var(--car)}
+#note{color:#d3d3d9;line-height:1.8;margin:12px 0 20px}
+.stats{align-items:flex-start;padding:13px 0 14px;border-block:1px solid var(--rule);justify-content:space-between}
+.stats div span{display:block;font-size:13px;color:var(--dim)}
+.stats strong{display:block;margin-top:2px;font:650 clamp(21px,2.05vw,32px)/1.2 'Segoe UI',sans-serif;letter-spacing:-.025em}
+.stats small{font:400 12px 'Segoe UI',sans-serif;padding-left:5px}
+#support{margin:13px 0}
+.extras{padding:10px 0 15px;border-top:1px solid var(--rule);display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+a{color:#e0e0e4;text-underline-offset:5px;font-size:14px}
+details{margin-top:20px;border-top:1px solid var(--rule);padding-top:15px}
+summary{cursor:pointer;font-weight:550}
+table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px;margin:14px 0}
+td,th{border-bottom:1px solid var(--rule);padding:9px 8px;text-align:right}
+td:first-child,th:first-child{text-align:left}
+td.hot,th.hot{background:#29292c;color:white}
+.foot{flex-wrap:wrap;border-top:1px solid var(--rule);margin-top:28px;padding:15px 0}
+.foot span:first-child{max-width:940px}
+@media(min-width:1024px) and (max-height:875px){.layout{grid-template-columns:minmax(0,1fr) minmax(295px,27%)}.head{margin:12px 0}.head h1{font-size:40px}main{width:min(1376px,96%)}}
+@media(max-width:1023px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1.1fr 1fr;column-gap:24px}.extras{grid-column:1/-1}.controls .position{min-width:125px}}
+@media(max-width:720px){main{width:100%;padding:9px 15px}.mark small{display:none}header{padding-bottom:9px}.head{margin:13px 0}.head h1{font-size:37px}.tool{width:100%;display:grid;grid-template-columns:1fr auto;gap:7px}.tool select{min-width:0;width:100%}.side{display:block}.segment button{font-size:13px;padding:6px 12px}.screen{margin:0 -15px}.screen .cap{font-size:12px;top:8px;padding:2px 8px}.screen#reference{margin-inline:0}#seam::before{width:33px;height:33px;line-height:31px}.controls{gap:8px}.controls .segment{flex:1;justify-content:space-around}.position{order:3;flex-basis:100%}.head h1 span{font-size:15px}#note{margin:8px 0 12px}nav button{font-size:14px}.foot{margin-top:18px}.stats strong{font-size:26px}.extras{padding-bottom:2px}#photoFrame{margin-inline:0}#scale{max-width:102px}.controls .segment button{flex:1}}
+@media(max-width:390px){.tool{grid-template-columns:1fr}.tool .segment{justify-content:space-between}.tool .segment button{flex:1}.index{gap:6px}.segment button{padding:6px 8px}.head h1 span{margin-left:10px}}
+</style></head><body><main>
+<header><div class="mark"><b></b>PADDOCK <small>ATELIER / 2026</small></div>
+<div class="index"><span id="index"></span><div class="steps"><button id="left" aria-label="上一台">←</button><button id="right" aria-label="下一台">→</button></div></div></header>
+<nav id="teams" aria-label="选择车型"></nav>
+<div class="head"><h1><b id="code"></b><span id="name"></span></h1>
+<div class="tool"><div class="segment" id="area" role="group" aria-label="选择部位"><button>鼻锥</button><button>Halo</button><button>涂装</button></div>
+<select id="shot" aria-label="观察角度"></select></div></div>
+<div class="layout"><section id="view">
+<div class="screen" id="mainFrame">
+  <div id="stack"><div class="mask" id="old"><img alt="精修前"></div><div class="mask" id="fresh"><img alt="精修后"></div></div>
+  <div id="seam"></div><span class="cap" id="earlier">精修前</span><span class="cap" id="recent">精修后</span>
+</div>
+<p id="fail" role="alert" hidden>无法读取本机校样。请保留同一目录下的 WebP 图板。</p>
+<div class="controls">
+  <div id="mode" class="segment" role="group" aria-label="校样状态"><button>精修前</button><button>分屏</button><button>精修后</button></div>
+  <label class="position" id="progress"><input id="slider" type="range" aria-label="精修前后分界" min="0" max="100" value="46"><output class="num" id="percentage" for="slider"></output></label>
+  <select id="scale" aria-label="局部放大"><option value="1">全幅</option><option value="2">中心 2×</option><option value="2L">左侧 2×</option><option value="2R">右侧 2×</option></select>
+</div></section>
+<aside class="side">
+<div><div class="kicker" id="kicker"></div><h2 id="title"></h2><p id="note"></p></div>
+<div><div class="stats" id="stats"></div><p id="support" class="technical"></p><a href="#section" id="cutLink" role="button">查看鼻锥横截面 ↓</a>
+<figure id="reference"><div class="screen" id="photoFrame"><div class="mask" id="photo"><img alt="局部实拍参考"></div></div><figcaption id="caption"></figcaption></figure></div>
+<div class="extras"><a id="full" target="_blank" rel="noopener">十一队整图 ↗</a><a id="longCut" hidden>鼻锥纵剖 ↗</a><a id="motion" hidden>前后翼行程 ↗</a><a id="otherView" hidden>赛道复核 ↗</a><a id="more" hidden>前轴与空速管 ↗</a></div>
+</aside></div>
+<details id="instrumentBench" hidden><summary id="benchTitle">试车测压架</summary>
+<div id="instrumentGrid">
+<a target="_blank" rel="noopener"><img id="rack" alt="车尾测压阵列全景"></a>
+<a target="_blank" rel="noopener"><img id="probe" alt="压力探头开口与固定座"></a>
+</div>
+<p class="technical" id="rackInfo"></p>
+<a id="inspectRig">打开三场景 Blender 工程 ↗</a>
+</details>
+<details id="noseCuts"><summary>鼻锥横截面 · 对比车队与精修前后</summary>
+__KEEL_SLICE__
+<details><summary>沿程厚度数据表</summary>
+<div style="overflow-x:auto"><table id="thickness"></table></div><p class="technical">纵向位置从本车鼻尖向后量取，单位均为毫米。中心与左右肩部读数来自模型外包络，忽略探头开口和内壁。肩部各取当地半宽的 68% 和 85%。</p></details></details>
+<div class="foot"><span>实拍仅供本机造型比对。照片中的姿态、光照、曝光和焦距与棚拍不同。截面变化为模型间的差值，漆面参数依据可见反光调整。</span><span id="build"></span></div>
+</main><script>
+'use strict';
+const {boards,cars,stations,alternate,longitudinal,motion,instruments}=__DATA__;
+const $=k=>document.getElementById(k);
+const renderSections=noseSectionDesk(Object.fromEntries(cars.map(r=>[r.code,r.values])));
+$('keelScan').addEventListener('nose-station',e=>{
+  for(const tr of $('thickness').rows)for(const cell of tr.cells)
+    cell.classList.toggle('hot',cell.cellIndex===1+e.detail);
+});
+const shots=[
+  [['Turn',0,'棚拍 · 鼻尖'],['Sides',1,'正侧 · 白模'],['Front',1,'迎风面 · 白模'],['Surface',0,'仰视 · 白模'],['Surface',2,'仰视 · 反射条纹'],['Surface',4,'仰视 · 线框']],
+  [['Cockpit',1,'侧面 · 白模'],['Junction',0,'前柱 · 白模'],['Junction',2,'前柱 · 反射条纹'],['Junction',4,'前柱 · 线框']],
+  [['Skin',0,'侧箱 · 棚拍'],['Turn',0,'鼻尖 · 棚拍'],['Race',1,'赛道 · 正侧'],['Finishes',0,'驾驶舱 · 棚拍'],['Finishes',2,'正面 · 棚拍']].filter(([key])=>boards[key])
+];
+const names=['nose','halo','paint'],phases=['before','split','after'];
+let index=0,area=0,which=0,mode=1;
+const tab=(key,i)=>Array.from($(key).querySelectorAll('button')).forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
+function crop(el,key,col){
+  const b=boards[key],mask=$(el),img=mask.firstElementChild,s=$('scale').value;
+  const z=el==='photo'?1:Number(s[0]),shift=s==='2L'?0:s==='2R'?1:.5;
+  const x=307+col*(b.w+9),y=262+index*(b.h+39);
+  if(img.getAttribute('src')!==b.url)img.src=b.url;
+  Object.assign(img.style,{width:(b.full[0]/b.w*z*100)+'%',height:(b.full[1]/b.h*z*100)+'%',left:-(x/b.w*z+shift*(z-1))*100+'%',top:-(y/b.h*z+(z-1)/2)*100+'%'});
+  mask.parentElement.style.aspectRatio=b.w+'/'+b.h;
+}
+function divide(){
+  const t=mode===1?Number($('slider').value):mode===2?0:100;
+  $('old').style.clipPath='inset(0 '+(100-t)+'% 0 0)';
+  $('fresh').style.clipPath='inset(0 0 0 '+t+'%)';
+  $('earlier').hidden=t<22;$('recent').hidden=t>78;
+  $('progress').hidden=$('seam').hidden=mode!==1;
+  $('stack').classList.toggle('live',mode===1);
+  $('seam').style.left=t+'%';$('percentage').textContent=t+'%';
+}
+function frame(){
+  const [key,col]=shots[area][which];
+  $('fail').hidden=true;
+  $('mainFrame').style.aspectRatio=boards[key].w+'/'+boards[key].h;
+  crop('old',key,col);crop('fresh',key,col+1);
+  const photo=key==='Race'||key==='Front'||key==='Cockpit'?key:area===0?'Sides':area===1?'Cockpit':boards.Race?'Race':null;
+  $('reference').hidden=!photo;
+  if(photo){crop('photo',photo,0);$('caption').textContent='实拍参考 · '+(photo==='Front'?'斜前方':photo==='Cockpit'?'驾驶舱侧照':photo==='Race'?'整车侧照':'鼻锥侧照')}
+  else $('photo').firstElementChild.removeAttribute('src');
+  $('full').href=boards[key].url;
+  divide();
+}
+const changes=[
+'银色面板沿鼻背收窄，黑色下缘托住鼻尖。留意前翼支架上方的转角，青绿色饰线应沿表面连续通过。',
+'从前轴朝鼻尖观察下缘，红漆逐渐过渡至黑色前端。薄唇下方有独立支架，黑色部分仍有实体厚度。',
+'保留弧面宽圆的黑色鼻端。中段下倾幅度和前段不同，木瓜橙色带在鼻肩处收口。',
+'鼻背在前段上抬，底面从距鼻尖约 100 毫米处开始向下贴近翼面。公牛图案沿蓝色肩面翻上鼻背，黄色漆在支架前止住，下方可见碳纤维。',
+'从单体壳向前先保留一段接近水平的上缘，再逐渐下弯。厚度从上缘增加，支架和下缘保持原位。',
+'从 35 到 100 毫米处观察前端。厚度主要来自较高的鼻背，底面也向下调整，肩部在黑色鼻端收口。',
+'鼻尖下方的前缘后移，支架开口的位置随之改变。沿两个前轮之间的纵向轮廓检查断面厚度。',
+'鼻尖的上下缘一起抬升。底面从中段向翼面靠近，黄、蓝漆和黑色鼻端的交界环绕肩部，白色小标留在中央。',
+'从较厚的后段一路收向鼻尖。检查鼻底与翼面之间的支座边缘，避免细长的悬空轮廓。',
+'保留鼻端中央的开口，从下缘向肩部加深。四环和黑色字样贴合银色外壳，支架保持深色。',
+'加深前段的底面，在靠近翼面的位置保留实体边缘。观察鼻肩和开口两侧从明到暗的转折。'];
+const finish=[
+'铝银车漆、黑色树脂与蓝绿色边带各有独立反射。观察高光从银色表面滑向窄边时的明度变化。',
+'红色曲面和白色背板保持独立反射。沿侧箱下切观察红漆与碳纤维底板交界。',
+'橙色罩面与半哑光编织层相邻。观察进气口下方较宽的暗部反射和侧箱的黑色斜带。',
+'深蓝车漆保留清漆反光，黄色和红色图案减少金属闪点。裸碳区域集中在下唇、底板和结构件。',
+'绿色上肩高于深色下切。黄绿色细带沿着进气口向后收拢，侧面字样与罩面分层。',
+'蓝色主面从肩部高光渐暗到侧箱下方。粉色图案与开孔边缘分别处理。',
+'钴蓝上肩、浅蓝条带和白色下缘分开处理。检查字标穿过曲面时的金属反光和墨色。',
+'珍珠白和深蓝分区，鼻端保留深色编织结构。牛形图案从侧面连续绕到鼻背。',
+'白色主面和黑色字样分开处理。观察红色图案经过进气口与引擎盖时的转折。',
+'侧箱红漆与黑色背部沿折线相接。银色区域的反射沿 Revolut 字样下方的凹面转入下切。',
+'黑、白两侧分别保留独立罩面。冷灰色条带与底板、翼片的深色编织层分开。'];
+const fixed=(v,d=1)=>Number(v).toFixed(d),delta=x=>(x>0?'+':'')+fixed(x);
+function detail(r){
+  const u=r.values,k=u.stationsMM.indexOf(70),before=u.beforeMM[k][0],after=u.afterMM[k][0],sup=u.support;
+  $('kicker').textContent=['鼻尖之后 70 mm','驾驶舱防护结构','涂装与表面'][area];
+  $('title').textContent=[sup==='locked'?'下颌与原位支架':'下颌与前翼接合',r.rail?'前弓与分体薄片':'前弓与整流罩',r.finish[0]][area];
+  $('note').textContent=[changes[index],r.halo+'。'+(r.rail?'两侧的薄片在中段与横弓接合，前后两端留空。':'顺着光带观察横弓、短唇与前柱的衔接。'),finish[index]][area];
+  const item=(k,v,m='mm')=>'<div><span>'+k+'</span><strong>'+v+'<small>'+m+'</small></strong></div>';
+  $('stats').innerHTML=area===0?item('原厚度',fixed(before))+item('现厚度',fixed(after))+item('增厚',delta(after-before)):item('模型轴距',fixed(r.axle,0))+item('全宽',fixed(r.span,1))+item('实体',r.parts,'件');
+  $('support').textContent=area===0?(sup==='locked'?'支架的落点与曲面沿用原件。中心截面只计算鼻锥蒙皮包络。':'支架前缘在侧照的三个采样位置上，平均偏差从 '+fixed(sup.before.mae,2)+' 降至 '+fixed(sup.after.mae,2)+' 像素。测点参与了拟合。'):area===1?'反射条纹用于检查单个连续件的转折。横梁与整流罩为独立部件。':r.finish[1]+(r.code==='W17'&&shots[area][which][0]==='Finishes'?'。奔驰这个机位同时调整了反射卡。另看鼻尖或侧箱可对比同灯效果。':'。同一机位下对比两版材质。');
+  $('cutLink').hidden=area!==0;
+  const table=[['距鼻尖',u.stationsMM],['原中心厚度',u.beforeMM.map(p=>fixed(p[0]))],['现中心厚度',u.afterMM.map(p=>fixed(p[0]))],['中心变化',u.afterMM.map((p,i)=>delta(p[0]-u.beforeMM[i][0]))],['现肩部 68%',u.afterMM.map(p=>fixed(p[1]))],['现肩部 85%',u.afterMM.map(p=>fixed(p[2]))]];
+  $('thickness').innerHTML=table.map(([label,v],j)=>'<tr><th scope="row">'+label+'</th>'+v.map((q,i)=>'<td class="'+(i===k?'hot':'')+'">'+q+'</td>').join('')+'</tr>').join('');
+  renderSections(r.code);
+  $('build').textContent=r.code+'  /  '+r.parts+' 件';
+  $('longCut').hidden=!longitudinal;
+  if(longitudinal)$('longCut').href=longitudinal+'#'+r.code+'/axis/tip/both/70';
+  $('motion').hidden=!motion;
+  if(motion)$('motion').href=motion+'#'+r.code+'/fore/25/f1-f2';
+  const frame=instruments?.cars[r.code];
+  const bench=$('instrumentBench');
+  bench.hidden=!frame;
+  if(frame){
+    $('benchTitle').textContent=r.code+' 试车测压架 · '+frame.bores+' 支探头';
+    $('rackInfo').textContent='开口内径 '+fixed(frame.inletIDmm,2)+' mm，整架宽度 '+fixed(frame.widthMM,1)+' mm。根据试车照推定布置与尺寸。三台车分别引用原车身。试验件仅在这里和赛道复核图中装配。';
+    $('inspectRig').href=instruments.project;
+    for(const key of ['rack','probe']){
+      const im=$(key);
+      if(im.getAttribute('src')!==frame[key])im.setAttribute('src',frame[key]);
+      im.parentElement.href=frame[key];
+    }
+  }else{
+    bench.open=false;
+    for(const key of ['rack','probe'])$(key).removeAttribute('src');
+  }
+  $('otherView').hidden=!alternate;
+  if(alternate)$('otherView').href=alternate+'#'+r.code+'/'+(area===1?'halo':'nose')+'/seen/both';
+  $('more').hidden=!stations;
+  if(stations)$('more').href=stations+'#'+r.code+'/'+(area===1?'halo':'nose')+'/split';
+}
+function show(){
+  const r=cars[index];
+  document.documentElement.style.setProperty('--car',r.colour);
+  document.title=r.code+' · 形面复审 · Paddock Atelier';
+  $('index').textContent=String(index+1).padStart(2,'0')+' / '+cars.length;
+  $('code').textContent=r.code;$('name').textContent=r.name;
+  for(const [k,i] of [['teams',index],['area',area],['mode',mode]])tab(k,i);
+  const nav=$('teams'),button=nav.children[index],b=button.getBoundingClientRect(),n=nav.getBoundingClientRect();
+  if(b.left<n.left||b.right>n.right)nav.scrollLeft+=(b.left+b.right-n.left-n.right)/2;
+  const menu=$('shot');
+  if(menu.dataset.area!==String(area)){
+    menu.dataset.area=area;menu.replaceChildren();
+    shots[area].forEach((q,i)=>menu.add(new Option(q[2],i)));
+  }
+  menu.value=which;
+  detail(r);frame();
+  const url='#'+[r.code,names[area],which,phases[mode]].join('/');
+  if(location.hash!==url)history.replaceState(null,'',url);
+}
+function fromURL(){
+  const [c,a,w,p]=location.hash.slice(1).split('/');
+  index=Math.max(0,cars.findIndex(q=>q.code===c));area=Math.max(0,names.indexOf(a));
+  which=Number.isInteger(+w)&&shots[area][+w]?+w:0;mode=phases.includes(p)?phases.indexOf(p):1;
+  show();
+}
+function shift(dir){index=(index+dir+cars.length)%cars.length;show()}
+cars.forEach((c,i)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=c.code;
+  b.style.setProperty('--tone',c.colour);b.onclick=()=>{index=i;show()};$('teams').append(b)
+});
+$('left').onclick=()=>shift(-1);$('right').onclick=()=>shift(1);
+Array.from($('area').children).forEach((b,i)=>b.onclick=()=>{area=i;which=0;show()});
+Array.from($('mode').children).forEach((b,i)=>b.onclick=()=>{mode=i;show()});
+$('shot').onchange=e=>{which=+e.target.value;show()};
+$('scale').onchange=frame;$('slider').oninput=divide;
+const target=$('stack');
+function drag(e){
+  const box=target.getBoundingClientRect();
+  $('slider').value=Math.round(100*(e.clientX-box.left)/box.width);divide();
+}
+target.onpointerdown=e=>{if(mode===1&&e.isPrimary){target.setPointerCapture(e.pointerId);drag(e)}};
+target.onpointermove=e=>{if(target.hasPointerCapture(e.pointerId))drag(e)};
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('select,input,button,summary')||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){shift(e.key==='ArrowLeft'?-1:1);e.preventDefault()}
+});
+document.querySelectorAll('img').forEach(im=>im.onerror=()=>{if(im.getAttribute('src'))$('fail').hidden=false});
+$('cutLink').onclick=e=>{
+  e.preventDefault();
+  $('noseCuts').open=true;
+  $('noseCuts').querySelector('summary').focus({preventScroll:true});
+  $('noseCuts').scrollIntoView({block:'center'});
+};
+window.addEventListener('hashchange',fromURL);
+fromURL();
+const options=new URLSearchParams(location.search);
+if(options.has('section')){
+  $('cutLink').click();
+  Array.from($('ks-index').children).find(b=>b.textContent===options.get('section'))?.click();
+  const other=options.get('compare');
+  if(other && [...$('ks-other').options].some(o=>o.value===other)){
+    $('ks-other').value=other;
+    $('ks-other').dispatchEvent(new Event('change'));
+  }
+}
+</script></body></html>

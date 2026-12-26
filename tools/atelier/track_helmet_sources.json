@@ -1,0 +1,457 @@
+{
+  "year": 2026,
+  "scope": "Static helmet studies matched to the selected 2026 race numbers. Season releases, full-size and scale products guide the shapes and colours. Different rounds can use different equipment. Fine lettering, digits and crests are simplified. No likenesses or signatures are modelled.",
+  "presentation": "The W17 silver switch is a design variant based on the supplied front photograph. The default blue treatment follows the season helmet.",
+  "gallery": "https://sport.sky.it/formula-1/2026/01/19/f1-2026-caschi-piloti",
+  "markings": "The map generator uses the listed impressions from impressions.json plus the local marks below. See sourceSHA256 for the downloaded original and assetSHA256 for the derived mark. Reference photographs are for visual comparison only. They are never sampled or included in the project.",
+  "supplemental": [
+    {
+      "asset": "track_helmet_art/monster.png",
+      "page": "https://www.mclaren.com/racing/partners/monster-energy/",
+      "url": "https://images.ctfassets.net/gy95mqeyjg28/6UrDVx523SyFhTp6nhxFQR/88610ee65ca123f27e360babc066d0c1/Monster-Blk-320x180.png",
+      "sourceSHA256": "7cbde74e72503500b7a9c540aa65b698673a5ddd639655df8f30cbca40992e24",
+      "assetSHA256": "7cbde74e72503500b7a9c540aa65b698673a5ddd639655df8f30cbca40992e24"
+    },
+    {
+      "asset": "track_helmet_art/heineken.png",
+      "page": "https://www.formula1.com/en/partners",
+      "url": "https://media.formula1.com/image/upload/f_auto/q_auto/v1754575698/common/f1/logo/heineken/logoheinekenoutlinedlight.png",
+      "sourceSHA256": "0a13ccfbd18ec6942671def8a6198a5f15f845b6a5e88072225bccdc10dbd2c9",
+      "assetSHA256": "0a13ccfbd18ec6942671def8a6198a5f15f845b6a5e88072225bccdc10dbd2c9"
+    },
+    {
+      "asset": "track_helmet_art/flexicar.png",
+      "page": "https://motor.flexicar.es/actualidad/flexicar-ficha-fernando-alonso/",
+      "url": "https://motor.flexicar.es/wp-content/uploads/2025/03/flexicar-logo-1.svg",
+      "sourceSHA256": "8b48428dfc31a476af56d6be094024f469bd9951ab1cbab8fe90c21fa82fced7",
+      "assetSHA256": "7e84b3776f4d97f48e274ffe3d7f17ef0c26b753351c10aec90b12d244d6abd5"
+    },
+    {
+      "asset": "track_helmet_art/kitkat.png",
+      "page": "https://commons.wikimedia.org/wiki/File:Logo_of_the_KitKat.svg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Logo_of_the_KitKat.svg",
+      "sourceSHA256": "5be1f90eeb290459c353e6bda93d89b604dbec2ee21cb7ce4cda71f8a9995a78",
+      "assetSHA256": "52dc117683a3d2b47fdb8c42072ba25e086ea1e418c7add844290852776e6810"
+    },
+    {
+      "asset": "track_helmet_art/etoro.png",
+      "page": "https://commons.wikimedia.org/wiki/File:EToro_Logo_2026.svg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b5/EToro_Logo_2026.svg",
+      "sourceSHA256": "bbeea2e212221f758968d8a87070f01851a462ee01b79457517c8b6b3bc58d01",
+      "assetSHA256": "f01a8aa3c95f44fef651cb2a6e19dde6aa74cdce222eab1fe61f9511e25abf4b"
+    },
+    {
+      "asset": "track_helmet_art/whatsapp.png",
+      "page": "https://commons.wikimedia.org/wiki/File:WhatsApp_logo1.svg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/dd/WhatsApp_logo1.svg",
+      "sourceSHA256": "3d83737cff16b40468f1c0c8b1ddf58abc69b46e3e2955f010f90d7ff948ef66",
+      "assetSHA256": "cdaa45546e4d431e784d7fdb3e1b434e615227fa1d943b7a034e875063dd6917"
+    },
+    {
+      "asset": "track_helmet_art/bell.png",
+      "page": "https://www.bellracing.com/",
+      "url": "https://www.bellracing.com/wp-content/uploads/2024/02/BELL-LOGO--600x288.png",
+      "sourceSHA256": "d473d74bb912c731885bfb258d435726a5593f954e4405931046bc979c626e24",
+      "assetSHA256": "f50b58e7df6ea6029cadb99e3c109ddbd25bac02f9cfa16168d99015a65f1641"
+    },
+    {
+      "asset": "track_helmet_art/ln.png",
+      "page": "https://landonorris.com/",
+      "url": "https://cdn.prod.website-files.com/67b5a02dc5d338960b17a7e9/67f517cdc5bb460c3c3b8e5b_ln4-LN-logo-svg.svg",
+      "sourceSHA256": "f787e39945e1a8a8d8c17ac7a4d1ecd6931905ee619dd8bd8e9d6022c742ad22",
+      "assetSHA256": "96510ff1348bbc0e39b2a767d03ec2963f60b5147cb503fb3e02dd5552f9586f"
+    },
+    {
+      "asset": "track_helmet_art/castore.png",
+      "page": "https://castore.com/",
+      "url": "https://castore.com/cdn/shop/files/Wings_Logo_V2.png?crop=center&height=194&v=1751448191&width=194",
+      "sourceSHA256": "0949b72833d1cf68feb3cb041112f52c4f0d4a2038f2dd2c59684a7e8cdcf4ea",
+      "assetSHA256": "64c85067a8f80ba13dfe27acaa718e335c9625850f6a49287c345d54c7a89d37"
+    },
+    {
+      "asset": "track_helmet_art/pure.png",
+      "page": "https://www.pureelectric.com/",
+      "url": "https://www.pureelectric.com/cdn/shop/files/PE_logo.svg?height=90&v=1773832651",
+      "sourceSHA256": "d86496f93815aac65a02a48f38447060572ea174b26d0584e6afdcf38f7e1592",
+      "assetSHA256": "e79bfb9b70995473e0205bc01755b953a571816d7bd01e38f8b5205fcd6fef47"
+    },
+    {
+      "asset": "track_helmet_art/finetwork.png",
+      "page": "https://www.finetwork.com/",
+      "url": "https://www.finetwork.com/images/logos/finetwork_schema.svg",
+      "sourceSHA256": "d296881d40606ecbcc6732158b85e8517cdc7c6bc7a0a8b7ff6966b8e1ddfc36",
+      "assetSHA256": "c703cac79b42062f872b77cc8535af34fd4a9a64cf253649e7c64a2a3f78d02e",
+      "derivation": "Wordmark without the product description."
+    },
+    {
+      "asset": "track_helmet_art/confluent.png",
+      "page": "https://www.confluent.io/",
+      "url": "https://images.ctfassets.net/8vofjvai1hpv/3YxxHIezkZt1v5mroo76ym/47e73d34ed8b7218d172a1f79d2da2b3/Confluent__Inc._logo_1.svg",
+      "sourceSHA256": "0a84fd0f400d2c681c645c2d7c377a445cf9a221a2cdf93ab0f0ec92b2ab13ec",
+      "assetSHA256": "05629ded682aa0b618f6fde55b783a9b0b66dcf62abaef85be252af2427dbd81"
+    },
+    {
+      "asset": "track_helmet_art/vista.png",
+      "page": "https://www.vistajet.com/en-us/",
+      "url": "https://www.vistajet.com/legacy/static/img/vistajet_logo_white.svg",
+      "sourceSHA256": "b8194fb08b84befaa16dfb914f251802f02304ced76c95a4d649b3407bab49b3",
+      "assetSHA256": "322a980834ad872ebacb9eeb68dd8c5027d1c39f465a03acd19e924cfe6923a2"
+    },
+    {
+      "asset": "track_helmet_art/telcel.png",
+      "page": "https://copatelmextelcel.com.mx/",
+      "url": "https://copatelmextelcel.com.mx/assets/copa-telmex-logo-C4CjtoG1.png",
+      "sourceSHA256": "d7666f695d5048962ea65ac56280432a65b17201ded5da637df611d166b45658",
+      "assetSHA256": "5831100c05796a0beca1471c5f6445f755fb2de2c1b218300eefdfce3057b99a",
+      "derivation": "Isolated the Telcel wordmark from the sponsor band of the Copa Telmex Telcel logo."
+    },
+    {
+      "asset": "track_helmet_art/paulaner.png",
+      "page": "https://www.paulaner.com/",
+      "url": "https://cdn.paulaner.de/assets/images/header/logo_180px.png",
+      "sourceSHA256": "b6632e24e515b12dfa876b9647fa1dedf2ade115c53fa8b70f427a785d2c1d0b",
+      "assetSHA256": "f127eb859041a6640fe9f09d1d4c63cbf4238a811f5d0c6c88834238ec2d6e60"
+    },
+    {
+      "asset": "track_helmet_art/admin.png",
+      "page": "https://www.adminbyrequest.com/en/",
+      "url": "https://www.adminbyrequest.com/en/wp-content/uploads/2022/10/NormalLogoLight.png",
+      "sourceSHA256": "ff38673200624a1ab0cf5d2f80cb1107d86395d41d84efa2c04a5343119ef63f",
+      "assetSHA256": "46d06bf16ac4504419ea55518d15eabf41348dd1a4b4edd233c7bf328b6d2626"
+    },
+    {
+      "asset": "track_helmet_art/piquadro.png",
+      "page": "https://www.piquadro.com/",
+      "url": "https://www.piquadro.com/cdn/shop/files/piquadro-logo-wordmark.png?v=1787954825&width=2253",
+      "sourceSHA256": "399a0af42c5fd9c8dbedb58be0d7711268fb87a9de67e0201700e4c76f61d31b",
+      "assetSHA256": "afd19cf6e2a461f9039ac5067609d23369f8b57a35a424cedaf2e1ec5f5e7175"
+    },
+    {
+      "asset": "track_helmet_art/elemis.png",
+      "page": "https://www.elemis.com/",
+      "url": "https://www.elemis.com/",
+      "sourceSHA256": "094648cffb3a7d221517cf3d7028e6979e9120712084e920ecd3d0e38f7e4a31",
+      "assetSHA256": "26746ffec63873542dea375973b3be0bb35bef0533fa9c5b1622a636a0c98a27",
+      "embedded": "svg[aria-labelledby=\"elemisHeaderLogo\"]",
+      "svgSHA256": "d75205f39545fe83a8bf7e705f76d4b746c4b17da0823484f4a3495fbbaa7f36"
+    }
+  ],
+  "vehicles": {
+    "W17": {
+      "number": "63",
+      "driver": "George Russell",
+      "features": "天蓝底、深蓝镜片、折线轮廓的 63 号和黑色 PETRONAS 眉带。另有银色展示漆。",
+      "officialDriver": "https://www.formula1.com/en/drivers/george-russell",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9North/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Practice/2268554779.webp",
+      "helmetReference": "Bell Collectibles · 2026 F1 Season",
+      "officialPage": "https://www.bellcollectibles.com/p/56454654george-russell-2026-f1-season54654654___e/",
+      "comparison": "https://www.bellcollectibles.com/wp-content/uploads/2026/09/GEORGE-RUSSEL-2026-Mini-4.webp",
+      "side": "https://www.bellcollectibles.com/wp-content/uploads/2026/09/GEORGE-RUSSEL-2026-Mini-3.webp",
+      "trackPhotoSHA256": "f28851134ae976998142555187580c6d1a02613b0997c32d785879c902ac4055",
+      "comparisonSHA256": "fcbb7730a3ea436c1366289f953b7d17351fa18645d2c1af94ba97815eec8b7a",
+      "sideSHA256": "8f625033cb25fde1581a975cb927e2c443013fd677eab500bf6378e630ad116e",
+      "supplemental": [
+        "whatsapp"
+      ],
+      "impressions": [
+        "adidas",
+        "akkodis",
+        "benz",
+        "crowdstrike",
+        "g42",
+        "nu",
+        "petronastext",
+        "signify",
+        "solera"
+      ]
+    },
+    "SF-26": {
+      "number": "44",
+      "driver": "Lewis Hamilton",
+      "features": "黄色底、红金细线、侧面七星和暖色镜片。白黄眉带中央为 HP。",
+      "officialDriver": "https://www.formula1.com/en/drivers/lewis-hamilton",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Qualifying/2268712083.webp",
+      "helmetReference": "F1 Authentics · full-size replica",
+      "officialPage": "https://www.f1authentics.com/products/lewis-hamilton-2026-scuderia-ferrari-full-size-signed-replica-helmet",
+      "comparison": "https://www.f1authentics.com/cdn/shop/files/1_7b165aa8-63a6-417b-a6fc-bcaad66f0e05.jpg?v=1791811392&width=800",
+      "side": "https://www.f1authentics.com/cdn/shop/files/4_66d5e9fd-c076-43c8-a626-8eac57718914.jpg?v=1791811391&width=800",
+      "trackPhotoSHA256": "0f44a95801dc7ea7da6f90151d61bd90f13d725e8c1a47b40a5a0002a1a258e5",
+      "comparisonSHA256": "4b2bd11351433c421b1fca7f4d3216d7e625b9e45fdaaaa058103b701e74a012",
+      "sideSHA256": "95a3ca5db1589210030a57b3f8652abc7c36c860f759ddbe304c9269fafd4078",
+      "supplemental": [
+        "vista"
+      ],
+      "impressions": [
+        "bitdefender",
+        "hp",
+        "peroni",
+        "raybanplain",
+        "richardmille",
+        "shell",
+        "shield",
+        "uc",
+        "unicredit",
+        "vpower",
+        "zyn"
+      ]
+    },
+    "MCL40": {
+      "number": "1",
+      "driver": "Lando Norris",
+      "features": "荧光黄底、连续黑色环纹、两侧 LN 标识、冠顶金色 1 号和紫红镀膜。",
+      "officialDriver": "https://www.formula1.com/en/drivers/lando-norris",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9North/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Qualifying/2268736648.webp",
+      "helmetReference": "F1 Authentics · 1:2",
+      "officialPage": "https://www.f1authentics.com/products/lando-norris-2026-1-2-scale-helmet",
+      "comparison": "https://www.f1authentics.com/cdn/shop/files/LandoNorris2026SeasonMiniHelmet_4.jpg?v=1796057950&width=800",
+      "side": "https://www.f1authentics.com/cdn/shop/files/LandoNorris2026SeasonMiniHelmet_3.jpg?v=1796057950&width=800",
+      "trackPhotoSHA256": "142ff7e9782a1756a47929703669ba94db70d694051a2afbc38424af9eacedf6",
+      "comparisonSHA256": "fa12062608817a09dfe31944d044848dfb59bb71cab86755a0fbc4dacde5a7ed",
+      "sideSHA256": "3889174b824d2ef2643790327a0c805e0eb1d948d2f7ccf2476e5b513b2b0311",
+      "supplemental": [
+        "ln",
+        "monster",
+        "pure"
+      ],
+      "impressions": [
+        "android",
+        "androidtext",
+        "dropbox",
+        "etihad",
+        "mastercard",
+        "mclaren",
+        "okx"
+      ]
+    },
+    "RB22": {
+      "number": "3",
+      "driver": "Max Verstappen",
+      "features": "蓝白红分区、深蓝眉带和两侧的红牛。冠顶用 3 号代替复杂的狮纹。",
+      "officialDriver": "https://www.formula1.com/en/drivers/max-verstappen",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Qualifying/2268728198.webp",
+      "helmetReference": "Verstappen Store · 1:2",
+      "officialPage": "https://store.verstappen.com/en/red-bull-racing/max-verstappen-red-bull-racing-2026-season-helmet-1%3A2-model/t-21192083%2Bp-24669242012832%2Bz-8-1522179246",
+      "comparison": "https://images.footballfanatics.com/red-bull-racing/max-verstappen-red-bull-racing-2026-season-helmet-1:2-model_ss5_p-203810714+pv-2+u-euyalyto92umx6emfelu+v-t7ubllkh5vu6mrqaqhay.jpg?_hv=2&w=1018",
+      "side": "https://images.footballfanatics.com/red-bull-racing/max-verstappen-red-bull-racing-2026-season-helmet-1:2-model_ss5_p-203810714+pv-4+u-euyalyto92umx6emfelu+v-uy8ke2oa8ffqgkt9udcg.jpg?_hv=2&w=1018",
+      "trackPhotoSHA256": "30e2e3ea6e3147d7f7b787077f43fc5b86e72041be8538e7b4259d1ed7607d7f",
+      "comparisonSHA256": "f6c54994d302e90c7d1d00b72ce12cbcb4b6c816b75ab2d74f66d3cb1b89797a",
+      "sideSHA256": "5d2055afdc72058473f459897cb14b2c3e0be6c5ec4e932fef9ce7b4ed0d81a9",
+      "supplemental": [
+        "heineken"
+      ],
+      "impressions": [
+        "00",
+        "bull",
+        "fordfull",
+        "gate",
+        "mauijim",
+        "mobil1",
+        "oracle",
+        "redbull",
+        "redpair",
+        "tag"
+      ]
+    },
+    "AMR26": {
+      "number": "14",
+      "driver": "Fernando Alonso",
+      "features": "蓝色额顶、黄下颚、红色斜带和绿色眉带。",
+      "officialDriver": "https://www.formula1.com/en/drivers/fernando-alonso",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Qualifying/2268728398.webp",
+      "helmetReference": "Bell Collectibles · 2026 F1 Season",
+      "officialPage": "https://www.bellcollectibles.com/p/fernando-alonso-2026-f1-season/",
+      "comparison": "https://www.bellcollectibles.com/wp-content/uploads/2026/07/FERNANDO-ALONSO-2026-Mini-4.webp",
+      "side": "https://www.bellcollectibles.com/wp-content/uploads/2026/07/FERNANDO-ALONSO-2026-Mini-3.webp",
+      "trackPhotoSHA256": "91595ae1468e0a6e8da01bb577f029e1f5b0f81844c53ab4984a0b322a9e56a0",
+      "comparisonSHA256": "501eebe12dbf18b68350f5fd86fe91e6ff1001c4a7897771144dc9464d680ac9",
+      "sideSHA256": "85bdffc5b1c4a7a6f989eb2a15d43fb72dc86e876376883498bf412b0057cdc4",
+      "supplemental": [
+        "bell",
+        "elemis",
+        "finetwork",
+        "flexicar"
+      ],
+      "impressions": [
+        "aramco",
+        "aston",
+        "cognizant",
+        "hondaicon",
+        "maaden",
+        "maadenicon",
+        "valvoline"
+      ]
+    },
+    "A526": {
+      "number": "43",
+      "driver": "Franco Colapinto",
+      "features": "阿根廷蓝白旗带、红蓝三角冠顶和深色 MSC 眉带。",
+      "officialDriver": "https://www.formula1.com/en/drivers/franco-colapinto",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Practice/2268566310.webp",
+      "helmetReference": "Bell Collectibles · 2026 F1 Season",
+      "officialPage": "https://www.bellcollectibles.com/p/franco-colapinto-2026-f1-season-mini-helmet/",
+      "comparison": "https://www.bellcollectibles.com/wp-content/uploads/2026/10/FRANCO-COLAPINTO-2026-Mini-4.webp",
+      "side": "https://www.bellcollectibles.com/wp-content/uploads/2026/10/FRANCO-COLAPINTO-2026-Mini-3.webp",
+      "trackPhotoSHA256": "05ac85b4f3bf253d6117d0099ec5e7ccb2a65de618ceea6a690f464204a6814e",
+      "comparisonSHA256": "9ed4b63c3c622193561ec2c2688954d303804430644023dc7784ba2b5679b67c",
+      "sideSHA256": "f5b6c67a99ceb6de7b30e6a174e52b509a54af5d5c66d20a15d57eab76b15afd",
+      "supplemental": [
+        "bell",
+        "castore",
+        "etoro"
+      ],
+      "impressions": [
+        "bwtfull",
+        "claro",
+        "eni",
+        "moser",
+        "msc"
+      ]
+    },
+    "FW48": {
+      "number": "55",
+      "driver": "Carlos Sainz",
+      "features": "钴蓝冠顶、红黄折线、55 号和无字窄眉边。另以发布照片和 Spark 缩比图核对侧面。",
+      "officialDriver": "https://www.formula1.com/en/drivers/carlos-sainz",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan/2268874944.webp",
+      "helmetReference": "Carlos Sainz · Australia preview",
+      "officialPage": "https://www.carlossainz.es/en/carlos-sainz-australian-gp-preview-f1-2026",
+      "comparison": "https://sport.sky.it/assets/images/1615adb49f86aeb0cef469664acd54c57a485520/skysport/it/motori/formula-1/2026/01/19/f1-2026-caschi-piloti/ig_sainz_casco_2026.jpg?im=Resize,width=480",
+      "side": "https://cdn.webshopapp.com/shops/305713/files/493373941/williams-15-carlos-sainz-atlassian-williams-f1-tea.jpg",
+      "modelSource": "https://www.poleposition.nl/en/15-c-sainz-williams-2026-season-helmet.html",
+      "trackPhotoSHA256": "7264b77f575bc589a3e227b8ec244d7b6b9b2cc9d6432c96b40c73665e7498fe",
+      "comparisonSHA256": "bb2197e612d7892cc151c8c09202f66e7b0639d7dfe8c5d6f34ef9719a8bdfd5",
+      "sideSHA256": "939285153637fea5577c492b43ece37c3f341d8ea27c1473500a9f8479b523e8",
+      "supplemental": [],
+      "impressions": [
+        "atlassian",
+        "atlword",
+        "estrella",
+        "komatsu",
+        "kraken",
+        "wilkinson"
+      ]
+    },
+    "VCARB-03": {
+      "number": "41",
+      "driver": "Arvid Lindblad",
+      "features": "深蓝纵带、浅蓝箭形、黄色 41 号和白色 Cash App 眉带。",
+      "officialDriver": "https://www.formula1.com/en/drivers/arvid-lindblad",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9South/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_China___Sprint__Qualifying/2266421433.webp",
+      "helmetReference": "Red Bull Shop · 1:2",
+      "officialPage": "https://www.redbullshop.com/en-int/p/1%3A2-Arvid-Lindblad-2026-Season-Mini-Helmet/M-RAB26094/",
+      "comparison": "https://assets.redbullshop.com/images/f_auto,q_auto/t_product-detail-3by4/products/RAB/2026/M-RAB26094_5_3/1-2-Arvid-Lindblad-2026-Season-Mini-Helmet.jpg",
+      "side": "https://assets.redbullshop.com/images/f_auto,q_auto/t_product-detail-3by4/products/RAB/2026/M-RAB26094_5_2/1-2-Arvid-Lindblad-2026-Season-Mini-Helmet.jpg",
+      "trackPhotoSHA256": "44bcd3c45f05877043e7d2a5541c3e2eb8209d27ed5b86384f828f6d7215804c",
+      "comparisonSHA256": "51e9874f79372c849e0dac26cc9d0196a5da9400fe964d357d49ef3cdfdb645d",
+      "sideSHA256": "991bd571fe1462914bbc605c8c3b7d9004ad7d8a807230b55d03ec41f29a4957",
+      "supplemental": [
+        "confluent"
+      ],
+      "impressions": [
+        "bull",
+        "cashapp",
+        "fordblue",
+        "hugo",
+        "mobil1",
+        "rb",
+        "redbull",
+        "visa"
+      ]
+    },
+    "VF-26": {
+      "number": "31",
+      "driver": "Esteban Ocon",
+      "features": "红色珠光底、白色线框和冠顶塔形线条。",
+      "officialDriver": "https://www.formula1.com/en/drivers/esteban-ocon",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan/2268876176.webp",
+      "helmetReference": "Bell Collectibles · 2026 F1 Season",
+      "officialPage": "https://www.bellcollectibles.com/p/esteban-ocon-2026-f1-season/",
+      "comparison": "https://www.bellcollectibles.com/wp-content/uploads/2026/06/ESTEBAN-OCON-2026-MINI-HELMET-4.webp",
+      "side": "https://www.bellcollectibles.com/wp-content/uploads/2026/06/ESTEBAN-OCON-2026-MINI-HELMET-3.webp",
+      "trackPhotoSHA256": "d65a698baf6e5f28992bf456e88c416cd58545d95b554fde9c76ff092d3098e7",
+      "comparisonSHA256": "16bf5d329965ae776f09a3a494829fc7c081976e58346bdeeabce31b895f11b4",
+      "sideSHA256": "e215ff4e9825ae854a0368c877f35a330b12efddebe53f7b9b801475085b3202",
+      "supplemental": [
+        "bell"
+      ],
+      "impressions": [
+        "gr",
+        "h",
+        "haas",
+        "ic",
+        "orion",
+        "playngo",
+        "singha"
+      ]
+    },
+    "R26": {
+      "number": "27",
+      "driver": "Nico Hülkenberg",
+      "features": "珍珠白底、银灰中线、橙红轮廓字、慕尼黑圆章和暖铜镜片。",
+      "officialDriver": "https://www.formula1.com/en/drivers/nico-hulkenberg",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9South/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Practice/2268566458.webp",
+      "helmetReference": "F1 Authentics · 1:2",
+      "officialPage": "https://www.f1authentics.com/products/nico-hulkenberg-signed-2026-audi-f1-team-1-2-scale-helmet",
+      "comparison": "https://www.f1authentics.com/cdn/shop/files/NicoHulkenberg2026SignedMiniHelmet_3.jpg?v=1790002083&width=800",
+      "side": "https://www.f1authentics.com/cdn/shop/files/NicoHulkenberg2026SignedMiniHelmet_4.jpg?v=1790002083&width=800",
+      "trackPhotoSHA256": "98cc42634cfc02ee7493fde6cc43b4554d602ba0c738b842a50d0a8bf621e7df",
+      "comparisonSHA256": "905181df51da5078ed873e7f753b0e509f9951b926a5ac2afdba2480316a8247",
+      "sideSHA256": "b61a3f4155b2d22b5be5f0964705ebf45a4ac77fc82e66aeb569da9b7f84730c",
+      "supplemental": [
+        "admin",
+        "paulaner",
+        "piquadro"
+      ],
+      "impressions": [
+        "adidas",
+        "castrol",
+        "nexo",
+        "perk",
+        "revolut",
+        "rings",
+        "visit"
+      ]
+    },
+    "MAC-26": {
+      "number": "11",
+      "driver": "Sergio Pérez",
+      "features": "黑底、荧光黄绿面板、银色细线、冠顶像素纹和蓝色镜片。",
+      "officialDriver": "https://www.formula1.com/en/drivers/sergio-perez",
+      "trackPhoto": "https://media.formula1.com/image/upload/t_16by9South/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_China___Sprint__Qualifying/2266418217.webp",
+      "helmetReference": "Cadillac F1 Team · 1:2",
+      "officialPage": "https://globalshop.cadillacf1team.com/en/cadillac-f1-team/cadillac-sergio-perez-1%3A2-season-helmet/t-3827572244%2Bp-91882734133548%2Bz-9-2567509800",
+      "comparison": "https://images.footballfanatics.com/cadillac-f1-team/cadillac-sergio-perez-1:2-season-helmet_ss5_p-205120396+pv-1+u-0xqy7zf5frhdje01a28n+v-x1lfsyfvsqzhm0lntvg8.jpg?_hv=2&w=1018",
+      "side": "https://images.footballfanatics.com/cadillac-f1-team/cadillac-sergio-perez-1:2-season-helmet_ss5_p-205120396+pv-3+u-0xqy7zf5frhdje01a28n+v-qzp5vuztx55u3amnsmpk.jpg?_hv=2&w=1018",
+      "trackPhotoSHA256": "fa36f4daf00199bc00c8d1f25a00d02ec1145d66c698d6c53d9f50dc989b5d37",
+      "comparisonSHA256": "2da9601842907824dd3b6f50bffe6b89d7cffae68e6dcd6fcefb1676dfaa839d",
+      "sideSHA256": "74232b39754c685375392190ec1b9e178cf6cdf3cc869124a901d3ef0a2c36f1",
+      "supplemental": [
+        "kitkat",
+        "telcel"
+      ],
+      "impressions": [
+        "cadillac",
+        "cadword",
+        "jimbeam",
+        "mercadolibre",
+        "tommy",
+        "twg"
+      ]
+    }
+  },
+  "channels": "2,048 × 1,024 pixels per packed PNG. RGB contains sRGB pigments and alpha holds linear metallic coverage. The main shell, glare strip and optional tear-off strip use separate UV regions.",
+  "transfers": {
+    "W17": "f1787e1357738448b90ec87215a1c375953f98a0f2c67ee3625bad42e634dae7",
+    "SF-26": "5d3de4d11f8495332895e6942cb1eb0d0d033bb9fe3ad4e898f4fbcb75511c69",
+    "MCL40": "643a1a72284ecac707a2399f31d5b1b137f1c926182d18c60b149b307858d7cf",
+    "RB22": "7159167968d04f5055a942d65dbefec20f4903165bb2398f3f729cf26669167a",
+    "AMR26": "e74b6c3a7be3d1df82acfcd3a0542ac8f10ec0065bdfb7c6e06fe46ea8d39daa",
+    "A526": "f30164a0853b99d1c369a9e9acd7c8c68072da9c7b9c6195ff1e75c0797a7aa9",
+    "FW48": "221057b5ff0253c11938fc3c8ba8f7024eb61355dcf75bf337720787aab8e07f",
+    "VCARB-03": "3acdc89857f84458a7c33d4326c28127c079ac01db608a5df1fb6ee220fe72c4",
+    "VF-26": "5e47db91953f4eb6256fcdfad8fc982730c9e67acbdc97ca13c71e6ae26ea1d6",
+    "R26": "7234eea477d2f14284a8f8e11df303dcd89c4d2b1cf1d6ba14dfce8bcf5dc3ad",
+    "MAC-26": "0f1e9384a2f98cd595e9d92c33770944ad324f26137f292ab878c0dc8127463c",
+    "W17-Silver": "297cba67aa74ad3a141b760c289e822cfc24945ef8c6980c7e0ba569344279f1"
+  }
+}

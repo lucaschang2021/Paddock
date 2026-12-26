@@ -56,6 +56,11 @@ def detail_panels():
                 (0,0,65),(1.,.946,.874),Z)
 
 
+def concrete_panels():
+    """Stable order of the standard and overhead light apertures in Atelier.shade."""
+    return tuple(p for p in (*panels(),*detail_panels()) if p.power[0] or p.power[2])
+
+
 def inspection_panels():
     """Moving inspection arch at X=0. The slider translates it along the car."""
     tint = (.902,.959,1.)

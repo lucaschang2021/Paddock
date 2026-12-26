@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import numpy as np
 
-from OCP.BRep import BRep_Tool
+from OCP.BRep import BRep_Tool, BRep_Builder
 from OCP.BRepBuilderAPI import (BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace,
     BRepBuilderAPI_MakePolygon, BRepBuilderAPI_MakeSolid, BRepBuilderAPI_MakeWire,
     BRepBuilderAPI_Sewing)
@@ -29,13 +29,15 @@ from OCP.TDocStd import TDocStd_Document
 from OCP.TopAbs import TopAbs_SHELL, TopAbs_SOLID
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
-from OCP.TopoDS import TopoDS
+from OCP.TopoDS import TopoDS, TopoDS_Shell
 from OCP.XCAFDoc import XCAFDoc_ColorGen, XCAFDoc_DocumentTool
 from OCP.collections import Array1_double, Array1_gp_Pnt, Array1_int, Array2_gp_Pnt
 from OCP.gp import gp_Ax1, gp_Ax2, gp_Dir, gp_Pnt
 
 from assembly import GROUPS, offset, shared, specific
 from grid import GRID
+from edition import TRACK
+from geometry import turn_hub
 
 
 def array(cls, values):
@@ -63,7 +65,7 @@ def point(x,y,z):
     return gp_Pnt(float(x),float(-z),float(y))
 
 
-def skin_surface(rows,shift):
+def skin_surface(rows,shift,closed=False,custom_knots=None):
     nv,nu = rows.shape[:2]
     degree = min(nv-1,3)
     poles = Array2_gp_Pnt(1,nu,1,nv)
@@ -71,8 +73,13 @@ def skin_surface(rows,shift):
         for i,(x,y,z) in enumerate(ring,1):
             poles.SetValue(i,j,point(x+shift,y,z))
     uk,um = knots(nu,3,True)
-    vk,vm = knots(nv,degree)
-    return Geom_BSplineSurface(poles,uk,vk,um,vm,3,degree,True,False)
+    if custom_knots is not None:
+        distinct,multiplicity=np.unique(custom_knots,return_counts=True)
+        vk=array(Array1_double,distinct.tolist())
+        vm=array(Array1_int,multiplicity.tolist())
+    else:
+        vk,vm = knots(nv,degree,closed)
+    return Geom_BSplineSurface(poles,uk,vk,um,vm,3,degree,True,closed)
 
 
 def shapes(shape,kind):
@@ -83,8 +90,30 @@ def shapes(shape,kind):
 
 
 def build(piece,shift):
+    if piece.kind=='machined':
+        from track_plank import machined
+        assert not shift
+        return machined(*piece.data)
+    if piece.kind in ('tyre','periodic'):
+        surface=skin_surface(piece.data[0],shift,closed=True)
+        face=BRepBuilderAPI_MakeFace(surface,1e-7).Face()
+        shell=TopoDS_Shell()
+        builder=BRep_Builder()
+        builder.MakeShell(shell)
+        builder.Add(shell,face)
+        if not BRep_Tool.IsClosed_s(shell):
+            raise ValueError('Open periodic skin')
+        shell.Closed(True)
+        solid=BRepBuilderAPI_MakeSolid(shell).Solid()
+        if not BRepLib.OrientClosedSolid_s(solid):
+            raise ValueError('Cannot orient periodic skin')
+        return solid
     if piece.kind=='skin':
-        s = skin_surface(piece.data[0],shift)
+        poles,custom_knots=piece.data[0],None
+        if piece.seams:
+            from track_mould import refine
+            poles,custom_knots=refine(poles,piece.seams,piece.seam_axis)
+        s = skin_surface(poles,shift,custom_knots=custom_knots)
         sew = BRepBuilderAPI_Sewing(1e-5)
         sew.Add(BRepBuilderAPI_MakeFace(s,1e-7).Face())
         for end in s.Bounds()[2:]:
@@ -107,7 +136,8 @@ def build(piece,shift):
         return BRepPrimAPI_MakeCone(axis,r0,r1,length).Solid()
     x,y,z,sign,profile,_,smooth = piece.data
     x += shift
-    outline = [point(x+r,y,z+sign*depth) for r,depth in profile]
+    outline = [point(*turn_hub((x+r,y,z+sign*depth),y,z,piece.camber))
+               if piece.camber else point(x+r,y,z+sign*depth) for r,depth in profile]
     if smooth:
         spline = Geom_BSplineCurve(array(Array1_gp_Pnt,outline),*knots(len(outline),3,True),3,True)
         face = planar(spline)
@@ -117,7 +147,7 @@ def build(piece,shift):
             poly.Add(p)
         poly.Close()
         face = BRepBuilderAPI_MakeFace(poly.Wire(),True).Face()
-    axis = gp_Ax1(point(x,y,z),gp_Dir(0,-1,0))
+    axis = gp_Ax1(point(x,y,z),gp_Dir(0,-np.cos(piece.camber),-np.sin(piece.camber)))
     return BRepPrimAPI_MakeRevol(face,axis).Shape()
 
 
@@ -138,13 +168,28 @@ def name(label,text):
     return label
 
 
-def colour(car,m):
+def colour(car,m,part=None):
     rgb = {
         0:'282a2f',1:car.base,2:car.base,3:car.second,4:car.trim,5:'17171a',6:'373943',
         7:'c4c4be',8:'0c0c0f',9:car.second,10:car.second,11:car.second,12:'ff190b',
         13:car.second,15:car.base,17:car.base,18:car.trim,19:'27292e',20:'c7e914',21:'927059',
-        23:'70868e',24:'6d6b68',25:'885d46',26:'313135',27:'152224',28:'918479'
+        23:'70868e',24:'6d6b68',25:'885d46',26:'313135',27:'152224',28:'918479',
+        29:'def323' if car.id in ('ferrari','mclaren','aston_martin','alpine','williams') else '121315',
+        30:car.second if car.id in ('mercedes','mclaren','redbull','audi','cadillac') else car.base
     }[m]
+    if TRACK and part is not None:
+        # Native STEP has part colours. Full printed film and lacquer
+        # belong to the GLB and the shader, including multicolour rims.
+        if part.group>=8 and m==4:
+            rgb={'Drive lobe':'941619','Rim bright lip':'494c52',
+                 'Centre lock':'81141c','Centre colour ring':'26282c',
+                 'Lock witness':'78be49','Outboard disc':'17181c'}.get(part.name,'16181b')
+            if car.id=='cadillac' and part.name=='Outboard disc':rgb='e4e3df'
+            if car.id=='rb' and part.name=='Outboard disc':rgb='dadee7'
+            if car.id in ('mclaren','redbull') and part.name=='Centre colour ring':rgb='cbee08'
+        if part.name=='Cockpit shoulder rail':
+            rgb=car.second if car.id in ('mercedes','cadillac') else car.base
+        if car.id=='audi' and part.name in ('Outlet blade','R26 cooling gallery'):rgb='e42216'
     return Quantity_Color(*(x/255 for x in bytes.fromhex(rgb)),Quantity_TOC_sRGB)
 
 
@@ -170,7 +215,7 @@ def export(car,directory):
         numbers[p.name] += 1
         title = f'{p.name} {numbers[p.name]:02d}'
         label = name(tool.AddShape(solid,False),title)
-        colours.SetColor(label,colour(car,p.material),XCAFDoc_ColorGen)
+        colours.SetColor(label,colour(car,p.material,p),XCAFDoc_ColorGen)
         name(tool.AddComponent(subassemblies[p.group],label,origin),title)
     tool.UpdateAssemblies()
     path = directory/f'{car.code.replace(" ","-")}.step'

@@ -7,11 +7,11 @@ import time
 
 import numpy as np
 
-from assembly import shared, specific
-from geometry import sample, cap
+from mobile_geometry import common as shared, unique as specific
+from geometry import sample, cap, unit
 from grid import GRID
 
-ASSETS = Path(__file__).resolve().parents[2]/'Paddock'/'Resources'
+from edition import ASSETS, TRACK
 
 
 def strip(p,n):
@@ -22,7 +22,26 @@ def strip(p,n):
     return p.reshape(-1,3), n.reshape(-1,3), np.stack([a,b,c,c,d,a],axis=-1).reshape(-1,3)
 
 
+def recess_fan(rim,normal):
+    """Use an existing rim vertex common to both display and source caps."""
+    n=len(rim)
+    i=np.arange(n)[:,None,None]
+    steps=np.arange(1,n-1)
+    pattern=np.column_stack((np.zeros(n-2,dtype='i'),steps,steps+1))
+    fans=(i+pattern)%n
+    def areas(points):
+        a,b,c=np.moveaxis(points[fans],2,0)
+        return np.cross(b-a,c-a)@normal
+    grade=np.minimum(areas(rim),areas(np.rint(rim*8.)*.125)).min(axis=1)
+    if max(grade)<=0.:
+        raise ValueError('Rim requires a non-fan triangulation')
+    return fans[grade.argmax()]
+
+
 def part_mesh(piece):
+    if piece.kind=='machined':
+        from track_plank import part_mesh as skim
+        return skim(piece)
     p,n,closed = sample(piece)
     vertices,faces = [],[]
     count = 0
@@ -45,7 +64,15 @@ def part_mesh(piece):
     if closed:
         for j,factor in ((0,-1),(-1,1)):
             rim = p[j]
-            triangles, normal = cap(rim)
+            if piece.name in ("Mirror glass","Mirror back seal"):
+                # The four exactly collinear knots of the ruled optical face
+                # must survive 1/8 mm packing without clipping zero-area ears.
+                normal=unit(np.cross(rim,np.roll(rim,-1,axis=0)).sum(axis=0))
+                triangles=recess_fan(rim,normal)
+            else:
+                triangles, normal = cap(rim)
+            if piece.packed_fan or (j==0 and piece.name=='Survival cell and nose' and (piece.lining or piece.seams)):
+                triangles=recess_fan(rim,normal)
             if j==0:
                 triangles = triangles[:,::-1]
             mat = piece.lining[0][1] if j==0 and piece.lining else piece.material
@@ -73,11 +100,14 @@ def combine(meshes):
     return np.vstack(v).astype(np.float32),np.vstack(f).astype(np.uint32)
 
 
-def model(pieces,shadow_mask=None):
+def model(pieces,shadow_mask=None,layout=None):
     meshes = []
     for p in pieces:
         try:
             meshes.append(part_mesh(p))
+            if layout is not None:
+                v,f=meshes[-1]
+                layout.append((p.name,len(v),len(f)))
             if shadow_mask is not None:
                 # Pins are smaller than a panel vertex's interpolation area.
                 # Let them receive occlusion without projecting a triangle-
@@ -127,7 +157,7 @@ def occlusion(common,variant,car,first,samples,shadow_mask):
     return np.maximum(.185,1-ao/samples)
 
 
-def encode(mesh,ao,ground=False):
+def encode(mesh,ao,ground=False,layout=None):
     v,f = mesh
     if ground:
         # The same loaded contact plane as the Cycles concrete, in mm.
@@ -139,10 +169,28 @@ def encode(mesh,ao,ground=False):
     assert np.allclose(np.linalg.norm(v[:,3:6],axis=1),1,atol=.0001)
     quant = np.column_stack((v[:,:3]*8,v[:,3:6]*32767,v[:,6],ao*32767))
     data = np.rint(quant).astype('<i2')
-    # Remove triangles which degenerate at the display packing resolution.
-    p = data[:,:3].astype(np.int64)[f]
-    keep = np.any(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1)
-    f = f[keep]
+    if TRACK and layout:
+        from compact_faces import display_faces
+        parts=[]
+        u=w=0
+        for name,vertices,faces in layout:
+            block=data[u:u+vertices]
+            local=f[w:w+faces]-u
+            try:
+                indices=display_faces(block,local,v[u:u+vertices])
+            except ValueError as exc:
+                raise ValueError((name,str(exc))) from exc
+            parts.append(indices+u)
+            u+=vertices
+            w+=faces
+        assert u==len(data)-4*ground and w==len(f)-2*ground
+        if ground:parts.append(f[w:])
+        f=np.vstack(parts)
+    else:
+        # Studio edition uses the original topology.
+        p = data[:,:3].astype(np.int64)[f]
+        keep = np.any(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1)
+        f = f[keep]
     stride = 2 if len(data)<=65535 else 4
     payload = data.tobytes()+f.astype('<u'+str(stride)).tobytes()
     print(f'  {len(data):,} vertices / {len(f):,} triangles / {len(payload)/1e6:.2f} MB',flush=True)
@@ -153,17 +201,19 @@ def build(target,samples):
     start = time.monotonic()
     fixed = shared()
     shared_shadows = []
-    common = model(fixed,shared_shadows)
+    base_parts=[]
+    common = model(fixed,shared_shadows,base_parts)
     blocks = []
     for i,car in enumerate(GRID):
         parts = specific(car)
         print(car.code,len(parts)+len(fixed),'solids',flush=True)
         shadows = shared_shadows.copy()
-        variant = model(parts,shadows)
+        body_parts=[]
+        variant = model(parts,shadows,body_parts)
         ao = occlusion(common,variant,car,i==0,samples,shadows)
         if i==0:
-            blocks.append(encode(common,ao[:len(common[0])],True))
-        blocks.append(encode(variant,ao[-len(variant[0]):]))
+            blocks.append(encode(common,ao[:len(common[0])],True,base_parts))
+        blocks.append(encode(variant,ao[-len(variant[0]):],layout=body_parts))
     # One aligned directory record per draw. Entry 0 contains the reusable parts.
     blob = bytearray(16*(1+len(blocks)))
     struct.pack_into('<4I',blob,0,0x50444631,2,len(blocks),16)

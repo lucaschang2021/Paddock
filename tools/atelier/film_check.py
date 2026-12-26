@@ -12,13 +12,17 @@ TAKES = [('front',48),('cockpit',60),('hero',84)]
 WIDTH,HEIGHT = 480,300  # one sample per 4-by-4 source pixels
 
 
-def decode(path, count):
-    sequence = ['-framerate',str(FPS),'-start_number','0'] if path.suffix=='.png' else []
+def decode(path, count, fps=FPS, width=WIDTH, height=HEIGHT, *, rgb_first=False):
+    sequence = ['-framerate',str(fps),'-start_number','0'] if path.suffix=='.png' else []
+    # With subsampled H.264, scaling directly to the measurement size
+    # reduces the chroma planes before colour conversion. Convert at
+    # native resolution first, then area-average like the RGB source.
+    chain = ('format=rgb24,' if rgb_first else '')+f'scale={width}:{height}:flags=area'
     data = subprocess.check_output([
         'ffmpeg','-v','error','-nostdin','-xerror','-threads','3',*sequence,'-i',str(path),
-        '-map','0:v:0','-frames:v',str(count),'-an','-vf',f'scale={WIDTH}:{HEIGHT}:flags=area',
+        '-map','0:v:0','-frames:v',str(count),'-an','-vf',chain,
         '-threads','2','-pix_fmt','rgb24','-f','rawvideo','-'])
-    return np.frombuffer(data,'u1').reshape(count,HEIGHT,WIDTH,3)
+    return np.frombuffer(data,'u1').reshape(count,height,width,3)
 
 
 def evaluate(images):

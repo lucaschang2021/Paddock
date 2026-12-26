@@ -13,6 +13,17 @@ async function capture(browser,enabled){
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
+    await page.addInitScript(()=>{
+        const proto=WebGL2RenderingContext.prototype,use=proto.useProgram;
+        const paths=new WeakMap();
+        window.pathPasses=0;
+        proto.useProgram=function(program){
+            use.call(this,program);
+            if(!program)return;
+            if(!paths.has(program))paths.set(program,this.getFragDataLocation(program,'keyOutput')===1);
+            if(paths.get(program))window.pathPasses++;
+        };
+    });
     if(!enabled)await page.addInitScript(()=>{
         const proto=WebGL2RenderingContext.prototype,original=proto.getExtension;
         proto.getExtension=function(key){
@@ -48,6 +59,21 @@ async function capture(browser,enabled){
         assert.equal(images[key].length,width*height*4);
     }
     await pose(5);
+    const cache=await page.evaluate(()=>{
+        const c=document.querySelector('canvas'),gl=c.getContext('webgl2');
+        const initial=window.pathPasses,lamp=document.querySelector('#lamp'),rail=document.querySelector('#lampSlide');
+        const saved=rail.value;
+        lamp.click();
+        for(const x of [-185,100,205,saved]){
+            rail.value=x;
+            rail.dispatchEvent(new Event('input'));
+        }
+        lamp.click();
+        if(gl.getError())throw Error('Invalid ray cache');
+        return [initial,window.pathPasses];
+    });
+    assert.equal(cache[0]>0,enabled);
+    assert.equal(cache[0],cache[1],'Light changes retraced the same geometry');
     await page.mouse.move(260,200);
     await page.mouse.down();
     for(let i=1;i<=frames;i++){
@@ -57,7 +83,9 @@ async function capture(browser,enabled){
         assert.equal(images[i].length,width*height*4);
         if(i>1)assert(!images[i].equals(images[i-1]),'Rotation did not change the render');
     }
+    assert.equal(await page.evaluate(()=>window.pathPasses),cache[1],'Traced while dragging');
     await page.mouse.up();
+    if(enabled)await page.waitForFunction(n=>window.pathPasses>n,cache[1],{timeout:30000});
     assert((await pose(5)).equals(images.front),'Restoring a preset retained a previous reflection');
     assert.deepEqual(errors,[]);
     await page.close();
@@ -76,7 +104,7 @@ async function check(browser){
         }
         delta[key]=signal;
     }
-    const report={width,height,changedPixels:{},orbitFrames:frames,isolatedSpikes:[]};
+    const report={width,height,changedPixels:{},orbitFrames:frames,isolatedSpikes:[],rayCache:{lightChanges:4,dragFrames:frames,retracedAfterDrag:true}};
     for(const [key,signal] of Object.entries(delta)){
         const changed=signal.reduce((count,value)=>count+(Math.abs(value)>6),0);
         if(key==='exploded')assert.equal(changed,0);

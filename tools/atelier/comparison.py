@@ -8,14 +8,30 @@ KEYS = ('enamel','satin','metal','pearl','flip','chrome')
 ROOT = Path(__file__).resolve().parent
 
 
-def insert_film(template, folder, embedded=False):
+def insert_film(template, folder, embedded=False, track=False):
     path=folder/'W17-motion.mp4'
-    if not path.exists():
+    if not (any(folder.glob('*-light.mp4')) if track else path.is_file()):
         return template
     css,player=(ROOT/'motion.html').read_text(encoding='utf-8').split('<!-- player -->')
     icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3.5v17L21 12Z"/></svg>'
     if embedded:
-        src='data:video/mp4;base64,'+b64encode(path.read_bytes()).decode()
+        # Keep the film bank out of the startup JSON. Only the selected
+        # light pass is assigned to a decoder when the user asks to play.
+        strips=[]
+        for movie in sorted(folder.glob('*-light.mp4')):
+            key=movie.stem.removesuffix('-light')
+            if not key.replace('-','').isalnum():
+                raise ValueError(movie)
+            if track:
+                # Large desktop proofs remain at their original resolution.
+                # Read the selected local clip only when play is requested.
+                strips.append(f'<script type="application/octet-stream" id="sweep-{key}" '
+                              f'data-file="Track/Sweeps/{key}.mp4"></script>')
+                continue
+            strips.append(f'<script type="application/octet-stream" id="sweep-{key}">'+
+                          b64encode(movie.read_bytes()).decode()+'</script>')
+        template=template.replace('</head>',''.join(strips)+'</head>',1)
+        src='' if track else 'data:video/mp4;base64,'+b64encode(path.read_bytes()).decode()
         button='<button class="round" id="playMotion" aria-haspopup="dialog" aria-label="光追短片" title="光追短片">'+icon+'</button>'
         marker='<button class="round" id="magnify"'
         download=''
@@ -26,6 +42,8 @@ def insert_film(template, folder, embedded=False):
         marker='<div class="thumbs"'
         download='<a href="'+src+'" download>下载 MP4</a>'
     assert marker in template
+    if track:
+        player=player.replace(' src="__FILM__"','').replace('W17 光追短片','赛道版检漆短片')
     player=player.replace('__DOWNLOAD__',download).replace('__FILM__',src)
     return (template.replace(marker,button+marker,1).replace('</head>',css+'</head>',1)
             .replace('</body>',player+'</body>',1))

@@ -30,7 +30,20 @@
 (()=>{
     const prompt=document.getElementById('playMotion'),panel=document.getElementById('motion');
     const film=panel.querySelector('video');
+    const original=film.getAttribute('src'),title=panel.querySelector('strong');
+    const titleText=title.textContent,originalLabel=film.getAttribute('aria-label');
+    let previous='';
     prompt.onclick=()=>{
+        const key=prompt.dataset.light||'';
+        if(key!==previous){
+            film.pause();
+            const source=key&&document.getElementById(key);
+            film.src=source?(source.dataset.file||'data:video/mp4;base64,'+source.textContent):original;
+            title.textContent=key?prompt.dataset.name+'　·　检漆短片':titleText;
+            panel.setAttribute('aria-label',title.textContent);
+            film.setAttribute('aria-label',key?'条形灯从车头移到车尾，无声':originalLabel);
+            previous=key;
+        }
         panel.showModal();
         film.currentTime=0;
         film.play().catch(()=>{});

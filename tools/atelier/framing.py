@@ -9,7 +9,9 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
-# assemble() in finishes.glsl in Blender coordinates. The final four groups
+from closeups import orbit_distance
+
+# assemble() in surface.glsl in Blender coordinates. The final four groups
 # are the left and right wheel assemblies, with left at positive Blender Y.
 SEPARATION = ((0,0,0),(-.69,0,.11),(.57,0,.375),(0,.87,.2),(0,-.87,.2),
               (.17,0,.87),(-.10,0,.55),(0,0,-.38),(0,.93,0),(0,-.93,0),
@@ -20,11 +22,14 @@ def pose(job):
     view = job['view']
     a,b = job['yaw'],job['pitch']
     x,y,z = job['centre']
-    if not (isinstance(view,int) and 0<=view<=11 and .12<=job['aspect']<=12 and
+    if not (isinstance(view,int) and 0<=view<=12 and .12<=job['aspect']<=12 and
             .1<=job['span']<=160 and all(math.isfinite(t) for t in (a,b,x,y,z))):
         raise ValueError('Invalid camera')
     centre = Vector((x,-z,y))
-    distance = 9.5 if view==5 else 9.
+    distance = orbit_distance(view)
+    if view==5 and job.get('series')=='track':
+        from w17_pose import head_on
+        distance=head_on()[2]
     back = Vector((math.sin(a)*math.cos(b),-math.cos(a)*math.cos(b),math.sin(b)))
     right = Vector((math.cos(a),math.sin(a),0.))
     # Keep the user's roll through both poles, including underside views.
@@ -55,7 +60,7 @@ def inspection_arch(position):
     return arch
 
 
-def transfer(job,cam,vehicle):
+def reframe(job,cam,long_edge):
     scene = bpy.context.scene
     pos,rotation,distance = pose(job)
     cam.name = 'Atelier • custom'
@@ -71,9 +76,14 @@ def transfer(job,cam,vehicle):
         lens.type = 'PERSP'
         lens.lens = lens.sensor_width * distance / job['span']
     aspect = job['aspect']
-    long_edge = scene.render.resolution_x
     scene.render.resolution_x = round(long_edge*min(1.,aspect))
     scene.render.resolution_y = round(long_edge*min(1.,1./aspect))
+    return pos
+
+
+def transfer(job,cam,vehicle):
+    scene = bpy.context.scene
+    pos=reframe(job,cam,scene.render.resolution_x)
     if job['view']==10:
         for group,offset in zip(vehicle.children,SEPARATION,strict=True):
             for part in group.objects:
@@ -85,6 +95,6 @@ def transfer(job,cam,vehicle):
         from photography import fixture
         fixture('Below • silk',(-.67,-1.52,-3.2),(0,0,.2),(5.7,1.81),695)
         fixture('Below • strip',(.15,2.04,-1.93),(0,0,.2),(5.4,.29),240,(.77,.87,1.))
-    if 'lamp' in job:
-        inspection_arch(job['lamp'])
+    arch=inspection_arch(job['lamp']) if 'lamp' in job else []
     bpy.context.view_layer.update()
+    return arch

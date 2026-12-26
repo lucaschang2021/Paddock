@@ -1,0 +1,68 @@
+{
+  "scope": "W17. Fixed 1200 x 750 frontal view. Bilateral edge read by hand. Height from top and absolute horizontal coordinate on right. Wing highlights are an approximation. The first and last rows are uncertain.",
+  "rows": [390,410,430,450,470,490,510,530,550,570],
+  "highlights": [1005.5,1006,1010.5,1016.5,1022,1028,1035.5,1044,1053.5,1064.5],
+  "prior": "b7d119bc724bfc53ef72cbb0b10f2aa395ee77686a2c66010a6dcda2915d6acd",
+  "installed": "9f4ba88ecdd88e529abec31a82b14c73038d2f86d562c24eda3f8c1cc860d364",
+  "before": [1014.9,1024.2,1030.7,1036.6,1042.7,1049.3,1055.4,1059.4,1060.9,1061.1],
+  "changed": {
+    "Front endplate": 2,
+    "Endplate bolt": 4,
+    "Endplate fairing stem": 2,
+    "Endplate trailing blade": 2,
+    "Endplate shoe": 2
+  },
+  "sideNote": "Upper outline picks from the two Bahrain sheets in bahrain.json, expressed as [x-900, y-floor(front hub y)+65] in a single 1200-wide row. A dark carbon return can merge into the floor or rear vane, particularly on AMR26 and SF-26. Read as a photographic guide, not a machining tolerance.",
+  "side": {
+    "W17": [[116,59],[144,62],[165,67],[190,77],[200,82],[208,94]],
+    "SF-26": [[105,60],[151,56],[171,60],[190,67],[210,75],[218,88]],
+    "MCL40": [[120,65],[140,59],[164,59],[183,62],[204,73],[227,85]],
+    "RB22": [[100,59],[132,59],[156,62],[178,69],[199,77],[212,89]],
+    "AMR26": [[82,60],[108,60],[130,60],[148,67],[169,76],[180,86]],
+    "A526": [[80,68],[115,68],[135,70],[154,76],[174,84],[192,94]],
+    "FW48": [[110,60],[136,58],[155,60],[175,67],[197,76],[212,84]],
+    "VCARB-03": [[106,60],[132,59],[155,60],[185,69],[209,77],[221,89]],
+    "VF-26": [[97,55],[123,55],[150,55],[165,59],[183,66],[204,74]],
+    "R26": [[66,59],[88,59],[110,61],[128,66],[143,75],[154,92]],
+    "MAC-26": [[85,58],[106,58],[125,58],[142,62],[167,73],[190,84]]
+  },
+  "stationNote": "In the 768 x 432 photo coordinate system, each crop is [centre X, centre Y, half width, half height] scaled to 438 x 326 for local tracing. Tangency heights are estimated. The same vertical fractions are used on the observed and projected edges. Report edge error before and after removing the median horizontal translation. Both lenses remain fixed. The first SF-26 and last R26 points are obscured.",
+  "levels": [0.025,0.1,0.2,0.35,0.5,0.65,0.8,0.9,0.95],
+  "crest": {
+    "SF-26": {
+      "prior": "f1dc88351d77dc9ddac3543351cc829023d3b67e74238c40c7f9795f29f1f750",
+      "installed": "29baee9135349a1c3b69f848ddf935e1c84930ac0b6bdefb7a19c95ad3e408a2",
+      "changed": {
+        "Front endplate": 2
+      },
+      "row": [422,337,64,48],
+      "yr": [22,244],
+      "x": [260,198,181,172,165,171,179,186,190],
+      "mask": [0,1,1,1,1,1,1,1,1]
+    },
+    "FW48": {
+      "prior": "8eaf30880b31887cae7345300d1c9a9a68017e13b3b3bf9fddedbb849b695ca0",
+      "installed": "4062f0f566a0af0eb42bf5a60572ec9d0e61aa6f53591ce2e462a242bf579ac3",
+      "changed": {
+        "Front endplate": 2,
+        "Endplate bolt": 4
+      },
+      "row": [237,324,77,57],
+      "yr": [17,257],
+      "x": [220,253,264,271,273,265,247,231,224],
+      "mask": [1,1,1,1,1,1,1,1,1]
+    },
+    "R26": {
+      "prior": "83b4739540d35a67cbe57af2306f7d4cc6df1e3de0d994c80b51e52b1e9aecc0",
+      "installed": "8e1c69cbfe3805649c6f5519af7bb0a1962bf5579f2e6898a2b838d375ab49c2",
+      "changed": {
+        "Front endplate": 2,
+        "Endplate bolt": 4
+      },
+      "row": [378,264,59,44],
+      "yr": [21,261],
+      "x": [171,202,226,245,253,253,254,258,260],
+      "mask": [1,1,1,1,1,1,1,1,0]
+    }
+  }
+}

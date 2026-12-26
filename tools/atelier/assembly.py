@@ -1,5 +1,6 @@
 """Parts common to the grid and parts which vary with the constructor."""
 from geometry import Assembly
+from edition import TRACK
 from running_gear import cockpit, corners, tail
 from bodywork import monocoque, engine, sidepod
 from aero import floor, boards, front_wing, rear_wing
@@ -10,14 +11,25 @@ GROUPS = ('Chassis', 'Front wing', 'Rear wing', 'Sidepod left', 'Sidepod right',
 
 def shared():
     a = Assembly()
-    floor(a)
-    cockpit(a)
-    corners(a)
-    tail(a)
+    if not TRACK:floor(a)
+    cockpit(a,studio_harness=not TRACK)
+    corners(a,circuit=TRACK)
+    if not TRACK:tail(a)
+    if TRACK:
+        from track_wheels import mount
+        from track_trim import fittings
+        from track_restraints import restraints
+        fittings(a)
+        restraints(a)
+        return mount([p for p in a.pieces if p.group!=6 and p.name not in ('Pitot stem','Pitot sensor','Nose camera','Camera window')])
     return a.pieces
 
 
 def specific(car):
+    if TRACK:
+        from track_body import race_parts
+        from track_wheels import mount
+        return mount(race_parts(car))
     a = Assembly()
     monocoque(a,car)
     for sign in (-1,1):

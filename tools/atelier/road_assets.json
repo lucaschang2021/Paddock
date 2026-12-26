@@ -1,0 +1,82 @@
+[
+  {
+    "id": "zwartkops_pit",
+    "source": "https://polyhaven.com/a/zwartkops_pit",
+    "file": "zwartkops_pit_2k.hdr",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/zwartkops_pit_2k.hdr",
+    "sha256": "2e4be8e5b248bbbe289ed9d8f830a7dbcba5347a9c7128ec6cbc7b180f81796a",
+    "bytes": 6524222
+  },
+  {
+    "id": "zwartkops_curve_afternoon",
+    "source": "https://polyhaven.com/a/zwartkops_curve_afternoon",
+    "file": "zwartkops_curve_afternoon_2k.hdr",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/zwartkops_curve_afternoon_2k.hdr",
+    "sha256": "2b4e4c2f17754f57dd93c01baaadc999fc2dc72bb59f21da9ee019bea329f27d",
+    "bytes": 6385271
+  },
+  {
+    "id": "zwartkops_straight_morning",
+    "source": "https://polyhaven.com/a/zwartkops_straight_morning",
+    "file": "zwartkops_straight_morning_2k.hdr",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/zwartkops_straight_morning_2k.hdr",
+    "sha256": "6c0044e374e2dbc63f0d024e7112e01ed4ead3cda6c14ebb1b36776df25446d7",
+    "bytes": 6387291
+  },
+  {
+    "id": "zwartkops_curve_sunset",
+    "source": "https://polyhaven.com/a/zwartkops_curve_sunset",
+    "file": "zwartkops_curve_sunset_2k.hdr",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/zwartkops_curve_sunset_2k.hdr",
+    "sha256": "81093c7607101d5aef8d0fb84e10e93d5899e7aae759aacc57ab32ef05a24198",
+    "bytes": 6355341
+  },
+  {
+    "id": "asphalt_track",
+    "source": "https://polyhaven.com/a/asphalt_track",
+    "file": "asphalt_track_diff_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_diff_2k.jpg",
+    "sha256": "742d1d79560bd661d5871afc857e981e25dcd563bfd24385cbd063ebcaeef06c",
+    "bytes": 3779263
+  },
+  {
+    "id": "asphalt_track",
+    "source": "https://polyhaven.com/a/asphalt_track",
+    "file": "asphalt_track_nor_gl_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_nor_gl_2k.jpg",
+    "sha256": "d9c635867ed0e022580baac711e0dcff679f8301cd906dff162be1bfbad8cfcd",
+    "bytes": 3694762
+  },
+  {
+    "id": "asphalt_track",
+    "source": "https://polyhaven.com/a/asphalt_track",
+    "file": "asphalt_track_arm_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_arm_2k.jpg",
+    "sha256": "064f8469a0f9e2a9581551926f02eb760992a9b3e2a3890ec6f6ac00d582944a",
+    "bytes": 2469962
+  },
+  {
+    "id": "asphalt_pit_lane",
+    "source": "https://polyhaven.com/a/asphalt_pit_lane",
+    "file": "asphalt_pit_lane_diff_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_pit_lane/asphalt_pit_lane_diff_2k.jpg",
+    "sha256": "35f41f618a4342454b9a46d136b5086e8f1872a866aa1a7db2f813be3c6059d3",
+    "bytes": 4187951
+  },
+  {
+    "id": "asphalt_pit_lane",
+    "source": "https://polyhaven.com/a/asphalt_pit_lane",
+    "file": "asphalt_pit_lane_nor_gl_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_pit_lane/asphalt_pit_lane_nor_gl_2k.jpg",
+    "sha256": "ff7aea390e34d05cb41afb93b90f043711736c252e9c5766e412efe756bf3660",
+    "bytes": 4348614
+  },
+  {
+    "id": "asphalt_pit_lane",
+    "source": "https://polyhaven.com/a/asphalt_pit_lane",
+    "file": "asphalt_pit_lane_arm_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_pit_lane/asphalt_pit_lane_arm_2k.jpg",
+    "sha256": "2ad0da4d1c6d4f1eac6e7c96d0fdd61f3986a080820cca844eb2ce9f7a486953",
+    "bytes": 2700899
+  }
+]

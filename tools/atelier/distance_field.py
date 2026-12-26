@@ -14,13 +14,15 @@ from scipy.spatial import cKDTree
 from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 
-from assembly import shared,specific
+from mobile_geometry import common as shared, unique as specific
 from grid import GRID
 from irradiance import check_mesh
 from sculpt import ASSETS,combine,model,place
 
-DIMS=(224,48,88)
-MINIMUM=np.array([-2.8,0.,-1.1],dtype='f')
+from edition import TRACK
+
+DIMS=(240 if TRACK else 224,48,88)
+MINIMUM=np.array([-3.0 if TRACK else -2.8,0.,-1.1],dtype='f')
 STEP=.025
 MAGIC=0x31464450
 
@@ -89,12 +91,14 @@ def field(car,common,variant):
 def build(target):
     raw=(ASSETS/'Atelier.mesh').read_bytes()
     payload=bytearray(struct.pack('<5I',MAGIC,len(GRID),*DIMS)+sha256(raw).digest())
-    common=model(shared())
-    check_mesh(raw,0,common[0])
+    layout=[]
+    common=model(shared(),layout=layout)
+    check_mesh(raw,0,common,layout)
     for index,car in enumerate(GRID,1):
         start=time.monotonic()
-        variant=model(specific(car))
-        check_mesh(raw,index,variant[0])
+        layout=[]
+        variant=model(specific(car),layout=layout)
+        check_mesh(raw,index,variant,layout)
         payload+=field(car,common,variant)
         print(car.code,round(time.monotonic()-start,1),'s',flush=True)
     target.write_bytes(payload)

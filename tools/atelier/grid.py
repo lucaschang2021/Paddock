@@ -4,6 +4,7 @@ The order is the persistent paint atlas order (see surface.glsl). The named prof
 stations are the starting point for the CAD and the two real-time renderers.
 """
 from dataclasses import dataclass
+from edition import TRACK
 
 
 @dataclass(frozen=True)
@@ -116,3 +117,7 @@ GRID = (
          (522, 75, 367, 74, 15), (370, 74, 253, 63, 8), (208, 92, 204, 18, 1)),
         (275, 179, .24, 2, 6, 'long'), (674, 46, -25, 146, -2, 'web')),
 )
+
+if TRACK:
+    from track_setup import circuit
+    GRID=tuple(map(circuit,GRID))

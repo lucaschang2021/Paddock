@@ -13,6 +13,7 @@
 #capture .line{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #cameraFrame{display:block;width:100%;height:clamp(100px,26dvh,230px);object-fit:contain;background:#e5e6e9;border-radius:12px;margin-block:14px}
 #cameraFrame.night{background:#2c2d31}
+#cameraFrame:not([src]){visibility:hidden}
 #resolution{font:inherit;padding:7px 12px;color:inherit;background:var(--soft);border:0;border-radius:90px;min-height:44px}
 #outputSize{font:13px Consolas,monospace}
 #capture .explain{margin:12px 0 20px;color:var(--muted)}
@@ -24,14 +25,31 @@
 @media(max-width:925px){.hasCamera #shoot span{display:none}.hasCamera #shoot{width:44px;padding:0}}
 @media(max-width:800px){.hasCamera .brand small{display:none}}
 @media(max-width:515px){.hasCamera .brand{display:none}.hasCamera header>.cluster{width:100%;justify-content:space-between}.hasCamera .teamSwitch{max-width:calc(100% - 144px)}.hasCamera #team{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+#autoTrace[hidden],#traceStop[hidden],#tracePicture[hidden]{display:none}
+#autoTrace{width:100%;background:var(--soft);color:inherit;margin:0 0 14px;justify-content:space-between;font-size:13px}
+#autoTrace span:last-child{font-size:12px;font-weight:500;color:var(--muted)}
+#autoTrace[aria-pressed=true]{background:#115344;color:white}
+#autoTrace[aria-pressed=true] span:last-child{color:#d0ece5}
+#tracePicture{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none;object-fit:fill}
+#traceStop{position:absolute;left:4.4vw;top:24px;height:42px;padding:0 12px 0 16px;font-size:13px;background:#101113eb;color:white;z-index:2}
+#traceStop svg{width:17px;height:17px}
+#traceStop:before{content:'';display:block;width:7px;height:7px;border-radius:50%;background:#f4b865}
+.traced #traceStop:before{background:#40d9ac}
+.tracing .brand,.tracing .heading{visibility:hidden}
+.traced .assist{visibility:hidden}
+@media(max-width:940px){#traceStop{top:78px;height:38px}}
+.clean #traceStop{top:18px;left:18px}
+@media(max-width:430px){#traceStop{font-size:12px;padding:0 10px;gap:5px}.clean #traceStop{left:10px}}
 </style>
 <!-- camera -->
 <button id="shoot" hidden aria-label="光追拍摄" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4.5"/></svg><span>光追拍摄</span></button>
 <!-- settings -->
+<button hidden id="traceStop" title="关闭自动光追" aria-label="关闭自动光追"><span aria-live="polite">实时预览</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <dialog id="capture" aria-labelledby="captureTitle">
 <div class="line"><h2 id="captureTitle">光追拍摄</h2><button class="round" id="closeCapture" aria-label="返回展厅" autofocus><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
 <p id="shotLabel"></p>
 <img id="cameraFrame" alt="构图预览">
+<button hidden id="autoTrace" aria-pressed="false"><span>停下后自动光追</span><span>在展厅中预览</span></button>
 <div class="line"><select id="resolution" aria-label="成片精度"><option value="1280">快速试拍</option><option value="2560" selected>精细成片</option><option value="3840">4K 精修</option></select><span id="outputSize"></span></div>
 <p class="explain">Cycles 将按当前机位与车漆重新计算布光和反射。成片、GLB 和 Blender 工程保存在展厅旁的 Renders 文件夹中。拍摄时可以返回展厅，请保持窗口开启。</p>
 <div class="line"><button id="lastPrint" hidden>上一张成片</button><button id="captureNow">开始拍摄</button></div>

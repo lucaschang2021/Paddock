@@ -1,0 +1,194 @@
+<style>
+#keelScan {
+  --ks-ink:var(--ink,var(--fg));--ks-muted:var(--muted,var(--dim));
+  --ks-line:var(--line,var(--rule));--ks-old:light-dark(#975100,#fcc277);
+  --ks-new:light-dark(#006b64,#73e5d6);
+  --ks-num:var(--mono,ui-monospace,Consolas,monospace);
+  display:grid;grid-template-columns:minmax(0,1.16fr) minmax(305px,1fr);
+  gap:clamp(14px,2.8vw,32px);padding:16px 0 12px;align-items:center;
+  color:var(--ks-ink);font-size:14px;line-height:1.45;container-type:inline-size;
+}
+#keelScan>*{min-width:0}
+#keelScan .ks-header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 12px}
+#keelScan .ks-header b{font:600 18px var(--ks-num)}
+#keelScan .ks-header span{color:var(--ks-muted);font-size:13px}
+#keelScan .ks-drawing{background:var(--surface);border-radius:10px;margin:10px 0 7px;overflow:hidden}
+#keelScan svg{width:100%;height:auto;display:block;touch-action:pan-y}
+#keelScan svg text{fill:currentColor;font:11.5px var(--ks-num)}
+#keelScan .ks-index{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
+#keelScan button{border:0;border-radius:7px;cursor:pointer;min-width:0;line-height:1;
+  min-height:38px;padding:5px 0;font:600 clamp(12px,1.1vw,14px) var(--ks-num);color:inherit;background:transparent}
+#keelScan button:hover{background:var(--surface)}
+#keelScan button[aria-pressed="true"]{background:var(--ks-ink);color:var(--paper,var(--bg))}
+#keelScan label{font-size:13px;font-weight:500;display:flex;align-items:center;gap:10px;margin:0 0 13px}
+#keelScan select{min-width:0;flex:1;background:var(--surface);color:inherit;border:1px solid var(--ks-line);
+  font:inherit;font-size:15px;padding:5px 9px;border-radius:8px;min-height:38px}
+#keelScan .ks-values{display:grid;grid-template-columns:minmax(69px,1.18fr) repeat(3,minmax(0,1fr));align-items:baseline;
+  font:clamp(12px,1.12vw,14px)/1.45 var(--ks-num);font-variant-numeric:tabular-nums;text-align:right}
+#keelScan .ks-values>*{border-bottom:1px solid var(--ks-line);padding:8px 0}
+#keelScan .ks-values>*:nth-child(4n+1){font-family:inherit;text-align:left;color:var(--ks-muted)}
+#keelScan .ks-values>*:nth-child(4n+2){color:var(--ks-old)}
+#keelScan .ks-values>*:nth-child(4n+3){color:var(--ks-new)}
+#keelScan .ks-values b{font-weight:600}
+#keelScan .ks-values b:not(:first-child){font-size:.95em}
+#keelScan .ks-status{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px}
+#keelScan .ks-status span{display:flex;align-items:center;gap:6px;font:600 12px var(--ks-num)}
+#keelScan .ks-status span:before{content:"";width:28px;border-top:2px solid}
+#keelScan .ks-status span:first-child{color:var(--ks-old)}
+#keelScan .ks-status span:first-child:before{border-top-style:dashed}
+#keelScan .ks-status span:last-child{color:var(--ks-new)}
+#keelScan p{font-size:13px;margin:10px 0 0;line-height:1.62;color:var(--ks-muted)}
+#keelScan .ks-support{color:var(--ks-ink)}
+@media(max-width:745px){#keelScan{grid-template-columns:minmax(0,1fr);gap:20px}}
+@container(max-width:660px){#keelScan .ks-figure,#keelScan .ks-compare{grid-column:1/-1}}
+</style>
+<div id="keelScan" hidden>
+  <div class="ks-figure">
+    <div class="ks-header"><b id="ks-pos"></b><span>距鼻尖向后 · 毫米</span></div>
+    <div class="ks-drawing"><svg id="ks-svg" viewBox="0 0 360 218" role="img" aria-labelledby="ks-pos ks-alt">
+      <desc id="ks-alt"></desc>
+      <g id="ks-field"></g>
+      <g fill="none" stroke-width="2" stroke-linejoin="round">
+        <path id="ks-current" stroke="var(--ks-new)"/>
+        <path id="ks-prior" stroke="var(--ks-old)" stroke-width="1.6" stroke-dasharray="5 3"/>
+      </g>
+      <g id="ks-rays" fill="var(--ks-new)" stroke="var(--ks-new)"></g>
+      <path id="ks-rule" stroke="currentColor" stroke-width="1.35" fill="none"/>
+      <text x="16" y="194">20 mm</text>
+    </svg></div>
+    <div class="ks-index" id="ks-index" role="group" aria-label="距鼻尖位置（毫米）"></div>
+  </div>
+  <div class="ks-compare">
+    <label for="ks-other">比较对象<select id="ks-other"></select></label>
+    <div class="ks-status"><span id="ks-a"></span><span id="ks-b"></span></div>
+    <div class="ks-values" id="ks-metrics" role="status" aria-live="polite" aria-atomic="true"></div>
+    <p>前三行是外廓厚度，肩部取各自半宽的 68% 和 85%。后两行是中心线离地高度。单位均为毫米，差值按实线减虚线计算。</p>
+    <p class="ks-support" id="ks-support"></p>
+    <p>横截面取自装车后的曲面，保留原始高度与宽高比。切换车队时，同一位置的比例尺保持不变。忽略进气孔和风道内壁。</p>
+  </div>
+</div>
+<script>
+function noseSectionDesk(fleet) {
+  const at = key => document.getElementById('ks-'+key);
+  const wrap = document.getElementById('keelScan');
+  if (!fleet || !Object.keys(fleet).length) return () => {};
+  const entries = Object.values(fleet);
+  const positions = entries[0].stationsMM;
+  let active, compare='', station=positions.indexOf(70);
+  if(station<0)throw new Error('Missing section station');
+  const tag = v => Math.abs(v)<.005?'0.00':(v>0?'+':'−')+Math.abs(v).toFixed(2);
+  const ray = (row,slot) => {
+    // Same periodic cubic and 8 samples per span as the measurement report.
+    // Use the positive half-width. Clamp only at the two extremities.
+    const out=[];
+    for (let j=0;j<row.length;++j) {
+      const [a,b,c,d]=[-1,0,1,2].map(i=>row[(j+i+row.length)%row.length]);
+      for (let i=0;i<8;++i) {
+        const t=i/8;
+        out.push([0,1].map(m=>((1-t)**3*a[m]+(3*t**3-6*t*t+4)*b[m]+
+          (-3*t**3+3*t*t+3*t+1)*c[m]+t**3*d[m])/6));
+      }
+    }
+    const upper=out.slice(0,out.length/2+1).reverse(), lower=out.slice(out.length/2).concat([out[0]]);
+    function cut(line,x) {
+      const j=line.findIndex(p=>p[0]>=x);
+      if(j<0)return line[line.length-1][1];
+      if(!j)return line[0][1];
+      const [a,b]=line[j-1], [c,d]=line[j];
+      return b+(d-b)*(x-a)/(c-a);
+    }
+    const half=Math.max(...out.map(p=>p[0]));
+    return slot.map(k=>[half*k,cut(upper,half*k),cut(lower,half*k)]);
+  };
+  const fields=positions.map((_,i)=>{
+    const all=entries.flatMap(u=>[...u.sections.before[i],...u.sections.after[i]]);
+    const max=Math.max(...all.map(p=>Math.abs(p[0])));
+    const ys=all.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys);
+    return {scale:Math.min(159/max,152/(hi-lo)),mid:(hi+lo)/2};
+  });
+  const buttons=positions.map((d,i)=>{
+    const b=document.createElement('button');
+    b.type='button';b.textContent=String(d);
+    b.setAttribute('aria-label','距鼻尖 '+d+' 毫米');
+    b.onclick=()=>{station=i;draw()};
+    at('index').append(b);
+    return b;
+  });
+  at('index').addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    station=e.key==='Home'?0:e.key==='End'?positions.length-1:
+      Math.max(0,Math.min(positions.length-1,station+(e.key==='ArrowRight'?1:-1)));
+    buttons[station].focus({preventScroll:true});draw();
+  });
+  function draw() {
+    const row=fleet[active], other=fleet[compare]||row, i=station;
+    const {scale,mid}=fields[i], sx=x=>180+scale*x, sy=y=>97-scale*(y-mid);
+    const xy=p=>sx(p[0]).toFixed(3)+','+sy(p[1]).toFixed(3);
+    const path=ring=>{
+      // Convert clamped-in-X, periodic-in-section cubic B-splines to Béziers.
+      let d='';
+      for(let j=0;j<ring.length;j++) {
+        const [p,q,r,s]=[-1,0,1,2].map(h=>ring[(h+j+ring.length)%ring.length]);
+        const avg=(a,b,c)=>xy([0,1].map(k=>(a[k]+4*b[k]+c[k])/6));
+        const arm=(a,b)=>xy([0,1].map(k=>(2*a[k]+b[k])/3));
+        if(!j)d='M'+avg(p,q,r);
+        d+=' C'+arm(q,r)+' '+arm(r,q)+' '+avg(q,r,s);
+      }
+      return d+' Z';
+    };
+    const first=other.sections[compare?'after':'before'][i], last=row.sections.after[i];
+    const left=ray(first,other.halfWidths), right=ray(last,row.halfWidths);
+    const older=[...other[compare?'afterMM':'beforeMM'][i],left[0][1],left[0][2]];
+    const newer=[...row.afterMM[i],right[0][1],right[0][2]];
+    for(const [group,values] of [[left,older],[right,newer]])group.forEach((v,k)=>{
+      if(Math.abs(v[1]-v[2]-values[k])>.001)throw new Error('Cross-section mismatch '+active);
+    });
+    at('current').setAttribute('d',path(last));
+    at('prior').setAttribute('d',path(first));
+    at('pos').textContent=active+' / '+positions[i]+' mm';
+    at('a').textContent=compare||'精修前';
+    at('b').textContent=active;
+    at('alt').textContent='横截面，中心厚度 '+older[0].toFixed(2)+' 与 '+newer[0].toFixed(2)+' 毫米';
+    buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+    const grid=[];
+    for(let x=0;x*scale<178;x+=20){
+      if(x)grid.push('M'+sx(x)+' 4V214','M'+sx(-x)+' 4V214');
+    }
+    for(let y=20*Math.floor((mid-118/scale)/20);sy(y)>0;y+=20)grid.push('M3 '+sy(y)+'H357');
+    at('field').innerHTML='<path stroke="currentColor" opacity=".078" fill="none" d="'+grid.join(' ')+'"/>'+
+      '<path d="M180 4V214" stroke="currentColor" stroke-dasharray="5 3" opacity=".36"/>';
+    at('rule').setAttribute('d','M16 198v6m0-3h'+(scale*20)+'m0-3v6');
+    at('rays').innerHTML=right.map(([x,y,z])=>{
+      const a=sx(x),b=sy(y),c=sy(z);
+      return '<path stroke-width="1.2" fill="none" d="M'+a+' '+b+'V'+c+'"/>'+
+        [b,c].map(v=>'<circle cx="'+a+'" cy="'+v+'" r="1.9"/>').join('');
+    }).join('');
+    const stats=at('metrics');
+    stats.replaceChildren();
+    function cell(text,tag='span'){
+      const e=document.createElement(tag);e.textContent=text;stats.append(e);
+    }
+    for(const s of ['位置','虚线','实线','差值'])cell(s,'b');
+    ['中心','肩 68%','肩 85%','上缘','下缘'].forEach((key,j)=>{
+      cell(key);cell(older[j].toFixed(2));cell(newer[j].toFixed(2));cell(tag(newer[j]-older[j]));
+    });
+    const support=row.support;
+    at('support').textContent=active+(support==='locked'?' 保留了原有的前翼支座。':
+      ' 的支柱前缘按侧照三条扫描线调整，平均偏差从 '+support.before.mae.toFixed(2)+' 降至 '+
+      support.after.mae.toFixed(2)+' 像素。三处测点均参与了拟合。');
+    wrap.dispatchEvent(new CustomEvent('nose-station',{detail:i}));
+  }
+  at('other').onchange=e=>{compare=e.target.value;draw()};
+  wrap.hidden=false;
+  return code=>{
+    if(code===compare)compare=active||'';
+    active=code;
+    if(!fleet[active])throw new Error('Unknown section '+active);
+    at('other').replaceChildren(new Option('同车精修前',''));
+    for(const id of Object.keys(fleet))if(id!==active)at('other').add(new Option(id,id));
+    at('other').value=compare;
+    draw();
+  };
+}
+</script>

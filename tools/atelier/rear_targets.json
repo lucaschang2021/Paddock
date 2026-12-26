@@ -1,0 +1,367 @@
+{
+  "source": "Bahrain profile rows, 1200 px wide. X from left, Y down relative to last upper rear fiducial minus 40 px. Wheels in (right, up) px relative to the rounded near hub, front then rear. Ink uses the same X and Y as the aft edge, visible side only. Dimensions in px. Manual observations, not factory dimensions.",
+  "rows": [60, 75, 85, 95, 110, 125, 138],
+  "cars": {
+    "W17": {
+      "prior": "9f4ba88ecdd88e529abec31a82b14c73038d2f86d562c24eda3f8c1cc860d364",
+      "installed": "e437fe87447cde9591f08e0007741da788ba2286d9d1bb2b4e78eda5e866bb00",
+      "priorPrint": "7f4f956877c9dd98ee0dcf33bdc3d50a5b87510ee85d53cade9afb4db859792c",
+      "print": {
+        "before": "54af2b71f32513310ac9ad73e048d2e585c324a1f43db88e1e76ef710d9112dd",
+        "after": "95a84142737b39936c6b1369cfd51d72a5bfa6e0907e9d978f4693d4a99ac18c",
+        "printed": "00226675939531441c0a235fedc7b3dc8138c3dcfe88069a563b9857b77a6780",
+        "samples": [324223, 323649]
+      },
+      "aftX": [26, 26, 26.5, 28, 36, 44, 51],
+      "tyres": [
+        [
+          [32, 76],
+          [46, 80],
+          [60, 82],
+          [76, 80],
+          [88, 77]
+        ],
+        [
+          [45, 75],
+          [53, 78],
+          [59, 79]
+        ]
+      ],
+      "ink": {
+        "snapdragon": [34, 52, 121, 69],
+        "crowdstrike": [34, 81, 119, 90],
+        "petronastext": [68, 147, 98, 153],
+        "primax": [68, 154, 96, 161]
+      }
+    },
+    "SF-26": {
+      "prior": "29baee9135349a1c3b69f848ddf935e1c84930ac0b6bdefb7a19c95ad3e408a2",
+      "installed": "2ab47db3ce914f1781c3a7e28616dc5efeeacce148e53e8389ff50a5bbc6c4a2",
+      "priorPrint": "c7ece379d4e522466b988cbe03dc64244ff90cad15013f1222feb0c8b3a82c08",
+      "print": {
+        "before": "982e9ffe136672fbfd85a34cdd4317afa3ea7cdd483d717cb5cecc3f788aae58",
+        "after": "1d4ab90459164751cc4b3d4868d8f3f4272594cc1dc8990a54831c538076d8c7",
+        "printed": "76cccf87e21f1a03c883f0dd32d954946e3b75c671202c522571112bc183b4b4",
+        "samples": [324059, 323553]
+      },
+      "aftX": [35, 35, 35, 38, 44, 51, 58],
+      "tyres": [
+        [
+          [15, 75],
+          [25, 79],
+          [34, 80],
+          [44, 81],
+          [58, 79],
+          [73, 75],
+          [86, 69]
+        ],
+        [
+          [22, 72],
+          [31, 76],
+          [43, 79],
+          [50, 80]
+        ]
+      ],
+      "ink": {
+        "shell": [51, 60, 67, 76],
+        "vpower": [68, 62, 135, 74],
+        "peroni": [51, 83, 113, 95],
+        "nastro": [52, 96, 80, 100],
+        "azzurro": [83, 96, 112, 100],
+        "00": [74, 102, 98, 109]
+      }
+    },
+    "MCL40": {
+      "prior": "a34230e11ed52618f85ea2ed1df6e4bb67c62c84e8324c87576119f8548a60fc",
+      "installed": "9da8b828c95a80b027f9139f9a51caf2a366b1da06a8a20d8bf321728ccff5c4",
+      "priorPrint": "204f1098d41ff34682713403053bc0c47a5d21a93c4a64cffdd8fb4fb118e3ed",
+      "print": {
+        "before": "104f0d10d77f913e8c63a66c49aed1175407f8b81cebbd60f708274c4f7d8af3",
+        "after": "177971760fb5887d41c98ac6d85995ecd2cc4b5a24de37d5428e89d44ab67e7e",
+        "printed": "02e08ec6cd88e21133bd535dbe32ef4e1f0b48005880e83f6b613528877462d0",
+        "samples": [253623, 253008]
+      },
+      "aftX": [46, 46, 47, 49, 53, 56, 59],
+      "tyres": [
+        [
+          [-79, 77],
+          [-64, 84],
+          [-49, 86],
+          [-37, 86],
+          [-16, 82]
+        ],
+        [
+          [-39, 83],
+          [-27, 85],
+          [-16, 85],
+          [-5, 83],
+          [4, 81]
+        ]
+      ],
+      "ink": {
+        "dropbox": [68, 50, 154, 68],
+        "groq": [74, 140, 113, 153]
+      }
+    },
+    "RB22": {
+      "prior": "3e28452b40772288cf647fd9d021b81cf915f52fce9eeb1e9ad9aa89a8bdfbfc",
+      "installed": "a39281ab28acdb34a2caecc5a3e48682c291dbdbb70aeaea375273416fba40e1",
+      "priorPrint": "84a9806933a466cbd1f399661b9d7eeda2dfce0b50e05dd1e8e8d6664b4a3647",
+      "print": {
+        "before": "75aa21814ad3d32d97a79976020835794d6f1e303353ebc1228d26152f887e4a",
+        "after": "eeb54d82c0f27b5fb9635312e8553d36423054721749274e08e29f5f971c0f5b",
+        "printed": "2293690d6ab0ce13050b9145f296d5b9092ccc81fe3b2d2bcb8fda3b43dfe185",
+        "samples": [323444, 323345]
+      },
+      "aftX": [31, 31, 32, 39, 44, 50, 55],
+      "tyres": [
+        [
+          [21, 77],
+          [36, 80],
+          [44, 81],
+          [61, 80],
+          [69, 78],
+          [76, 75]
+        ],
+        [
+          [32, 73],
+          [40, 76],
+          [48, 79],
+          [54, 79]
+        ]
+      ],
+      "ink": {
+        "mobil1": [45, 54, 141, 76],
+        "player": [62, 111, 114, 135]
+      }
+    },
+    "AMR26": {
+      "prior": "cf1435b9049e82906a458e185afe87421a0c4023fa419214c3116c76dd952646",
+      "installed": "9fc60859ece906e7a16afd011734bb9f6f3f3c91cd568aed1cfeee7f4b092b15",
+      "priorPrint": "faf6dcfa744c59cd4ff4e0e1bbb30418c83fcec276902b73b9f55bcebc30b7a1",
+      "print": {
+        "before": "ae3361f5682a6a0dd4f9b7ab64cb02549e04036793ba4a0dd03b53206d28f99d",
+        "after": "dae1d7cda133ab6cc816610888ac1f55f7ad7cc0a75f7ea581e86e1cf57bd3ed",
+        "printed": "f96c420a814d42b74ee2c2f8006666cbff1dff694e98fb366c9d24b546ef19f9",
+        "samples": [62519, 62526]
+      },
+      "aftX": [62, 62, 62, 63, 65, 72, 79],
+      "tyres": [
+        [
+          [-55, 65],
+          [-43, 72],
+          [-33, 76],
+          [-10, 78],
+          [5, 75],
+          [17, 70]
+        ],
+        [
+          [-28, 68],
+          [-17, 74],
+          [0, 78],
+          [10, 78],
+          [18, 77]
+        ]
+      ],
+      "ink": {
+        "coinbase": [75, 62, 167, 80],
+        "servicenow": [84, 116, 152, 126]
+      }
+    },
+    "A526": {
+      "prior": "93672a8a8cb05d9d35fbbe6e88c9967182297686dd90465d932c5865b3fd5db8",
+      "installed": "70b8c868c6daa1c54ef735dacf15ef5bb38643fb684481c02dc34495ae2e93ff",
+      "priorPrint": "a8b782f653778ac94bacec203f8b54c5aa801aae24f165a7ebe7cbea45d50239",
+      "print": {
+        "before": "64fe65a58cb8dd53f2e03977434504e2e677dabbe162f0a4ce3335c22e3ad5a5",
+        "after": "10c0d395b828ebbe6eb37341a347fe4e16d84642076a725cff553a5b91c408a9",
+        "printed": "a5d58dbc6033d0827b7780e9559c0373eb8bb98458d89052495069aaac964c83",
+        "samples": [268269, 266139]
+      },
+      "aftX": [32, 32, 32, 33, 39, 45, 51],
+      "tyres": [
+        [
+          [4, 66],
+          [17, 70],
+          [29, 71],
+          [46, 69],
+          [60, 64],
+          [77, 55]
+        ],
+        [
+          [19, 68],
+          [30, 72],
+          [38, 73],
+          [44, 73]
+        ]
+      ],
+      "ink": {
+        "eni": [52, 59, 138, 90],
+        "indramind": [50, 108, 103, 128]
+      }
+    },
+    "FW48": {
+      "prior": "4062f0f566a0af0eb42bf5a60572ec9d0e61aa6f53591ce2e462a242bf579ac3",
+      "installed": "7d76c7c481cf2e914ea58385020162eb30c085b154459aef2b2b477d1d413c10",
+      "priorPrint": "2802c4bea7d1145200a8cb839d937d7f38238ef4bbd13bca0504ec7bc9b6b241",
+      "print": {
+        "before": "ce821134dad70b4c1c8c7f5f07cc6ae66846a8d2ca360e40b82eaea07a3fe1fe",
+        "after": "1d271a541830e0df2ef39160d25eb13272e9872cb532cb540b07a30405a58c60",
+        "printed": "35a12ce20c760230eb02cd61dceb08f26fabec7340c2c4b1a37b338a646e6449",
+        "samples": [256115, 255395]
+      },
+      "aftX": [88.5, 88.5, 90, 94, 100, 105, 108.5],
+      "tyres": [
+        [
+          [-85, 65],
+          [-75, 73],
+          [-65, 78],
+          [-54, 82],
+          [-45, 83],
+          [-32, 81],
+          [-22, 78],
+          [-12, 74],
+          [-1, 70]
+        ],
+        [
+          [-36, 72],
+          [-23, 80],
+          [-12, 83],
+          [0, 84],
+          [12, 83],
+          [24, 80]
+        ]
+      ],
+      "ink": {
+        "komatsu": [103, 56, 196, 73],
+        "estrella": [111, 96, 176, 134]
+      }
+    },
+    "VCARB-03": {
+      "prior": "2b9e9e090a267d6dcb8159b0eb6ee5439c76a6d9a35fcc6b4024407e32c3bf3d",
+      "installed": "04d2250fd8347fea058c73667ff8e43493b1005e0542e3c6ac90b3284ae557c3",
+      "priorPrint": "5a9374f52cb5cb44f94f25f240c6979f60c402a25103e29f311e3843611b2610",
+      "print": {
+        "before": "f24f9e7639f28fc11e9b6a943caa4cfd93745a622b81ac70e8bd175791efd41f",
+        "after": "ea2dd7477fe2e2f0b8b77060a85a443c796f3f97e0499015235e082f4b219e5f",
+        "printed": "1de55e90826425aa07f9fcb5b07ce1e5300b8a305dc146f7320e828a9809a75f",
+        "samples": [321916, 321320]
+      },
+      "aftX": [75.5, 75.5, 75.5, 76.5, 82, 89, 95],
+      "tyres": [
+        [
+          [4, 74],
+          [15, 76],
+          [28, 78],
+          [40, 77],
+          [56, 71],
+          [65, 64]
+        ],
+        [
+          [22, 72],
+          [29, 74],
+          [39, 75]
+        ]
+      ],
+      "ink": {
+        "visa": [114, 64, 142, 74],
+        "rb": [109, 76, 149, 104],
+        "cashapp": [116, 106, 146, 112],
+        "hugo": [118, 120, 146, 126]
+      }
+    },
+    "VF-26": {
+      "prior": "e5daa1b0cc7eb8b320fdd901eba337bcee84127972208d7ab4c83162ac3d65ef",
+      "installed": "1be61b67acb19bcf5ba3883704c8e5bbb625dac24cfa8024d57521b3a5640ae8",
+      "priorPrint": "e8938c54a0774c844553bda3e6d502475ce93e1eeefbed79a06cd75fb3dcb6f8",
+      "print": {
+        "before": "cfb8c9d9f9576e5262260fa87cbc51df17711304fbf8d238ee6b49e6ae094f62",
+        "after": "3b0400591fc7c4031a353edb942753464cebc23862ad169e77e634565929bd54",
+        "printed": "884a891cf9b48b0bfba3a4e107f59f06d1c6edb9a87b40f0a774f8a585801496",
+        "samples": [246052, 245677]
+      },
+      "aftX": [45, 46, 46, 54, 61, 66, 71],
+      "tyres": [
+        [
+          [5, 75],
+          [16, 78],
+          [26, 79],
+          [43, 78],
+          [59, 71],
+          [77, 58]
+        ],
+        [
+          [19, 74],
+          [26, 76],
+          [34, 78],
+          [44, 79]
+        ]
+      ],
+      "ink": {
+        "playngocolour": [66, 61, 152, 84],
+        "singha": [78, 92, 126, 141]
+      }
+    },
+    "R26": {
+      "prior": "8e1c69cbfe3805649c6f5519af7bb0a1962bf5579f2e6898a2b838d375ab49c2",
+      "installed": "c6b253cd299fca8df8772fea7e5c9425b023836cdc462ab91c74cc01c6c22f48",
+      "priorPrint": "3c3d3aed08a3bea5cf59b7b4b77b0377af96db46e86a2a046a9dd65dd0764a29",
+      "print": {
+        "before": "80b5c10096cce2b4e14b127ee6871a19dc04fa152b07b1b4ea50142ab3ec4787",
+        "after": "5a6dca9179d9bc5172a77977ef508345d626fff10dcb4c0ccc0b8fe961dc59cd",
+        "printed": "f0922b05a7b654d5a253ca2711e7c42316897d205fc1dfc99903f8ccb657d82a",
+        "samples": [6766, 6750]
+      },
+      "aftX": [52, 53, 54, 58, 65, 71, 77],
+      "tyres": [
+        [
+          [2, 72],
+          [16, 76],
+          [24, 77],
+          [40, 75],
+          [58, 67],
+          [68, 61]
+        ],
+        [
+          [19, 72],
+          [28, 75],
+          [36, 77],
+          [43, 77]
+        ]
+      ],
+      "ink": {}
+    },
+    "MAC-26": {
+      "prior": "b97dd9ebdbc819570507c20314fab0bf378428260b3a1d47dd391d821b1fad52",
+      "installed": "1a4fbabd2a20308891a3848cb7645661ef1257baff8e9871e51b4e0d228ffcf2",
+      "priorPrint": "ab6a708105be1b32f2fbc1547b677faf52f9fa1c5460b75c1a7ad5a84013a1e7",
+      "print": {
+        "before": "2a3882e1750670aa411fb559ca6527cb69cfc9686829b1895ed151e4fb79940a",
+        "after": "ebe628d001bcf3a974fb948c7bc31ec97655c74c24f37829bf06ae62d95e0726",
+        "printed": "646ab56d708f725226acae39b4c503dc80a95fb823e60a6419a5edb1c854c2c9",
+        "samples": [33851, 34498]
+      },
+      "aftX": [75, 75, 77, 81, 85, 88, 91],
+      "tyres": [
+        [
+          [-64, 61],
+          [-56, 69],
+          [-46, 74],
+          [-30, 76],
+          [-17, 76],
+          [-7, 74]
+        ],
+        [
+          [-28, 73],
+          [-17, 76],
+          [-10, 77],
+          [0, 76],
+          [10, 73]
+        ]
+      ],
+      "ink": {
+        "ifs": [94, 49, 173, 78]
+      }
+    }
+  }
+}

@@ -14,7 +14,7 @@ from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 from scipy.ndimage import gaussian_filter
 
-from assembly import shared, specific
+from mobile_geometry import common as shared, unique as specific
 from grid import GRID
 from irradiance import check_mesh
 from lights import panel_axes, wet_sources
@@ -70,12 +70,14 @@ def visibility(common,variant,car):
 def build(destination):
     raw=(ASSETS/'Atelier.mesh').read_bytes()
     output=bytearray(struct.pack('<5I',MAGIC,len(GRID),WIDTH,HEIGHT,DEPTH)+sha256(raw).digest())
-    common=model(shared())
-    check_mesh(raw,0,common[0])
+    layout=[]
+    common=model(shared(),layout=layout)
+    check_mesh(raw,0,common,layout)
     for index,car in enumerate(GRID,1):
         start=monotonic()
-        variant=model(specific(car))
-        check_mesh(raw,index,variant[0])
+        layout=[]
+        variant=model(specific(car),layout=layout)
+        check_mesh(raw,index,variant,layout)
         output.extend(visibility(common,variant,car))
         print(car.code,round(monotonic()-start,2),'s',flush=True)
     destination.write_bytes(output)

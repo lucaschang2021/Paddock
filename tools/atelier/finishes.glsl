@@ -1,20 +1,3 @@
-// Geometry and lighting run unchanged in Metal and WebGL. Work in metres.
-vec3 assemble(vec3 p,float g,float separation) {
-    vec3 shift=vec3(0.0);
-    if(g==1.0) shift=vec3(-.69,.11,0.0);
-    if(g==2.0) shift=vec3(.57,.375,0.0);
-    if(g==3.0 || g==4.0) shift=vec3(0.0,.20,g==3.0?-.87:.87);
-    if(g==5.0) shift=vec3(.17,.87,0.0);
-    if(g==6.0) shift=vec3(-.10,.55,0.0);
-    if(g==7.0) shift=vec3(0.0,-.38,0.0);
-    if(g>=8.0) shift=vec3(0.0,0.0,sign(p.z)*.93);
-    return p+shift*separation;
-}
-float grain3(vec3 cell) {
-    vec3 q=fract(cell*vec3(.1031,.1030,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-}
 float ribbon(float d,float halfSize,float blur) {
     return 1.0-smoothstep(max(.0,halfSize-blur),halfSize+blur,abs(d));
 }
@@ -126,7 +109,7 @@ vec3 studio(vec3 r,vec3 p,vec3 n,float a,float front,float overhead,float angula
     bounce*=mix(.078,1.,max(broad,.64*sat(front+overhead)));
     // A rough upward-facing lobe integrates the white ceiling around
     // the strip. A sharp resin lobe resolves just the strip itself.
-    bounce+=vec3(.349,.339,.325)*overhead*smoothstep(.132,.276,a)*smoothstep(.63,.982,sky);
+    bounce+=vec3(.246,.239,.229)*overhead*smoothstep(.132,.276,a)*smoothstep(.63,.982,sky);
 #ifndef BAKE_PIGMENT
     // Project the reflection back into the Cycles haze, in the reference
     // camera's coordinates. A clear top layer sees a finer image than the
@@ -167,7 +150,7 @@ float shadowRay(vec3 p,vec3 n,vec3 r,TEX_ARG){
         // Offset the ray above the local tangent plane. It must not
         // immediately strike its own 25 mm cell on a nearly flat panel.
         vec3 q=p+n*(.022+.016*t)+r*t;
-        vec3 uvw=(q+vec3(2.8,.0,1.1))/vec3(5.6,1.2,2.2);
+        vec3 uvw=(q+vec3(FIELD_HALF,.0,1.1))/vec3(2.*FIELD_HALF,1.2,2.2);
         vec3 bounds=min(uvw,1.-uvw);
         if(min(bounds.x,min(bounds.y,bounds.z))<.0)break;
         float travel=FIELD(uvw)*.255-.063;
@@ -187,7 +170,8 @@ vec3 floorBounce(vec3 p,vec3 r,float slope,float team,float front,vec4 arch,TEX_
     float t=(p.y-.0025)/max(.001,-r.y);
     vec3 q=p+r*t;
     vec2 uv=clamp(.5+q.xz/vec2(7.04,3.52),vec2(.002),vec2(.998));
-    float lost=CONTACT(vec2(uv.x,(uv.y+team)/11.0));
+    vec4 floorTerms=CONTACT(vec3(uv,.125));
+    float lost=1.-(1.-.74*mix(floorTerms.x,floorTerms.y,front))*(1.-.957*floorTerms.z);
     // The carbon tray in aero.py intercepts rays from the undercut
     // before they reach the concrete. Intersect its upper surface and
     // reflect the same finite light sources in the clear resin.
@@ -233,19 +217,6 @@ vec3 floorBounce(vec3 p,vec3 r,float slope,float team,float front,vec4 arch,TEX_
     return (returnLight*fresnel*mix(1.0-lost,1.0,deck)+slab)*fade;
 }
 #endif
-vec4 twill(vec3 p,vec3 n) {
-    vec2 q=vec2(p.x+.44*p.z,p.y-p.z)*151.0;
-    vec2 cell=vec2(q.x+q.y,q.x-q.y);
-    float over=step(1.0,2.0*fract((floor(cell.x)-floor(cell.y))*.25));
-    float yarn=mix(cell.x,cell.y,over);
-    // The sloping bundles run in alternating directions under a single
-    // coat of resin. Differentiate the yarn profile in the tangent plane.
-    float arc=fract(yarn)*3.14159265;
-    vec3 direction=mix(vec3(1.,1.,-.56),vec3(1.,-1.,1.44),over);
-    direction-=n*dot(direction,n);
-    float slope=.0273*cos(arc)+.011*cos(yarn*18.85);
-    return vec4(-slope*direction,.43*sin(arc)+.43*over-.491+.086*sin(yarn*18.85));
-}
 vec3 microfacet(vec3 f0,float nv,float a) {
     // DFG fit for the integrated microfacet response at N.V.
     vec4 k=vec4(-1.0,-.0275,-.572,.022)*a+vec4(1.0,.0425,1.04,-.04);
@@ -253,24 +224,13 @@ vec3 microfacet(vec3 f0,float nv,float a) {
     vec2 fit=vec2(-1.04,1.04)*ab+k.zw;
     return max(vec3(0.0),f0*fit.x+fit.y);
 }
-// Three-wavelength thin-film approximation. The optical path shortens
-// towards grazing views. Use the RGB substrate reflectance to estimate a
-// real effective refractive index, not a measured complex metal spectrum.
-vec3 interference(vec3 substrate,float nv,float index,float nanometres) {
-    vec3 root=sqrt(clamp(substrate,vec3(.0001),vec3(.997)));
-    vec3 baseIndex=(1.0+root)/(1.0-root);
-    float r01=(1.0-index)/(1.0+index);
-    vec3 r12=(index-baseIndex)/(index+baseIndex);
-    float pathLength=2.0*nanometres*sqrt(index*index-1.0+nv*nv);
-    vec3 both=2.0*r01*r12*cos(6.2831853*pathLength/vec3(638.,537.,456.));
-    return (r01*r01+r12*r12+both)/(1.0+r01*r01*r12*r12+both);
-}
 vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float mat,float gloss,
-                 float recipe,float footprint,float angular,float baseRough,float conductor,float team,float rig,
+                 float recipe,float race,float footprint,float angular,float baseRough,float conductor,float team,float rig,
                  vec4 lighting,vec4 nearbyLight,vec4 arch,TEX_ARG) {
     bool body=mat==1.0 || mat==2.0 || mat==3.0 || mat==4.0 || mat==9.0 || mat==10.0 ||
-        mat==11.0 || mat==13.0 || mat==15.0 || mat==17.0 || mat==18.0 || mat==19.0;
-    bool rubber=mat==5.0;
+        mat==11.0 || mat==13.0 || mat==15.0 || mat==17.0 || mat==18.0 || mat==19.0 || mat==29.0 || mat==30.0;
+    bool padding=mat==5. && abs(p.z)<.35;
+    bool rubber=mat==5. && !padding;
     bool carbon=mat==0.0;
     bool polished=mat==6.0 || mat==7.0 || mat==23.0 || mat==24.0 || mat==25.0 || mat==28.0;
     float nv=max(.001,sat(dot(n,v)));
@@ -283,63 +243,122 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
     float coat=0.0;
     float flecks=0.0;
     float optical=0.0;
+    bool circuitMeasured=false;
+#ifndef BAKE_PIGMENT
+    circuitMeasured=IS_TRACK&&FILM_ROWS>500.;
+#endif
+    float pixelArea=length(cross(dFdx(p),dFdy(p)));
+    float dyeIndex=recipe;
+    float topReflectance=.0;
     vec3 dye=pigment;
     vec3 r=reflect(-v,n);
     float detail=1.0-smoothstep(.0009,.0048,footprint);
     float noise1=grain3(floor(p*1180.0));
     float noise2=grain3(floor(p*574.0));
-    vec3 baseRay=r;
+    vec3 baseRay=r,coatRay=r;
     float abrasion=0.;
-    if(mat==6.0){dye=vec3(.24,.248,.262);rough=.255;metal=.86;}
-    if(mat==7.0){dye=vec3(.832,.821,.81);rough=.19;metal=.95;}
+    float weave=.0;
+    if(padding){dye=vec3(.086,.085,.093);rough=.62;metal=.0;}
+    if(mat==6.0)rough=.255;
+    if(mat==8.0)rough=.78;
+    if(mat==20.0)rough=.24;
+    if(mat==21.0)rough=.55;
+    if(mat==23.0)rough=.034;
+    if(mat==26.0)rough=.67;
+    if(mat==7.0)rough=.19;
     if(body) {
-        coat=.54+.44*gloss;
+        coat=.86;
         rough=.235+.25*sq(1.0-gloss);
         metal=.39;
-        if(recipe==0.0)rough=.248+.145*(1.0-gloss);
-        if(recipe==1.0){rough=.308+.19*(1.0-gloss);metal=.36;coat=.24;}
-        if(recipe==2.0){rough=.245+.157*(1.0-gloss);metal=.86;flecks=.53;}
-        if(recipe==3.0){rough=.20+.18*(1.0-gloss);metal=.65;flecks=.44;optical=.43;}
-        if(recipe==4.0){rough=.181+.17*(1.0-gloss);metal=.77;flecks=.56;optical=.89;}
-        if(recipe==5.0){metal=.967;rough=.081+.112*(1.0-gloss);coat=.66;}
+        if(recipe==0.0)rough=.265;
+        if(recipe==1.0){rough=.39;metal=.36;coat=.24;}
+        if(recipe==2.0){rough=.278;metal=.86;flecks=.53;}
+        if(recipe==3.0){rough=.232;metal=.65;flecks=.44;optical=1.;}
+        if(recipe==4.0){rough=.218;metal=.77;flecks=.56;optical=1.;}
+        if(recipe==5.0){metal=.967;rough=.126;}
         // The GLB atlas identifies black resin by its brightest channel.
         // A saturated blue pigment still contains conducting particles at
         // low perceived brightness. Smooth the mask by a few code values
         // at the edge of printed graphics to avoid temporal aliasing.
         float resinMask=1.-smoothstep(.144,.176,max(pigment.r,max(pigment.g,pigment.b)));
+        if(resinMask>.5)dyeIndex=recipe==1.?8.:6.;
         metal=mix(metal,.2,resinMask);
-        rough=mix(rough,.168+.18*sq(1.0-gloss),resinMask);
+        rough=mix(rough,.173,resinMask);
         coat=mix(coat,.86,resinMask);
-        flecks*=1.0-.88*resinMask;
+        flecks*=1.-resinMask;
         float print=smoothstep(.885,.96,min(pigment.r,min(pigment.g,pigment.b)));
         if(optical>0.0)print*=smoothstep(.009,.018,distance(pigment,primary));
         flecks*=1.-print;
-        optical*=(1.0-resinMask)*(1.0-print);
+        if(print>.5)dyeIndex=recipe==1.?9.:7.;
         metal=mix(metal,.09,print);
         rough=mix(rough,.281,print);
+        vec3 backing=vec3(0.);
+        if(IS_TRACK){
+            float id=circuitFinish(p,pigment,primary,mat,recipe,team,race);
+            vec3 stack=circuitStack(id);
+            if(circuitMeasured)dyeIndex=id;
+            coat=stack.r;
+            rough=stack.g;
+            metal=stack.b;
+            clear=rough*(.318+.417*(1.-gloss));
+            // Count metallic particles only at the coloured base layer.
+            // Black laminate has its own yarn profile beneath the lacquer.
+            if(id==10.||id==19.)flecks=.67;
+            if(id==16.)flecks=.38;
+            if(id==11.)flecks=.31;
+            // A team-wide metallic preset must not leak through a
+            // dielectric mask. Keep the weave under a separate flat coat.
+            if(metal<.36)flecks=.0;
+            if(id==8.||id==17.){
+                vec4 fibre=twill(p,n,true);
+                weave=fibre.w;
+                float strength=id==8.?.86:.59;
+                float tow=weave-.52692;
+                backing=fibre.xyz*strength;
+                dye*=1.+.97*strength*tow*detail;
+                rough-=.066*strength*tow;
+            }
+        }
         clear+=.013*(noise2-.5)*detail;
+        vec3 peel=peelSlope(p)*(1.-smoothstep(.0018,.0054,footprint));
+        peel-=n*dot(peel,n);
+        coatRay=reflect(-v,normalize(n+peel));
+        baseRay=IS_TRACK?reflect(-v,normalize(n+peel+backing)):coatRay;
         if(flecks>.0){
-            // Average clusters of pigment as their footprint shrinks.
-            // Their normal never perturbs the outer clear reflection.
-            float cells=1.-smoothstep(.0012,.0068,footprint);
-            float response=cells*min(1.,.00206/max(.00001,footprint));
-            vec3 tilt=vec3(noise1,grain3(floor(p*2440.)),noise2)-.5;
-            baseRay=reflect(-v,normalize(n+tilt*(.305*flecks*response)));
-            rough+=(noise1-.5)*.122*flecks*response;
-            // Subpixel flake orientations increase the variance of the
-            // lower reflection even when they cannot be resolved directly.
-            rough=sqrt(rough*rough+.019*flecks*(1.-response)*(1.-smoothstep(.218,.263,rough)));
+            // Scale the variance by the number of facets subtended by
+            // this pixel, using the area of its two world-space axes.
+            float fraction=min(1.,flecks*1.94);
+            float response=1./sqrt(max(1.,pixelArea*(2440.*2440.)));
+            float visible=smoothstep(.22,.72,response);
+            vec4 grain=vec4(flakeNoise(floor(p*1438.))-.5,.49);
+            if(visible>.0)grain=mix(grain,pigmentCell(p*2440.),visible);
+            vec3 layer=n+peel+grain.xyz*(.178*fraction*response);
+            baseRay=reflect(-v,normalize(layer));
+            float width=mix(-.051,.022,smoothstep(.14,.82,grain.w));
+            rough+=width*visible*fraction;
+            // Integrate the loss of resolved slope variance into the
+            // width of the pigment reflection. Keep the top layer sharp.
+            // coneWidth already includes the broad metallic lobe. Only
+            // add the residual variance for the narrower effect coatings.
+            float covariance=.00115*sq(fraction)*(1.-sq(response))*(1.-smoothstep(.218,.278,rough));
+            rough=sqrt(sqrt(sq(sq(rough))+covariance));
+            dye*=1.+(noise1-.5)*.156*response;
         }
     }
     if(carbon) {
-        vec4 fibre=twill(p,n)*(1.0-smoothstep(.0016,.0054,footprint));
-        float weave=fibre.w;
+        vec4 fibre=twill(p,n,IS_TRACK);
+        weave=fibre.w;
         baseRay=reflect(-v,normalize(n+fibre.xyz));
-        dye=vec3(.084,.084,.087)+vec3(weave*.246);
-        metal=.34;
-        rough=.218+weave*.217;
-        clear=.112+weave*.092;
-        coat=.51+weave*.43;
+        metal=.58;
+        rough=.27-.128*weave;
+        clear=.121;
+        coat=.36;
+        if(IS_TRACK){
+            metal=.48;
+            rough=.298-.106*weave;
+            clear=.073;
+            coat=.39;
+        }
     }
     if(rubber){
         // Moulding line, rubber marbling and torn grains are in object space.
@@ -350,16 +369,16 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         float worn=grain3(floor(p*vec3(61.,61.,515.)));
         float grain=grain3(floor(p*361.));
         float torn=smoothstep(.90,.995,grain)*noise1;
-        abrasion=tread*(.44*(wear-.5)+.24*(worn-.5)+.51*(grain-.5)+torn)*
+        abrasion=tread*(.175*(wear-.5)+.21*(worn-.5)+.28*(grain-.5)+.7*torn)*
                  (1.-smoothstep(.0024,.0072,footprint));
-        rough=.572+.073*(wear-.5)+.031*groove+.13*abrasion;
+        rough=.572+.032*(wear-.5)+.025*groove+.081*abrasion;
         dye*=max(.42,.846+.19*noise1+.136*noise2+.064*j+.079*groove+.56*abrasion);
         metal=.0;
     }
     vec3 key=normalize(vec3(-.58,1.0,.89));
     vec3 bounce=normalize(vec3(.91,.89,-.78));
     float ao=occ*(.21+.79*occ);
-    vec3 base=pow(max(vec3(0.0),(dye+.055)/1.055),vec3(2.4));
+    vec3 base=pigmentLinear(dye);
     float front=sat(rig);
     float overhead=sat(-rig);
     // The three visibility integrals already include cast shadows from
@@ -369,7 +388,7 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
     float lifted=smoothstep(.12,.59,-v.y);
     vec3 wall=vec3(1.,.952,.894)*(.050+.19*sat(-n.y))*ao;
     vec3 mainLight=vec3(1.036,.994,.958)*direct*mix(.989,.74,front);
-    vec3 colour=pow(max(vec3(.0),(primary+.055)/1.055),vec3(2.4));
+    vec3 colour=pigmentLinear(primary);
     float reflectance=recipe<1.5?.768:(recipe>4.5?.17:.324);
     vec3 leak=colour*(lighting.w*reflectance);
     if(team<.0){
@@ -380,9 +399,6 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         lifted=1.;
     }
     wall+=vec3(.58,.624,.682)*sat(-n.y)*lifted*occ;
-    float microSlope=1.0-smoothstep(.0015,.006,footprint);
-    vec3 peel=vec3(noise2,grain3(floor(p*352.0)),noise1)-.5;
-    vec3 coatRay=normalize(r+(peel-n*dot(peel,n))*(.009*microSlope));
     vec3 added=vec3(0.),lampColour=vec3(0.);
 #ifndef BAKE_PIGMENT
     if(arch.w>.5){
@@ -407,18 +423,22 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
     }
 #endif
     vec3 diffuse=base*(mainLight+wall+leak)*(1.0-metal);
+    vec3 addedScatter=vec3(.0);
+    float groundDiffuse=.0;
     // Approximate the moving strip's indirect return on the resin.
     // The combined energy is bounded by the lit hemisphere and is dim
     // compared to a resolved image of one of the emitters.
     if(body || carbon){
         float scatter=added.x*mix(.18,1.,ao)*(body?mix(.007,.0016,dark):.00094);
-        diffuse+=lampColour*scatter*(vec3(.73)+.37*colour);
+        addedScatter=lampColour*scatter*(vec3(.73)+.37*colour);
+        diffuse+=addedScatter;
     }
     // Diffuse transfer from the ground is broad. Give coloured enamel
     // and pearl a return proportional to how much of the floor they see.
     if(body && team>=.0){
         float ground=.047+.148*sat(.5-.5*n.y);
-        diffuse+=base*(1.-metal)*ground*ao*(1.-.61*front);
+        groundDiffuse=ground*ao*(1.-.61*front);
+        diffuse+=base*(1.-metal)*groundDiffuse;
     }
     if(rubber){
         // The outer sidewall picks up the floor beneath the tyre. This
@@ -436,30 +456,67 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
 #endif
     // With very little pigment in a black panel the dielectric interface
     // under the clear resin still reflects the studio.
-    float f0=body?mix(.009,.031,dark):(carbon?.021:(polished?.049:.018));
-    if(body&&recipe==.0)f0=mix(.028,.031,dark);
+    float f0=carbon?.021:(polished?.049:.018);
     vec3 tint=mix(vec3(f0),base,metal);
-    if(optical>.0){
-        bool pearl=recipe==3.0;
-        float thickness=(pearl?276.:380.)+(noise1-.5)*16.0*detail;
-        tint=mix(tint,interference(tint,nv,pearl?1.38:1.34,thickness),optical);
-    }
     vec3 brdf=microfacet(tint,nv,rough);
-    // Weak, broad return from the buried dielectric interfaces. Keep it
-    // separate from the directional colour shift of the smooth outer film.
-    if(optical>.0){
-        float buried=.034*optical*optical*optical;
-        diffuse+=buried*(.85*mainLight+wall)*(.33+.91*sqrt(base));
+#ifndef BAKE_PIGMENT
+    // Unit-dome Cycles response. Per-channel samples preserve film hue.
+    // RGB contains the lower specular response, A the diffuse component.
+    // Row 240 stores the two independent clear coat integrals.
+    float u=(.5+63.*sat((nv-.01)/.99))/64.;
+    float rowsCount=FILM_ROWS;
+    float bareRow=rowsCount-15.5;
+    if(body){
+        float g=(.5+4.*gloss)/5.;
+        vec3 rows=(.5+dyeIndex*24.+23.*sqrt(clamp(base,vec3(0.),vec3(1.))))/rowsCount;
+        vec4 red=FILM_TABLE(vec3(u,rows.x,g));
+        vec4 green=FILM_TABLE(vec3(u,rows.y,g));
+        vec4 blue=FILM_TABLE(vec3(u,rows.z,g));
+        float controlRow=circuitMeasured?480.5+dyeIndex:240.5;
+        vec2 top=FILM_TABLE(vec3(u,controlRow/rowsCount,g)).xy;
+        topReflectance=(!circuitMeasured&&recipe==1.)?top.y:top.x;
+        brdf=vec3(red.x,green.y,blue.z);
+        diffuse=vec3(red.w,green.w,blue.w)*(mainLight+wall+leak+groundDiffuse)+addedScatter;
+    }else if(carbon){
+        // Store the angular response of each yarn height separately from
+        // the clear resin. A pixel covering several cells uses their mean.
+        vec3 layer=FILM_TABLE(vec3(u,(bareRow+15.*sat(IS_TRACK?weave:weave/1.08))/rowsCount,.1)).xyz;
+        brdf=vec3(layer.x);
+        topReflectance=layer.y;
+        diffuse=layer.z*(mainLight+wall+leak)+addedScatter;
+    }else if(rubber){
+        // The rubber bench uses a neutral ten percent reflectance. The
+        // ink and worn rubber have their own albedo on the car.
+        float t=sat((rough-.28)/.58);
+        vec2 tread=FILM_TABLE(vec3(u,(bareRow+15.*t)/rowsCount,.3)).xy;
+        brdf=vec3(tread.x);
+        diffuse*=10.*tread.y;
+    }else if(mat==24.){
+        float t=sat((.421-rough)/.218);
+        float track=(bareRow+15.*t)/rowsCount;
+        brdf=FILM_TABLE(vec3(u,track,.5)).rgb;
+        diffuse=FILM_TABLE(vec3(u,track,.7)).rgb*(mainLight+wall+leak);
+    }else{
+        // Bare alloys, liner, wheel lock, skid plank, mirror, caliper
+        // and the seat webbing occupy paired rows in the last slice.
+        float index=mat==6.?.0:mat==7.?1.:mat==8.?2.:mat==20.?3.:
+                    mat==21.?4.:mat==23.?5.:mat==25.?6.:mat==26.?7.:-1.;
+        if(index>=.0){
+            brdf=FILM_TABLE(vec3(u,(bareRow+index)/rowsCount,.9)).rgb;
+            diffuse=FILM_TABLE(vec3(u,(bareRow+8.+index)/rowsCount,.9)).rgb*(mainLight+wall+leak);
+            if(mat==21.)diffuse*=base/vec3(.20,.107,.057);
+        }
     }
+#endif
     // A nearby wheel or wing replaces the portion of the room hidden by
     // it. A sharp coat resolves that silhouette better than buried metal.
     float solid=.0;
     float flap=.0;
 #ifndef BAKE_PIGMENT
-    if((body||carbon||polished) && team>=.0 && nearbyLight.w>=.0){
+    if((body||carbon||polished) && team>=.0 && nearbyLight.w!=-1.){
         solid=shadowRay(p,n,r,TEX_PASS);
         if(mat==1. || mat==2.){
-            float board=wakeShadow(p,r,coneWidth(min(rough,clear),angular),team);
+            float board=wakeShadow(p,r,coneWidth(min(rough,clear),angular),team,IS_TRACK);
             solid=max(solid,.942*board);
         }
         if(mat==9.||mat==10.){
@@ -470,42 +527,51 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
 #endif
     // The sharp outer reflection can be almost entirely eclipsed. The
     // wider pigment lobe also collects light around the same obstruction.
+    float glaze=solid;
+#ifndef BAKE_PIGMENT
+    if(rayPixel.w>.5&&(body||carbon||polished)){
+        vec2 width=filteredRays(footprint,angular,rough,clear,solid,rayPixel,CONE_PASS);
+        solid=mix(solid,width.x,.9);
+        glaze=mix(glaze,width.y,.92);
+    }
+#endif
+    float clearAvailable=1.-.953*glaze-.045*flap;
     float available=1.-.953*solid-.045*flap;
     float penumbra=(body?.272:.061)*smoothstep(.084,.34,rough)*(1.-.94*flap);
     incident*=available+penumbra*solid;
     // Outside the screen-space buffer, an occluder still returns some
     // indirect radiance. Use local diffuse transfer as the estimate.
-    incident+=solid*(.036*mainLight+.11*leak+.015*ao);
+    bool resolved=false;
+#ifndef BAKE_PIGMENT
+    resolved=rayPixel.w>.5;
+#endif
+    float missing=resolved?1.-nearbyLight.w:1.;
+    incident+=missing*solid*(.036*mainLight+.11*leak+.015*ao);
     if(polished){
         // The anodised rim and its machined lip both see the floor and
         // bright panels through the open spokes. Keep shadowed hubs dark.
         incident+=vec3(.032,.031,.030)*sqrt(occ)*(.23+.77*available);
     }
+    // At rest the half-resolution pass carries the radiance of the
+    // actual surface struck by the ray. The cone has already removed the
+    // hidden light, so the return is additive over its covered fraction.
+    // During orbit the visible-layer fallback estimates a cross-fade.
     float hit=max(.0,nearbyLight.w)*mix(.63,1.,solid);
+    if(resolved)hit*=carbon?mix(.54,.28,front):mix(.83,.54,front);
     float cover=hit*(1.-smoothstep(.084,.37,rough));
-    vec3 spec=mix(incident,nearbyLight.rgb,.77*cover)*brdf;
+    vec3 spec=resolved?incident+nearbyLight.rgb*(hit*solid*(1.-penumbra)):
+                       mix(incident,nearbyLight.rgb,.77*cover);
+    spec*=brdf;
     vec3 film=vec3(0.0);
     if(body || carbon){
-        vec3 fresnel=microfacet(vec3(.038),nv,clear);
-        // A coating attenuates the lobes below it on entry and exit.
-        vec3 transmit=1.0-coat*fresnel;
-        diffuse*=transmit*transmit;
-        spec*=transmit*transmit;
+        // Both calibrated stacks already include entry and exit losses.
+        vec3 fresnel=vec3(topReflectance);
         // Subtle surface slope from the clear layer, separate from the
         // buried particles. Fade both with the projected pixel footprint.
         vec3 outer=studio(coatRay,p,n,clear,front,overhead,angular,IBL_PASS)+floorSpec+added.z*lampColour;
-        film=mix(outer*available,nearbyLight.rgb,.81*hit*(1.-smoothstep(.15,.37,clear)))*fresnel*coat;
-        if(flecks>.0){
-            // Individual, object-fixed flakes catch different light as the
-            // camera moves. Their variance tends to zero at a distance.
-            float area=min(1.,.00127/max(footprint,.00001));
-            vec3 oriented=normalize(n+peel*.68);
-            vec3 reflected=reflect(-v,oriented);
-            float alignment=max(sat(dot(reflected,key)),sat(dot(reflected,bounce)));
-            float scatter=pow(alignment,56.0)*pow(noise1,3.0)*detail;
-            spec*=1.0+(noise1+noise2-1.0)*flecks*.47*area;
-            spec+=vec3(.97,.927,.88)*flecks*scatter*(.13+.36*luma)*available;
-        }
+        film=resolved?outer*clearAvailable+nearbyLight.rgb*(hit*glaze):
+             mix(outer*clearAvailable,nearbyLight.rgb,.81*hit*(1.-smoothstep(.15,.37,clear)));
+        film*=fresnel;
     }
     if(rubber){
         float haze=grain3(floor(p*1438.0));
@@ -514,26 +580,42 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         float shoulder=smoothstep(.06,.71,abs(n.z));
         float tread=smoothstep(.04,.47,p.y)*(1.-shoulder);
         float stray=front*sat(.39+.61*n.y)*tread;
-        diffuse+=vec3(.0094,.0091,.009)*stray*ao*(.91+.21*noise2+.53*abrasion);
-        float rubberF0=mix(.035,.0107,front);
-        spec=incident*(rubberF0+.068*pow(grazing,3.4))*(.98+.26*(haze-.4)*detail-.35*abrasion);
+        diffuse+=vec3(.0032,.0031,.003)*stray*ao*(.91+.21*noise2+.53*abrasion);
+#ifndef BAKE_PIGMENT
+        vec4 soft=broadLights(p,v,n,vec3(1.-sat(front+overhead),front,overhead),rough,.02136);
+        float through=team<.0?1.:sat(direct/max(.0001,soft.w));
+        vec3 room=wall+leak+vec3(.095+.18*sat(n.y))*ao;
+        // Account for the distribution of partially shadowed directions
+        // in the broad return. The tyre is also visible in the ground.
+        vec3 returnValue=soft.rgb*through*mix(.931,.80,front)+brdf*(.75*room+lampColour*added.y);
+        spec=returnValue*(.98+.165*(haze-.4)*detail-.14*abrasion);
+#endif
         float rim=pow(grazing,3.1)*smoothstep(.08,.22,p.y);
         vec3 light=vec3(.139,.122,.103)+vec3(.239,.224,.20)*front*shoulder;
-        spec+=light*rim*(.89+.13*noise1-.24*abrasion);
+        spec+=light*rim*(.89+.13*noise1-.24*abrasion)*.26;
     }
-    if(mat==8.0 || mat==26.0 || mat==21.0)spec*=.16;
+    if(mat==8.0||mat==26.0)spec*=.19;
     if(mat==8.0){
-        float padding=step(-.625,p.x)*step(p.x,.255)*step(abs(p.z),.218)*step(.305,p.y);
-        float fibres=1.+detail*(noise1-.5)*.38;
-        float sheen=(.026+.044*sq(grazing))*(.33+.67*sat(n.y));
+        float cushion=step(-.625,p.x)*step(p.x,.255)*step(abs(p.z),.218)*step(.305,p.y);
+        float fibres=1.+detail*(noise1-.5)*.15;
+        float sheen=(.013+.032*sq(grazing))*(.33+.67*sat(n.y));
         diffuse+=vec3(.012,.010,.009)*sqrt(occ)*sat(n.y);
-        diffuse+=vec3(.954,.97,1.)*padding*sheen*fibres*sqrt(occ);
+        diffuse+=vec3(.954,.97,1.)*cushion*sheen*fibres*sqrt(occ);
     }
     if(mat==26.0){
-        float weave=.86+detail*(.12*sin(2194.0*p.x)+.095*sin(2162.0*p.z));
-        diffuse+=vec3(.072,.068,.066)*weave*sqrt(occ);
+        float warp=-p.z*5324.73,along=(p.x+.29*p.y)*4027.68;
+        float rib=.31*sin(along+.43*cos(warp))+.19*sin(.5*(warp-along));
+        float resolvedYarn=1.-smoothstep(.00035,.00155,footprint);
+        float strap=1.+(rib+.31*(noise1-.5))*resolvedYarn;
+        diffuse=(diffuse+vec3(.048,.045,.044)*sqrt(occ))*strap;
     }
-    if(mat==5.0 && abs(p.z)<.35)diffuse+=vec3(.015,.013,.012)*sqrt(occ);
+    // The cockpit uses moulded elastomer on the grips, bolsters and
+    // headrest. No tread, sidewall rim light or contact-patch wear.
+    if(padding){
+        float cloth=1.+.087*detail*(noise1+noise2-1.);
+        diffuse+=vec3(.017,.015,.015)*sqrt(occ)*cloth;
+        spec=incident*(.031+.023*sq(grazing))*.93;
+    }
     float visibility=sat(pow(nv+occ,exp2(-16.0*rough-1.0))-1.0+occ);
     visibility*=mix(.38,1.0,ao);
     // High-frequency specular visibility and the tyre's diffuse cavity
@@ -558,17 +640,20 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
     if(carbon){
         // A long wishbone can have little diffuse exposure and still see
         // a strip light at grazing angles. Preserve that narrow reflection.
-        visibility=max(visibility,.65*sqrt(occ)*smoothstep(.34,.83,grazing));
-        glint=max(glint,smoothstep(.28,2.65,peak)*smoothstep(.05,.35,occ));
+        // Do not restore thin sources if the ray terminates on the car.
+        visibility=max(visibility,.65*sqrt(occ)*smoothstep(.34,.83,grazing)*(1.-.79*solid));
+        glint=max(glint,smoothstep(.28,2.65,peak)*smoothstep(.05,.35,occ))*(1.-.78*solid);
     }
-    if(!rubber && mat!=8.0 && mat!=26.0 && mat!=21.0)
+    if(!rubber && !padding && mat!=8.0 && mat!=26.0 && mat!=21.0)
         visibility=mix(visibility,max(visibility,.91),glint*.87);
-    if(mat==11.){
-        // The halo catches thin sources over a large range of angles.
-        // Include the body in the return seen near its curved inner lip.
+#ifndef BAKE_PIGMENT
+    if(mat==11.&&!resolved&&nearbyLight.w>=.0){
+        // Retain a broad return while dragging. At rest the hit shader
+        // resolves the actual colour reflected around the halo's inner lip.
         spec+=brdf*(.185*mainLight+.143*leak+.037*ao)*(1.-.67*overhead);
     }
-    if(mat==1.0&&p.x<-.67&&n.y>.42){
+#endif
+    if(team==0.&&mat==1.0&&p.x<-.67&&n.y>.42){
         // A dark transfer on a bright nose has its own specular response.
         // Preserve ink coverage even on a direct reflection of a strip.
         float substrate=dot(primary,vec3(.26,.62,.12));

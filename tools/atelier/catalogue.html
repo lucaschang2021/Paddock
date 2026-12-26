@@ -87,6 +87,8 @@ h3{font-size:clamp(21px,2.2vw,32px);letter-spacing:-.034em;font-weight:800}
 #finishes{max-width:1120px;margin-inline:auto}
 #finishes .coatsLink{display:inline-block;color:#d3d3d7;margin-top:22px;padding:8px 0}
 #finishes .coatsLink:hover{color:white}
+#movingCoats{margin-right:24px}
+@media(max-width:480px){.railLink{display:none}#movingCoats{display:block;margin-right:0}}
 #coatSheet{background:#111113;color:#f6f6f7;display:grid;grid-template-columns:repeat(3,944px);gap:18px 12px;width:2928px;padding:36px}
 #coatSheet section,#coatSheet figcaption{display:flex;align-items:center;justify-content:space-between}
 #coatSheet section{grid-column:1/-1;height:105px;padding-bottom:12px}
@@ -137,7 +139,7 @@ header h1{font-size:clamp(56px,17vw,89px)}.cover{margin-inline:calc(-1*var(--edg
 </head>
 <body><main class="wrap">
 <nav aria-label="图鉴"><a class="brand" href="#top">__MARK__PADDOCK</a><div class="navActions">
-<a href="#collection">全部车队</a><a href="#finishes">同色试漆</a><a class="detailsLink" href="#details">W17 特写</a><a class="posterLink" href="Grid-2026.png">全阵容大图</a><a href="Paddock-Atelier.html">三维展厅 ↗</a></div></nav>
+<a href="#collection">全部车队</a><a href="#finishes">同色试漆</a>__RAIL_NAV__<a class="detailsLink" href="#details">W17 特写</a><a class="posterLink" href="Grid-2026.png">全阵容大图</a><a href="Paddock-Atelier.html">三维展厅 ↗</a></div></nav>
 <header id="top">
 <a class="cover" href="__COVER_SET__/W17-front.png"><img src="__COVER_SET__/W17-front.png" alt="W17 正面，打开原尺寸光追图" fetchpriority="high"></a>
 <div class="copy"><span class="mono">2026　/　NO. 63</span><div class="eyebrow">Mercedes-AMG</div><h1>W17</h1>
@@ -152,7 +154,7 @@ header h1{font-size:clamp(56px,17vw,89px)}.cover{margin-inline:calc(-1*var(--edg
 <div class="switch" role="group" aria-label="全车队机位"><button data-angle="hero" aria-pressed="true">全车</button>
 <button data-angle="front" aria-pressed="false">正面</button><button data-angle="cockpit" aria-pressed="false">座舱</button>
 <button data-angle="feature" aria-pressed="false">特写</button></div></div>
-<div class="compareLinks">__SECTIONS_LINK____PAINTBOOK__</div>
+<div class="compareLinks">__SECTIONS_LINK____PAINTBOOK____RAIL_LINK__</div>
 <div class="grid"><div class="coverType"><div class="brand">__MARK__PADDOCK</div><strong>2026</strong><div class="mono">11 TEAMS　/　赛车图鉴</div></div>
 __ENTRIES__
 <aside class="legend"><div class="brand">__MARK__ATELIER</div><h3>图鉴使用说明</h3>
@@ -165,7 +167,7 @@ __ENTRIES__
 <section id="finishes" class="details" aria-labelledby="finishTitle">
 <div class="collection"><h2 id="finishTitle">同色试漆<span class="mono">W17 / 06 FINISHES</span></h2>__PAINTBOOK__</div>
 __COMPARISON__
-<a class="coatsLink" href="W17-Finishes.png">六款漆面对照大图 ↗</a>
+__RAIL_COMPARE__<a class="coatsLink" href="W17-Finishes.png">六款漆面对照大图 ↗</a>
 <template id="coatPrint"><div id="coatSheet">
 <section><h2>同色试漆<small>W17　/　PADDOCK</small></h2><span>#7294A7　　光泽 79%</span></section>
 __COAT_SHEET__
@@ -220,6 +222,16 @@ choice('.switch',(angle,label)=>{
  el.querySelector('.file a:last-child').href='Studio/'+el.dataset.stem+'-'+project+'.blend';
  });
 });
+const moving=document.querySelector('#movingCoats');
+if(moving){
+ const link=()=>{
+   const key=s=>document.querySelector(s).getAttribute('src').split('/').pop().split('.')[0];
+   moving.href='Inspection.html?left='+key('#coatLeft')+'&right='+key('#coatRight')+'&cut='+document.querySelector('#coatRange').value;
+ };
+ for(const name of ['finishA','finishB','coatRange'])document.getElementById(name).addEventListener('change',link);
+ moving.addEventListener('click',link);
+ link();
+}
 if(new URLSearchParams(location.search).get('view')==='feature')
  document.querySelector('.switch [data-angle="feature"]').click();
 </script>

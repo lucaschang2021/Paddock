@@ -1,0 +1,288 @@
+{
+  "W17": {
+    "nonMirror": "b7d119bc724bfc53ef72cbb0b10f2aa395ee77686a2c66010a6dcda2915d6acd",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "d40f0d0ed182941dd860e8d96d832162dddc74e28d63ba739fec5c8efea1835b",
+    "vane": false,
+    "outsidePanel": "02b73401a18f93194e8556f61ced3478d6ed772438dbd050376166f37c69118b",
+    "previousPrint": "0a70d16d9eba376be55c9d83f6c7aed226c84f398a2edb253d657f42596249d3",
+    "originalErrors": [
+      3.625,
+      11.9905,
+      7.7343
+    ],
+    "firstFitErrors": [
+      3.3096,
+      11.9535,
+      7.8794
+    ],
+    "offsetXZ": [
+      -4,
+      15
+    ]
+  },
+  "SF-26": {
+    "nonMirror": "f1dc88351d77dc9ddac3543351cc829023d3b67e74238c40c7f9795f29f1f750",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "7780e91b658bb87eb202dddffc7b2f33307c3f7eba54219900390502820a1b0e",
+    "vane": true,
+    "outsidePanel": "ff08fa08cfce53202d492809833dc80a54d37b4bd3d8b281d60fed38e4ebb7d7",
+    "previousPrint": "0805c46acaeb0b08b4ff4ad94d422ea97d627d7fc85ae9c14b5822d607fdbbb3",
+    "originalErrors": [
+      4.142,
+      3.5225,
+      3.105
+    ],
+    "firstFitErrors": [
+      4.4878,
+      5.9231,
+      4.2628
+    ],
+    "offsetXZ": [
+      0,
+      0
+    ]
+  },
+  "MCL40": {
+    "nonMirror": "a34230e11ed52618f85ea2ed1df6e4bb67c62c84e8324c87576119f8548a60fc",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "3f92520b0d886322f7b405ed440bf7467711ffe15dac39a23335c7e62ddfe171",
+    "vane": true,
+    "outsidePanel": "0d2daded7e19ace0bede18861f0c37a83cf7bb649e9998ce5e7889b56abf1c44",
+    "previousPrint": "642052258e7747b8d579852e55912330bafc998dae75217dadbeb5d6148ef96f",
+    "originalErrors": [
+      1.625,
+      9.0541,
+      8.9182
+    ],
+    "firstFitErrors": [
+      0.75,
+      7.5804,
+      6.9822
+    ],
+    "offsetXZ": [
+      -18,
+      -2
+    ]
+  },
+  "RB22": {
+    "nonMirror": "3e28452b40772288cf647fd9d021b81cf915f52fce9eeb1e9ad9aa89a8bdfbfc",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "59b044b35fde7932c7abba54f16e3f89f260a429b27112cfc702a0e37a83efeb",
+    "vane": true,
+    "outsidePanel": "23c226ebb78ae5bf411cb80c86f2b41d3daff64c5954492bf73a40733ff953a5",
+    "previousPrint": "b670dcb0b684e5de5820cbfad4b279425b554cf245d9dec87f603c3ac540d73e",
+    "originalErrors": [
+      2.125,
+      8.9867,
+      7.1535
+    ],
+    "firstFitErrors": [
+      4.1721,
+      8.2603,
+      5.3437
+    ],
+    "offsetXZ": [
+      -3,
+      4
+    ]
+  },
+  "AMR26": {
+    "nonMirror": "cf1435b9049e82906a458e185afe87421a0c4023fa419214c3116c76dd952646",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "d408b56ad80444bf206242f9ab572bc51fd2ba3cf2f92648aa61d9e856314842",
+    "vane": true,
+    "outsidePanel": "1979c573357039b8091c930b1a893b506280ab78596c2c87804dfc9931ceb3d0",
+    "previousPrint": "e9bd1d192dcd42f75213f035ceea32d41d0b0aa91e815ffc82c7749c4e8c0f79",
+    "originalErrors": [
+      4.125,
+      5.9367,
+      5.6481
+    ],
+    "firstFitErrors": [
+      2.375,
+      8.5711,
+      4.7051
+    ],
+    "offsetXZ": [
+      0,
+      0
+    ]
+  },
+  "A526": {
+    "nonMirror": "93672a8a8cb05d9d35fbbe6e88c9967182297686dd90465d932c5865b3fd5db8",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "680e30fd09a2509fd1e513c3359ad8138db759c0b06a91a0ffde63497571f0e9",
+    "vane": true,
+    "outsidePanel": "b79cf00563ae9a904fbf2765417bc34bf65549e4ba75ab5914f5e32081ede1d5",
+    "previousPrint": "cc299bb40c2c54f29e65af3957f68aba2c5f241f8c6e2565edb4fb1381f484e8",
+    "originalErrors": [
+      2.25,
+      13.3496,
+      14.5684
+    ],
+    "firstFitErrors": [
+      2.375,
+      13.2102,
+      14.6032
+    ],
+    "offsetXZ": [
+      -6,
+      0
+    ]
+  },
+  "FW48": {
+    "nonMirror": "8eaf30880b31887cae7345300d1c9a9a68017e13b3b3bf9fddedbb849b695ca0",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "4520d7d120669292e4524f27cba27809271f25798fccf6fe6f38c84c7fd4e1d2",
+    "vane": true,
+    "outsidePanel": "6b9b24c0f0d04613c6ba89c9949fe6c79a2bf6954cc5bedd301a6edef86099f4",
+    "previousPrint": "7ad7637735412d44da0258b5c902a5a78f5af9c46534093ab8b86651c8123b01",
+    "originalErrors": [
+      3.3354,
+      7.5572,
+      6.7615
+    ],
+    "firstFitErrors": [
+      1.741,
+      7.3518,
+      5.4581
+    ],
+    "offsetXZ": [
+      0,
+      0
+    ]
+  },
+  "VCARB-03": {
+    "nonMirror": "2b9e9e090a267d6dcb8159b0eb6ee5439c76a6d9a35fcc6b4024407e32c3bf3d",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "d26e8742ba9ddddf4ba79cee6c3b861117641d3bc90ac9e77326747f0ae8d1fa",
+    "vane": true,
+    "outsidePanel": "f28569c5b2e268ec52e65dd5415d079aeceb52b1884c2df3f4f759f997bb3c6d",
+    "previousPrint": "48d9d23a81175c6519b0e185713c709941212eed3809a9cd89eb9d3409d1ef4c",
+    "originalErrors": [
+      3.3096,
+      3.7432,
+      3.4789
+    ],
+    "firstFitErrors": [
+      2.528,
+      5.1039,
+      2.7303
+    ],
+    "offsetXZ": [
+      0,
+      0
+    ]
+  },
+  "VF-26": {
+    "nonMirror": "e5daa1b0cc7eb8b320fdd901eba337bcee84127972208d7ab4c83162ac3d65ef",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "5485220cfc0c4b5b69ae4c9562eca5b0400bab1dea13026a183629e44aea4aa2",
+    "vane": true,
+    "outsidePanel": "cab88411018b68d6a4b3ea086a54c508cba5b0acc3afbed3cf3f2817c39d173c",
+    "previousPrint": "738f88b780a3a6b428eb148cc17e917b8cb7596eea4c8d282b92d5d647fc6fa0",
+    "originalErrors": [
+      1.8916,
+      4.4823,
+      2.7359
+    ],
+    "firstFitErrors": [
+      1.125,
+      7.4913,
+      4.4599
+    ],
+    "offsetXZ": [
+      -4,
+      6
+    ]
+  },
+  "R26": {
+    "nonMirror": "83b4739540d35a67cbe57af2306f7d4cc6df1e3de0d994c80b51e52b1e9aecc0",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "47cb3a35e823b745b75755b72a35e3272bc4b868de51f60b3af8c494b9477b82",
+    "vane": true,
+    "outsidePanel": "b02372279f3178ce54d46a5a0d4df1ffdbfdd3ab21d9d67c52d150348fc44d99",
+    "previousPrint": "7fc3ece2a4fc1213c4a1af3a07c4ae68ff41afb22e590a9f2f0f67a24425f452",
+    "originalErrors": [
+      3.625,
+      4.887,
+      8.5896
+    ],
+    "firstFitErrors": [
+      3.9469,
+      8.7675,
+      7.1933
+    ],
+    "offsetXZ": [
+      23,
+      0
+    ]
+  },
+  "MAC-26": {
+    "nonMirror": "b97dd9ebdbc819570507c20314fab0bf378428260b3a1d47dd391d821b1fad52",
+    "previousGlass": [
+      37.8886,
+      39.2543,
+      165.0
+    ],
+    "previousAssembly": "dd216fd43ebaf9b60b23dfd97163f172fd95b00052e2d7f32a3f6e1df47dbe91",
+    "vane": true,
+    "outsidePanel": "0344909fb80e5315313ada23229e1f24e3acfba1a735b643edd51d8a4e240900",
+    "previousPrint": "0ecd6398d1b40634749760da8a6f95d86aecfdef3857fee0fdec8bb4fc94d69e",
+    "originalErrors": [
+      5.859,
+      9.0654,
+      6.0313
+    ],
+    "firstFitErrors": [
+      2.5311,
+      11.0962,
+      6.2498
+    ],
+    "offsetXZ": [
+      0,
+      0
+    ]
+  }
+}

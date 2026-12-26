@@ -180,7 +180,8 @@ def apply(scene):
     # that already has the full surface treatment. Never stack it twice.
     if scene.get('Atelier • microfinish')==1:
         return
-    vector_print(scene)
+    if scene.get('Atelier series')!='track':
+        vector_print(scene)
     found = set()
     for m in bpy.data.materials:
         if not m.node_tree or not m.users:

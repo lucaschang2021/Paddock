@@ -41,7 +41,7 @@ const sections=JSON.parse(fs.readFileSync(path.join(reports,'Sections.json'),'ut
             await Promise.all([...document.images].map(img=>img.decode()));
             const slider=q('#position');
             const measure=i=>+q('tbody tr').children[i].textContent;
-            for(let x=25;x<=1625;x+=25){
+            for(let x=25;x<=+slider.max;x+=25){
                 slider.value=x;
                 slider.dispatchEvent(new Event('input'));
                 const current=q('#cut .a').getAttribute('d');
@@ -52,7 +52,7 @@ const sections=JSON.parse(fs.readFileSync(path.join(reports,'Sections.json'),'ut
             }
             return {n:paths.size,ids:[q('#a').value,q('#b').value],links:[...document.links].map(a=>a.href)}
         });
-        assert.equal(data.n,65);assert.deepEqual(data.ids,[c.id,other.id]);
+        assert.equal(data.n,Math.min(c.planes,other.planes));assert.deepEqual(data.ids,[c.id,other.id]);
         for(const link of data.links)all.add(fileURLToPath(link));
     }
     for(const file of all)assert(fs.existsSync(file),file);
@@ -64,6 +64,6 @@ const sections=JSON.parse(fs.readFileSync(path.join(reports,'Sections.json'),'ut
     await page.locator('#position').press('ArrowRight');
     assert.equal(await page.locator('output').textContent(),'X = 50 mm');
     assert.deepEqual(errors,[]);
-    console.log('PASS 11 teams × 65 sections, paired contours, numeric differences, swapping, links, keyboard, five layouts');
+    console.log('PASS 11 teams, '+sections.curves+' sections, paired contours, numeric differences, swapping, links, keyboard, five layouts');
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

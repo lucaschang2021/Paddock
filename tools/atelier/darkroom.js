@@ -7,9 +7,10 @@ if(typeof window.atelierCapture==='function'){
     open.hidden=false;
     open.title='按当前机位和车漆拍摄成片';
     document.body.classList.add('hasCamera');
+    const cameraSeries=circuit?'track':'studio';
     function frame(){
         const aspect=canvas.width/canvas.height;
-        return {team:grid[idx].id,colour:col,gloss:Math.round(finish*100),recipe,mode,
+        return {series:cameraSeries,team:grid[idx].id,colour:col,gloss:Math.round(finish*100),recipe,mode,
             view,yaw,pitch,centre:[cx,cy,cz],span:span(aspect),aspect,...(inspecting?{lamp:lampPosition}:{})};
     }
     function dimensions(){
@@ -24,6 +25,7 @@ if(typeof window.atelierCapture==='function'){
         open.setAttribute('aria-busy',String(busy));
         go.disabled=busy||preparing||!framing||!$('#cameraFrame').hasAttribute('src');
         settings.disabled=busy;
+        $('#autoTrace').disabled=busy;
         lastPrint.hidden=!ready;
         panel.classList.toggle('exposing',busy);
     }
@@ -33,7 +35,7 @@ if(typeof window.atelierCapture==='function'){
         active('#proofViews',side);
         $('#printName').textContent=ready.name;
         $('#printFinish').textContent=preview?'拍摄时的实时画面 · 可放大后切换比较':
-            '已保存 PNG、GLB 和 Blender 工程 · Renders / '+ready.directory;
+            '已保存 PNG、GLB 和 Blender 工程 · '+(circuit?'Track / Renders / ':'Renders / ')+ready.directory;
         still.alt=ready.name+(preview?' · 实时预览':' · 光追成片');
         still.classList.toggle('preview',preview);
         still.classList.toggle('night',ready.night);
@@ -78,6 +80,7 @@ if(typeof window.atelierCapture==='function'){
             reader.readAsDataURL(blob);
         },'image/png');
     }
+    __VIEW__
     open.onclick=()=>{
         stop();
         if(unread)return develop();
@@ -105,6 +108,8 @@ if(typeof window.atelierCapture==='function'){
         progress('正在生成车身涂装…');
         try{
             const result=await window.atelierCapture({...framing,edge:Number(settings.value)});
+            if((result.series??'studio')!==cameraSeries||(result.team!==undefined&&result.team!==framing.team))
+                throw Error('Wrong camera result');
             ready={name,preview,night,...result};unread=true;
             if(panel.open)develop();
         }catch(error){
@@ -112,7 +117,7 @@ if(typeof window.atelierCapture==='function'){
             progress('拍摄未完成，请检查本机渲染环境和可用磁盘空间。');
             if(!panel.open)panel.showModal();
         }finally{
-            busy=false;refreshCamera();
+            busy=false;refreshCamera();stationary?.();
         }
     };
     gallery.addEventListener('close',()=>{

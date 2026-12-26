@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>前后翼行程 · Paddock Atelier</title>
+<style>
+:root{color-scheme:dark;--rule:#303338;--base:#111315;--panel:#1e2023;--dim:#a7adb4;--green:#6ce3ca;--gold:#ffbd70;--blue:#90baf4;--mono:ui-monospace,Consolas,monospace;font:15px/1.52 -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,p,figure{margin:0}
+body{color:#f6f6f7;background:var(--base);font-variant-numeric:tabular-nums}
+main{width:min(95vw,1430px);margin:0 auto 40px}
+button,a,input,select,summary{cursor:pointer;color:inherit;font:inherit}
+button,a,select{padding:8px 13px;border:0;background:none;border-radius:7px}
+select{background:var(--panel);border-right:8px solid var(--panel)}
+option{background:#1c2021}
+a{text-decoration:none}
+button:hover,a:hover{background:#292c31}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+header,.row,nav,.keys,.bar,.groups,.legend,.stat,.witness{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,.row,.bar,.legend,.stat,.witness{justify-content:space-between}
+header{padding:13px 0;border-bottom:1px solid var(--rule);font-size:14px}
+header b{font-size:18px;font-weight:900;font-style:italic}
+header b span{font-weight:400;color:var(--dim);margin-left:8px}
+nav{gap:0}
+#blend{color:var(--green);background:#1a322f}
+.row{margin:20px 0}
+h1{font-size:clamp(26px,3.1vw,44px);letter-spacing:-.025em;line-height:1.32}
+h1 span{font-weight:400;color:#d8dbe1}
+h1 span:before{content:' / ';color:#60656c}
+h2{font-size:18px;margin:0}
+.minor,small,.note{color:var(--dim);font-size:13px}
+.keys{gap:2px}
+#choose button{font-size:22px;padding:5px 11px}
+.bar{padding-bottom:13px}
+.groups{background:var(--panel);border-radius:8px;gap:2px;padding:3px}
+.groups button{color:#ccd1d7;padding:6px 19px;font-size:14px;flex:1;white-space:nowrap}
+.groups [aria-pressed=true]{color:#17191a;background:#f5f6f6;font-weight:600}
+label{display:flex;align-items:center;gap:7px;color:#ccced0;font-size:14px}
+input{accent-color:var(--green);margin:0}
+input[type=checkbox]{width:16px;height:16px}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 314px;border:1px solid var(--rule);border-radius:13px;overflow:hidden}
+figure{padding:18px;min-width:0;background:#15181a;display:flex;flex-direction:column;justify-content:space-between}
+.legend{gap:8px 18px;color:#d0d5da;font-size:13px}
+#key{display:flex;gap:9px 18px;flex-wrap:wrap}
+#key span:before{content:'';display:inline-block;width:16px;border-top:2px solid;margin-right:7px;vertical-align:middle}
+#position{font:13px/1.4 var(--mono);color:var(--dim)}
+#plot{display:block;width:100%;height:clamp(340px,33vw,508px);touch-action:pan-y}
+#plot text{font-family:var(--mono)}
+.controls{border-top:1px solid var(--rule);padding-top:9px}
+#scrub{display:flex;align-items:center;gap:12px}
+#frame{min-width:30px;flex:1}
+#back,#forward{font:20px/1 var(--mono)}
+#play{background:#293837;color:var(--green);font-size:14px;flex-shrink:0}
+output{font:15px var(--mono);text-align:right}
+#tip{margin:6px 0 10px}
+aside{background:var(--panel);padding:20px}
+.stat{font-size:13px;color:var(--dim);margin:11px 0;gap:6px}
+.stat span{font:18px var(--mono);color:white}
+#pairs{display:grid;grid-template-columns:1fr;gap:4px;margin:12px 0 14px}
+#pairs button{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--rule);font-size:14px}
+#pairs button b{font:18px var(--mono)}
+#pairs [aria-pressed=true]{border-color:#4b9890;background:#1e3533;color:var(--green)}
+#pairLabel{color:var(--dim);font-size:13px}
+#readout{font:600 29px/1.5 var(--mono);color:var(--green)}
+#closest{font-size:13px;color:var(--gold);text-align:left;padding:4px 0;margin-bottom:8px}
+.witness{font-size:12px;gap:6px}
+.witness span:last-child{font:12px var(--mono);color:#d4d8de}
+#scope{border-top:1px solid var(--rule);padding-top:11px;margin-top:12px}
+#compare{margin-top:27px}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:7px;margin:12px 0 19px}
+#grid button{background:var(--panel);text-align:left;padding:10px 11px;font:14px var(--mono);border:1px solid transparent}
+#grid button span,#grid button b{display:block;margin:4px 0}
+#grid button b{font-size:17px;font-weight:500;color:var(--green)}
+#grid button small{font:12px var(--mono)}
+#grid button[aria-pressed=true]{background:#213332;border-color:#568b82}
+#grid button:hover{background:#2a3736}
+details{margin-top:15px;border-top:1px solid var(--rule);color:var(--dim)}
+summary{padding:14px 0;color:white}
+details p{margin-bottom:8px;font-size:14px;max-width:96ch}
+@media(max-width:975px){
+.board{grid-template-columns:1fr}
+aside{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+#scope{grid-column:1/-1;margin:0}
+#plot{height:clamp(230px,45vw,380px)}
+#grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media(max-width:660px){
+main{width:94vw}
+header{gap:7px}header nav{width:100%;justify-content:space-between}
+nav a{padding:7px 9px;font-size:13px}
+.row{margin:15px 0}.bar{gap:9px}.groups{width:100%}.groups button{padding:6px 9px}
+#plot{height:clamp(177px,57vw,302px)}
+figure{padding:13px 10px}.controls{padding-top:11px}#scrub{gap:5px}
+#back,#forward{padding:7px}#play{padding:7px 9px}output{font-size:13px}
+aside{display:block;padding:15px}.stat{margin:8px 0}.stat span{font-size:17px}
+#readout{font-size:25px}#scope{margin-top:10px}
+#grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#grid button{padding:8px 9px}
+h2{font-size:16px}#compare .minor{display:block;margin-top:5px}
+#key{gap:7px 12px}#key span:before{width:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><b>PADDOCK <span>Atelier / 2026</span></b>
+<nav><a id="return">白模展台</a><a id="long">鼻锥纵剖</a><a id="blend" download>Blender 工程 ↓</a></nav></header>
+<div class="row">
+ <h1><strong id="title"></strong><span>前后翼行程</span></h1>
+ <div class="keys" id="choose"><button id="prev" aria-label="上一台">←</button><select id="car" aria-label="赛车"></select><button id="next" aria-label="下一台">→</button></div>
+</div>
+<div class="bar"><div class="groups" id="section" role="group" aria-label="切换截面">
+<button data-key="fore">前翼</button><button data-key="nose">鼻底</button><button data-key="aft">尾翼</button>
+</div><label><input id="compareStart" type="checkbox" checked>虚线叠加第 1 帧</label></div>
+<div class="board">
+<figure>
+<div class="legend"><div id="key"></div><span id="position"></span></div>
+<svg id="plot" xmlns="http://www.w3.org/2000/svg" aria-label="白模翼片纵剖与当前运动位置" role="img"></svg>
+<div class="controls">
+<div class="legend"><span id="rotation"></span><span id="scale"></span></div>
+<div class="note" id="tip"></div>
+<div id="scrub"><button id="play">播放</button><button id="back" aria-label="上一帧">−</button><input id="frame" aria-label="白模帧号" type="range" min="1" max="25" value="25"><button id="forward" aria-label="下一帧">+</button><output id="counter" for="frame"></output></div>
+</div>
+</figure>
+<aside>
+<div>
+<h2>三维最小间隙 <small>mm</small></h2>
+<div class="stat">前翼偏转 <span id="front"></span> 尾翼偏转 <span id="rear"></span></div>
+<div id="pairs"></div>
+</div>
+<div>
+<div id="pairLabel"></div>
+<div id="readout"></div>
+<button id="closest"></button>
+<div class="witness"><span>最近点</span><span>X / Y / Z　mm</span></div>
+<div class="witness"><span id="a"></span><span id="wa"></span></div>
+<div class="witness"><span id="b"></span><span id="wb"></span></div>
+</div>
+<p class="note" id="scope">剖面图显示固定切面。间隙在整对三维网格上求取，最近点可能位于切面以外。坐标以地面上的前轴中点为原点。</p>
+</aside>
+</div>
+<section id="compare"><div class="legend"><h2 id="comparison"></h2><span class="minor">25 帧中间隙最小的位置。选车可跳到对应帧。</span></div><div id="grid"></div></section>
+<details><summary>如何读图和复查白模</summary>
+<p>图中车头朝左。纵向 X 向车尾增加，Z 从地面向上增加，Y 为横向偏移。上图等比显示 Blender 白模实际切面。轮廓线做了 0.015 mm 的绘图简化，距离计算使用完整的倒角后三角面。鼻底视图取中线旁 0.125 mm，中央固定段可能保持静止。</p>
+<p>在每个整数帧读取运动部件的世界坐标，测量顶点对三角形、边对边以及面与线段的交点。读数以两表面的最近点为准。多处并列最近时只显示一对，直线距离不代表气流的实际路径。主翼与支座等需要搭接的零件不参与非接触检查。</p>
+<p id="counts"></p>
+<p>下载工程后，Blender 时间轴第 1 到 25 帧与此页一一对应。运动范围依据公开外形估算，仅用于展示。检查限于所列部件和整数帧，未覆盖帧间运动、弹性形变或空气动力载荷。</p>
+</details>
+</main>
+<script type="application/json" id="motion">@@TRAVEL@@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),text=(id,t)=>el(id).textContent=t;
+const doc=JSON.parse(el('motion').textContent),cars=doc.cars,keys=Object.keys(cars),last=doc.frames-1;
+const names={f0:'主翼',f1:'中襟翼',f2:'上襟翼',r0:'主翼',r1:'下襟翼',r2:'上襟翼',shell:'鼻底',stand:'支柱'};
+const hues={f0:'#c0c8d2',f1:'#90baf4',f2:'#6ce3ca',r0:'#c0c8d2',r1:'#90baf4',r2:'#6ce3ca',shell:'#ffbd70'};
+const pairs={fore:['f0-f1','f1-f2'],nose:['shell-f0','shell-f1','shell-f2','stand-f2'],aft:['r0-r1','r1-r2']};
+const initial={fore:'f1-f2',nose:'shell-f2',aft:'r0-r1'};
+const captions={fore:'前翼',aft:'尾翼',nose:'鼻底与支柱'};
+const label=id=>id.split('-').map(t=>names[t]).join(' · ');
+const unit=n=>n.toFixed(2);
+const angle=n=>unit(n)+'°';
+const frame=k=>String(k+1).padStart(2,'0');
+const clamp=n=>Math.max(0,Math.min(last,Math.round(n)));
+const plot=el('plot');
+let code,car,scope,selected,index,slice,view,animated=null;
+function svg(tag,props,words=''){
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [k,v]of Object.entries(props))node.setAttribute(k,v);
+    if(words)node.textContent=words;
+    return node;
+}
+function hash(){
+    const h='#'+[code,scope,index+1,selected].join('/');
+    if(location.hash!==h){
+        try{history.replaceState(null,'',h)}catch(e){location.hash=h}
+    }
+}
+function restore(){
+    stop();
+    const [k,s,t,p]=location.hash.slice(1).split('/');
+    code=keys.includes(k)?k:keys[0];scope=Object.hasOwn(pairs,s)?s:'fore';
+    index=Number.isFinite(Number(t))?clamp(Number(t)-1):last;
+    selected=pairs[scope].includes(p)?p:initial[scope];
+    setup();
+}
+function frameAt(role,i){
+    const traces=car.planes[scope][role];
+    return traces[traces.length===1?0:i];
+}
+function layout(){
+    const width=plot.clientWidth,height=plot.clientHeight;
+    if(!width||!height)return;
+    let x1=Infinity,x2=-Infinity,z1=Infinity,z2=-Infinity;
+    for(const key of slice.roles){
+        if(key==='shell')continue;
+        for(const frame of car.planes[scope][key])for(const line of frame)for(const [x,z]of line){
+            x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z);
+        }
+    }
+    if(scope==='nose'){
+        for(const line of frameAt('shell',0))for(const [x,z]of line){
+            if(x<x2+28){
+                x1=Math.min(x1,x);
+                z1=Math.min(z1,z);z2=Math.max(z2,z);
+            }
+        }
+    }
+    const pad=width<560?9:23;
+    const scale=Math.min((width-2*pad)/(x2-x1+27),(height-2*pad-24)/(z2-z1+30));
+    const X=x=>width*.5+(x-.5*(x2+x1))*scale;
+    const Z=z=>(height-24)*.5-(z-.5*(z2+z1))*scale;
+    plot.setAttribute('viewBox','0 0 '+width+' '+height);
+    plot.replaceChildren();
+    const step=[5,10,25,50,100,200,500].find(v=>v*scale>34)||500;
+    const grid=svg('g',{stroke:'#2b3034','stroke-width':.8});
+    const start=X(Math.round((x1+x2)/2/step)*step)%(step*scale);
+    for(let x=start;x<width;x+=step*scale)grid.append(svg('line',{x1:x,x2:x,y1:8,y2:height-24}));
+    for(let z=Z(Math.round(z1/step)*step)%(step*scale);z<height-24;z+=step*scale){
+        grid.append(svg('line',{x1:1,x2:width-1,y1:z,y2:z}));
+    }
+    plot.append(grid);
+    const segments=[false,true].map(base=>{
+        const g=svg('g',{'data-pose':base?'base':'view'});
+        const packet={};
+        for(const role of slice.roles){
+            const ink=hues[role];
+            const path=svg('path',{stroke:base?'#f1bd7a':ink,fill:base?'none':ink,'fill-opacity':role==='shell' ? .058 : .169,
+                'stroke-width':base?1.2:1.75,'stroke-dasharray':base?'5 3':'none','stroke-linejoin':'round','data-role':role});
+            packet[role]=path;g.append(path);
+        }
+        plot.append(g);
+        return {packet,g};
+    });
+    const range=svg('g',{'font-size':11,fill:'#ccd2d6'});
+    const pos=height-10;
+    const end=14+scale*step;
+    range.append(svg('path',{d:'M14 '+(pos-5)+'v5H'+end+'v-5',stroke:'#ccd2d6',fill:'none'}));
+    range.append(svg('text',{x:end+6,y:pos},step+' mm'));
+    plot.append(range);
+    text('scale','每格 '+step+' mm · X 向后');
+    view={X,Z,segments};
+    paint();
+}
+function outline(path,i,key){
+    const {X,Z}=view;
+    const d=frameAt(key,i).map(line=>'M'+line.map(([x,z])=>X(x).toFixed(3)+' '+Z(z).toFixed(3)).join('L')+'Z').join(' ');
+    path.setAttribute('d',d);
+}
+function closest(sample,pair){
+    const rows=sample.gaps[pair];let idx=0;
+    for(let t=1;t<rows.length;t++)if(rows[t][0]<rows[idx][0])idx=t;
+    return idx;
+}
+function paint(){
+    const [moved,start]=view.segments;
+    for(const role of slice.roles){
+        outline(moved.packet[role],index,role);outline(start.packet[role],0,role);
+        const visible=el('compareStart').checked&&index!==0&&moved.packet[role].getAttribute('d')!==start.packet[role].getAttribute('d');
+        start.packet[role].setAttribute('display',visible?'inline':'none');
+    }
+    text('counter',frame(index)+' / '+doc.frames);
+    el('frame').value=index+1;
+    text('front',angle(car.angle.f2[index]));text('rear',angle(car.angle.r2[index]));
+    const wing=scope==='aft'?'r':'f';
+    const first=wing+'1',second=wing+'2';
+    text('rotation',names[first]+' '+angle(car.angle[first][index])+'　'+names[second]+' '+angle(car.angle[second][index]));
+    for(const button of el('pairs').children){
+        const key=button.dataset.key;
+        button.querySelector('b').textContent=unit(car.gaps[key][index][0]);
+        button.setAttribute('aria-pressed',key===selected);
+    }
+    const row=car.gaps[selected][index];
+    text('pairLabel',label(selected)+'　当前间隙');text('readout',unit(row[0])+' mm');
+    const k=closest(car,selected);
+    text('closest','跳到最小间隙　'+unit(car.gaps[selected][k][0])+' mm · 第 '+(k+1)+' 帧 ↗');
+    const fmt=v=>v.map(x=>x.toFixed(2)).join(' / ');
+    const [a,b]=selected.split('-');
+    text('a',names[a]);text('b',names[b]);
+    text('wa',fmt(row.slice(1,4)));text('wb',fmt(row.slice(4,7)));
+    if(!animated)hash();
+}
+function boards(){
+    text('comparison',captions[scope]+'　'+label(selected));
+    const grid=el('grid');grid.replaceChildren();
+    for(const k of keys){
+        const button=document.createElement('button'),n=closest(cars[k],selected);
+        button.setAttribute('aria-pressed',k===code);
+        button.dataset.code=k;
+        button.innerHTML='<span>'+k.replace('-03',' 03')+'</span><b>'+unit(cars[k].gaps[selected][n][0])+'</b><small>mm · F'+frame(n)+'</small>';
+        button.onclick=()=>{code=k;index=n;setup();plot.scrollIntoView({block:'center'})};
+        grid.append(button);
+    }
+}
+function setup(){
+    stop();car=cars[code];el('car').value=code;
+    text('title',code.replace('-03',' 03'));
+    el('return').href='Index.html#'+code;
+    el('blend').href=code+'.blend';
+    el('long').href='../Longitudinal.html#'+code+'/axis/bridge/both/70';
+    for(const button of el('section').children)button.setAttribute('aria-pressed',button.dataset.key===scope);
+    slice=doc.sections.find(row=>row.id===scope);
+    text('position','Y = +'+slice.y+' mm');
+    const tags=el('key');tags.replaceChildren();
+    for(const role of slice.roles){
+        const tag=document.createElement('span');
+        tag.style.color=hues[role];tag.textContent=names[role];tags.append(tag);
+    }
+    const note=scope==='aft'?'两片襟翼一起偏转，主翼保持固定。':
+        scope==='nose'?'切面靠近中线，可看到鼻锥和中央翼段。支柱位于两侧，在鼻锥纵剖中选择支座斜切。':
+        car.angle.f1[last]===0?'中襟翼固定在支承上，只有上襟翼偏转。':'中襟翼和上襟翼随各自的翼面支架转动。中央固定段留在原位。';
+    text('tip',note);
+    const pane=el('pairs');pane.replaceChildren();
+    for(const key of pairs[scope]){
+        const button=document.createElement('button');
+        button.dataset.key=key;
+        button.innerHTML='<span>'+label(key)+'</span><b></b>';
+        button.onclick=()=>{selected=key;paint();boards()};
+        pane.append(button);
+    }
+    text('counts',code+' 共检查 '+doc.pairs.length+' 对部件和 '+car.witnesses.points+' 个面上坐标。Blender 独立复查点到相对表面的距离，最大差值为 '+car.witnesses.opposite.toFixed(5)+' mm。');
+    boards();layout();
+}
+function go(i){stop();index=clamp(i);paint()}
+function stop(){
+    if(animated)cancelAnimationFrame(animated);
+    animated=null;text('play','播放');
+}
+function run(){
+    if(animated){stop();hash();return}
+    if(index===last)index=0;
+    const then=performance.now(),base=index;
+    text('play','暂停');
+    function tick(now){
+        const n=clamp(base+Math.floor((now-then)/103));
+        if(n!==index){index=n;paint()}
+        if(index===last){stop();hash()}else animated=requestAnimationFrame(tick);
+    }
+    animated=requestAnimationFrame(tick);paint();
+}
+for(const k of keys)el('car').add(new Option(k.replace('-03',' 03'),k));
+el('car').onchange=e=>{code=e.target.value;setup()};
+el('prev').onclick=()=>{code=keys[(keys.indexOf(code)+keys.length-1)%keys.length];setup()};
+el('next').onclick=()=>{code=keys[(keys.indexOf(code)+1)%keys.length];setup()};
+for(const button of el('section').children)button.onclick=()=>{
+    scope=button.dataset.key;selected=initial[scope];setup();
+};
+el('closest').onclick=()=>go(closest(car,selected));
+el('frame').oninput=e=>go(Number(e.target.value)-1);
+el('back').onclick=()=>go(index-1);
+el('forward').onclick=()=>go(index+1);
+el('play').onclick=run;
+el('compareStart').onchange=paint;
+window.addEventListener('hashchange',restore);
+window.addEventListener('keydown',ev=>{
+    if(ev.target.matches('input,select,button')||ev.altKey||ev.metaKey||ev.ctrlKey)return;
+    if(ev.key==='ArrowRight'||ev.key==='ArrowLeft'){ev.preventDefault();go(index+(ev.key==='ArrowRight'?1:-1))}
+});
+new ResizeObserver(layout).observe(plot);
+restore();
+</script>
+</body>
+</html>

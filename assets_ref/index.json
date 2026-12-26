@@ -1,0 +1,292 @@
+{
+  "description": "External photographic references. Not bundled. Set ATELIER_REFERENCES to a local folder. Profile rows are one-based. Station dimensions are visual estimates.",
+  "specSHA256": "ccc0544662e64668fa6ba45d9343c8893b036b1a5955062aa9591061377767ad",
+  "teams": {
+    "mercedes": {
+      "model": "W17",
+      "profile": {
+        "file": "test-1.jpg",
+        "row": 2,
+        "frame": [
+          1200,
+          300
+        ],
+        "sha256": "5263f2d7c12a2e7e911727f67e7069e113230b958c24fb91105915cfaee2ef09"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-mercedes-4.webp",
+          "sha256": "0e63edcbaa90a03975be9dbd43a05bdf83cb90b66c075f653b1267e08a790d07",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Practice/2268554779.webp"
+        },
+        {
+          "usage": "support",
+          "file": "bahrain-09-mercedes.webp",
+          "sha256": "c9462931b8be670ae26f793f81893a34ee05a5715705c68b2edfe105d1d8764c",
+          "url": "https://media.formula1.com/image/upload/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2261008475.webp"
+        }
+      ]
+    },
+    "ferrari": {
+      "model": "SF-26",
+      "profile": {
+        "file": "test-1.jpg",
+        "row": 5,
+        "frame": [
+          1200,
+          300
+        ],
+        "sha256": "5263f2d7c12a2e7e911727f67e7069e113230b958c24fb91105915cfaee2ef09"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "bahrain-00-ferrari.webp",
+          "sha256": "b5a99e88828a49f215f654d7921c6312ed9b40e8ea67ea5bd2dfe5f436312357",
+          "url": "https://media.formula1.com/image/upload/t_16by9South/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2261009211.webp"
+        },
+        {
+          "usage": "support",
+          "file": "MoreViews/japanR-6.webp",
+          "sha256": "9134fbf42f23cdfb43226e79aba9c2477be7665877c924d1f570374b6bd7c587",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan/2268867664.webp"
+        }
+      ]
+    },
+    "mclaren": {
+      "model": "MCL40",
+      "profile": {
+        "file": "test-1.jpg",
+        "row": 3,
+        "frame": [
+          1200,
+          300
+        ],
+        "sha256": "5263f2d7c12a2e7e911727f67e7069e113230b958c24fb91105915cfaee2ef09"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-mclaren-4.webp",
+          "sha256": "92d93d91cfa3db4ee43fed3126ad800043288a2fcda5dc54d3d8a97d16ecb962",
+          "url": "https://media.formula1.com/image/upload/t_16by9South/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Qualifying/2268737809.webp"
+        },
+        {
+          "usage": "support",
+          "file": "MoreViews/japanR-4.webp",
+          "sha256": "23015ff9e1e6f5d0213395dc72fd31250e9d7ace7e602fb011f7b4cf77402ed5",
+          "url": "https://media.formula1.com/image/upload/t_16by9North/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan/2268876171.webp"
+        }
+      ]
+    },
+    "redbull": {
+      "model": "RB22",
+      "profile": {
+        "file": "test-1.jpg",
+        "row": 1,
+        "frame": [
+          1200,
+          300
+        ],
+        "sha256": "5263f2d7c12a2e7e911727f67e7069e113230b958c24fb91105915cfaee2ef09"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-redbull-4.webp",
+          "sha256": "30e2e3ea6e3147d7f7b787077f43fc5b86e72041be8538e7b4259d1ed7607d7f",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Qualifying/2268728198.webp"
+        },
+        {
+          "usage": "support",
+          "file": "gp-redbull-7.webp",
+          "sha256": "f68d5fb3004d4788971ee3fcdfc40c330ef64b454871b79c1d9f429b89bda7c9",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_China___Sprint__Qualifying/2266407902.webp"
+        }
+      ]
+    },
+    "aston_martin": {
+      "model": "AMR26",
+      "profile": {
+        "file": "test-2.jpg",
+        "row": 3,
+        "frame": [
+          1200,
+          250
+        ],
+        "sha256": "177938c739288adfb9824caffacf376b45332df2e0db9e02b68be0fef0f2528d"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-aston_martin-4.webp",
+          "sha256": "91595ae1468e0a6e8da01bb577f029e1f5b0f81844c53ab4984a0b322a9e56a0",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Qualifying/2268728398.webp"
+        },
+        {
+          "usage": "support",
+          "file": "bahrain-16-aston_martin.webp",
+          "sha256": "c124235409f0d7f97a5845eb7164320562a9abca67574f08fed4be35145c0816",
+          "url": "https://media.formula1.com/image/upload/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2261044876.webp"
+        }
+      ]
+    },
+    "alpine": {
+      "model": "A526",
+      "profile": {
+        "file": "test-2.jpg",
+        "row": 6,
+        "frame": [
+          1200,
+          250
+        ],
+        "sha256": "177938c739288adfb9824caffacf376b45332df2e0db9e02b68be0fef0f2528d"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-alpine-4.webp",
+          "sha256": "8ecce41835fbd81ad8e5cd6ee0b3c606806b9b1705864df4167af874f3f1a849",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Australia/2265359570.webp"
+        },
+        {
+          "usage": "support",
+          "file": "bahrain-17-alpine.webp",
+          "sha256": "ac8faceae8fca4c308cbead3e62e9a097586aaef0f88e446fc27083f8835eb41",
+          "url": "https://media.formula1.com/image/upload/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2261032650.webp"
+        }
+      ]
+    },
+    "williams": {
+      "model": "FW48",
+      "profile": {
+        "file": "test-2.jpg",
+        "row": 4,
+        "frame": [
+          1200,
+          250
+        ],
+        "sha256": "177938c739288adfb9824caffacf376b45332df2e0db9e02b68be0fef0f2528d"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-williams-7.webp",
+          "sha256": "7264b77f575bc589a3e227b8ec244d7b6b9b2cc9d6432c96b40c73665e7498fe",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan/2268874944.webp"
+        },
+        {
+          "usage": "support",
+          "file": "MoreViews/japanF-9.webp",
+          "sha256": "f1fd0e3361e09591ccc49dcdfdd1be1d984351488ec9be81e4b7d4ae27aed8f6",
+          "url": "https://media.formula1.com/image/upload/t_16by9South/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_Japan___Practice/2268570282.webp"
+        }
+      ]
+    },
+    "rb": {
+      "model": "VCARB-03",
+      "profile": {
+        "file": "test-2.jpg",
+        "row": 2,
+        "frame": [
+          1200,
+          250
+        ],
+        "sha256": "177938c739288adfb9824caffacf376b45332df2e0db9e02b68be0fef0f2528d"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-rb-9.webp",
+          "sha256": "1c961d10bea3415a0ea11dae398240f9bcb4b5054a5693ce487ad07f52485c0c",
+          "url": "https://media.formula1.com/image/upload/t_16by9South/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_Of_China___Sprint__Qualifying/2266419901.webp"
+        },
+        {
+          "usage": "support",
+          "file": "bahrain-08-rb.webp",
+          "sha256": "17d9907599aa1124edb76228c6096d6e741b5d1e46ce1cc0512a32d8712eb9cc",
+          "url": "https://media.formula1.com/image/upload/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2261004234.webp"
+        }
+      ]
+    },
+    "haas": {
+      "model": "VF-26",
+      "profile": {
+        "file": "test-1.jpg",
+        "row": 4,
+        "frame": [
+          1200,
+          300
+        ],
+        "sha256": "5263f2d7c12a2e7e911727f67e7069e113230b958c24fb91105915cfaee2ef09"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-haas-6.webp",
+          "sha256": "888cba0e3ecde7d16bee6afac37992c3608d52caad4d15ac9ca67000081f7da1",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/F1_Grand_Prix_of_Brazil___Qualifying/2304036394.webp"
+        },
+        {
+          "usage": "support",
+          "file": "bahrain-05-haas.webp",
+          "sha256": "97d67c5b027e04be1ee10525e48fe4d86056bfbebefa21145427bd8ba78c4a24",
+          "url": "https://media.formula1.com/image/upload/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2261009212.webp"
+        }
+      ]
+    },
+    "audi": {
+      "model": "R26",
+      "profile": {
+        "file": "test-2.jpg",
+        "row": 5,
+        "frame": [
+          1200,
+          250
+        ],
+        "sha256": "177938c739288adfb9824caffacf376b45332df2e0db9e02b68be0fef0f2528d"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-audi-4.webp",
+          "sha256": "02acc20aa71ac5bb5e8fec9c4f91f444f34d085071a2c5f03921309f5749bc0e",
+          "url": "https://media.formula1.com/image/upload/t_16by9North/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2262310040.webp"
+        },
+        {
+          "usage": "support",
+          "file": "bahrain-06-audi.webp",
+          "sha256": "70873ba575158443adaec49005603a4babeb7046836d1e97c9bbcd082b9ac304",
+          "url": "https://media.formula1.com/image/upload/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2261009226.webp"
+        }
+      ]
+    },
+    "cadillac": {
+      "model": "MAC-26",
+      "profile": {
+        "file": "test-2.jpg",
+        "row": 1,
+        "frame": [
+          1200,
+          250
+        ],
+        "sha256": "177938c739288adfb9824caffacf376b45332df2e0db9e02b68be0fef0f2528d"
+      },
+      "photographs": [
+        {
+          "usage": "oblique",
+          "file": "gp-cadillac-6.webp",
+          "sha256": "ef64eda655a0d270dc2635b25cd879aa147e9ae55446b03cf3b59316770fd168",
+          "url": "https://media.formula1.com/image/upload/t_16by9Centre/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_3/2262604512.webp"
+        },
+        {
+          "usage": "support",
+          "file": "bahrain-04-cadillac.webp",
+          "sha256": "859765474eda38045fa2b9580bdf24736c4ebf9a4320a25403a3c2c3884ddf1e",
+          "url": "https://media.formula1.com/image/upload/c_fit,w_3200,h_1800/q_auto/v1740000001/trackside-images/2026/Formula_1_Testing_in_Bahrain___Day_1/2261009210.webp"
+        }
+      ]
+    }
+  }
+}

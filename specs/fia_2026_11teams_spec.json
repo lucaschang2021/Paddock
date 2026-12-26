@@ -1,0 +1,253 @@
+{
+  "schema_version": "2026.1.0",
+  "regulations_baseline": "FIA 2026 Formula 1 Technical Regulations - Section C (Issue 21, Oct 2026)",
+  "blender_scene_conventions": {
+    "units": "meters",
+    "scale_note": "All numeric values below are in millimeters (mm) unless suffixed; convert mm * 0.001 in Blender.",
+    "coordinate_system": {
+      "X_axis": "Longitudinal (0 at Front Axle XF=0, positive rearward toward Rear Axle XR=0 at +3400 mm)",
+      "Y_axis": "Lateral (0 at car centerline, +Y left, -Y right; enforce strict bilateral symmetry except minor asymmetric cooling louvers if desired)",
+      "Z_axis": "Vertical (0 at Ground Plane / tyre contact patch)"
+    },
+    "governance_architecture": {
+      "SSC_master_shared": [
+        "Pirelli 18-inch tyres & wheel rims",
+        "Titanium Halo structure & survival cell core",
+        "Reference plank & legality bounding volume",
+        "FIA rain light, T-cam & standard steering/cockpit opening"
+      ],
+      "TRC_shared_mechanical_clusters": [
+        "Power Unit packaging envelope (Mercedes M17 / Ferrari 067-6 / RBPT Ford DM01 / Honda RA626H / Audi AFR 26)",
+        "Front/Rear suspension kinematics family (Push-rod vs Pull-rod)"
+      ],
+      "LTC_unique_team_aero": [
+        "Nose cone cross-section & front wing mount",
+        "Front wing endplate & active flap linkage",
+        "Sidepod inlet, undercut sculpture & coke-bottle taper",
+        "Airbox / roll-hoop geometry & engine cover shark fin",
+        "Rear wing endplate & active actuator pod",
+        "Floor edge wing, inboard bargeboards & diffuser strakes"
+      ]
+    }
+  },
+  "global_hard_invariants_mm": {
+    "wheelbase_max": 3400,
+    "overall_width_max": 1900,
+    "floor_width_approx": 1450,
+    "front_wing_width_target": 1850,
+    "tyres_pirelli_2026_slick": {
+      "rim_diameter": 457,
+      "front_width": 280,
+      "front_rolling_diameter": 705,
+      "rear_width": 375,
+      "rear_rolling_diameter": 710
+    },
+    "active_aero_mechanics": {
+      "drs_removed": true,
+      "front_wing_movable_flaps": 2,
+      "rear_wing_total_elements": 3,
+      "lower_beam_wing_present": false,
+      "front_wheel_brows_present": false,
+      "inboard_front_bargeboards_present": true,
+      "floor_concept": "Flatter floor (Venturi tunnels removed) + larger extended rear diffuser",
+      "modes": ["Corner_HighDownforce", "Straight_LowDrag"]
+    },
+    "minimum_weight_kg_reference": 768
+  },
+  "white_model_aesthetic_contract": {
+    "visual_goal": "Museum-grade industrial clay / wind-tunnel showcase white model. Every team must be unmistakably recognizable in pure monochrome without liveries.",
+    "surface_continuity": "Class-A G2 curvature smoothness across nose, monocoque, sidepods, and engine cover. Zero shading pinches, zero boolean artifacts.",
+    "material_hierarchy": {
+      "MAT_Clay_PrimaryBody": "Matte ceramic/industrial clay white (#EAEAE6), roughness 0.42, subtle subsurface or fine micro-grain for studio rim-light readability",
+      "MAT_Carbon_AeroStructural": "Dark satin graphite (#1E2024), roughness 0.35 — applied to floor, diffuser, bargeboards, suspension wishbones, Halo, wing endplates & active actuators",
+      "MAT_Rubber_Tyre": "Deep matte rubber (#141517), roughness 0.72, micro-embossed sidewall markings",
+      "MAT_Alloy_Mechanical": "Brushed titanium/dark anodized metal for wheel center-lock nuts, brake calipers, wing pivot hinges & actuator rods"
+    }
+  },
+  "teams": [
+    {
+      "id": "mclaren_mcl40",
+      "team": "McLaren",
+      "chassis": "MCL40",
+      "power_unit": "Mercedes-AMG F1 M17",
+      "drivers_2026": ["Norris #1", "Piastri #81"],
+      "suspension": { "front": "push_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "Crisp two-stage stepped nose profile, balanced compact downwash sidepods, clean dual push-rod packaging with taut mechanical clarity.",
+      "signature_white_model_details": [
+        "Distinct two-stage nose-to-front-wing transition with slim pylon attachment",
+        "Front and rear dual push-rod carbon aero-profiled wishbones",
+        "Compact downwash sidepod ramp with crisp undercut crease line",
+        "Clean oval-trapezoid roll hoop and tight rear packaging"
+      ],
+      "reference_cases": ["Sketchfab Tyler_Dave MCL40", "Monaco 2026 Front-3/4 Press Photo"],
+      "key_verification_angles": ["front_3_4", "ortho_side", "ortho_top"]
+    },
+    {
+      "id": "mercedes_w17",
+      "team": "Mercedes-AMG Petronas",
+      "chassis": "F1 W17",
+      "power_unit": "Mercedes-AMG F1 M17",
+      "drivers_2026": ["Russell #63", "Antonelli #12"],
+      "suspension": { "front": "push_rod", "rear": "push_rod_aggressive_anti_squat" },
+      "aero_silhouette_dna": "Razor-thin needle nose, razor-clean low-slung side silhouette, aggressive anti-squat rear suspension geometry.",
+      "signature_white_model_details": [
+        "Ultra-slender needle-like nose cone with subtle small front cooling aperture",
+        "Pronounced angled rear wishbone pickup points (anti-squat geometry)",
+        "Sleek low-profile sidepod shoulders flowing smoothly into narrow rear deck",
+        "Sharp minimalist front wing endplate inner curve"
+      ],
+      "reference_cases": ["CGTrader F1 2026 Mercedes W17", "Austin 2026 Side Profile Photo"],
+      "key_verification_angles": ["ortho_side", "ortho_front", "rear_3_4"]
+    },
+    {
+      "id": "redbull_rb22",
+      "team": "Oracle Red Bull Racing",
+      "chassis": "RB22",
+      "power_unit": "Red Bull Ford DM01",
+      "drivers_2026": ["Verstappen #3", "Hadjar #6"],
+      "suspension": { "front": "push_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "Extreme narrow sidepods, dramatic deep undercut negative space, oversized dorsal shark fin, hyper-tight rear coke-bottle packaging.",
+      "signature_white_model_details": [
+        "Narrowest sidepod planform among front-runners with deep vertical undercut cavity",
+        "Pronounced oversized central shark fin extending along engine cover spine",
+        "Compact Ford-RBPT rear gearbox taper maximizing diffuser exposure",
+        "High-detail multi-slot floor edge wing"
+      ],
+      "reference_cases": ["CGTrader F1 2026 RB22 Full Car CFD Model (.stp)", "Suzuka 2026 High-Side Photo"],
+      "key_verification_angles": ["ortho_top", "ortho_side", "rear_3_4"]
+    },
+    {
+      "id": "ferrari_sf26",
+      "team": "Scuderia Ferrari HP",
+      "chassis": "SF-26",
+      "power_unit": "Ferrari 067/6",
+      "drivers_2026": ["Leclerc #16", "Hamilton #44"],
+      "suspension": { "front": "push_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "Iconic sharp triangular airbox, sculpted hollowed S-duct bypass channels around cockpit/engine cover, muscular Italian surface tension.",
+      "signature_white_model_details": [
+        "Unmistakable sharp triangular roll-hoop airbox intake",
+        "Sculpted hollowed S-duct / bypass air channels flanking cockpit shoulders",
+        "Dual push-rod front and rear suspension arms",
+        "Clean multi-plane active front wing with refined central actuator pods"
+      ],
+      "reference_cases": ["Sketchfab Excalibur SF-26 Collection", "Monza 2026 Front-3/4 Photo"],
+      "key_verification_angles": ["front_3_4", "ortho_front", "ortho_side"]
+    },
+    {
+      "id": "williams_fw48",
+      "team": "Williams Racing",
+      "chassis": "FW48",
+      "power_unit": "Mercedes-AMG F1 M17",
+      "drivers_2026": ["Albon #23", "Sainz #55"],
+      "suspension": { "front": "pull_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "Clean aerodynamic front-end airflow path enabled by front pull-rod layout, balanced low-drag sidepod curvature.",
+      "signature_white_model_details": [
+        "Distinct diagonal downward-sloping front pull-rod connecting upper upright to lower chassis",
+        "Clean rear push-rod linkage around Mercedes M17 powertrain",
+        "Smooth low-drag sidepod flanks with restrained cooling gills",
+        "Streamlined rounded nose tip meeting mainplane"
+      ],
+      "reference_cases": ["Assetto Corsa 2026 Grid FW48", "Pitlane Front-Suspension Closeups"],
+      "key_verification_angles": ["ortho_front", "front_3_4", "ortho_side"]
+    },
+    {
+      "id": "racing_bulls_vcarb03",
+      "team": "Visa Cash App Racing Bulls",
+      "chassis": "VCARB 03",
+      "power_unit": "Red Bull Ford DM01",
+      "drivers_2026": ["Lawson #30", "Lindblad #41"],
+      "suspension": { "front": "push_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "Grid's largest roll-hoop airbox intake paired with Red Bull Ford mechanical underpinnings and compact lower sidepods.",
+      "signature_white_model_details": [
+        "Grid's widest and most prominent overhead roll-hoop airbox scoop",
+        "Slender undercut sidepods enabled by shifting cooling mass high behind airbox",
+        "Shared RBPT Ford mechanical wheelbase & push-rod layout with distinct outer aero skin"
+      ],
+      "reference_cases": ["Sketchfab 2026 VCARB 03", "2026 Bahrain Testing Overhead Photos"],
+      "key_verification_angles": ["ortho_front", "ortho_side", "ortho_top"]
+    },
+    {
+      "id": "aston_martin_amr26",
+      "team": "Aston Martin Aramco",
+      "chassis": "AMR26",
+      "power_unit": "Honda RA626H",
+      "drivers_2026": ["Alonso #14", "Stroll #18"],
+      "suspension": { "front": "push_rod_extreme_anti_dive", "rear": "push_rod_wing_pillar_linked" },
+      "aero_silhouette_dna": "Adrian Newey organic liquid-sculpture bodywork, tiny overbite/underbite slit sidepod inlets, extreme anti-dive front wishbones, rear upper wishbone integrated toward rear wing pillar.",
+      "signature_white_model_details": [
+        "Ultra-organic, seamlessly blended sculpted sidepod curves with razor-small slit intake",
+        "Extreme steep-angle anti-dive front upper wishbone geometry",
+        "Unique rear upper wishbone geometry linking visually near the rear wing central pillar",
+        "Tight Honda RA626H rear packaging with dramatic rear floor exposure"
+      ],
+      "reference_cases": ["CGTrader F1 Aston Martin AMR26 2026", "Aston Martin Official Studio Hero Shots"],
+      "key_verification_angles": ["front_3_4", "rear_3_4", "ortho_side"]
+    },
+    {
+      "id": "haas_vf26",
+      "team": "MoneyGram Haas F1 Team",
+      "chassis": "VF-26",
+      "power_unit": "Ferrari 067/6",
+      "drivers_2026": ["Ocon #31", "Bearman #87"],
+      "suspension": { "front": "push_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "TGR-co-developed low-drag sculpted gully sidepods, prominent central dorsal fin, Ferrari mechanical core.",
+      "signature_white_model_details": [
+        "Wide deep upper-surface water-slide / gully channel carved along sidepod top",
+        "Tall prominent central engine-cover dorsal fin",
+        "Ferrari 067/6 mechanical layout with wider horizontal cooling outlet profile"
+      ],
+      "reference_cases": ["Assetto Corsa 2026 Grid VF-26", "Pre-season Technical Analysis Shots"],
+      "key_verification_angles": ["ortho_top", "ortho_side", "rear_3_4"]
+    },
+    {
+      "id": "audi_r26",
+      "team": "Audi F1 Factory Team",
+      "chassis": "R26",
+      "power_unit": "Audi AFR 26 Hybrid",
+      "drivers_2026": ["Hulkenberg #27", "Bortoleto #5"],
+      "suspension": { "front": "push_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "German precision geometric surfaces, circular outer airbox frame enclosing inner triangle intake, crisp geometric louver arrays, slightly pronounced rake attitude.",
+      "signature_white_model_details": [
+        "Signature circular outer roll-hoop housing with internal triangular core divider",
+        "Precision geometric-array cooling louver panels along engine cover shoulders",
+        "Slightly noticeable forward-pitched rake posture in side profile",
+        "Crisp faceted sidepod crease lines evoking modern Audi industrial design"
+      ],
+      "reference_cases": ["Sketchfab Excalibur Audi R26", "Audi 2026 Factory Launch Studio Views"],
+      "key_verification_angles": ["ortho_front", "ortho_side", "front_3_4"]
+    },
+    {
+      "id": "alpine_a526",
+      "team": "BWT Alpine F1 Team",
+      "chassis": "A526",
+      "power_unit": "Mercedes-AMG F1 M17",
+      "drivers_2026": ["Gasly #10", "Colapinto #43"],
+      "suspension": { "front": "pull_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "Dramatically slimmer rear end after switching to Mercedes PU, front pull-rod layout, highly distinctive front wing endplate and active rear wing actuator mechanism.",
+      "signature_white_model_details": [
+        "Front pull-rod suspension angled cleanly downward into lower front bulkhead",
+        "Noticeably slender rear engine cover and narrow coke-bottle exit",
+        "Distinctive sculpted front wing endplate footplate & unique rear active wing pivot linkage"
+      ],
+      "reference_cases": ["Assetto Corsa 2026 Grid A526", "2026 Technical Wing Detail Photos"],
+      "key_verification_angles": ["front_3_4", "rear_3_4", "ortho_side"]
+    },
+    {
+      "id": "cadillac_mac26",
+      "team": "Cadillac Formula 1 Team",
+      "chassis": "MAC-26",
+      "power_unit": "Ferrari 067/6",
+      "drivers_2026": ["Perez #11", "Bottas #77"],
+      "suspension": { "front": "pull_rod", "rear": "push_rod" },
+      "aero_silhouette_dna": "11th-team debut chassis honoring Mario Andretti; crisp U-shaped narrow sidepods, custom in-house gearbox casing around Ferrari internals, front pull-rod + rear push-rod.",
+      "signature_white_model_details": [
+        "Distinct U-shaped narrow sidepod cross-section with clean lower undercut channel",
+        "Front pull-rod + rear push-rod hybrid suspension layout",
+        "Custom Cadillac rear gearbox casing silhouette differing from Ferrari SF-26 rear taper",
+        "Bold angular nose-to-chassis transition echoing American motorsport geometry"
+      ],
+      "reference_cases": ["Sketchfab Tyler_Dave MAC-26", "2026 Cadillac F1 Launch Press Gallery"],
+      "key_verification_angles": ["front_3_4", "ortho_top", "ortho_side"]
+    }
+  ]
+}

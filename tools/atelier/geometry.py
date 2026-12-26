@@ -42,6 +42,14 @@ class Piece:
     # First fractions of the longitudinal parameter may use a second
     # material for the recessed dark throat and the rolled lip.
     lining: tuple = ()
+    camber: float = 0.
+    # Samples per knot interval on smooth surfaces of revolution. Normals
+    # always use the analytic tangent, even on hidden wheel components.
+    meridian_samples: int = 2
+    seams: tuple = ()  # (mean station, full reveal width, return depth), mm
+    seam_axis: int = 0
+    packed_fan: bool = False  # solve both end caps on both precision grids
+    section_samples: tuple = ()  # extra circumferential B-spline parameters
 
 
 class Assembly:
@@ -49,10 +57,10 @@ class Assembly:
         self.pieces = []
         self.group = 0
 
-    def skin(self, name, m, rows, steps=3, around=2, lining=()):
+    def skin(self, name, m, rows, steps=3, around=2, lining=(), packed_fan=False):
         a = np.array(rows, dtype=float)
         assert a.ndim == 3 and a.shape[-1] == 3 and len(a) > 1 and len(a[0]) > 3
-        self.pieces.append(Piece(name, self.group, m, 'skin', (a, steps, around), lining))
+        self.pieces.append(Piece(name, self.group, m, 'skin', (a, steps, around), lining, packed_fan=packed_fan))
 
     def loft(self, name, m, rows, power=.62, n=20, axis=0, steps=3, around=2):
         frames = np.array([section(*row, power=power, n=n) for row in rows])
@@ -99,10 +107,21 @@ class Assembly:
 
 
 @lru_cache(None)
-def periodic(n, steps):
+def section_parameters(n, steps, extra=()):
+    t=np.arange(n*steps)/steps
+    if not extra:return t
+    t=np.sort(np.r_[t,np.asarray(extra,float)])
+    if t[0]<0 or t[-1]>=n or not np.all(np.diff(t)>1.e-7):
+        raise ValueError('Invalid additional section sample')
+    return t
+
+
+@lru_cache(None)
+def periodic(n, steps, extra=()):
     # Exact uniform cubic basis and analytic tangent around the section.
-    j = np.arange(n*steps) // steps
-    t = np.arange(n*steps) / steps - j
+    u = section_parameters(n,steps,extra)
+    j = u.astype(int)
+    t = u-j
     ids = (j[:,None] + np.arange(-1,3)) % n
     w = np.zeros((len(j),n))
     d = w.copy()
@@ -130,12 +149,33 @@ def axial(n, steps):
     return w, degree*(left-right)
 
 
+def turn_hub(position,cy,cz,angle):
+    c,s=math.cos(angle),math.sin(angle)
+    x,y,z=np.moveaxis(position,-1,0)
+    return np.stack((x,cy+c*(y-cy)-s*(z-cz),cz+s*(y-cy)+c*(z-cz)),axis=-1)
+
+
 def sample(piece):
     """Returns an ordered strip, outward normals and whether to close the ends."""
+    if piece.kind in ('tyre','periodic'):
+        poles,steps,around=piece.data
+        a,da=periodic(len(poles),steps)
+        b,db=periodic(len(poles[0]),around)
+        rings=(a@poles.reshape(len(poles),-1)).reshape(len(a),-1,3)
+        p=b@rings
+        du=db@rings
+        dv=b@(da@poles.reshape(len(poles),-1)).reshape(len(a),-1,3)
+        normals=unit(np.cross(du,dv))
+        return np.concatenate([p,p[:1]]),np.concatenate([normals,normals[:1]]),False
     if piece.kind == 'skin':
         poles, steps, around = piece.data
-        a, da = axial(len(poles), steps)
-        b, db = periodic(len(poles[0]), around)
+        if piece.seams:
+            from track_mould import refine, stations
+            poles,knots=refine(poles,piece.seams,piece.seam_axis)
+            a,da=stations(tuple(knots),steps,tuple(poles[:,:,piece.seam_axis].mean(axis=1)))
+        else:
+            a, da = axial(len(poles), steps)
+        b, db = periodic(len(poles[0]), around, piece.section_samples)
         rings = a @ poles.reshape(len(poles),-1)
         rings = rings.reshape(len(a),-1,3)
         p = b @ rings
@@ -153,7 +193,7 @@ def sample(piece):
         x,y,z,sign,profile,n,smooth = piece.data
         t = np.arange(n)*math.tau/n
         if smooth:
-            b,db = periodic(len(profile),2)
+            b,db = periodic(len(profile),piece.meridian_samples)
             path, tangent = b @ profile, db @ profile
         else:
             # Preserve sharp creases of the machined metal on the rims.
@@ -168,6 +208,9 @@ def sample(piece):
             p = np.concatenate((p,p[:1]))
             dv = np.concatenate((dv,dv[:1]))
     normal = unit(np.cross(du,dv))
+    if piece.camber:
+        p=turn_hub(p,y,z,piece.camber)
+        normal=turn_hub(normal,0,0,piece.camber)
     return p, np.broadcast_to(normal,p.shape), piece.kind != 'lathe'
 
 

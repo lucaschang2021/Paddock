@@ -88,7 +88,7 @@ footer p{max-width:67ch;margin:0}
 </head>
 <body>
 <nav><a class="brand" href="Index.html">PADDOCK</a><div><a href="Index.html#collection">赛车图鉴</a><a href="Paddock-Atelier.html">三维展厅 ↗</a></div></nav>
-<header><h1>侧箱截面对照</h1><span class="mono">2026　/　11 TEAMS　/　715 SECTIONS</span></header>
+<header><h1>侧箱截面对照</h1><span class="mono">2026　/　11 TEAMS　/　__COUNT__ SECTIONS</span></header>
 <main>
 <div class="teams"></div>
 <section class="plot" aria-label="两台车的左侧箱截面">
@@ -105,7 +105,7 @@ footer p{max-width:67ch;margin:0}
    <path class="a"/><path class="b"/><line id="plane" y1="0" y2="800"/>
   </svg>
   <input id="position" type="range" min="25" max="1625" step="25" value="425" aria-label="沿车头到车尾移动截面，单位毫米">
-  <div class="axis"><span>靠近车头　25</span><span>1625　靠近车尾</span></div>
+  <div class="axis"><span>靠近车头　25</span><span><b id="limit">1625</b>　靠近车尾</span></div>
  </div>
 </section>
 <section class="readings">
@@ -115,10 +115,10 @@ footer p{max-width:67ch;margin:0}
   <tbody></tbody>
  </table>
  <p>沿滑杆移动白线，观察两车从侧箱到车尾的收腰变化。主图每格 100 毫米，Y 从整车中心线向外，Z 从模型地面向上。下方纵向外廓仅用于定位。</p>
- <a class="data" href="Checks/Sections.csv" download>下载 715 个截面尺寸　CSV ↓</a>
+ <a class="data" href="Checks/Sections.csv" download>下载 __COUNT__ 个截面尺寸　CSV ↓</a>
 </section>
 </main>
-<footer><p>截面取自非官方 STEP 模型的左侧箱。面积按实体的封闭外形计算，无法据此推算进气量。DXF 保留每台车的 65 条三维样条，每个 X 位置独立分层，间距 25 毫米。</p>
+<footer><p>截面取自非官方 STEP 模型的左侧箱。面积按实体的封闭外形计算，无法据此推算进气量。DXF 保留各车的三维样条，每隔 25 毫米独立分层。两车并列时，滑杆只经过双方都有实体的范围。</p>
 <div><a href="Checks/Models.csv" download>整车尺寸 ↓</a><a href="Checks/Sections.json" download>校验记录 ↓</a></div></footer>
 <script type="application/json" id="cars">__SECTIONS__</script>
 <script>
@@ -164,6 +164,9 @@ function choose(changed){
     $('#'+labels[other]).value=pair[changed]?.id||cars.find(c=>c.id!==$('#a').value).id;
  }
  pair=labels.map(id=>cars.find(c=>c.id===$('#'+id).value));
+ slider.max=Math.min(...pair.map(c=>c.sections.at(-1).x));
+ $('#limit').textContent=slider.max;
+ slider.value=Math.min(+slider.max,+slider.value);
  pair.forEach((c,i)=>{
     const panel=panels[i], image=panel.querySelector('img'), side=labels[i];
     panel.querySelector('label').textContent=side.toUpperCase()+'　'+c.code;
@@ -185,7 +188,7 @@ function plot(){
  const x=+slider.value, idx=(x-25)/25;
  $('#location').textContent='X = '+x+' mm';
  slider.setAttribute('aria-valuetext',x+' 毫米');
- $('#index').textContent=String(idx+1).padStart(2,'0')+' / 65';
+ $('#index').textContent=String(idx+1).padStart(2,'0')+' / '+(+slider.max/25);
  const samples=pair.map(c=>c.sections[idx]);
  for(const key of ['x1','x2'])$('#plane').setAttribute(key,x);
  labels.forEach((side,i)=>$('#cut .'+side).setAttribute('d','M'+samples[i].yz.join('L')+'Z'));

@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "mesh": "306c4b282d905dc782be39c98057075758edfdf19e995deae43b02a758f049f6",
+  "columns": {
+    "nose": "Upper edge. First x, then y at 20 px intervals.",
+    "bow": "Outer, then inner y. Both axes relative to mark 8.",
+    "signal": "Mount x, elbow x and y, far end x and y, optional lower y and tip x and y."
+  },
+  "bowX": [
+    [-60, -40, -20, -10, 0, 10, 20, 30, 40, 50, 60, 70],
+    [-60, -40, -20, -10, 0, 10, 20, 25, 30]
+  ],
+  "cars": {
+    "W17": {
+      "id": "mercedes",
+      "full": "cedaa5c86c1b578d3e37d76b2c807c6d6417fc86c80cf034a5ffce46617f194e",
+      "forebody": "6eb4c66327986a33e02f6b8805e9d02b099c7834a4f4dc812c018c55fa34467e",
+      "bow": "d56e6c12f27119c70146e7b9dfee417b08873a833f27ce99af1735e64353471f",
+      "nose": [940, 140, 144, 148, 152, 157, 162, 168, 174, 180, 187, 194, 202],
+      "edge": [
+        [8, 4, 1, 0, 0, 1, 3, 8, 13, 18, 25, 33],
+        [25, 22, 16, 13, 15, 18, 21, 23, 26]
+      ],
+      "signal": [912, 916, 99, 934, 101, 107, 936, 106]
+    },
+    "SF-26": {
+      "id": "ferrari",
+      "full": "f1116c2f7aca3a952fe49c9fb4dc233c38c7fd08aef5c2d55b8b1aeb788a0309",
+      "forebody": "94d5d4407e3063be7e86cd609a7890fad7d44926e4f8599c9d25b2ed5c16ad77",
+      "bow": "6f2a76f0f3292c820f69a2039b986fa2b84e6fad0dfcf3b510755c4586fc3931",
+      "nose": [950, 135, 138.5, 142, 147, 153, 159, 165, 172, 179, 187, 196, 205],
+      "edge": [
+        [12, 7, 3, 1, 0, 1, 4, 7, 12, 19, 28, 38],
+        [25, 21, 17, 14, 15, 20, 20, 22, 25]
+      ],
+      "signal": [945, 944, 84, 965, 87, 95.5, 964, 98]
+    },
+    "MCL40": {
+      "id": "mclaren",
+      "full": "c974190123567ed954b645dbdf9df191ce3a671bfef7e87cc8aa6bf0d8ac3c3f",
+      "forebody": "969a8f80307cdb2b5d52f82af9dacd8f6dff3a9cc7716f3cdd3ca02f59c23b55",
+      "bow": "432de3c17731c1eb36ec51d2bd9f77ed7fde462303d00eeeb426b09e38a04fe2",
+      "nose": [980, 143, 147, 152, 157, 162, 168, 174, 180, 188, 200],
+      "edge": [
+        [8, 6, 2, 0, 0, 1, 5, 11, 18, 26, 34, 44],
+        [24, 20, 15, 13, 19, 19, 24, 27, 30]
+      ],
+      "signal": [922, 925.5, 100, 941, 102, 107, 933, 108.5]
+    },
+    "RB22": {
+      "id": "redbull",
+      "full": "1758847e6dfb20b3f76a2354de6f28255733e669fe6b9e4a49590034434598c8",
+      "forebody": "5cf0496a462e321ef60feac7f9b84bfab91e93810f8473e170665d40487eb0de",
+      "bow": "e7cb8734ece60997e2c7b223e353aa5cc24362f9c1eab4591a07241cb5cd2da9",
+      "nose": [950, 133.5, 137, 142, 147, 152, 157, 163, 169, 176, 184, 192],
+      "edge": [
+        [12, 7, 3, 1, 0, 1, 4, 9, 15, 22, 32, 42],
+        [23, 19, 15, 14, 20, 19, 23, 26, 29]
+      ],
+      "signal": [935, 940, 103, 953, 105, null, null, null]
+    },
+    "AMR26": {
+      "id": "aston_martin",
+      "full": "9fc60859ece906e7a16afd011734bb9f6f3f3c91cd568aed1cfeee7f4b092b15",
+      "forebody": "03ccb8fcbf8bd92f7fe946e3737529ded6706aeb1802fe0c4572c565bab7fba2",
+      "bow": "f7741c68765f7509ff533cced2dd4bce6f62b8276b5b063bab3c88fe4ab3bccc",
+      "nose": [930, 119, 122, 125.5, 131, 136, 142, 148, 155, 161, 171],
+      "edge": [
+        [7, 4, 0, -2, -3, -1, 2, 8, 16, 25, 38, null],
+        [21, 17, 12, 11, 17, 15.5, 19, 24, 32]
+      ],
+      "signal": [847, 852, 85, 865, 86.5, null, null, null]
+    },
+    "A526": {
+      "id": "alpine",
+      "full": "3062f5c4f70a003357c492ca29c875d9e627a7f91ea166ea18fedabb511ab797",
+      "forebody": "7de2d1c7ca8b065eeac8fe59e90efab94f4b42aeb1b2e800e61d4fb3bcc21275",
+      "bow": "4dd353f86758c26878367cdb4380e3315345853235fc0e2d86829b4e3fe227b4",
+      "nose": [940, 123, 127, 131, 136, 142, 147, 153, 160, 168, 177, 183],
+      "edge": [
+        [10, 5, 1, 0, -2, 0, 3, 8, 15, 22, 30, 40],
+        [22, 18, 13, 12, 18, 16, 21, 23, 27]
+      ],
+      "signal": [915, 922, 69, 936, 72, null, null, null]
+    },
+    "FW48": {
+      "id": "williams",
+      "full": "088353e2580e54f45a03695cc897b22aae1129d0defd4708b012979029e8f4fc",
+      "forebody": "19993d8bc9ce7bda0cadc3c4c228f4215ec667c7e0fdcbf764ee56726f851179",
+      "bow": "39e49b0d3d9c3e69cd5ff06daa9edc01c64d020a4573cdc1936e6031783bfa31",
+      "nose": [980, 126, 131, 137, 143, 150, 157, 164, 172],
+      "edge": [
+        [7, 5, 2, 0, 0, 2, 5, 10, 18, 27, 39, null],
+        [25, 20, 16, 14, 19, 17, 20, 24, 29]
+      ],
+      "signal": [920, 926, 87.5, 947, 91, null, null, null]
+    },
+    "VCARB-03": {
+      "id": "rb",
+      "full": "f6fa79704f96662c393ef00f9330bcf86a2e984ba821793d0c5b80bf57e7f947",
+      "forebody": "32a903ae697972de13ee2a1b38f8c0db86ea1ba833b07e9e4c0afab4cd60dd47",
+      "bow": "adbd87a3b811c94890d7aaf65e650565604fde735191140a7ef7599180acdd68",
+      "nose": [960, 108, 112, 117, 122, 128, 134, 141, 149, 157, 167, 176],
+      "edge": [
+        [11, 7, 3, 1, 0, 0, 3, 8, 15, 22, 31, 42],
+        [22, 18, 13, 12, 19, 18, 22, 24, 27]
+      ],
+      "signal": [943, 949, 64, 969, 66, null, null, null]
+    },
+    "VF-26": {
+      "id": "haas",
+      "full": "4bbd864e4c09bffc85dd2bb40c24d0e987674387f6d302ef113859e72f4e112a",
+      "forebody": "907c41aa110744e1ef76886abab8b81ae8634659efa98b11abd4206673fc5f63",
+      "bow": "0e3161734b9f17f05ad0a429d49285f99dfe7aa8b7fd810735efc57eb475ca81",
+      "nose": [960, 130, 134, 139, 144, 149, 154, 160, 166, 172, 179, 186],
+      "edge": [
+        [12, 8, 4, 2, 1, 2, 6, 10, 16, 23, 33, 43],
+        [25, 20, 16, 15, 20, 17, 20, 23, 27]
+      ],
+      "signal": [934, 937, 78, 960, 81, 90.8, 958, 93.6]
+    },
+    "R26": {
+      "id": "audi",
+      "full": "b336ef2b87f9caeff3d4fe4102ec77d276b9cf73041f35c7ea890c635a828123",
+      "forebody": "e3bd8d3ba329f6dfa312901944a8e72684d5b6f898851f9edb653afed5688f8f",
+      "bow": "c2ee164445d75eeed066bfaeca53466a649ead38295d8ffcda1078d4acd33b3f",
+      "nose": [920, 113, 119, 124, 130, 136, 142, 149, 155, 162, 169],
+      "edge": [
+        [13, 9, 4, 2, 1, 2, 6, 12, 19, 27, 36, null],
+        [22, 18, 14, 13, 20, 18, 21, 23, 28]
+      ],
+      "signal": [883, 905, 69, 927, 71, null, null, null]
+    },
+    "MAC-26": {
+      "id": "cadillac",
+      "full": "28b997482c7556588a92a5bd6879d7946bf64644eb043e5914559acdbe40017b",
+      "forebody": "bdc2d9e8eed64754fea6900ab7c9a2764b686c5e5a533f431f8d1e962ae7b537",
+      "bow": "feb46f5c67fb83b7941215e99b6ce386b8ab3cd9c1b64c5e880599c3eae0cf99",
+      "nose": [960, 120, 125, 130, 136, 143, 150, 157, 164, 172],
+      "edge": [
+        [12, 8, 4, 2, 1, 2, 5, 10, 16, 23, 31, 40],
+        [26, 23, 19, 16, 16, 20, 22, 25, 28]
+      ],
+      "signal": [869, 874, 74, 888, 75.5, null, null, null]
+    }
+  }
+}

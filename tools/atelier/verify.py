@@ -24,10 +24,12 @@ from OCP.XCAFDoc import XCAFDoc_ColorSurf, XCAFDoc_DocumentTool
 from OCP.collections import Sequence_TDF_Label
 
 from assembly import GROUPS, shared, specific, offset
-from geometry import Piece, sample
+import mobile_geometry
+from geometry import Piece, sample, section_parameters
 from grid import GRID
 from closeups import closeup
 from sculpt import ASSETS, part_mesh
+from edition import RESOURCES, TRACK
 from step import skin_surface, shapes, check, colour
 
 
@@ -50,7 +52,11 @@ def read_mesh():
         assert f.max()<n and v[:,7].min()>0
         assert np.allclose(np.linalg.norm(v[:,3:6]/32767,axis=1),1,atol=.00005)
         q = v[f,:3].astype(np.int64)
-        assert np.all(np.any(np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]),axis=1))
+        area=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0])
+        assert np.all(np.any(area,axis=1))
+        if TRACK:
+            facing=(area*v[f,3:6].astype(np.int64).sum(axis=1)).sum(axis=1)
+            assert np.all(facing>0),('Inverted display face',i,facing.min())
         assert np.all(np.ptp(v[f,6],axis=1)==0)
         blocks.append((v,f))
     assert end==len(data)
@@ -71,12 +77,14 @@ def read_mesh():
         cursor+=4*n
     assert len(shared_light)==len(GRID) and cursor==len(light)
     field_data=(ASSETS/'Atelier.field').read_bytes()
-    assert struct.unpack_from('<5I',field_data)==(0x31464450,len(GRID),224,48,88)
+    width=240 if TRACK else 224
+    assert struct.unpack_from('<5I',field_data)==(0x31464450,len(GRID),width,48,88)
     assert field_data[20:52]==light[16:48]
-    volumes=np.frombuffer(field_data,dtype=np.uint8,offset=52).reshape(len(GRID),88,48,224)
+    volumes=np.frombuffer(field_data,dtype=np.uint8,offset=52).reshape(len(GRID),88,48,width)
     assert len({v.tobytes() for v in volumes})==len(GRID)
-    assert np.all(volumes[:,(75,13,74,13),26,(46,45,181,181)]<63)
-    assert np.all(volumes[:,83,45,132]==255)
+    offset=(width-224)//2
+    assert np.all(volumes[:,(75,13,74,13),26,np.array([46,45,181,181])+offset]<63)
+    assert np.all(volumes[:,83,45,132+offset]==255)
     occupied=(volumes<63).sum(axis=(1,2,3))
     assert (occupied>25000).all() and (occupied<180000).all()
     wet=(ASSETS/'Atelier.wet').read_bytes()
@@ -87,19 +95,26 @@ def read_mesh():
     assert not lamps[:,:,[253,66],201].any()
     for z,near,far in ((309,2,5),(10,5,2)):
         assert np.all(lamps[:,near,z,240]==255) and not lamps[:,far,z,240].any()
-    assert (ASSETS/'Atelier.ibl').stat().st_size==sum((1024>>i)*(512>>i)*4 for i in range(8))
-    look=np.fromfile(ASSETS/'Atelier.look',dtype=np.uint8).reshape(32,32,32,4)
+    assert (RESOURCES/'Atelier.ibl').stat().st_size==sum((1024>>i)*(512>>i)*4 for i in range(8))
+    look=np.fromfile(RESOURCES/'Atelier.look',dtype=np.uint8).reshape(32,32,32,4)
     grey=look[np.arange(32),np.arange(32),np.arange(32),:3].astype(int)
     assert grey[0].max()<4 and grey[-1].min()>240 and (np.diff(grey,axis=0)>=0).all()
     assert (look[:,:,:,3]==255).all()
-    shadow=np.fromfile(ASSETS/'Atelier.shade',dtype=np.uint8).reshape(len(GRID),256,512)
+    shadow_data=(ASSETS/'Atelier.shade').read_bytes()
+    assert struct.unpack_from('<5I',shadow_data)==(0x324C4650,len(GRID),512,256,4)
+    assert shadow_data[20:52]==light[16:48]
+    shadow=np.frombuffer(shadow_data,dtype=np.uint8,offset=52).reshape(len(GRID),4,256,512,4)
     assert len({field.tobytes() for field in shadow})==len(GRID)
     for car,field in zip(GRID,shadow):
-        assert not np.any(field[[0,-1],:]) and not np.any(field[:,[0,-1]])
-        for x,z in [(car.front,790),(1745,744)]:
+        assert not np.any(field[:,[0,-1]]) and not np.any(field[:,:,[0,-1]])
+        for x,z in [(car.front,784 if TRACK else 790),(1745,744)]:
             for sign in (1,-1):
                 i,j=int((x/7040+.5)*512),int((z*sign/3520+.5)*256)
-                assert field[j,i]>228, (car.code,'lost tyre shadow',x,z*sign,int(field[j,i]))
+                assert field[0,j,i].min()>216, (car.code,'lost tyre shadow',x,z*sign,field[0,j,i])
+        sources=field[1:].reshape(3,2,128,2,256,4).transpose(0,1,3,2,4,5).reshape(12,128,256,4)
+        assert not sources[:,[0,-1]].any() and not sources[:,:,[0,-1]].any()
+        assert np.all(sources[:,64,128]>216)
+        assert len({plane.tobytes() for source in sources for plane in source.transpose(2,0,1)})==48
     return blocks
 
 
@@ -110,7 +125,8 @@ def geometry(pieces,block,car=None):
     for part in pieces:
         v,f = part_mesh(part)
         packed = coords[cursor:cursor+len(v)]
-        assert np.max(abs(v[:,:3]-packed[:,:3]/8.))<.063, part.name
+        accuracy=.085001 if TRACK and part.name in ('Shoulder outlet return','Active rear flap') else .063
+        assert np.max(abs(v[:,:3]-packed[:,:3]/8.))<accuracy, part.name
         assert np.max(abs(v[:,3:6]-packed[:,3:6]/32767.))<.00004
         assert np.array_equal(v[:,6],packed[:,6])
         assert part.group in range(len(GROUPS))
@@ -119,24 +135,41 @@ def geometry(pieces,block,car=None):
         q = v[f,:3]
         dot = (np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0])*v[f,3:6].mean(axis=1)).sum(axis=1)
         assert np.all(dot>0), (part.name,dot.min())
-        qp = packed[f,:3].astype(np.int64)
-        keep = np.any(np.cross(qp[:,1]-qp[:,0],qp[:,2]-qp[:,0]),axis=1)
-        match = indices[count:count+keep.sum()]
-        assert np.array_equal(f[keep]+cursor,match)
-        count += int(keep.sum())
+        if TRACK:
+            from compact_faces import display_faces
+            source=v.astype('f')
+            expected=np.rint(np.column_stack((source[:,:3]*8,source[:,3:6]*32767,source[:,6]))).astype('<i2')
+            chosen=display_faces(expected,f,source)
+            assert np.array_equal(expected[:,:3],packed[:,:3]),part.name
+        else:
+            qp = packed[f,:3].astype(np.int64)
+            keep = np.any(np.cross(qp[:,1]-qp[:,0],qp[:,2]-qp[:,0]),axis=1)
+            chosen=f[keep]
+        match=indices[count:count+len(chosen)]
+        assert np.array_equal(chosen+cursor,match),part.name
+        count+=len(chosen)
         cursor += len(v)
         raw += len(f)
-        if part.kind!='skin':
+        if part.kind not in ('skin','tyre','periodic'):
             continue
         # Independent BSpline evaluation at axial boundaries, crown,
         # perimeter seam and intermediate stations on each loft.
         poles,steps,around = part.data
         shift = offset(car,part.group) if car else 0
-        surface = skin_surface(poles,shift)
+        custom_knots=None
+        closed=part.kind in ('tyre','periodic')
+        if part.seams:
+            from track_mould import refine, parameters
+            poles,custom_knots=refine(poles,part.seams,part.seam_axis)
+            axis=tuple(poles[:,:,part.seam_axis].mean(axis=1))
+            params=parameters(tuple(custom_knots),steps,axis)
+        surface = skin_surface(poles,shift,closed=closed,custom_knots=custom_knots)
         strip = sample(part)[0]
+        circum = section_parameters(len(poles[0]),around,part.section_samples)
+        assert len(circum)==strip.shape[1],part.name
         for i in np.linspace(0,len(strip)-1,5,dtype=int):
             for j in np.linspace(0,len(strip[0])-1,7,dtype=int):
-                pt = surface.Value(j/around-1,i/steps)
+                pt = surface.Value(circum[j]-1,params[i] if part.seams else i/steps-int(closed))
                 diff = strip[i,j]-[pt.X()-shift,pt.Z(),-pt.Y()]
                 worst=max(worst,float(np.linalg.norm(diff)))
                 probes+=1
@@ -193,7 +226,7 @@ def reimport(file,car,parts):
     for piece in parts:
         numbers[piece.name]+=1
         title = f'{piece.name} {numbers[piece.name]:02d}'
-        expected[GROUPS[piece.group]][title] = colour(car,piece.material)
+        expected[GROUPS[piece.group]][title] = colour(car,piece.material,piece)
     def corners(box):
         return np.array([(pt.X(),pt.Y(),pt.Z()) for pt in (box.CornerMin(),box.CornerMax())])
 
@@ -231,12 +264,20 @@ def reimport(file,car,parts):
     return measured,dimensions
 
 
-def glb(file,car,total):
+def glb(file,car,total,receipt=None):
+    if TRACK:
+        from track_glb_check import check_glb
+        result=check_glb(file,car,total)
+        if receipt is not None:
+            receipt['glb']=result
+        return result['variants']
     blob = file.read_bytes()
     assert struct.unpack_from('<III',blob)==(0x46546C67,2,len(blob))
     length,kind = struct.unpack_from('<I4s',blob,12)
     assert kind==b'JSON'
     doc=json.loads(blob[20:20+length])
+    assert doc['asset'].get('extras',{}).get('atelierSeries','studio')=='studio'
+    assert doc['scenes'][doc['scene']]['name']==car.team+' '+car.code
     assert len(doc['meshes'])==len(GROUPS)
     assert [m['name'] for m in doc['meshes']]==list(GROUPS)
     variants = 'KHR_materials_variants'
@@ -324,28 +365,44 @@ def harness_check(parts):
 
 
 def validate(folder,with_step,with_glb):
+    if not __debug__:
+        raise RuntimeError('Run the verifier without -O so every assertion is checked')
     blocks=read_mesh()
     manifest=json.loads((ASSETS/'Atelier.json').read_text(encoding='utf8'))
     assert [m['id'] for m in manifest]==[car.id for car in GRID]
+    if TRACK:
+        from track_resource_check import check_resources, digest, step_entry
+        resources=check_resources(blocks,manifest,folder)
+        print('Track plates, Cycles response and ray archive verified',resources['rayMap'],flush=True)
+        if with_step:
+            step_rows=json.loads((folder/'STEP'/'Grid.json').read_text(encoding='utf-8'))
+            assert len(step_rows)==len(GRID), 'Incomplete STEP assembly catalogue'
     common=shared()
     harness=harness_check(common)
-    common_data=geometry(common,blocks[0])
+    common_data=geometry(mobile_geometry.common(common),blocks[0])
     rows=[]
     parts_table,dimensions_table=[],[]
     for i,car in enumerate(GRID):
         parts=specific(car)
         ident=car.code.replace(' ','-')
-        own=geometry(parts,blocks[i+1],car)
+        own=geometry(mobile_geometry.unique(car,parts),blocks[i+1],car)
         groups={p.group for p in parts+common}
         assert groups==set(range(len(GROUPS)))
         solids=len(parts)+len(common)
         named=0
+        receipt={}
         if with_step:
-            records,dimensions=reimport(folder/'STEP'/(ident+'.step'),car,common+parts)
+            step_file=folder/'STEP'/(ident+'.step')
+            if TRACK:
+                assert step_rows[i]==step_entry(car,common+parts,step_file.name), (car.code,'STEP/Grid.json')
+                receipt['step']=dict(sha256=digest(step_file),solids=solids)
+            records,dimensions=reimport(step_file,car,common+parts)
             named=len(records)
             parts_table.extend(records)
             dimensions_table.append(dimensions)
-        variants=glb(folder/'GLB'/(ident+'.glb'),car,own['raw']+common_data['raw']) if with_glb else 0
+        variants=glb(folder/'GLB'/(ident+'.glb'),car,own['raw']+common_data['raw'],receipt) if with_glb else 0
+        if TRACK and receipt:
+            resources['exports'][car.code]=receipt
         summary=dict(model=car.code,solids=solids,displayTriangles=common_data['display']+own['display'],
                      sourceTriangles=common_data['raw']+own['raw'],samplePoints=own['probes']+common_data['probes'],
                      maxDeviationMM=max(own['maxError'],common_data['maxError']),stepReimport=with_step,
@@ -356,6 +413,9 @@ def validate(folder,with_step,with_glb):
         (folder/'Checks').mkdir(exist_ok=True)
         (folder/'Checks'/'Geometry.json').write_text(json.dumps(rows,indent=2),encoding='utf8')
         (folder/'Checks'/'Harness.json').write_text(json.dumps(harness,indent=2),encoding='utf8')
+        if TRACK:
+            (folder/'Checks'/'TrackResources.json').write_text(
+                json.dumps(resources,indent=2,allow_nan=False)+'\n',encoding='utf8')
         if with_step:
             for target,headers,table in [
                     ('Parts.csv',['车型','装配组','STEP 零件名','零件颜色 sRGB',

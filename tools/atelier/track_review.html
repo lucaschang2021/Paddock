@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>逐车复核 · Paddock</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#f5f5f7,#141417);--ink:light-dark(#1c1c20,#f6f6f7);
+  --muted:light-dark(#5c5d64,#b3b3ba);--surface:light-dark(#e8e8ec,#26262a);
+  --line:light-dark(#d8d8de,#3b3b40);--link:light-dark(#075f9e,#85c8ff);
+  --mark:light-dark(#047a67,#6cd5c4);--gap:clamp(18px,2.6vw,44px);
+  --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--paper);color:var(--ink);text-size-adjust:100%;-webkit-text-size-adjust:100%;
+}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 max(16px,env(safe-area-inset-right),3vw) max(30px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left),3vw);max-width:1740px}
+button,select,input{font:inherit;color:inherit}
+button,select,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,select{cursor:pointer;background:none;border:none;min-height:36px;border-radius:8px;padding:6px 11px;white-space:nowrap}
+button:where(:hover:not(:disabled)),select:hover{background:var(--surface)}
+button:disabled{cursor:default;opacity:.43}
+button[aria-pressed="true"],button[aria-current="true"],button.solid,button.solid:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+[hidden]{display:none!important}
+p,h1,h2,ol,ul,figure{margin:0}
+svg{width:18px;height:18px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mono,output,.sequence{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header,.bar,.line,.count,.commands,.views,.tools,.control,.nav,.footnav,.zoom,.loader,.keys{display:flex;align-items:center;gap:10px}
+header,.bar,.line,.control,.footnav{justify-content:space-between}
+header{min-height:60px;border-bottom:1px solid var(--line);font-size:14px}
+header a{color:var(--ink)}
+header strong{font-size:16px;letter-spacing:-.3px}
+header .brand{font-weight:650;letter-spacing:-.35px}
+#privacy{font-size:12px;color:var(--mark);font-weight:650}
+.sequence{font-size:13px;color:var(--muted);letter-spacing:.02em}
+header .nav{gap:20px}
+#teams{display:flex;justify-content:space-between;gap:2px;overflow-x:auto;scrollbar-width:none;padding:9px 3px;margin:1px -3px}
+#teams::-webkit-scrollbar{display:none}
+#teams button{flex:none;padding-inline:clamp(8px,1vw,17px);font-size:14px}
+#teams button:focus-visible{outline-offset:-3px}
+h1{font-size:clamp(25px,2.65vw,45px);letter-spacing:-.045em;font-weight:660;line-height:1.17;overflow-wrap:anywhere}
+h1 em{font-style:normal;font-weight:450;color:var(--muted);margin-left:.35em;letter-spacing:-.035em}
+.title{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:14px;row-gap:4px}
+.bar{padding-block:12px 20px;gap:16px}
+.commands,.tools{flex-wrap:wrap;font-size:14px}
+.views,.tools .set,.zoom{display:flex;align-items:center;gap:3px}
+.commands .viewpair,.tools .set{display:flex;gap:3px}
+button.round{border-radius:50%;width:38px;min-height:38px;padding:0;background:var(--surface)}
+#prev svg{transform:rotate(180deg)}
+#fullscreen{background:var(--surface);font-weight:550}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(255px,22.5vw,334px);gap:var(--gap);align-items:start}
+.workspace,aside{min-width:0}
+.tracing{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.tracing .keyline{stroke:#111820aa;stroke-width:2.5}
+.tracing .outside{stroke:#ffd66b;stroke-width:1.45}
+.tracing .inside{stroke:#6eece0;stroke-width:1.12}
+.tracing .prior{stroke:#ffd66b;stroke-width:1.55}
+.tracing .clear,.tracing .behind{stroke:#6eece0;stroke-width:1.6}
+.tracing .behind,.tracing .dash{stroke-dasharray:5 5}
+.tracing .mark{fill:#22272c;stroke:#fff;stroke-width:1.25}
+#traceNote .key.interrupted:before{height:0;background:none;border-top:2px dashed light-dark(#047b74,#6eece0)}
+#traceNote{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 16px;margin:10px 0 6px;font-size:13px}
+#traceNote .key{display:flex;align-items:center;gap:6px}
+#traceNote .key:before{content:"";width:19px;height:3px;background:light-dark(#af6800,#ffd66b)}
+#traceNote .inner:before{background:light-dark(#047b74,#6eece0)}
+#traceMetric{font-variant-numeric:tabular-nums}
+#traceFoot{color:var(--muted)}
+#bandPick{display:inline-flex;gap:10px;align-items:center;font-weight:600}
+#band{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px;min-height:36px}
+.tracing .sample{fill:#ffd66b;stroke:#101115;stroke-width:1.1}
+.tracing .sample.new{fill:#6eece0}
+.tracing .sample.target{fill:none;stroke:white;stroke-width:1.35}
+.tracing .offset{stroke:#101115;stroke-width:1.35}
+#sight{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;flex-basis:100%}
+#sight label{display:flex;align-items:center;gap:8px;font-weight:600}
+#markPick{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;min-height:36px;
+  padding:3px 5px;font:inherit;font-weight:500;font-variant-numeric:tabular-nums}
+#markReading{font-variant-numeric:tabular-nums}
+.tracing .ray-halo{stroke:#121217;stroke-width:4}
+.tracing .ray{stroke:#ff80cd;stroke-width:2}
+.tracing .mark.active{fill:#e61678;stroke-width:2}
+.tracing .hit{stroke:#171a21;fill:#ff8bcd;stroke-width:1.4}
+.control{padding:4px 0 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tools{gap:5px}
+.tools button{min-height:33px;padding:5px 10px}
+.zoom output{font-size:14px;width:3.4em;text-align:center}
+#position{font-size:13px;color:var(--muted)}
+#focuses{display:flex;flex-wrap:wrap;gap:3px 13px;align-items:center;margin:7px 0 4px}
+#focuses button{padding:4px 2px;color:var(--muted);font-size:13px;min-height:32px}
+#focuses button[aria-current="true"]{color:var(--ink);background:none;font-weight:700;text-decoration:underline;text-decoration-color:var(--mark);text-underline-offset:6px;text-decoration-thickness:2px}
+#focuses span{font:12px var(--mono);color:var(--mark);margin-right:5px}
+#deck{display:grid;gap:9px;--n:3}
+#deck[data-mode="detail"]{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.panel{position:relative;min-width:0}
+.panel figcaption{font-size:13px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 0 6px;line-height:1.45}
+.panel figcaption b{font-weight:630;flex:none}
+.panel figcaption span{color:var(--muted);text-align:right;overflow-wrap:anywhere}
+.field{position:relative;isolation:isolate;overflow:hidden;width:100%;aspect-ratio:var(--ratio);background:var(--surface)}
+.field.ready{cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.surface{position:absolute;overflow:hidden;inset:0 auto auto 0;width:100%;height:100%;pointer-events:none}
+.surface img{position:absolute;display:block;width:100%;left:0;top:0;max-width:none;max-height:none;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+#deck[data-mode="detail"] .field{aspect-ratio:1.15}
+#deck[data-mode="detail"].nose-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#deck.nose-pair [data-slot="first"]{display:none}
+#deck.nose-pair .field{aspect-ratio:1.6}
+#deck[data-mode="detail"] .field.ready{cursor:grab;touch-action:none}
+#deck[data-mode="detail"] .field.ready:active{cursor:grabbing}
+.mask{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--u)) 0 0);pointer-events:none}
+.field.ready:after,.field.ready:before{content:"";position:absolute;z-index:2;pointer-events:none}
+.field.ready:after{width:1px;height:100%;left:var(--u);top:0;background:#fff;box-shadow:1px 0 #090b107d}
+.field.ready:before{height:1px;width:100%;top:var(--v);left:0;background:#ffffff80;box-shadow:0 1px #11131a40}
+#deck.no-lines .field.ready:not(.wipe):after,#deck.no-lines .field.ready:before,.wipe:before{display:none}
+.field.wipe:after{width:2px}
+#deck:not([data-mode="detail"]) .field.empty{aspect-ratio:auto;min-height:105px}
+.empty{display:flex;align-items:center;justify-content:center;text-align:center;padding:18px 12px;color:var(--muted);font-size:14px}
+.empty p{text-wrap:pretty}
+.empty button{display:block;margin:9px auto 0;font-size:13px}
+.axis{display:flex;align-items:center;gap:13px;margin-top:10px;color:var(--muted);font-size:13px}
+.axis input{flex:1;min-width:0;width:100%;accent-color:var(--mark);margin:0;height:36px}
+.axis button{font-size:13px;padding-inline:7px}
+#guide{color:var(--muted);font-size:13px;line-height:1.6}
+#obstructed{color:var(--muted);font-size:13px;margin:4px 0 10px}
+#alternate{font-size:13px;color:var(--link);min-height:32px;padding:3px 5px}
+#noseCuts{border-top:1px solid var(--line);padding:14px 0;margin-top:10px}
+#noseCuts summary{font-size:15px;font-weight:640;cursor:pointer}
+.focus #noseCuts{display:none}
+#inspection{border-block:1px solid var(--line);padding:12px 0;margin:17px 0 5px}
+#inspection summary{cursor:pointer;font-weight:640;font-size:15px;min-height:30px;padding-block:4px}
+.inspection-tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin:8px 0 12px;font-size:14px}
+.inspection-tools select{background:var(--surface);font-weight:600}
+#paper{overflow:auto;max-height:75vh;overscroll-behavior-x:contain}
+#paper canvas{display:block;width:100%;height:auto}
+#paper.actual canvas{width:auto}
+#plate-status{font-size:14px;color:var(--muted)}
+html.focus #inspection{display:none}
+aside{padding-bottom:15px}
+#surveyLight summary{cursor:pointer;display:flex;align-items:center;gap:10px;list-style:none;font-weight:650;line-height:1.5;min-height:38px}
+#surveyLight summary::-webkit-details-marker{display:none}
+#surveyLight summary::after{content:"＋";margin-left:auto;font:17px var(--mono);color:var(--muted)}
+#surveyLight[open] summary::after{content:"−"}
+#surveyLight{padding:10px 0 13px;border-top:1px solid var(--line)}
+#surveyLight .small{margin:6px 0 10px}
+#surveyLight label{display:flex;gap:14px;align-items:center;justify-content:space-between;font-size:14px}
+#lightArea{background:var(--surface);font-weight:600;max-width:66%;color:var(--ink);padding-inline:8px}
+#lightTable{border-collapse:collapse;width:100%;margin:10px 0 7px;font:13px var(--mono);font-variant-numeric:tabular-nums}
+#lightTable th{color:var(--muted);font-size:12px;font-family:inherit;font-weight:500}
+#lightTable th,#lightTable td{padding:6px 0;text-align:right;white-space:nowrap}
+#lightTable th:first-child,#lightTable td:first-child{text-align:left}
+#lightTable .track{width:35%;padding-inline:12px}
+#lightTable .strip{position:relative;height:1px;background:var(--line)}
+#lightTable .strip span{position:absolute;height:1px;background:var(--muted);top:0}
+#lightTable .strip i{position:absolute;top:0;translate:-50% -50%;background:var(--ink);height:6px;width:6px;border-radius:50%}
+#lightTable .strip i:last-child{background:var(--mark);border-radius:0;rotate:45deg}
+#lightTable td:last-child,#lightTable th:last-child{color:var(--mark)}
+#localDelta{font-size:13px;line-height:1.6}
+#localDelta p{margin:4px 0}
+#localDelta div{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#localDelta span{font:13px/1.68 var(--mono)}
+aside section{padding:17px 0;border-top:1px solid var(--line)}
+aside section:first-child{border-top:none;padding-top:6px}
+h2{font-weight:640;font-size:16px;letter-spacing:-.01em;margin-bottom:8px}
+aside p,aside li{font-size:14px;line-height:1.78;overflow-wrap:anywhere;text-wrap:pretty}
+aside .small{font-size:13px;color:var(--muted);line-height:1.65}
+aside .source{display:flex;flex-wrap:wrap;gap:4px 17px;font-size:14px;margin-top:7px}
+aside .source a:after{content:" ↗";font-size:12px}
+#edits{padding-left:1.15em}
+#edits li+li{margin-top:6px}
+#edits li::marker{color:var(--mark)}
+.loader{gap:3px;flex-wrap:wrap;font-size:14px;padding:11px 0 9px}
+#message{font-size:13px;color:var(--link);overflow-wrap:anywhere;margin-top:5px}
+#message:empty{display:none}
+#referenceTitle{font-weight:550}
+.footnav{margin-top:24px;border-top:1px solid var(--line);padding:18px 0;font-size:14px}
+.footnav .nav{gap:16px}
+.keys{flex-wrap:wrap;color:var(--muted);font-size:13px;gap:5px 16px}
+kbd{font:13px var(--mono);color:var(--ink)}
+noscript{display:block;padding:40px 0}
+html.focus body{max-width:none;padding:0 12px 12px}
+html:fullscreen{overflow:auto}
+html.focus header,html.focus #teams,html.focus aside,html.focus .footnav,html.focus #guide,html.focus .bar .sequence{display:none}
+html.focus .layout{display:block}
+html.focus .bar{padding:8px 0;min-height:50px}
+html.focus h1{font-size:21px}
+html.focus .control{padding:0;border:0}
+html.focus .workspace{position:relative}
+html.focus #focuses{margin:3px 0}
+html.focus #deck{margin:auto;max-width:var(--fit,100%)}
+html.focus .axis{max-width:1024px;margin:4px auto}
+html.focus #deck:not([data-mode="detail"]) .field.empty{min-height:70px;padding:8px}
+@media(max-width:1050px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+  aside section:first-child{border-top:1px solid var(--line);padding:17px 0}
+  .footnav{flex-wrap:wrap}
+}
+@media(max-width:720px){
+  body{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
+  header{min-height:47px;font-size:13px}
+  header .nav,.nav{gap:10px}
+  header .brand{display:none}
+  #privacy{font-size:11px}
+  #teams{padding-block:6px}
+  #teams button{padding-inline:10px;font-size:13px}
+  .bar{padding:8px 0;gap:9px;flex-wrap:wrap}
+  .bar .commands{justify-content:space-between;gap:4px;flex:1 0 100%}
+  .bar h1{font-size:clamp(22px,5.5vw,30px)}
+  .title{column-gap:10px}
+  .commands button{min-height:36px}
+  .commands,.tools{font-size:13px}
+  .control{gap:3px 6px;padding-bottom:4px}
+  .tools{gap:3px;flex:1;min-width:0}
+  .tools .set{flex-wrap:wrap}
+  .tools button{padding:6px 8px;min-height:36px}
+  #focuses{margin:3px 0;gap:2px 9px}
+  #focuses button{font-size:12px;padding:3px 0;min-height:37px}
+  #focuses span{font-size:10px;margin-right:3px}
+  #position{font-size:12px}
+  #deck{gap:8px}
+  .panel figcaption{font-size:12px;gap:4px}
+  #deck[data-mode="detail"]{gap:6px}
+  #deck[data-mode="detail"] .field{aspect-ratio: .74}
+  #deck[data-mode="detail"].nose-pair{grid-template-columns:1fr}
+  #deck[data-mode="detail"].nose-pair .field{aspect-ratio:1.75}
+  #deck[data-mode="detail"] figcaption span{display:none}
+  #deck[data-mode="detail"] .empty{font-size:12px;padding:8px 3px}
+  .empty button{padding:6px 9px}
+  #deck[data-mode="detail"] .empty button{font-size:12px;padding:5px 6px}
+  #deck[data-mode="detail"] .field.empty{min-height:115px}
+  .axis{gap:7px;margin-top:6px}
+  aside{display:block}
+  aside section{padding:15px 0}
+  .keys{display:none}
+  .footnav{margin-top:0}
+  .footnav .nav{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:no-preference){
+  button{transition:background-color .14s,color .14s}
+}
+@media(forced-colors:active){
+  button[aria-pressed="true"],button[aria-current="true"]{outline:2px solid Highlight}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="count"><span class="brand">Paddock</span><strong>逐车复核</strong><span id="privacy" hidden>本机私有</span></div>
+  <nav class="nav" aria-label="浏览车系"><a id="alignment">查看测点</a><a id="gallery">返回画册</a></nav>
+</header>
+<noscript>请在本机浏览器中启用 JavaScript 查看对照。此页不自动联网。</noscript>
+<nav id="teams" aria-label="选择车队"></nav>
+<div class="bar">
+  <div class="title"><h1><span id="team"></span><em id="code"></em></h1><span class="sequence" id="counter"></span></div>
+  <div class="commands">
+    <div class="viewpair" role="group" aria-label="机位"><button id="side">巴林侧拍</button><button id="angle">赛道斜拍</button><button id="survey">结构比对</button></div>
+    <div class="views">
+      <button id="prev" class="round" aria-label="上一辆" title="上一辆 ["><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button id="next" class="round" aria-label="下一辆" title="下一辆 ]"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <button id="fullscreen" title="整屏核对 F">整屏核对</button>
+  </div>
+</div>
+<div class="layout">
+  <main class="workspace">
+    <div class="control">
+      <div class="tools">
+        <div class="set" role="group" aria-label="查看方式">
+          <button id="rows">三行</button><button id="wipe">前后擦看</button><button id="detail">局部并排</button>
+          <button id="match" disabled>实拍擦看</button>
+        </div>
+        <button id="traces" aria-pressed="false" aria-controls="traceNote deck" hidden>叠加轮廓</button>
+        <button id="nose" aria-pressed="false" aria-controls="traceNote deck" hidden>鼻锥对照</button>
+        <div id="zoom" class="zoom" hidden>
+          <button id="minus" aria-label="缩小局部">−</button><output id="magnification" aria-label="放大倍数"></output><button id="plus" aria-label="放大局部">＋</button>
+        </div>
+      </div>
+      <output id="position" aria-label="当前对齐点"></output>
+    </div>
+    <nav id="focuses" aria-label="核对位置"></nav>
+    <div id="obstructed" hidden><span>首轮镜头被遮挡，无法辨认车形。</span>
+      <button id="alternate" hidden>查看第二轮</button>
+    </div>
+    <div id="traceNote" hidden>
+      <label id="bandPick" hidden>对照区域<select id="band" aria-controls="traceMetric deck">
+        <option value="body">鼻锥原始五点</option>
+        <option value="rim">鼻锥加厚前后</option>
+        <option value="hoop">Halo 立柱与弧线</option>
+        <option value="upper">鼻锥上缘</option>
+        <option value="halo">Halo 前弓</option>
+        <option value="pitot">空速管</option>
+      </select></label>
+      <span class="key" id="traceOuter">外轮廓</span><span class="key inner" id="traceInner">部件边界</span>
+      <span class="key interrupted" id="occluded" hidden>被遮挡</span>
+      <span id="traceMetric"></span><span id="traceFoot"></span>
+      <div id="sight" hidden>
+        <label for="markPick">逐点查看<select id="markPick" aria-controls="deck markReading"></select></label>
+        <span id="markReading" role="status"></span>
+      </div>
+    </div>
+    <section id="deck" data-mode="rows" aria-label="同步对照"></section>
+    <div class="axis">
+      <label for="cursor" id="axisLabel">对齐线</label>
+      <input id="cursor" type="range" min="0" step="1" aria-describedby="guide">
+      <button id="lines" aria-pressed="true">隐藏线</button><button id="reset">复位</button>
+    </div>
+    <p id="guide"></p>
+    <p id="message" role="status" aria-live="polite"></p>
+    <details id="noseCuts" hidden>
+      <summary>鼻锥横截面 · 对比车队与精修前后</summary>
+      __KEEL_SLICE__
+      <p><a id="sectionLink" hidden target="_blank" rel="noopener">沿鼻尖查看纵剖、支柱与前翼 · 下载 DXF ↗</a></p>
+    </details>
+    <details id="inspection" hidden>
+      <summary>查看这辆车的局部对照</summary>
+      <div class="inspection-tools">
+        <select id="plate" aria-label="选择部件"></select>
+        <button id="pixel" aria-pressed="false" type="button">原寸</button>
+        <a id="forebody" hidden target="_blank" rel="noopener noreferrer">鼻锥与 Halo 分屏 ↗</a>
+        <a id="white" target="_blank" rel="noopener noreferrer">白模检验台 ↗</a>
+        <a id="whole" target="_blank" rel="noopener noreferrer">整张对照图 ↗</a>
+      </div>
+      <p id="plate-status" role="status"></p>
+      <div id="paper" tabindex="0" aria-label="局部对照图，可横向滚动">
+        <canvas id="crop" role="img" hidden></canvas>
+      </div>
+    </details>
+  </main>
+  <aside aria-label="复核记录">
+    <section>
+      <h2 id="observed">首轮观察</h2><p id="observation"></p>
+      <p id="optionNote" hidden><span id="variant"></span><a id="optionCompare">查看同机位换装与横切面</a></p>
+    </section>
+    <details id="surveyLight" hidden>
+      <summary>实拍与渲染的明暗</summary>
+      <label>比较区域<select id="lightArea">
+        <option value="paint">车漆</option><option value="wings">翼面</option>
+        <option value="tyres">轮胎</option><option value="structure">结构件</option><option value="road">路面</option>
+      </select></label>
+      <p id="lightCount" class="small"></p>
+      <table id="lightTable" aria-label="实拍与当前渲染的亮度分布">
+        <thead><tr><th scope="col">分位</th><th class="track" scope="col">0 – 255</th><th scope="col">● 实拍</th><th scope="col">◆ 渲染</th></tr></thead>
+        <tbody id="levels"></tbody>
+      </table>
+      <p class="small">横轴从暗到亮。每行比较同一区域在相同百分位的亮度。0 为黑，255 为白。</p>
+      <div id="localDelta"></div>
+    </details>
+    <section>
+      <h2>调整记录</h2><ul id="edits"></ul><p class="small" id="pending">暂无已记录的调整。</p>
+    </section>
+    <section>
+      <h2>核对范围</h2><p id="remaining"></p>
+    </section>
+    <section>
+      <h2>实拍来源</h2>
+      <p id="referenceTitle"></p><p class="small" id="driver"></p>
+      <div class="source"><a id="origin" target="_blank" rel="noopener noreferrer">来源页</a><a id="original" target="_blank" rel="noopener noreferrer">查看原图</a></div>
+      <div class="loader">
+        <button id="import" class="solid">选择本机实拍</button><button id="clear" hidden>移除导入</button>
+        <input id="photos" type="file" accept="image/jpeg,image/webp,image/png" multiple hidden>
+      </div>
+      <p id="format" class="small"></p>
+      <p class="small">仅在本页读取。原图与来源链接需联网，点击后另开页面。</p>
+    </section>
+  </aside>
+</div>
+<footer class="footnav">
+  <div class="keys"><span><kbd>[ ]</kbd> 换车</span><span><kbd>← ↑ ↓ →</kbd> 移动对齐点</span><span><kbd>＋ −</kbd> 放大或缩小</span><span><kbd>F</kbd> 整屏</span></div>
+  <nav class="nav" aria-label="连续查看"><button id="back"></button><button id="forward"></button></nav>
+</footer>
+<script id="data" type="application/json">__REVIEW_DATA__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const db = JSON.parse($('data').textContent);
+const cars = db.cars;
+const renderSections = noseSectionDesk(db.sections);
+$('noseCuts').hidden = !db.sections;
+const el = (name, text, className) => {
+  const node = document.createElement(name);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+const set = (id, text) => { $(id).textContent = text; };
+const mark = (btn, name, state) => btn.setAttribute(name, String(state));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const levels = [2, 3, 4, 6, 8, 12];
+const photoSlots = new Map();
+const deck = $('deck');
+let index = 0, view = 'side', mode = 'rows', level = 1, x = 0, y = 0;
+let photo, proof, result, cursorVisible = true, alternate = false;
+let contours = false, nose = false, previousZoom = null, sight = -1;
+let revision = 0, drag = null, focus = false, timer = 0;
+const car = () => cars[index];
+const shot = () => car()[view];
+const isSide = () => view === 'side';
+const isSurvey = () => view === 'survey';
+const points = () => isSide() ? car().notes.points : isSurvey() ? car().notes.surveyPoints : car().notes.anglePoints;
+const neighbours = by => (index + by + cars.length) % cars.length;
+const personalKey = () => car().id + '/' + view;
+const sheetKey = n => 'sheet-' + n;
+const sourceInfo = () => isSide() ? db.sheets[shot().plate - 1] : shot();
+const dimensions = ([w,h]) => w + ' × ' + h;
+const displayed = item => item && item.status === 'ready';
+function tell(message) {
+  set('message', message);
+  clearTimeout(timer);
+  if (message) timer = setTimeout(() => set('message', ''), 12000);
+}
+function sheetForCurrent() {
+  return isSide() && photoSlots.get(sheetKey(shot().plate));
+}
+function reference() {
+  const selected = photoSlots.get(personalKey()) || sheetForCurrent();
+  $('clear').hidden = !selected;
+  const saved = selected || {url:sourceInfo().photo, sheet:isSide(), verified:true};
+  const frame = shot().frame;
+  const count = saved.sheet ? 1500 / frame[1] : 1;
+  const row = saved.sheet ? shot().row - 1 : 0;
+  const note = !saved.url ? (isSide() ? '可导入整版或单车' : isSurvey() ? '可导入同机位照片' : '可导入 16∶9 照片')
+    : saved.sheet ? '第 ' + shot().plate + ' 版 · 第 ' + shot().row + ' 行' : '单张照片';
+  return {url:saved.url, verified:saved.verified, count, row, title:'实拍', note:note + (saved.verified ? '' : ' · 自选'),
+          ratio:frame[0] / (frame[1] * count)};
+}
+function rendered(asset, title) {
+  return {url:asset?.url, count:1, row:0, title, note:asset ? dimensions(asset.size) : '暂无文件',
+          size:asset?.size, ratio:shot().frame[0] / shot().frame[1]};
+}
+function inspect(item) {
+  item.status = 'missing';
+  if (!item.url) return Promise.resolve();
+  item.status = 'loading';
+  return new Promise(resolve => {
+    const im = new Image();
+    im.onload = () => {
+      const w = im.naturalWidth, h = im.naturalHeight;
+      item.status = Math.abs(w / h - item.ratio) < .005 &&
+        (!item.size || item.size[0] === w && item.size[1] === h) ? 'ready' : 'invalid';
+      resolve();
+    };
+    im.onerror = () => { item.status = 'failed'; resolve(); };
+    im.src = item.url;
+  });
+}
+function tracing() {
+  return db.outlines?.cars[car().id]?.[view];
+}
+function shellTrace(lines) {
+  const key=$('band').value;
+  if (key==='hoop') return lines.hoop;
+  const t=lines.tip;
+  if (key==='rim' && t.seated) return {prior:t.seated, clear:t.clear, behind:t.behind};
+  return t;
+}
+function activeBand() {
+  if (!nose || !isSide() || (displayed(photo) && !photo.verified)) return null;
+  return db.bands?.[car().id]?.[$('band').value] || null;
+}
+function bandLayer(frame, svg, data) {
+  const scale = db.outlines.scale;
+  function dot(point,kind) {
+    if (!point) return;
+    const p=svg('circle');
+    p.setAttribute('class','sample '+kind);
+    p.setAttribute('vector-effect','non-scaling-stroke');
+    p.setAttribute('cx',scale*point[0]);
+    p.setAttribute('cy',scale*point[1]);
+    p.setAttribute('r',3);
+    frame.append(p);
+  }
+  for (const [a,b,ref] of data.points) {
+    if (a && b) {
+      const line=svg('line');
+      line.setAttribute('class','offset');
+      for (const [i,p] of [a,b].entries()) {
+        line.setAttribute('x'+(i+1),scale*p[0]);
+        line.setAttribute('y'+(i+1),scale*p[1]);
+      }
+      line.setAttribute('vector-effect','non-scaling-stroke');
+      frame.append(line);
+    }
+    dot(a,'old');dot(b,'new');dot(ref,'target');
+  }
+  return frame;
+}
+function edgeLayer(lines) {
+  const svg = name => document.createElementNS('http://www.w3.org/2000/svg', name);
+  const frame = svg('svg');
+  frame.setAttribute('aria-hidden','true');
+  frame.setAttribute('class','tracing');
+  frame.setAttribute('viewBox','0 0 ' + lines.frame.map(d => d * db.outlines.scale).join(' '));
+  frame.setAttribute('preserveAspectRatio','none');
+  const band = activeBand();
+  if (band) return bandLayer(frame,svg,band);
+  // Two strokes per path remain readable against both the tyre and the sky.
+  const traces = nose ? shellTrace(lines) : lines;
+  for (const part of (nose ? ['prior','behind','clear'] : ['inside','outside'])) {
+    if (!traces[part]) continue;
+    for (const kind of ['keyline',part]) {
+      const path = svg('path');
+      path.setAttribute('class',part==='behind' && kind==='keyline' ? 'keyline dash' : kind);
+      path.setAttribute('d',traces[part]);
+      path.setAttribute('vector-effect','non-scaling-stroke');
+      frame.append(path);
+    }
+  }
+  if (nose && traces.points && (!displayed(photo) || photo.verified)) {
+    if (sight>=0 && traces.sights) {
+      const [u,v] = traces.points[sight];
+      const [a,b] = traces.sights[sight].hit;
+      const k = db.outlines.scale;
+      for (const style of ['ray-halo','ray']) {
+        const line = svg('path');
+        line.setAttribute('class',style);
+        line.setAttribute('d','M'+u*k+','+v*k+'L'+a*k+','+b*k);
+        line.setAttribute('vector-effect','non-scaling-stroke');
+        frame.append(line);
+      }
+      const hit = svg('circle');
+      hit.setAttribute('class','hit');
+      hit.setAttribute('cx',a*k); hit.setAttribute('cy',b*k);
+      hit.setAttribute('r',3);
+      hit.setAttribute('vector-effect','non-scaling-stroke');
+      frame.append(hit);
+    }
+    for (const [i,[px,py]] of traces.points.entries()) {
+      const circle = svg('circle');
+      circle.setAttribute('class',i===sight ? 'mark active' : 'mark');
+      circle.setAttribute('cx',px*db.outlines.scale);
+      circle.setAttribute('cy',py*db.outlines.scale);
+      circle.setAttribute('r',mode==='detail' ? 2 : 4);
+      circle.setAttribute('vector-effect','non-scaling-stroke');
+      frame.append(circle);
+    }
+  }
+  return frame;
+}
+function aimNose() {
+  const t = shellTrace(tracing());
+  const band = activeBand();
+  if (band) {
+    const pts=band.points.flat().filter(Boolean);
+    const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+    const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+    const close=$('band').value==='pitot';
+    x=(left+right)/2-(close?22:0);
+    y=(top+bottom)/2+(close?18:8);
+    previousZoom.patch={width:Math.max(close?154:237,right-left+62),height:Math.max(close?108:128,bottom-top+64)};
+    mode='detail';level=0;cursorVisible=false;return;
+  }
+  const box = (t.prior + t.clear + t.behind).slice(1).split(/[ M]/).map(q => q.split(',').map(p => +p / db.outlines.scale));
+  if (t.points) box.push(...t.points);
+  if (t.sights) box.push(...t.sights.map(r=>r.hit));
+  const span = i => {
+    const a = box.map(q => q[i]);
+    return [Math.min(...a), Math.max(...a)];
+  };
+  const [l,r] = span(0), [u,b] = span(1);
+  x = (l + r) / 2; y = (u + b) / 2;
+  previousZoom.patch = {width:r-l+24, height:b-u+22};
+  mode = 'detail'; level = 0; cursorVisible = false;
+}
+function stopNose(restore = true) {
+  if (nose && previousZoom) {
+    if (restore) ({mode, level, x, y, cursorVisible} = previousZoom);
+    else cursorVisible = previousZoom.cursorVisible;
+  }
+  nose = false; previousZoom = null; sight = -1; $('band').value='body';
+}
+const partLabel = {
+  'Survival cell and nose':'鼻锥与单体壳','Sidepod and radiator throat':'侧箱进气道',
+  'Trim flap':'前翼调节襟翼','Front floor tie':'前底板拉杆','Lower wishbone':'下叉臂',
+  'Floor edge':'底板边条','Floor foot':'底板外侧脚片','Brake shroud':'制动导流罩',
+  'Nose pylon':'鼻翼支柱','Rim barrel':'轮辋筒身','Wishbone root fairing':'叉臂根部整流罩',
+  'Track rod':'转向横拉杆','Upper wishbone':'上叉臂','Nose quarter turn screw land':'鼻锥快拆螺钉座',
+  'Bib root':'前底板中央支座','Floor leading edge vane':'底板前缘导流片',
+  'Air':'背景','Main plane':'前翼主翼面','Front endplate':'前翼端板',
+  'Tyre wake board':'轮后导流板','Carbon floor':'碳纤底板',
+  'Lower inlet sill':'进气口下唇','Front drum step':'前制动鼓凸缘'
+};
+const readingLabel = {
+  limit:'落在截取范围末端，不能据此判断鼻肩宽度。',
+  edge:'交点两侧的视线分别落在外壳内外。',
+  continues:'交点两侧仍是同一外壳，装车后看不到这条边。',
+  masked:'交点两侧均未看到外壳。'
+};
+function readSight(t, custom) {
+  const enabled = !custom && !!t?.sights;
+  $('sight').hidden = !enabled;
+  if (!enabled) { sight = -1; return; }
+  const rows = t.sights, menu = $('markPick');
+  const n = rows.filter(r => r.reading === 'edge').length;
+  menu.replaceChildren(new Option('全部 ' + rows.length + ' 点','-1'),
+    ...rows.map((r,i) => new Option('第 ' + (i+1) + ' 点　' + Math.abs(r.offset).toFixed(2) + ' px',i)));
+  menu.value = String(sight);
+  if (sight < 0) {
+    set('markReading',n + ' 处可在整车上分辨外壳边缘。均值保留全部测点。');
+    return;
+  }
+  const r = rows[sight];
+  const first = r.first === 'Air' ? '白圈处未命中车身' : '白圈处先看到' + (partLabel[r.first] || r.first);
+  const pair = [r.prior,r.offset].map(q=>Math.abs(q).toFixed(2)).join(' → ') + ' px';
+  const both = r.reading==='masked' ? '两边先看到' + [...new Set(r.sides.map(p=>partLabel[p] || p))].join('和') + '。' : '';
+  set('markReading', pair + '　' + first + '。' + readingLabel[r.reading] + both);
+}
+function keyForOverlay(lines) {
+  if (nose && !lines?.tip) stopNose(false);
+  const on = (contours || nose) && !!lines;
+  $('nose').hidden = !lines?.tip;
+  mark($('nose'), 'aria-pressed', nose);
+  set('traceOuter', nose ? '改形前' : '外轮廓');
+  set('traceInner', nose ? '改形后可见' : '部件边界');
+  $('occluded').hidden = !(nose && lines.tip.behind);
+  $('traces').hidden = !lines;
+  mark($('traces'), 'aria-pressed', on && !nose);
+  $('traceNote').hidden = !on;
+  $('sight').hidden = true;
+  set('nose','鼻锥与 Halo');
+  $('bandPick').hidden = !nose;
+  if (nose) {
+    const available = isSide() && db.bands && !(displayed(photo) && !photo.verified);
+    const selector = $('band');
+    for (const option of selector.options) {
+      const key=option.value;
+      if (key==='body') option.textContent=isSurvey()?'鼻锥加厚前后':isSide()?'鼻锥原始五点':'鼻锥斜拍测点';
+      const blocked=key==='rim'?isSurvey():['upper','halo','pitot'].includes(key)&&!available;
+      option.hidden=option.disabled=!!blocked;
+    }
+    if (selector.selectedOptions[0]?.disabled || !selector.value) {
+      selector.value='body'; aimNose();
+    }
+    $('occluded').hidden=!shellTrace(lines).behind;
+  }
+  if (!on) return;
+  const [count,mean] = lines.reading;
+  const shotName = isSurvey() ? '结构照' : isSide() ? '巴林侧照' : '赛道斜照';
+  const unit = isSurvey() ? '个轮胎边界坐标的平均绝对偏差' : '个车身测点的平均距离';
+  const custom = displayed(photo) && !photo.verified;
+  if (nose) {
+    const detail=activeBand();
+    if (detail) {
+      $('occluded').hidden=true;
+      set('traceOuter','精修前');set('traceInner','精修后');
+      const key=$('band').value;
+      const depths=db.bands[car().id].depths.map(n=>n.toFixed(1)).join(' → ');
+      const unit=key==='pitot' ? '主探头末端偏差' : detail.points.length+' 个测点的平均竖向偏差';
+      set('traceMetric', unit+'　'+detail.means.map(n=>n.toFixed(2)).join(' → ')+' px');
+      set('traceFoot', '白圈表示巴林侧照的手读位置。以完成鼻尖调整的模型为基准，读数反映这张照片的贴合程度。'
+        +(key==='upper' ? '前轴前 292 mm 处的截面厚度为 '+depths+' mm。' : ''));
+      return;
+    }
+    const t = shellTrace(lines);
+    readSight(t,custom);
+    if (!t.points) {
+      const part=$('band').value==='hoop'?'Halo 立柱与弧线':'鼻锥加厚前后';
+      set('traceOuter','精修前');set('traceInner','精修后可见');
+      set('traceMetric',shotName+' · '+part+' · 轮廓对照');
+      set('traceFoot',(custom?'自选照片未经标定。':'相机依轮胎位置标定。')
+        +'橙线为精修前的独立外形，青线为现车的投影。'
+        +(t.behind?'虚线表示被其他部件遮挡的边缘。':'')
+        +(isSurvey()?'该机位只统计轮胎边界，车身仅供目视。':'此处不计入实拍测点。'));
+      return;
+    }
+    const numbers = t.errors.map(q => q.toFixed(2)).join(' → ');
+    set('traceMetric', custom ? '自选照片未经标定，线条只供目视。'
+      : shotName + ' · 鼻锥 ' + t.points.length + ' 个测点平均偏差 ' + numbers + ' px');
+    set('traceFoot', (custom ? '' : '白圈为实拍标记。') + '橙线表示调整鼻尖前的外壳。可切换到鼻锥加厚前后，单看最近一轮。'
+      + (t.behind ? '青色虚线表示装车后被其他零件挡住的部分。' : '当前机位没有连续遮挡段。')
+      + '按 ' + dimensions(lines.frame) + ' 原机位测量。'
+      + (!custom && t.points.length===5 ? '侧照沿用原来的 5 个标记，其中几处落在涂装内侧。可选择鼻锥上缘查看新的测点。' : ''));
+    return;
+  }
+  set('traceMetric', custom ? '当前为自选照片，机位未经匹配。'
+    : shotName + ' · ' + count + ' ' + unit + ' ' + mean.toFixed(2) + ' px');
+  set('traceFoot', '取自装车网格，按 ' + dimensions(lines.frame) + ' 对照。'
+    + (custom ? '此图仅供目视。' : isSurvey() ? '只量轮胎，不能与车身偏差横比。' : '测点按原实拍机位计算。')
+    + (lines.turn ? '前轮按跟拍转向。' : '')
+    + '不含车手、测试架与运动模糊。');
+}
+function surface(item) {
+  const child = el('div', null, 'surface');
+  const img = el('img');
+  img.alt = car().title + ' ' + car().code + ' · ' + item.title;
+  img.draggable = false;
+  img.style.height = item.count * 100 + '%';
+  img.style.top = -item.row * 100 + '%';
+  img.src = item.url;
+  child.append(img);
+  if ((contours || nose) && tracing() && (item === photo || item === result)) child.append(edgeLayer(tracing()));
+  return child;
+}
+function panel(id, item, upper) {
+  const figure = el('figure', null, 'panel');
+  figure.dataset.slot = id;
+  const label = el('figcaption');
+  const title = upper ? '左 · ' + upper.title + '　右 · ' + item.title : item.title;
+  label.append(el('b', title), el('span', upper ? '拖动分界线' : item.note));
+  const field = el('div', null, 'field');
+  field.dataset.state = item.status;
+  if (displayed(item)) {
+    field.classList.add('ready');
+    field.append(surface(item));
+    if (upper) {
+      field.classList.add('wipe');
+      const mask = el('div', null, 'mask');
+      mask.append(surface(upper));
+      field.append(mask);
+    }
+    field.addEventListener('pointerdown', startDrag);
+    field.addEventListener('pointermove', moveDrag);
+    field.addEventListener('lostpointercapture', stopDrag);
+    field.addEventListener('pointercancel', stopDrag);
+    field.addEventListener('pointerup', stopDrag);
+  } else {
+    field.classList.add('empty');
+    const empty = el('div');
+    const message = item.status === 'loading' ? '正在读取…'
+      : item.status === 'invalid' ? '画幅与记录不符'
+      : item.status === 'failed' ? '本机图片无法读取'
+      : id === 'reference' ? (mode === 'detail' ? '未导入' : '实拍由本机载入，照片不会上传。')
+      : item.title + '尚未就绪';
+    empty.append(el('p', message));
+    if (id === 'reference' && item.status !== 'loading') {
+      const choose = el('button', '选择实拍', 'solid');
+      choose.onclick = () => $('photos').click();
+      empty.append(choose);
+    }
+    field.append(empty);
+  }
+  figure.append(label, field);
+  deck.append(figure);
+}
+const spotLabels = {silver:'银色鼻背',airbox:'进气口',tracer:'示踪剂',hub:'轮芯',rim:'轮辐区',rubber:'胎壁',yellow:'黄色胎字'};
+function surfaceMeter() {
+  const source=isSurvey() && shot().light;
+  const active=source && (!photo || photo.verified) && displayed(result);
+  $('surveyLight').hidden=!active;
+  if (!active) {
+    $('levels').replaceChildren();
+    $('localDelta').replaceChildren();
+    return;
+  }
+  const i=source.order.indexOf($('lightArea').value);
+  const rows=source.levels.map((percent,n)=>{
+    const a=source.reference[i][n],b=source.observed[i][n];
+    const row=el('tr'),bar=el('td',null,'track'),range=el('div',null,'strip');
+    range.setAttribute('aria-hidden','true');
+    const line=el('span');
+    line.style.left=Math.min(a,b)*100/255+'%';
+    line.style.width=Math.abs(a-b)*100/255+'%';
+    range.append(line);
+    for(const value of [a,b]) {
+      const dot=el('i'); dot.style.left=value*100/255+'%'; range.append(dot);
+    }
+    bar.append(range);
+    row.append(el('td',Math.round(percent*100)+'%'),bar,el('td',a.toFixed(1)),el('td',b.toFixed(1)));
+    return row;
+  });
+  $('levels').replaceChildren(...rows);
+  set('lightCount','按原始参考照片和对应结构机位取样，共 '+source.counts[i].toLocaleString('zh-CN')+' 个像素。');
+  const keys=Object.keys(source.local);
+  const summary=$('localDelta');
+  summary.replaceChildren();
+  if (!keys.length) return;
+  summary.append(el('p','局部平均偏差　调光前 → 调光后'));
+  for (const name of keys) {
+    const item=el('div'),area=name==='tracer'||name==='yellow';
+    const numbers=source.local[name].map(v=>v.toFixed(area?1:2)).join(' → ');
+    item.append(el('strong',spotLabels[name]),el('span',numbers+(area?' 像素':' 灰度')));
+    summary.append(item);
+  }
+  summary.append(el('p','这里比较的是两次带漆渲染与实拍的差距。数值越小越接近原片。画面中的素模只用于检查结构。','small'));
+}
+$('lightArea').onchange=surfaceMeter;
+function draw() {
+  surfaceMeter();
+  drag = null;
+  const compare = displayed(photo) && displayed(result);
+  $('match').disabled = !compare;
+  $('match').title = compare ? '左侧实拍，右侧当前模型' : '读入实拍与当前模型后可用';
+  if (mode === 'match' && !compare) mode = 'rows';
+  keyForOverlay(tracing());
+  const canWipe = displayed(proof) && displayed(result);
+  $('wipe').disabled = !canWipe;
+  if (mode === 'wipe' && !canWipe) mode = 'rows';
+  for (const id of ['rows', 'wipe', 'detail', 'match']) mark($(id), 'aria-pressed', mode === id);
+  deck.dataset.mode = mode;
+  deck.classList.toggle('nose-pair', nose && mode==='detail');
+  deck.style.setProperty('--ratio', shot().frame[0] / shot().frame[1]);
+  deck.replaceChildren();
+  if (mode === 'match') {
+    panel('overlay', result, photo);
+  } else {
+    panel('reference', photo);
+    if (mode === 'wipe') {
+      panel('pair', result, proof);
+    } else {
+      panel('first', proof);
+      panel('final', result);
+    }
+  }
+  $('zoom').hidden = mode !== 'detail';
+  set('axisLabel', (mode === 'wipe' || mode === 'match') ? '分界线' : '对齐线');
+  set('guide', mode === 'detail' ? '拖动任一局部，三处同步平移。放大倍数以整行画面为基准。'
+    : mode === 'match' ? '拖动分界线切换实拍与模型。叠加轮廓可检查车身边缘。'
+    : mode === 'wipe' ? '拖动分界线查看前后变化。实拍在上方，左右两侧均为模型渲染。'
+    : '点按图片或拖动对齐线。选择核对位置，再切换至局部并排。');
+  resize();
+}
+async function load() {
+  const ticket = ++revision;
+  const wanted = mode;
+  photo = reference();
+  proof = rendered(alternate ? shot().second : shot().first, alternate ? '第二轮' : isSurvey() ? '素模' : '首轮');
+  result = rendered(shot().final, db.draft ? '校样' : '最终');
+  const tasks = [photo, proof, result].map(inspect);
+  draw();
+  await Promise.all(tasks);
+  if (ticket !== revision) return;
+  if (wanted === 'match' && mode === 'rows' && displayed(photo) && displayed(result)) mode = wanted;
+  if (wanted === 'wipe' && mode === 'rows' && displayed(proof) && displayed(result)) mode = wanted;
+  draw();
+}
+function centerOn(k = 0) {
+  [, x, y] = points()[k];
+  sync();
+}
+function sync() {
+  const [w,h] = shot().frame;
+  x = clamp(Math.round(x), 0, w - 1);
+  y = clamp(Math.round(y), 0, h - 1);
+  const u = (x + .5) / w, v = (y + .5) / h;
+  set('position', 'x ' + x + '  y ' + y);
+  $('cursor').max = w - 1;
+  $('cursor').value = x;
+  $('cursor').setAttribute('aria-valuetext', '横坐标 ' + x + '，纵坐标 ' + y);
+  $('minus').disabled = level === 0;
+  $('plus').disabled = level === levels.length - 1;
+  const cropTip = nose && level === 0 && mode === 'detail';
+  set('magnification', cropTip ? '适配' : levels[level] + '×');
+  mark($('lines'), 'aria-pressed', cursorVisible);
+  set('lines', cursorVisible ? '隐藏线' : '显示线');
+  deck.classList.toggle('no-lines', !cursorVisible);
+  [...$('focuses').children].forEach((btn, i) => {
+    const [,px,py] = points()[i];
+    mark(btn, 'aria-current', px === x && py === y);
+  });
+  for (const field of deck.querySelectorAll('.field.ready')) {
+    let left = 0, top = 0, dw = 1, dh = 1;
+    if (mode === 'detail' && field.clientWidth && field.clientHeight) {
+      const ratio = (w / h) * field.clientHeight / field.clientWidth;
+      dw = Math.min(1 / ratio, field.clientWidth / (deck.clientWidth * levels[level]));
+      if (cropTip) {
+        const patch = previousZoom.patch;
+        dw = Math.min(1, 1 / ratio, Math.max(patch.width / w, patch.height / (ratio*h)));
+      }
+      dh = dw * ratio;
+      left = clamp(u - dw / 2, 0, 1 - dw);
+      top = clamp(v - dh / 2, 0, 1 - dh);
+      const layer = field.querySelector('.surface');
+      layer.style.left = -100 * left / dw + '%';
+      layer.style.top = -100 * top / dh + '%';
+      layer.style.width = 100 / dw + '%';
+      layer.style.height = 100 / dh + '%';
+    }
+    field.style.setProperty('--u', 100 * (u - left) / dw + '%');
+    field.style.setProperty('--v', 100 * (v - top) / dh + '%');
+    field.dataset.span = dw + ',' + dh;
+    if (nose && field.clientWidth) {
+      const dot = Math.max(2, 3.1 * db.outlines.scale * dw * w / field.clientWidth);
+      for (const pt of field.querySelectorAll('.tracing .sample')) {
+        pt.setAttribute('r', dot * (pt.classList.contains('target')?1.5:1));
+      }
+      for (const mark of field.querySelectorAll('.tracing .mark')) mark.setAttribute('r',mark.classList.contains('active') ? dot*1.6 : dot);
+      for (const hit of field.querySelectorAll('.tracing .hit')) hit.setAttribute('r',dot);
+    }
+  }
+}
+function resize() {
+  deck.style.removeProperty('--fit');
+  if (focus && mode !== 'detail') {
+    const [w,h] = shot().frame;
+    const available = window.innerHeight - deck.getBoundingClientRect().top - 55;
+    const captions = [...deck.querySelectorAll('figcaption')].reduce((n,c) => n + c.offsetHeight, 0);
+    const empty = [...deck.querySelectorAll('.empty')].reduce((n,c) => n + c.offsetHeight, 0);
+    const n = deck.querySelectorAll('.ready').length;
+    if (n) deck.style.setProperty('--fit', Math.max(310,(available - captions - empty - 24) * w / h / n) + 'px');
+  }
+  sync();
+}
+function startDrag(e) {
+  if (e.button !== 0 || drag) return;
+  const field = e.currentTarget;
+  field.setPointerCapture(e.pointerId);
+  const [dw,dh] = field.dataset.span.split(',').map(Number);
+  drag = {id:e.pointerId, area:field.getBoundingClientRect(), x,y, sx:e.clientX,sy:e.clientY,dw,dh};
+  moveDrag(e);
+}
+function moveDrag(e) {
+  if (!drag || drag.id !== e.pointerId) return;
+  const [w,h] = shot().frame;
+  const {width,height,left,top} = drag.area;
+  if (mode === 'detail') {
+    x = drag.x - (e.clientX - drag.sx) * drag.dw * w / width;
+    y = drag.y - (e.clientY - drag.sy) * drag.dh * h / height;
+  } else {
+    x = (e.clientX - left) * w / width - .5;
+    y = (e.clientY - top) * h / height - .5;
+  }
+  sync();
+}
+function stopDrag(e) {
+  if (drag?.id === e.pointerId) drag = null;
+}
+function zoom(by) {
+  if (mode !== 'detail') {
+    mode = 'detail'; level = 0; draw();
+  } else if (by < 0 && level === 0) {
+    mode = 'rows'; draw();
+  } else {
+    level = clamp(level + by, 0, levels.length - 1);
+    sync();
+  }
+}
+
+let plateToken = 0;
+const audit = db.private && db.inspection;
+function prepareInspection(c) {
+  if (!audit) return;
+  const code = c.code.replaceAll(' ', '-');
+  $('forebody').hidden = !audit.front;
+  if (audit.front) $('forebody').href = audit.front + '#' + code + '/nose/after';
+  const choices = audit.sheets.filter(sheet => sheet.cars.includes(code));
+  const saved = $('plate').value;
+  $('plate').replaceChildren(...choices.map(item => new Option(item.label,item.src)));
+  if (choices.some(item => item.src === saved)) $('plate').value = saved;
+  $('inspection').hidden = !choices.length;
+  showInspection();
+}
+async function showInspection() {
+  const token = ++plateToken;
+  const canvas = $('crop');
+  canvas.hidden = true;
+  canvas.removeAttribute('data-loaded');
+  canvas.width = canvas.height = 0;
+  if (!audit || !$('inspection').open) return;
+  const code = car().code.replaceAll(' ', '-');
+  const item = audit.sheets.find(row => row.src === $('plate').value);
+  const idx = item?.cars.indexOf(code) ?? -1;
+  if (idx < 0) return;
+  const fields = {'鼻锥与支架':'nose','银漆与回光':'cockpit','鼻翼支脚':'nose','鼻面印刷':'nose','偏心检修盖':'joint','顶置相机':'roll',
+                  '相机座反射线':'roll','制动与轮轴':'caliper','轮组跟拍':'hub','座舱与束带':'cockpit'};
+  const angle = fields[item.label] || 'fore45';
+  $('white').href = audit.white + '?car=' + encodeURIComponent(code) + '&view=' + angle +
+                    (item.label === '相机座反射线' ? '&layer=zebra' : '');
+  $('whole').href = item.src;
+  set('plate-status','正在读取本机对照图…');
+  const img = new Image();
+  img.src = item.src;
+  try {
+    await img.decode();
+    if (token !== plateToken) return;
+    const {naturalWidth:w,naturalHeight:h} = img;
+    const start = item.head + idx * item.step, height = item.step || h;
+    if (start + height > h) throw new Error('Missing plate row');
+    canvas.width = w;
+    canvas.height = item.head + height;
+    const ctx = canvas.getContext('2d', {alpha:false});
+    if (item.head) ctx.drawImage(img,0,0,w,item.head,0,0,w,item.head);
+    ctx.drawImage(img,0,start,w,height,0,item.head,w,height);
+    canvas.setAttribute('aria-label',car().title + ' · ' + item.label);
+    canvas.dataset.loaded = code + '/' + item.label;
+    canvas.hidden = false;
+    $('paper').scrollTo(0,0);
+    set('plate-status', '');
+  } catch {
+    if (token === plateToken) set('plate-status','无法载入这行图像，可打开整张对照图核对。');
+  }
+}
+$('inspection').ontoggle = showInspection;
+$('plate').onchange = showInspection;
+$('pixel').onclick = () => {
+  const fullSize = $('paper').classList.toggle('actual');
+  $('pixel').setAttribute('aria-pressed',String(fullSize));
+  set('pixel',fullSize ? '适宽' : '原寸');
+};
+
+function openCar(i, camera, update = true) {
+  if (nose) stopNose();
+  index = i; view = camera; alternate = false;
+  const c = car(), ref = shot(), key = c.id + '/' + view;
+  if (update && location.hash !== '#' + key) location.hash = key;
+  document.title = c.code + ' · 逐车复核 · Paddock';
+  renderSections(c.code.replaceAll(' ','-'));
+  set('team', c.title); set('code', c.code);
+  set('counter', String(index + 1).padStart(2,'0') + ' / 11  ·  #' + c.number);
+  set('back', '← ' + cars[neighbours(-1)].title);
+  set('forward', cars[neighbours(1)].title + ' →');
+  $('sectionLink').hidden = !db.longitudinal;
+  if (db.longitudinal) $('sectionLink').href = db.longitudinal+'#'+c.code.replaceAll(' ','-')+'/axis/tip/both/70';
+  $('gallery').href = db.gallery + '#' + c.id + (isSide() ? '/profile' : '/angle');
+  $('alignment').href = isSurvey() ? db.structure + '#car=' + c.code.replaceAll(' ', '-') + '&view=survey'
+                                  : db.alignment + '#' + key;
+  const vents = c.id === 'aston_martin';
+  const comparison = vents ? db.vents : c.id === 'audi' ? db.bahrain : null;
+  $('optionNote').hidden = !comparison;
+  $('variant').textContent = vents
+    ? '高机位采用巴林百叶与新肩部。侧拍、斜前方、素模和轮廓线保留原版。'
+    : '斜前与高机位涂装使用巴林试装侧箱。侧拍、素模和轮廓线保留原版。';
+  if (comparison) $('optionCompare').href = comparison + '#' + (vents ? 'survey' : isSide() ? 'rear' : view);
+  else $('optionCompare').removeAttribute('href');
+  set('alignment', isSurvey() ? '查看结构' : '查看测点');
+  mark($('side'), 'aria-pressed', isSide());
+  mark($('angle'), 'aria-pressed', view === 'angle');
+  mark($('survey'), 'aria-pressed', isSurvey());
+  [...$('teams').children].forEach((btn, n) => {
+    mark(btn, 'aria-current', n === index);
+    if (n === index) $('teams').scrollLeft = btn.offsetLeft - $('teams').offsetLeft +
+      btn.offsetWidth / 2 - $('teams').clientWidth / 2;
+  });
+  const notes = c.notes;
+  set('observed', isSurvey() ? '结构观察' : '首轮观察');
+  set('observation', isSide() ? notes.observation : isSurvey() ? notes.surveyObservation : notes.angleObservation);
+  $('edits').replaceChildren(...notes.changes.map(text => el('li', text)));
+  $('pending').hidden = notes.changes.length > 0;
+  set('remaining', notes.remaining);
+  prepareInspection(c);
+  $('obstructed').hidden = !ref.obstructed;
+  $('alternate').hidden = !ref.second;
+  set('alternate', '查看第二轮');
+  $('origin').href = ref.source;
+  $('original').href = sourceInfo().url;
+  set('referenceTitle', isSide() ? '巴林测试 · 第 ' + ref.plate + ' 版第 ' + ref.row + ' 行' : ref.event);
+  set('driver', isSide() ?
+    (ref.number ? '实拍 ' + ref.number + ' 号' : '整版未逐车标注车手') + '，模型 ' + c.number + ' 号。'
+    : isSurvey() ? '模型 ' + c.number + ' 号。对照同机位素模与涂装，测试装备和车号可能不同。'
+    : ref.driver + ' · 实拍 ' + ref.number + ' 号，模型 ' + c.number + ' 号。');
+  set('format', isSide() ?
+    '支持整版 1200 × 1500，自动截取本车所在行。也可选择 ' + dimensions(ref.frame) + ' 或等比例单车照。'
+    : isSurvey() ? '选择 ' + dimensions(ref.frame) + ' 或等比例的同机位原片。'
+    : '选择同机位的 16∶9 照片。坐标按 768 × 432 标定画幅显示。');
+  $('focuses').replaceChildren(...points().map(([name], i) => {
+    const btn = el('button');
+    btn.append(el('span', String(i + 1).padStart(2,'0')), document.createTextNode(name));
+    btn.onclick = () => { cursorVisible = true; centerOn(i); };
+    return btn;
+  }));
+  [,x,y] = points()[0];
+  tell('');
+  load();
+}
+function route(initial) {
+  const [key, camera, part] = location.hash.slice(1).split('/');
+  const i = Math.max(0, cars.findIndex(c => c.id === key));
+  const target = ['angle', 'survey'].includes(camera) ? camera : 'side';
+  if (initial || index !== i || view !== target) openCar(i, target, false);
+  if (part==='section' && db.sections) {
+    $('noseCuts').open=true;
+    requestAnimationFrame(()=>$('noseCuts').scrollIntoView({block:'center'}));
+  }
+}
+function step(by) {
+  openCar(neighbours(by), view);
+  if (!focus) window.scrollTo({top:0,behavior:'instant'});
+}
+function focusMode(on) {
+  focus = on;
+  document.documentElement.classList.toggle('focus', on);
+  set('fullscreen', on ? '退出整屏' : '整屏核对');
+  mark($('fullscreen'), 'aria-pressed', on);
+  window.scrollTo(0,0);
+  requestAnimationFrame(resize);
+}
+async function full() {
+  const next = !focus;
+  focusMode(next);
+  try {
+    if (next && document.fullscreenEnabled) await document.documentElement.requestFullscreen();
+    else if (!next && document.fullscreenElement) await document.exitFullscreen();
+  } catch {
+    // In a file viewer or an embedded browser the in-page view still works.
+    resize();
+  }
+}
+document.addEventListener('fullscreenchange', () => focusMode(!!document.fullscreenElement));
+
+function deletePhoto(key) {
+  const item = photoSlots.get(key);
+  if (item) URL.revokeObjectURL(item.url);
+  photoSlots.delete(key);
+}
+async function localPhoto(file, context) {
+  if (!file.size || file.size > 40 * 1024 * 1024) throw Error('请选择小于 40 MB 的照片。');
+  const bytes = await file.arrayBuffer();
+  const head = String.fromCharCode(...new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
+  if (!(head.startsWith('\xff\xd8\xff') || head.startsWith('\x89PNG\r\n\x1a\n') ||
+        head.startsWith('RIFF') && head.slice(8) === 'WEBP')) {
+    throw Error('请选择 JPG、PNG 或 WebP 图片。');
+  }
+  let digest = '';
+  if (window.crypto?.subtle) {
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    digest = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
+  }
+  const known = db.sheets.findIndex(entry => entry.sha256 === digest);
+  const owner = cars.find(entry => entry.angle.sha256 === digest || entry.survey.sha256 === digest);
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const whole = w === 1200 && h === 1500;
+    let slot, note;
+    if (whole) {
+      const plate = known >= 0 ? known + 1 : context.plate;
+      slot = sheetKey(plate);
+      note = (known >= 0 ? '已核对第 ' : '自选整版按第 ') + plate + ' 版载入。';
+    } else if (owner) {
+      const detail = owner.survey.sha256 === digest;
+      slot = owner.id + (detail ? '/survey' : '/angle');
+      note = '已核对' + owner.title + (detail ? '结构比对照片。' : '斜拍。');
+    } else {
+      const [fw,fh] = context.frame;
+      if (Math.abs(w/h - fw/fh) >= .005) throw Error('请选择 ' + dimensions(context.frame) +
+        ' 同比例实拍' + (context.view === 'side' ? '或 1200 × 1500 整版。' : '。'));
+      slot = context.key;
+      note = '已按当前机位载入自选照片，请核对车号与取景。';
+    }
+    deletePhoto(slot);
+    photoSlots.set(slot, {url, sheet:whole, verified:known >= 0 || !!owner});
+    return note;
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  }
+}
+$('photos').onchange = async event => {
+  const files = [...event.target.files];
+  event.target.value = '';
+  if (!files.length) return;
+  const context = {key:personalKey(), frame:shot().frame, view, plate:car().side.plate};
+  const messages = new Set();
+  let success = 0;
+  for (const file of files) {
+    try {
+      messages.add(await localPhoto(file, context)); success++;
+    } catch (err) {
+      messages.add(err.name === 'Error' ? err.message : '图片无法读取。');
+    }
+  }
+  if (success) await load();
+  tell([...messages].join(' '));
+};
+$('import').onclick = () => $('photos').click();
+$('clear').onclick = () => {
+  deletePhoto(photoSlots.has(personalKey()) ? personalKey() : sheetKey(car().side.plate));
+  load(); tell('已移除这次导入。');
+};
+$('privacy').hidden = !db.private;
+if (db.draft) set('privacy','本机校样 · 待复核');
+$('teams').replaceChildren(...cars.map((c,i) => {
+  const btn = el('button', c.title);
+  btn.title = c.code;
+  btn.dataset.team = c.id;
+  btn.onclick = () => openCar(i, view);
+  return btn;
+}));
+for (const id of ['rows', 'wipe', 'detail', 'match']) $(id).onclick = () => { mode = id; draw(); };
+$('angle').onclick = () => openCar(index, 'angle');
+$('survey').onclick = () => openCar(index, 'survey');
+$('side').onclick = () => openCar(index, 'side');
+$('next').onclick = $('forward').onclick = () => step(1);
+$('prev').onclick = $('back').onclick = () => step(-1);
+$('fullscreen').onclick = full;
+$('plus').onclick = () => zoom(1);
+$('minus').onclick = () => zoom(-1);
+$('traces').onclick = () => {
+  if (nose) { stopNose(); contours = true; }
+  else contours = !contours;
+  draw();
+};
+$('markPick').onchange = () => {
+  if (!nose || !tracing()?.tip?.sights || $('sight').hidden) return;
+  sight = Number($('markPick').value);
+  if (mode==='detail' && level>0 && sight>=0) {
+    const t = tracing().tip;
+    x = (t.points[sight][0]+t.sights[sight].hit[0])/2;
+    y = (t.points[sight][1]+t.sights[sight].hit[1])/2;
+  }
+  draw();
+};
+$('band').onchange = () => {
+  if (nose) { sight=-1; aimNose(); draw(); }
+};
+$('nose').onclick = () => {
+  if (nose) stopNose();
+  else if (tracing()?.tip) {
+    previousZoom = {mode, level, x, y, cursorVisible};
+    nose = true; contours = false; aimNose();
+  }
+  draw();
+};
+$('cursor').oninput = e => { x = Number(e.currentTarget.value); cursorVisible = true; sync(); };
+$('lines').onclick = () => { cursorVisible = !cursorVisible; sync(); };
+$('reset').onclick = () => {
+  if (nose) { stopNose(); draw(); }
+  cursorVisible = true; level = 1; centerOn();
+};
+$('alternate').onclick = () => {
+  alternate = !alternate; set('alternate', alternate ? '返回首轮' : '查看第二轮'); load();
+};
+window.addEventListener('hashchange', () => route(false));
+window.addEventListener('resize', resize);
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('#inspection,#noseCuts')) return;
+  const key = e.key.toLowerCase();
+  const amount = e.shiftKey ? 10 : 1;
+  if (key === '[' || key === ']') step(key === '[' ? -1 : 1);
+  else if (key === 'f') full();
+  else if (key === 'escape' && focus) full();
+  else if (key === '-' || key === '+' || key === '=') zoom(key === '-' ? -1 : 1);
+  else if (['arrowleft','arrowright','arrowup','arrowdown'].includes(key)) {
+    x += amount * ((key === 'arrowright') - (key === 'arrowleft'));
+    y += amount * ((key === 'arrowdown') - (key === 'arrowup'));
+    cursorVisible = true; sync();
+  } else return;
+  e.preventDefault();
+});
+route(true);
+</script>
+</body>
+</html>

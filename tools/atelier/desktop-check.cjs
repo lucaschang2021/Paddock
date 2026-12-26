@@ -4,9 +4,10 @@ const assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs');
 const {chromium}=require('playwright-core');
 const {openStudio,validate}=require('./desktop.cjs');
+const {track,series,grid,locations,modelVariants,stem}=require('./desktop-series.cjs');
 
 async function run(browser,root){
-    const folder=path.join(root,'Checks');
+    const folder=locations(root).checks;
     fs.mkdirSync(folder,{recursive:true});
     const page=await openStudio(browser,root,{viewport:{width:1280,height:932},reducedMotion:'reduce'});
     const errors=[];
@@ -18,17 +19,23 @@ async function run(browser,root){
     const size=process.argv[3]||'1280';
     const team=process.argv[4]||'mercedes';
     const view=Number(process.argv[5]||0);
-    const season=process.argv[6]==='season';
-    const colour=process.argv[7]||'94acbd';
-    const recipe=process.argv[8]||'2';
+    const car=grid.find(c=>c.id===team);
+    assert(car,'Unknown team');
+    const colour=(process.argv[7]||(track?car.base:'94acbd')).toLowerCase();
+    const season=process.argv[6]==='season'||(track&&colour!==car.base.toLowerCase());
+    const recipe=process.argv[8]||String(track?car.finish:2);
     const lamp=process.argv[9]===undefined?undefined:Number(process.argv[9]);
+    const gloss=Number(process.argv[10]??(track?car.gloss:83));
     await page.selectOption('#teams',team);
+    await page.waitForFunction(name=>!document.querySelector('canvas').hasAttribute('aria-busy')&&
+        document.querySelector('#team').textContent===name,car.team);
     if(season)await click('#modes button:first-child');
-    await page.locator('input[type=color]').fill('#'+colour);
+    if(!track||season)await page.locator('input[type=color]').fill('#'+colour);
+    assert.equal(await page.locator('#modes button').nth(+!season).getAttribute('aria-pressed'),'true');
     await page.selectOption('#recipe',recipe);
-    await page.locator('#finish').evaluate(el=>{
-        el.value=83;el.dispatchEvent(new Event('input',{bubbles:true}));
-    });
+    await page.locator('#finish').evaluate((el,n)=>{
+        el.value=n;el.dispatchEvent(new Event('input',{bubbles:true}));
+    },gloss);
     await page.locator('#views button').nth(view).click();
     if(view===0){
         await page.mouse.move(680,370);await page.mouse.down();
@@ -65,16 +72,22 @@ async function run(browser,root){
     assert.deepEqual(dimensions,[Number(size),Math.round(size*.625)]);
     assert.equal(await page.locator('#printAngles').isVisible(),false);
     assert.equal(await page.locator('#compareCoats').isVisible(),false);
-    const name=(await page.locator('#printFinish').innerText()).split(' / ').pop();
-    const dir=path.join(root,'Renders',name),job=JSON.parse(fs.readFileSync(path.join(dir,'camera.json')));
+    const status=await page.locator('#printFinish').innerText();
+    assert.equal(status.includes('Track / Renders / '),track);
+    const name=status.split(' / ').pop();
+    assert.equal(path.basename(name),name);
+    const dir=path.join(locations(root).renders,name),job=JSON.parse(fs.readFileSync(path.join(dir,'camera.json')));
+    assert.equal(job.series??'studio',series);
+    modelVariants(path.join(dir,stem(car)+'.glb'),car);
     assert.equal(job.team,team);assert.equal(job.view,view);assert.equal(job.colour,colour);
-    assert.equal(job.gloss,83);assert.equal(job.recipe,Number(recipe));assert.equal(job.mode,+!season);
+    assert.equal(job.gloss,gloss);assert.equal(job.recipe,Number(recipe));assert.equal(job.mode,+!season);
     if(view===0)assert.ok(Math.abs(job.yaw+.733)>.15,'Free orbit was lost');
     assert.equal(job.lamp,lamp);
     assert.deepEqual(validate(job),job);
+    assert.throws(()=>validate({...job,series:track?'studio':'track'}));
     for(const position of [-3.5,0,3.5])assert.equal(validate({...job,lamp:position}).lamp,position);
     for(const position of [-3.51,3.51,Infinity,NaN,'0',null])assert.throws(()=>validate({...job,lamp:position}));
-    for(const bad of [{mode:3},{team:'not-a-team'},{edge:1e6},{yaw:Infinity},{colour:'#000'},{centre:[]}]){
+    for(const bad of [{view:13},{mode:3},{team:'not-a-team'},{edge:1e6},{yaw:Infinity},{colour:'#000'},{centre:[]}]){
         assert.throws(()=>validate({...job,...bad}));
     }
     for(const suffix of ['-custom.png','-custom.blend','.glb']){
@@ -95,10 +108,12 @@ async function run(browser,root){
     assert.equal(await page.locator('#lightTable.enlarged').count(),1);
     await click('#closePrint');
     assert.equal(await page.locator('#hex').innerText(),'#'+colour.toUpperCase());
-    await click('#prints');
-    assert.equal(await page.locator('#printAngles').isVisible(),true);
-    assert.equal(await page.locator('#proofViews').isVisible(),false);
-    await click('#closePrint');
+    if(!track||await page.locator('#prints').isVisible()){
+        await click('#prints');
+        assert.equal(await page.locator('#printAngles').isVisible(),true);
+        assert.equal(await page.locator('#proofViews').isVisible(),false);
+        await click('#closePrint');
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS camera, physical finish, zoom, original album and packed output',dir);
 }

@@ -1,10 +1,12 @@
 # Paddock 车模馆
 
+打开赛道版的 `Track/Track.html` 可查看 11 辆 2026 赛车、巴林侧拍、逐车复审和截面。使用方法及测量边界见[赛道版逐车指南](ATELIER_TRACK.md)。下文介绍创意版的调漆和制作工具。
+
 在 iOS 的车模馆或独立文件 `Paddock-Atelier.html` 里选车。默认展示分站设计，也可切换赛季涂装。拖动旋转，双指捏合缩放，双指平移，双击复位。电脑上用滚轮缩放，按住 Shift 拖动平移。每台车分别保存漆色、涂装、漆种与光泽。相机按钮打开原漆全车、正面、座舱与车队特写，以及三张特调样片，双击或捏合可放大。关掉样片会回到原先的调漆状态。
 
-`Index.html` 是离线图鉴，与 `Studio`、`STEP`、`GLB`、`Paints`、`Finishes`、`Renders` 和 `Checks` 放在同一个目录。照片可点开看原图，切换上方机位可以横向比较 11 台车。三维展厅本身是单个 HTML，含全部实时资源、44 张原漆样片、33 张特调样片、6 张车漆对照和 W17 短片，可独立复制。启动期间可以直接切换车队、打开样片和试漆对照。实时三维需要 WebGL 2 和 DecompressionStream。没有 WebGL 2 时保留光追相册、视频和对照功能。全程无外部请求。浏览器限制 file URL 存储时，当前会话仍可调漆。可直接使用 `?team=mercedes&view=5` 查看正面，或用 `?team=mercedes&photo=cockpit` 打开座舱样片。`?team=audi&view=11` 对准 R26 的竖置进气口。图鉴使用 `Index.html?view=feature#collection` 可直接比较车队特写。
+`Index.html` 是离线图鉴，与 `Studio`、`Sweeps`、`STEP`、`DXF`、`GLB`、`Paints`、`Finishes`、`Renders` 和 `Checks` 放在同一个目录。照片可点开看原图，切换上方机位可以横向比较 11 台车。三维展厅本身是单个 HTML，含全部实时资源、44 张原漆样片、33 张特调样片、6 张车漆对照、11 段车队检漆和 W17 短片，可独立复制。启动期间可以直接切换车队、打开样片和试漆对照。实时三维需要 WebGL 2 和 DecompressionStream。没有 WebGL 2 时保留光追相册、视频和对照功能。全程无外部请求。浏览器限制 file URL 存储时，当前会话仍可调漆。可直接使用 `?team=mercedes&view=5` 查看正面，或用 `?team=mercedes&photo=cockpit` 打开座舱样片。`?team=audi&view=11` 对准 R26 的竖置进气口。图鉴使用 `Index.html?view=feature#collection` 可直接比较车队特写。
 
-在 W17 相册选「光追短片」，可以观察棚灯在银漆、黑色清漆和碳纤维上的移动倒影。短片为 8 秒的无声 H.264 视频，分辨率 1920 × 1200，24 帧每秒。三个镜头依次是湿地正面、座舱掠过与整车侧前方。只在点按播放后启动。返回时保留原先选中的样片。iOS 切到后台时暂停播放。
+在 W17 相册的全车、正面或座舱样片选「光追短片」，可以观察棚灯在银漆、黑色清漆和碳纤维上的移动倒影。短片为 8 秒的无声 H.264 视频，分辨率 1920 × 1200，24 帧每秒。三个镜头依次是湿地正面、座舱掠过与整车侧前方。只在点按播放后启动。返回时保留原先选中的样片。iOS 切到后台时暂停播放。
 
 在光追样片内打开「同色试漆」。六次独立渲染都采用 W17 的同一侧箱、同一组灯、79% 光泽和蓝灰色底漆 `#7294A7`。左、右选单可自由组合，拖动图中分界线即可比较。试漆时保留各队的调色设置。图鉴页另有各配方的 PNG 和 GLB 下载链接。「车漆的 Blender 工程」内的六个项目将每套清漆、底漆、织物与橡胶材质分开保存，可直接展开节点检查。回读时逐一检查内嵌的颜色和材质贴图与对应的 GLB 一致。
 
@@ -13,6 +15,10 @@
 在 iOS 或离线展厅点灯泡图标，拖动滑块让拱形灯组沿车辆纵轴移动。范围为 −3.50 到 +3.50 米，零点为模型原点，朝车头为负。车队、机位、分站涂装和色值的切换都不改变灯位。浏览器的 `?team=mercedes&view=11&lamp=1.00` 可直接用原漆展示模型预览反光，不覆盖本地设置。单独传入 `lamp=0` 也会打开灯。关闭灯时，光追拍摄的 `camera.json` 不写入该参数。启用时，`framing.py` 在可编辑场景里依照同一数值放置三盏矩形面光源。
 
 顶灯高 2.34 米，两侧灯距车辆中心面各 2.34 米。三盏灯都宽 84 毫米，顶灯长 4.60 米，两侧灯长 2.22 米。光源尺寸、朝向、颜色和功率来自 `lights.py`。实时画面用四点积分估算漫反射，分别计算漆膜与基底对有限灯面的反射，近场遮挡与间接光是近似值。干地反光包含车身到地面再到灯具的折线光路。视线超出空棚原图时，用灯光积分延伸混凝土地面。侧箱对导流板的反射使用和实体相同的截面控制点，两片式导流板会留下独立的暗线。
+
+`Inspection.html` 播放 11 个车队特写和 6 种同色试漆。固定相机，每次移动灯架 5 厘米，在 7 米行程上逐帧渲染 141 个灯位。每秒 30 帧，每段 4.7 秒，共 2397 帧。灯位零点对应浏览器的第 70 帧（从 0 开始）和 Blender 的第 71 帧（从 1 开始）。俯视图用 Embree 对每台车的实际三维网格作正交投影。试漆模式可选任意两个漆种，两个播放器共用进度、灯位和分界线。可直接打开 `Inspection.html?left=satin&right=metal&frame=70`。iOS 与单文件展厅的相册在「特写」内提供相应车队的检漆片。实时灯位用于交互调色，影片保留拍摄时的原漆。
+
+`sweep.py` 从 11 个特写和 6 个同色样片工程生成 17 个可编辑工程。每个工程保留完整灯组、材质、动画与环境。批量拍摄时，`light_groups.py` 将静止光源的辐射贡献缓存为 32 位浮点 EXR。Cycles 对移动灯组逐帧计算反射与间接光，两部分在线性场景空间相加，再经 AgX 输出。可用 `--base-samples 0` 改为整组灯一起计算。帧缓存记录输入工程摘要、灯具、渲染器与采样参数，续算时会核对一致性。更换渲染脚本后请新建帧目录。
 
 ## 车队特调
 
@@ -42,7 +48,7 @@
 | Audi | R26 | 竖置进气口与外扩腹线 | 蒙扎 · 钛红 | 液态铬 |
 | Cadillac | MAC-26 | 宽扁入口与前拉杆 | 拉斯维加斯 · 香槟 | 珍珠釉 |
 
-每台车可选择 6 种漆面和 12 个观察角度。其中 11 个通用机位便于在相同角度比较车队。第 12 个「特写」机位由 `closeups.py` 按车队选择构图，如 W17 的侧箱下切、SF-26 的背鳍、R26 的竖向进气口。座舱俯视便于检查安全带、开关、碳纤维和覆盖件边界。前翼视角可以核对 W17 两种涂装的差别。分解视角将前后翼、左右侧箱、轮组、底板等组件沿各自轴向移出，方便观察连接位置。
+每台车可选择 6 种漆面和 13 个观察角度。12 个通用机位便于在相同角度比较车队。第 12 个「特写」机位由 `closeups.py` 按车队选择构图，如 W17 的侧箱下切、SF-26 的背鳍、R26 的竖向进气口。第 13 个「侧箱」机位采用同色试漆相机。视点距焦平面 3.1493 米，该处横向取景宽度 1.43 米。选中检漆分屏的任意一侧，点「试用」即可把漆种、底色、光泽与灯位带入三维。链接如 `?team=mercedes&view=12&coat=metal&lamp=0.00`。打开链接不覆盖之前的试漆记录。座舱俯视便于检查安全带、开关、碳纤维和覆盖件边界。前翼视角可以核对 W17 两种涂装的差别。分解视角将前后翼、左右侧箱、轮组、底板等组件沿各自轴向移出，方便观察连接位置。
 
 ## 侧箱截面对照
 
@@ -71,10 +77,16 @@
 - `floor_light.py` 以每台车完整三角网格的真实遮挡积分 4 面灯和近地半球光，输出 11 张 512 × 256 单通道光照损失图。静态装配可复用这组地面阴影，分解时关闭。另从地面下方绘制半分辨率镜像，按距离、入射角和地面粗糙度模糊倒影。
 - `wet_floor.py` 用完整三角网格追踪两盏雾幕逆光和两盏轮侧窄灯到地面的可见性。每台车在纵向 8 米、横向 2.8 米的区域采 256 × 320 点，每个点对 24 个灯面分区各发出 36 条射线，结果保存在 `Atelier.wet`。横向步距为 8.75 毫米，避免低机位把侧向漏光拉宽。每次换车上传对应的 6 层 RGBA8 数据。`wet.glsl` 根据当前眼位、灯面距离、发光角和遮挡，计算表层水膜与下层混凝土的 GGX 反光。车影与灯光在显示空间近似合成，空舞台取自 Cycles。网页用单个灯组循环减少驱动编译开销，Metal 在构建时展开同一批灯。
 - 湿地掠射角下的倒影沿观察方向展宽，轮胎接地处保持清晰。实时材质把向下的镜面射线延长到碳纤维底板或棚内地面，估计经第二次反射进入侧箱与前翼的灯光。底板相交和遮挡用简化几何近似。灯组按摄影棚选择，整台车与倒影使用同一组灯。
-- `reflections.glsl` 计算车身部件间的近距离镜面反射。先用当前车漆和机位在半分辨率 RGBA16F 中记录表面出射光和相对焦平面深度，再沿反射方向查找可见几何的交点。通过四轮二分缩小交点范围，按深度跳变、视口边缘、距离与粗糙度淡出。分解展示或浮点目标不可用时跳过这一步。
+- 拖动或旋转时，`reflections.glsl` 在半分辨率 RGBA16F 中记录当前可见面的出射光和相对焦平面深度，再沿反射方向寻找交点。用四轮二分缩小范围，按深度跳变、视口边缘、距离与粗糙度淡出。分解展示或浮点目标不可用时跳过这一步。
 - `distance_field.py` 在每台车的三角网格上用 Embree 沿三个坐标轴采样交点，生成 224 × 48 × 88 的距离场。每格 25 毫米，R8 数据表示 −63 到 +192 毫米的有符号距离。实时显示时仅上传当前车的一份。用反射方向上的最多 12 个采样点估计近处部件对棚灯的遮挡，包括画面以外的几何。距离场只给出近似遮挡，细杆和薄片仍可能漏光。遮挡物的反射颜色优先来自屏幕采样，其余用局部光照估计。分解状态停用这一层。
+- `ray_tree.py` 给共用前桥、其余共用件和每台车的专属零件各建一棵包围盒层次树。13 棵树按前序存入 `Atelier.rays`，叶节点只保存原车三角面序号。WebGL 和 Metal 都用原顶点展开当前车的三个分组。可移动的前轮组件与车队独有的轮毂共用轴距偏移。
+- 视角静止且支持浮点目标时，`ray.glsl` 在半分辨率上求镜面方向最近的三角面。跟踪距离为 1.65 米。超过 768 次访问的光线用距离场估计遮挡。两个 RGBA16F 目标分别记录距离与覆盖率、三角面地址与重心坐标。只要机位、车体和分辨率不变，移动灯架或换色时都可以复用这组交点。
+- `secondary.glsl` 依重心坐标重建命中点位置、法线、材质编号、环境遮蔽和四个光照通道。以最初反光的表面为观察点，在命中的零件上重新求值对应的涂装、清漆和灯光。背朝镜头或处于画外的零件也能出现在倒影里。`cone.glsl` 分开滤出底漆和清漆能看到的部分。实时计算保留一次近场镜面反射，其余反弹和宽角散射仍是近似。多次反射和间接光的完整路径由 Cycles 积分。
+- `coating.py` 在 Cycles 均匀白光下分别积分六种底漆、黑色树脂与转印层。每种材质采 64 个观察方向余弦、24 档线性反照率和 5 档光泽，另外在黑色吸收板上单独测两种清漆的反射。用原生 Glossy 与 Diffuse 分量重建最终辐亮度，检查二者之和。两类清漆下的树脂与转印层分别记录。`Atelier.coat` 是 64 × 257 × 5 的 RGBA16F 体纹理，RGB 记录基底镜面分量，A 记录漫反射，第 241 行保留两种清漆的独立角度响应。另取 32 种颜色、48 个角度和四档未用于生成纹理的光泽，每层 6,144 个样本，验证渲染器之间的插值误差。`Checks/Coating.json` 的数值以单位入射辐亮度计，仅用于和 Cycles 材质核对。
+- 同一张体纹理的最后 16 行分别存放碳纤维、树脂、轮胎、刹车盘及裸露零件的角度响应。碳纤维按纱束起伏取样，光头胎按磨损造成的粗糙度变化取样，刹车盘按摩擦纹位置取样。轮毂、紧固件、内衬、后视镜、卡钳、木质底板、安全带使用各自材质。以独立的 48 个视角与 13 档截面参数交叉验证。这里测量的是各向同性基底，离线场景还计算纱束切向异性与织物微法线。
 - `look.py` 由 Blender 的 AgX 变换和中高对比度外观生成 32³ 的三维查找表。WebGL 与 Metal 只在完成线性空间中的多层光照合成后应用一次。采样前按对数压缩亮度，避免窄灯高光过早裁白。
-- `finishes.glsl`、`liveries.glsl`、`surface.glsl`、`reflections.glsl` 与 `plate.glsl` 同时生成 WebGL 和 Metal 代码。色彩在线性空间中计算，包含 8 级 GGX 预滤波环境、有限尺寸矩形灯、底漆与清漆两层反射、斜纹碳布、粗糙橡胶与阳极氧化金属。珠光与双色漆在实时端用三个波长近似薄膜干涉。空棚底图是用相同灯组独立渲染的地面与雾，投射到场景坐标中。车身在每次交互时重新着色。修改这些模块后运行 `build.py`，请勿直接改生成的 `Atelier.metal`。
+- `finishes.glsl`、`microsurface.glsl`、`liveries.glsl`、`surface.glsl`、`reflections.glsl`、`secondary.glsl` 与 `plate.glsl` 同时生成 WebGL 和 Metal 代码。色彩在线性空间中计算，包含 8 级 GGX 预滤波环境、有限尺寸矩形灯、底漆与清漆两层反射、斜纹碳布、粗糙橡胶与阳极氧化金属。珠光与双色漆按 Cycles 实测的角度响应插值。空棚底图是用相同灯组独立渲染的地面与雾，投射到场景坐标中。车身在每次交互时重新着色。修改这些模块后运行 `build.py`，请勿直接改生成的 `Atelier.metal`。
+- 金属漆的底层随表面坐标变化。近看可分辨约 0.41 毫米间隔的颗粒簇，远处按像素在曲面覆盖的面积减小方向方差，把未解析的部分计入反射宽度。外层清漆的细微橘皮纹由连续高度场的解析导数给出。碳布按离线场景的斜纹方向和高度剖面计算起伏，缩小时逐渐积分到平均值。轮胎的宽反射按实际灯具上的采样点计算 GGX 光照。座舱头枕、扶垫与方向盘握把单独处理，不应用胎肩和胎面的磨损。
 - `photography.py` 用 [Cycles Principled BSDF](https://docs.blender.org/manual/en/5.0/render/shader_nodes/shader/principled.html) 重建车漆和材料，计算多次弹射、遮挡、玻璃质清漆反射、碳纤维凹凸、胎面颗粒、湿地和体积雾。正面、座舱、全车使用各自灯位与机位。`feature.py` 打开全车工程，按专属机位重新计算各队 2160 × 1350 的细节照片和浅景深，另存独立工程。原漆样片固定保留这组光追结果。实时调漆使用物理近似，静帧不会随调漆变化。
 - `microfinish.py` 在光追拍摄中为底漆和清漆分别提供表面法线。通过物体坐标上的 Voronoi 聚集区估计银粉、珠光与双色底漆的局部倾角，避免把清漆的长条倒影打碎。聚集区代表多片颜料的统计变化，尺寸不等于单片金属的直径。用金属度贴图排除印刷标记、黑漆与镜面铬，另为胎面磨损、碳布方向和安全带纤维设定响应。实时端通过投影面积近似颗粒和纤维的平均斜率，远处逐渐滤除细节。
 - `optics.py` 从 W17 的正面、座舱工程另存两张 3840 × 2400 的材质研究图。湿地以窄灯勾出轮胎和翼面，顶视以侧光照出座舱织物。正面空棚、4K 正面与自选湿地机位共用一组限光设置，红灯集中在中轴，两侧用暖白背光。实时车身根据镜面方向和粗糙度，从空棚贴图的不同分辨率层级采样雾幕反光。图鉴的车队对比保留统一棚灯，便于在相同条件下比较各车队。
@@ -84,6 +96,12 @@
 ## Windows 自选机位光追
 
 本机配置版在图鉴旁放有 `Paddock-Cycles.cmd`。启动后调整涂装、漆种、颜色、光泽和构图，再点「光追拍摄」。正面预设使用有雾的湿地棚，旋转到雾幕后方时切回常规棚。俯视和座舱使用顶灯棚。拍底盘和分解图时移除地面并增加下方补光。相同的画面比例、旋转、平移、缩放、正交或透视投影，以及 12 组零件位移传给 Blender。输出会按整像素取整。
+
+想直接在车模上看光追效果，在「光追拍摄」里点「停下后自动光追」。拖动、缩放或换漆时先看实时画面，停下后由本机 Cycles 计算同一视角，左上角显示绿色圆点时即可查看结果。点左上角的 × 关闭。自动预览不会往 `Renders` 相册写入作品，保存原图时请用「开始拍摄」。
+
+`live.cjs` 只接受本机专用窗口主页面传入的相机参数，校验后通过标准输入交给同一台电脑上的 `live_cycles.py`。未开启自动光追时不启动额外进程。停下 720 毫秒后请求一次成片，长边 1280 像素，最高 28 次采样。画幅、镜头、底漆、灯位等任一项已变化，就丢弃过期结果。两个机位可共用同一场景时，保留 Cycles 加速结构，更新相机和灯的实际位置。两分钟无新请求时释放进程。
+
+原漆、赛季漆和 33 个赛季特调优先从相应的 GLB 材质变体读取。自选色另行烘焙。会话只在临时目录中保存预览，关闭时清理。独立 HTML 与 iOS 上没有运行本机 Cycles 的入口，仍可使用实时视图、光追相册和检漆影片。
 
 | 选项 | 长边像素 | 贴图边长 | Cycles 采样上限 |
 | --- | ---: | ---: | ---: |
@@ -136,8 +154,10 @@ node tools/atelier/studio.cjs $hdr
 & $py tools/atelier/sculpt.py --samples 128
 & $py tools/atelier/irradiance.py --samples 32 --bounce 96
 & $py tools/atelier/distance_field.py
+& $py tools/atelier/ray_tree.py "Paddock/Resources/Atelier.rays" --report "$out/Checks/RayTree.json"
 & $py tools/atelier/wet_floor.py
 & $bpy tools/atelier/look.py
+& $bpy tools/atelier/coating.py "Paddock/Resources/Atelier.coat" --report "$out/Checks/Coating.json"
 & $py tools/atelier/floor_light.py
 & $py tools/atelier/step.py "$out/STEP"
 & $py tools/atelier/glb.py "$out/GLB" --size 4096 --paints
@@ -191,6 +211,9 @@ for ($i = 0; $i -lt $names.Count; $i++) {
     Copy-Item -LiteralPath "$dir/W17-paint.png" -Destination "$proofs/$name.png"
     Copy-Item -LiteralPath "$dir/W17-paint.jpg" -Destination "$stills/Finish-$name.jpg"
 }
+& $bpy tools/atelier/sweep.py $out "$work/sweeps"
+& $bpy tools/atelier/sweep_check.py $out --frames "$work/sweeps"
+& $py tools/atelier/inspection.py $out --bundle $stills
 & $py tools/atelier/build.py "$out/Paddock-Atelier.html"
 node tools/atelier/paintbook.cjs $out "$work/paint-cache"
 & $py tools/atelier/sections.py $out
@@ -212,24 +235,32 @@ node tools/atelier/glb-check.cjs "$out/Finishes" --finishes
 & $bpy tools/atelier/framing_check.py
 node tools/atelier/check.cjs $out
 & $py tools/atelier/appearance.py $out
+& $py tools/atelier/ray_probes.py "$work/RayProbe"
+node tools/atelier/ray-check.cjs "$work/RayProbe" "$out/Checks/Rays.json"
 node tools/atelier/reflections-check.cjs $out
+node tools/atelier/inspection-check.cjs $out
 node tools/atelier/sections-check.cjs $out
 node tools/atelier/catalogue-check.cjs $out
 $env:ATELIER_GEOMETRY = (Resolve-Path $py).Path
 $env:ATELIER_CYCLES = (Resolve-Path $bpy).Path
 $env:ATELIER_HDR = (Resolve-Path $hdr).Path
 node tools/atelier/desktop-layout.cjs $out
+node tools/atelier/live-check.cjs $out --custom
 node tools/atelier/desktop-check.cjs $out 1280 ferrari 10 season bd142a 3
 & $py tools/atelier/pack.py $out --hdri $hdr
 ```
 
-`framing_check.py` 对 11 个通用机位与 11 个车队特写机位分别测试 3 种画幅和 2 个观察方向，逐点比较 Blender 与实时投影。共 132 组构图、4752 个三维点，容差 0.05 像素。该误差只衡量投影对齐程度，材质、光路、景深和采样方式仍有差别。生成图鉴中的自选机位示例时，给该命令传入选定的 `Renders` 子目录和 `--report "$out/Checks/Cameras.json"`。然后依次执行 `node tools/atelier/glb-check.cjs "$out" --captures`、`catalogue.py`、`catalogue-check.cjs` 及打包。仅清单中的拍摄示例进入 ZIP，用户调色记录和其他试拍保留在原目录。
+`framing_check.py` 对 12 个通用机位与 11 个车队特写机位分别测试 3 种画幅和 2 个观察方向，逐点比较 Blender 与实时投影。共 138 组构图、4968 个三维点，容差 0.05 像素。该误差只衡量投影对齐程度，材质、光路、景深和采样方式仍有差别。生成图鉴中的自选机位示例时，给该命令传入选定的 `Renders` 子目录和 `--report "$out/Checks/Cameras.json"`。然后依次执行 `node tools/atelier/glb-check.cjs "$out" --captures`、`catalogue.py`、`catalogue-check.cjs` 及打包。仅清单中的拍摄示例进入 ZIP，用户调色记录和其他试拍保留在原目录。
 
-`appearance.py` 在断网浏览器中通过 `capture-look.cjs` 取出 11 张特写和 33 款特调的 WebGL 画面，用对应的 Cycles 原图检查光照。统一为 848 × 530，双方都应用 σ = 0.82 像素的高斯滤波，统计 0 至 255 之间各 RGB 通道的平均绝对差。三张同队成片之间任一通道极差超过 16 的区域另行统计，减少相同背景的影响。若自选机位包括 W17 的标准湿地正面、分站涂装与 83% 光泽，另以相同投影和车漆渲染一帧，统计画面底部 16.4% 地面区域的误差。报告在 `Checks/Appearance.json` 中记录具体显卡、结果与展厅文件摘要。它只衡量两套渲染在相同视角下的色差，不代表实车还原精度。
+`appearance.py` 在断网浏览器中通过 `capture-look.cjs` 取出 11 张特写、33 款特调和 6 款同色试漆的 WebGL 画面，用对应的 Cycles 原图检查光照。统一为 848 × 530，双方都应用 σ = 0.82 像素的高斯滤波，统计 0 至 255 之间各 RGB 通道的平均绝对差。三张同队成片之间任一通道极差超过 16 的区域另行统计，减少相同背景的影响。若自选机位包括 W17 的标准湿地正面、分站涂装与 83% 光泽，另以相同投影和车漆渲染一帧，统计画面底部 16.4% 地面区域的误差。报告在 `Checks/Appearance.json` 中记录具体显卡、结果与展厅文件摘要。它只衡量两套渲染在相同视角下的色差，不代表实车还原精度。
 
 `reflections-check.cjs` 分别启用与禁用浮点色彩目标，读取同机位的渲染像素。检查反射启用时车身轮廓不变、分解时两种路径一致、旋转后复位能还原画面。九帧拖动测试估计额外反射中的瞬时亮度突变。报告位于 `Checks/Reflections.json`。
 
+`ray_probes.py` 用 Embree 独立计算 11 台车在全车、座舱俯视、湿地正面、车队特写和侧箱机位的二次射线。每个机位 128 × 80 个候选点，排除落空和背景。`ray-check.cjs` 把同一组射线发往浏览器的整数纹理和三角面求交着色器。除命中、材质、装配组和距离外，还检查半精度交点恢复出的坐标、单位法线、可见度及光照。结果及输入摘要存入 `Checks/Rays.json`。1 毫米阈值用于同一模型上两种数值算法的交叉检查。
+
 `film_check.py` 用 FFprobe 校验编码、时长和逐帧时间戳，再用 FFmpeg 解码全部画面。`Checks/Film.json` 记录三个镜头的相邻帧变化和两处切换位置。传入 `--frames` 后还会按 480 × 300 比较编码帧和光追源帧的 RGB 峰值信噪比。它检查明显的跳帧、重复和异常变化，细微闪烁仍需观看判断。
+
+`sweep_check.py` 逐一重开场景并核对车体、机位、贴图及灯具的 141 个位置。传入 `--frames` 时还会解码全部 17 段影片并和 PNG 序列作 320 × 200 像素的编码质量比较，记录到 `Checks/Sweeps.json`。单支车试算可在生成与检查时加 `--take W17`。只有整组通过后才会生成报告。`inspection-check.cjs` 检查逐帧定位、换车、全屏和同色分屏。`appearance.py` 另取 11 台车和 6 款同色试漆各自从 −2 米到 +2 米的五个灯位，共 85 帧。逐像素减去自己的时间均值后比较两种引擎的变化方向，排除静止背景和涂装的影响。
 
 `verify.py` 按零件验证网格闭合、朝向、索引和量化误差，独立比较 Open CASCADE 求值与显示曲面采样。回读 STEP 时逐件检查分组、名称、颜色、闭合性和体积，回读 GLB 时检查每个材质变体的纹理、清漆和薄膜干涉参数。打包时校验每个展车的五套外观、33 张特调的源模型和图片摘要，以及 Blender 工程与 CAD 对应的三角面数。光照边界和每个轮胎接地点也有检查。两套浏览器测试在禁网状态运行。图鉴检查同时输出 `Grid-2026.png` 与 `Team-Details.png`。iOS 在 macOS 上运行 `swift test` 和仓库的 `ios-simulator.yml`，检查 Swift、Metal 与原生车模馆交互。设备能耗、持续帧率和真机屏幕观感需在 iPhone 上另行测量。
 

@@ -14,10 +14,10 @@ function folder(){
     if(!process.argv[3])return;
     const hash=crypto.createHash('sha256');
     hash.update(JSON.stringify(require('./render-options.cjs')));
-    for(const f of ['Atelier.json','Atelier.mesh','Atelier.light','Atelier.ibl','Atelier.shade','Atelier.look','Atelier.field','Atelier.wet','Insignia.png',
+    for(const f of ['Atelier.json','Atelier.mesh','Atelier.light','Atelier.ibl','Atelier.shade','Atelier.look','Atelier.field','Atelier.wet','Atelier.coat','Atelier.rays','Insignia.png',
         'AtelierStills/hero-stage.jpg','AtelierStills/front-stage.jpg'])hash.update(fs.readFileSync(path.join(source,f)));
     for(const f of ['paintbook.cjs','build.py','grid.py','lights.py','preview.html','surface.glsl','liveries.glsl',
-        'finishes.glsl','plate.glsl','reflections.glsl','wings.glsl','wet.glsl'])
+        'finishes.glsl','microsurface.glsl','secondary.glsl','ray.js','ray.glsl','cone.glsl','floor.glsl','plate.glsl','reflections.glsl','wings.glsl','wet.glsl'])
         hash.update(fs.readFileSync(path.join(__dirname,f)));
     const dir=path.resolve(process.argv[3],hash.digest('hex').slice(0,18));
     fs.mkdirSync(dir,{recursive:true});

@@ -5,3 +5,27 @@ Paddock/Resources/Atelier.light binary
 Paddock/Resources/Atelier.look binary
 Paddock/Resources/Atelier.field binary
 Paddock/Resources/Atelier.wet binary
+Paddock/Resources/Atelier.coat binary
+Paddock/Resources/Atelier.rays binary
+Paddock/Resources/Track/Atelier.mesh binary
+Paddock/Resources/Track/Atelier.shade binary
+Paddock/Resources/Track/Atelier.light binary
+Paddock/Resources/Track/Atelier.field binary
+Paddock/Resources/Track/Atelier.wet binary
+Paddock/Resources/Track/Atelier.coat binary
+Paddock/Resources/Track/Atelier.rays binary
+Paddock/Resources/Track/*.fit binary
+Paddock/Resources/Track/Atelier.json text eol=lf
+
+# Calibration and reference records are identified by SHA-256 of their
+# source bytes, including the line endings of supplied measurements.
+tools/atelier/*.json -text whitespace=cr-at-eol
+specs/fia_2026_11teams_spec.json -text whitespace=cr-at-eol
+assets_ref/index.json -text whitespace=cr-at-eol
+
+# Rebuilt views and inspection reports also bind individual source files.
+tools/atelier/*.py text eol=lf
+tools/atelier/*.cjs text eol=lf
+tools/atelier/*.js text eol=lf
+tools/atelier/*.glsl text eol=lf
+tools/atelier/*.html text eol=lf

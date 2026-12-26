@@ -3,6 +3,26 @@
 Yaw and elevation are radians. The centre and the width across the
 focus plane are in metres, using the model's +Y up convention.
 """
+import math
+
+# Coordinates of the physical paint camera in Blender's Z-up frame.
+# Keep the same entrance pupil in the live orbit and the exported scene.
+PAINT_LENS = ((-1.39,-2.22,2.76),(.013,-.421,.589),1.43)
+
+
+def paint_camera():
+    position,focus,span=PAINT_LENS
+    dx,dy,dz=(a-b for a,b in zip(position,focus))
+    return dict(centre=[focus[0],focus[2],-focus[1]],span=span,
+                yaw=math.atan2(dx,-dy),pitch=math.atan2(dz,math.hypot(dx,dy)))
+
+
+def orbit_distance(view):
+    if view==12:
+        return math.dist(*PAINT_LENS[:2])
+    return 9.5 if view==5 else 9.
+
+
 POSES = {
     'mercedes':     (-.740, .257, 1.59, (-.221,.501,.488)),
     'ferrari':      ( .498, .236, 1.56, ( .816,.731,.112)),

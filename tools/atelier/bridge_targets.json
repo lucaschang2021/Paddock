@@ -1,0 +1,146 @@
+{
+  "projection": [768, 432],
+  "crop": [400, 225],
+  "width": 142,
+  "fields": [
+    "stance",
+    "clearance",
+    "leg",
+    "convergence"
+  ],
+  "units": "pixels in the local crop",
+  "method": "Visual brackets on the oblique shot. Uncertainty includes blurred feet, tyre load, water spray and the sampling of dark edges. Measurements describe visible shapes, not vehicle dimensions.",
+  "service": {
+    "code": "RB22",
+    "meaning": "Image centres of oval badge, Ford oval and adjuster in 3200 x 1800 originals. Position is checked relative to the two printed landmarks at each view. The readings were used for fitting.",
+    "datumMM": [80, 244.9],
+    "priorMM": [285.48, 0],
+    "oblique": {
+      "photo": "30e2e3ea6e3147d7f7b787077f43fc5b86e72041be8538e7b4259d1ed7607d7f",
+      "pixels": [[1250.3, 1242.9], [1270.4, 1176.7], [1248.5, 1197.1]]
+    },
+    "support": {
+      "photo": "f68d5fb3004d4788971ee3fcdfc40c330ef64b454871b79c1d9f429b89bda7c9",
+      "pixels": [[2955, 880.3], [2891.7, 867.7], [2913.1, 877.2]]
+    }
+  },
+  "entries": [
+    {
+      "id": "rb",
+      "code": "VCARB-03",
+      "reference": "1c961d10bea3415a0ea11dae398240f9bcb4b5054a5693ce487ad07f52485c0c",
+      "prior": [165.5, 16, 18, 30.5],
+      "range": [
+        [148, 160],
+        [44, 56],
+        [17, 22],
+        [5, 13]
+      ]
+    },
+    {
+      "id": "williams",
+      "code": "FW48",
+      "reference": "7264b77f575bc589a3e227b8ec244d7b6b9b2cc9d6432c96b40c73665e7498fe",
+      "prior": [170.5, 31, 17.5, 27],
+      "range": [
+        [174, 186],
+        [34, 46],
+        [18, 26],
+        [16, 32]
+      ]
+    },
+    {
+      "id": "haas",
+      "code": "VF-26",
+      "reference": "888cba0e3ecde7d16bee6afac37992c3608d52caad4d15ac9ca67000081f7da1",
+      "prior": [165.5, 28, 22, 35],
+      "range": [
+        [176, 192],
+        [12, 21],
+        [21, 27],
+        [1, 17]
+      ]
+    },
+    {
+      "id": "cadillac",
+      "code": "MAC-26",
+      "reference": "ef64eda655a0d270dc2635b25cd879aa147e9ae55446b03cf3b59316770fd168",
+      "prior": [157.5, 31.5, 29.5, 27.5],
+      "range": [
+        [141, 155],
+        [33, 45],
+        [28, 35],
+        [5, 16]
+      ]
+    },
+    {
+      "id": "audi",
+      "code": "R26",
+      "reference": "02acc20aa71ac5bb5e8fec9c4f91f444f34d085071a2c5f03921309f5749bc0e",
+      "prior": [149, 18.5, 31, 32],
+      "range": [
+        [170, 184],
+        [11, 20],
+        [19, 26],
+        [13, 23]
+      ]
+    },
+    {
+      "id": "alpine",
+      "code": "A526",
+      "reference": "8ecce41835fbd81ad8e5cd6ee0b3c606806b9b1705864df4167af874f3f1a849",
+      "prior": [178.5, 38.5, 25.5, 18],
+      "range": [
+        [153, 175],
+        [41, 63],
+        [23, 32],
+        [4, 16]
+      ]
+    },
+    {
+      "id": "ferrari",
+      "code": "SF-26",
+      "reference": "b5a99e88828a49f215f654d7921c6312ed9b40e8ea67ea5bd2dfe5f436312357",
+      "prior": [118, 33.5, 21.5, 21],
+      "range": [
+        [131, 145],
+        [33, 45],
+        [32, 43],
+        [3, 13]
+      ]
+    },
+    {
+      "id": "redbull",
+      "code": "RB22",
+      "reference": "30e2e3ea6e3147d7f7b787077f43fc5b86e72041be8538e7b4259d1ed7607d7f",
+      "prior": [190.5, 42, 16, 30.5],
+      "range": [
+        [186, 200],
+        [31, 41],
+        [16, 22],
+        [7, 18]
+      ]
+    },
+    {
+      "id": "mercedes",
+      "code": "W17",
+      "reference": "0e63edcbaa90a03975be9dbd43a05bdf83cb90b66c075f653b1267e08a790d07",
+      "prior": [195.5, 42.5, 17.5, 21.5],
+      "range": null
+    },
+    {
+      "id": "aston_martin",
+      "code": "AMR26",
+      "reference": "91595ae1468e0a6e8da01bb577f029e1f5b0f81844c53ab4984a0b322a9e56a0",
+      "prior": [234, 36.5, 15, 25.5],
+      "range": null
+    },
+    {
+      "id": "mclaren",
+      "code": "MCL40",
+      "reference": "92d93d91cfa3db4ee43fed3126ad800043288a2fcda5dc54d3d8a97d16ecb962",
+      "prior": [65.5, 40.1, 46.5, 16.5],
+      "range": null
+    }
+  ]
+}

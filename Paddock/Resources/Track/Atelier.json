@@ -1,0 +1,640 @@
+[
+  {
+    "id": "mercedes",
+    "team": "Mercedes-AMG",
+    "year": "2026",
+    "code": "W17",
+    "base": "c6c7c8",
+    "second": "0c0c0f",
+    "trim": "00d1ba",
+    "special": "银箭 · 曜黑银翼",
+    "number": "63",
+    "signature": "高腰悬浮侧箱",
+    "finish": 2,
+    "gloss": 81,
+    "wheelbase": 3390,
+    "sweep": 264,
+    "wingHeight": 666,
+    "wingBow": 51,
+    "row": 0,
+    "closeup": {
+      "yaw": -0.74,
+      "pitch": 0.257,
+      "span": 1.59,
+      "centre": [
+        -0.221,
+        0.501,
+        0.488
+      ]
+    },
+    "swatches": [
+      "9db5c6",
+      "282b35",
+      "cf2033",
+      "00ad9b",
+      "e0d8c6",
+      "666991"
+    ],
+    "mixes": [
+      {
+        "name": "冰川蓝银",
+        "color": "9db5c6",
+        "recipe": 2,
+        "gloss": 83
+      },
+      {
+        "name": "曜石黑",
+        "color": "282b35",
+        "recipe": 0,
+        "gloss": 94
+      },
+      {
+        "name": "孔雀青",
+        "color": "00ad9b",
+        "recipe": 4,
+        "gloss": 82
+      }
+    ],
+    "plate": "W17.png"
+  },
+  {
+    "id": "ferrari",
+    "team": "Ferrari",
+    "year": "2026",
+    "code": "SF-26",
+    "base": "df0a16",
+    "second": "faf8f5",
+    "trim": "ffcb1f",
+    "special": "跃马 · 猩红白肩",
+    "number": "44",
+    "signature": "P 形进气口与阶梯背鳍",
+    "finish": 2,
+    "gloss": 77,
+    "wheelbase": 3390,
+    "sweep": 226,
+    "wingHeight": 650,
+    "wingBow": 66,
+    "row": 1,
+    "closeup": {
+      "yaw": 0.498,
+      "pitch": 0.236,
+      "span": 1.56,
+      "centre": [
+        0.816,
+        0.731,
+        0.112
+      ]
+    },
+    "swatches": [
+      "bd142a",
+      "ffbf13",
+      "f1e4c6",
+      "7e1831",
+      "28252c",
+      "d29754"
+    ],
+    "mixes": [
+      {
+        "name": "蒙扎绯红",
+        "color": "bd142a",
+        "recipe": 3,
+        "gloss": 83
+      },
+      {
+        "name": "摩德纳黄",
+        "color": "ffbf13",
+        "recipe": 0,
+        "gloss": 88
+      },
+      {
+        "name": "石榴红",
+        "color": "7e1831",
+        "recipe": 2,
+        "gloss": 81
+      }
+    ],
+    "plate": "SF-26.png"
+  },
+  {
+    "id": "mclaren",
+    "team": "McLaren",
+    "year": "2026",
+    "code": "MCL40",
+    "base": "ff6600",
+    "second": "131316",
+    "trim": "f7f7f8",
+    "special": "木瓜橙 · 虹彩轮圈",
+    "number": "1",
+    "signature": "短轴距与长下洗坡",
+    "finish": 1,
+    "gloss": 61,
+    "wheelbase": 3290,
+    "sweep": 294,
+    "wingHeight": 678,
+    "wingBow": 34,
+    "row": 2,
+    "closeup": {
+      "yaw": 0.629,
+      "pitch": 0.608,
+      "span": 2.08,
+      "centre": [
+        0.531,
+        0.493,
+        0.441
+      ]
+    },
+    "swatches": [
+      "f75a20",
+      "76bde1",
+      "202534",
+      "eda94e",
+      "f1eadf",
+      "a94230"
+    ],
+    "mixes": [
+      {
+        "name": "日落橙",
+        "color": "f75a20",
+        "recipe": 2,
+        "gloss": 85
+      },
+      {
+        "name": "海湾蓝",
+        "color": "76bde1",
+        "recipe": 1,
+        "gloss": 47
+      },
+      {
+        "name": "木瓜金",
+        "color": "eda94e",
+        "recipe": 3,
+        "gloss": 73
+      }
+    ],
+    "plate": "MCL40.png"
+  },
+  {
+    "id": "redbull",
+    "team": "Red Bull",
+    "year": "2026",
+    "code": "RB22",
+    "base": "122e7e",
+    "second": "0c1536",
+    "trim": "e80635",
+    "special": "跃牛 · 电光蓝",
+    "number": "3",
+    "signature": "紧收腰线与连续背鳍",
+    "finish": 2,
+    "gloss": 82,
+    "wheelbase": 3390,
+    "sweep": 315,
+    "wingHeight": 645,
+    "wingBow": 84,
+    "row": 3,
+    "closeup": {
+      "yaw": 0.846,
+      "pitch": 0.751,
+      "span": 2.14,
+      "centre": [
+        0.688,
+        0.581,
+        0.142
+      ]
+    },
+    "swatches": [
+      "2558dd",
+      "303674",
+      "fecc37",
+      "b87948",
+      "cf173c",
+      "c2cadd"
+    ],
+    "mixes": [
+      {
+        "name": "钴蓝",
+        "color": "2558dd",
+        "recipe": 0,
+        "gloss": 92
+      },
+      {
+        "name": "午夜靛",
+        "color": "303674",
+        "recipe": 4,
+        "gloss": 84
+      },
+      {
+        "name": "日轮铜",
+        "color": "b87948",
+        "recipe": 2,
+        "gloss": 78
+      }
+    ],
+    "plate": "RB22.png"
+  },
+  {
+    "id": "aston_martin",
+    "team": "Aston Martin",
+    "year": "2026",
+    "code": "AMR26",
+    "base": "005950",
+    "second": "03272b",
+    "trim": "c9f325",
+    "special": "英伦绿 · 荧光黄",
+    "number": "14",
+    "signature": "深下切侧箱与双角气道",
+    "finish": 2,
+    "gloss": 78,
+    "wheelbase": 3390,
+    "sweep": 202,
+    "wingHeight": 658,
+    "wingBow": 51,
+    "row": 4,
+    "closeup": {
+      "yaw": -1.19,
+      "pitch": 0.219,
+      "span": 1.12,
+      "centre": [
+        0.259,
+        0.887,
+        0.041
+      ]
+    },
+    "swatches": [
+      "00714e",
+      "bfcb51",
+      "123e34",
+      "16847b",
+      "eee9d4",
+      "485644"
+    ],
+    "mixes": [
+      {
+        "name": "祖母绿",
+        "color": "00714e",
+        "recipe": 2,
+        "gloss": 87
+      },
+      {
+        "name": "青柠金",
+        "color": "bfcb51",
+        "recipe": 3,
+        "gloss": 79
+      },
+      {
+        "name": "松石绿",
+        "color": "16847b",
+        "recipe": 5,
+        "gloss": 62
+      }
+    ],
+    "plate": "AMR26.png"
+  },
+  {
+    "id": "alpine",
+    "team": "Alpine",
+    "year": "2026",
+    "code": "A526",
+    "base": "0c429a",
+    "second": "ef7db2",
+    "trim": "eeeeff",
+    "special": "阿尔卑斯蓝 · 冰粉",
+    "number": "43",
+    "signature": "宽肩凹槽与前拉杆",
+    "finish": 2,
+    "gloss": 76,
+    "wheelbase": 3390,
+    "sweep": 253,
+    "wingHeight": 670,
+    "wingBow": 55,
+    "row": 5,
+    "closeup": {
+      "yaw": 0.252,
+      "pitch": 1.018,
+      "span": 1.92,
+      "centre": [
+        0.421,
+        0.635,
+        0.381
+      ]
+    },
+    "swatches": [
+      "4c9def",
+      "f6a0bc",
+      "1438b5",
+      "7256b8",
+      "e6effc",
+      "e44587"
+    ],
+    "mixes": [
+      {
+        "name": "冰峰蓝",
+        "color": "4c9def",
+        "recipe": 2,
+        "gloss": 77
+      },
+      {
+        "name": "樱粉",
+        "color": "f6a0bc",
+        "recipe": 1,
+        "gloss": 48
+      },
+      {
+        "name": "暮光紫",
+        "color": "7256b8",
+        "recipe": 4,
+        "gloss": 84
+      }
+    ],
+    "plate": "A526.png"
+  },
+  {
+    "id": "williams",
+    "team": "Williams",
+    "year": "2026",
+    "code": "FW48",
+    "base": "1645d9",
+    "second": "0b1730",
+    "trim": "29adf6",
+    "special": "钴蓝 · 铜色进气口",
+    "number": "55",
+    "signature": "高侧壁与圆肩进气口",
+    "finish": 2,
+    "gloss": 77,
+    "wheelbase": 3390,
+    "sweep": 214,
+    "wingHeight": 662,
+    "wingBow": 45,
+    "row": 6,
+    "closeup": {
+      "yaw": -0.985,
+      "pitch": 0.184,
+      "span": 1.38,
+      "centre": [
+        -0.385,
+        0.503,
+        0.478
+      ]
+    },
+    "swatches": [
+      "20366f",
+      "74cbef",
+      "f3eee5",
+      "153e84",
+      "cc3751",
+      "96acbf"
+    ],
+    "mixes": [
+      {
+        "name": "牛津蓝",
+        "color": "20366f",
+        "recipe": 0,
+        "gloss": 91
+      },
+      {
+        "name": "冰蓝铬",
+        "color": "74cbef",
+        "recipe": 5,
+        "gloss": 69
+      },
+      {
+        "name": "海军蓝",
+        "color": "153e84",
+        "recipe": 2,
+        "gloss": 78
+      }
+    ],
+    "plate": "FW48.png"
+  },
+  {
+    "id": "rb",
+    "team": "Racing Bulls",
+    "year": "2026",
+    "code": "VCARB 03",
+    "base": "f3f3f1",
+    "second": "1f36ad",
+    "trim": "ee1839",
+    "special": "瓷白 · 靛蓝侧箱",
+    "number": "41",
+    "signature": "水滴侧箱与宽顶进气口",
+    "finish": 3,
+    "gloss": 72,
+    "wheelbase": 3390,
+    "sweep": 271,
+    "wingHeight": 650,
+    "wingBow": 74,
+    "row": 7,
+    "closeup": {
+      "yaw": -2.03,
+      "pitch": 0.191,
+      "span": 1.05,
+      "centre": [
+        0.312,
+        0.853,
+        -0.033
+      ]
+    },
+    "swatches": [
+      "ede6dc",
+      "4a9ce3",
+      "b7def4",
+      "3343b5",
+      "b02448",
+      "2f293c"
+    ],
+    "mixes": [
+      {
+        "name": "云母白",
+        "color": "ede6dc",
+        "recipe": 3,
+        "gloss": 88
+      },
+      {
+        "name": "天青蓝",
+        "color": "4a9ce3",
+        "recipe": 4,
+        "gloss": 76
+      },
+      {
+        "name": "靛蓝",
+        "color": "3343b5",
+        "recipe": 1,
+        "gloss": 55
+      }
+    ],
+    "plate": "VCARB-03.png"
+  },
+  {
+    "id": "haas",
+    "team": "Haas",
+    "year": "2026",
+    "code": "VF-26",
+    "base": "f2f2f1",
+    "second": "191b21",
+    "trim": "cf0128",
+    "special": "竞速白 · 红黑斜纹",
+    "number": "31",
+    "signature": "矩形入口与陡降长侧箱",
+    "finish": 3,
+    "gloss": 72,
+    "wheelbase": 3390,
+    "sweep": 250,
+    "wingHeight": 676,
+    "wingBow": 40,
+    "row": 8,
+    "closeup": {
+      "yaw": -0.191,
+      "pitch": 0.224,
+      "span": 2.16,
+      "centre": [
+        0.457,
+        0.459,
+        0.468
+      ]
+    },
+    "swatches": [
+      "adb0b6",
+      "d82029",
+      "fcf8f0",
+      "484c55",
+      "9f393b",
+      "262b37"
+    ],
+    "mixes": [
+      {
+        "name": "铝灰",
+        "color": "adb0b6",
+        "recipe": 1,
+        "gloss": 51
+      },
+      {
+        "name": "熔岩红",
+        "color": "d82029",
+        "recipe": 0,
+        "gloss": 93
+      },
+      {
+        "name": "枪灰",
+        "color": "484c55",
+        "recipe": 2,
+        "gloss": 81
+      }
+    ],
+    "plate": "VF-26.png"
+  },
+  {
+    "id": "audi",
+    "team": "Audi",
+    "year": "2026",
+    "code": "R26",
+    "base": "b2b3b6",
+    "second": "121217",
+    "trim": "fa101c",
+    "special": "钛银 · 熔岩红",
+    "number": "27",
+    "signature": "竖置进气口与外扩腹线",
+    "finish": 2,
+    "gloss": 78,
+    "wheelbase": 3390,
+    "sweep": 303,
+    "wingHeight": 636,
+    "wingBow": 91,
+    "row": 9,
+    "closeup": {
+      "yaw": -0.816,
+      "pitch": 0.284,
+      "span": 1.49,
+      "centre": [
+        -0.24,
+        0.464,
+        0.415
+      ]
+    },
+    "swatches": [
+      "949aa3",
+      "fa471c",
+      "efefec",
+      "4b4c53",
+      "df1923",
+      "91847c"
+    ],
+    "mixes": [
+      {
+        "name": "钛银",
+        "color": "949aa3",
+        "recipe": 5,
+        "gloss": 78
+      },
+      {
+        "name": "火山橙",
+        "color": "fa471c",
+        "recipe": 3,
+        "gloss": 89
+      },
+      {
+        "name": "烟晶灰",
+        "color": "4b4c53",
+        "recipe": 1,
+        "gloss": 56
+      }
+    ],
+    "plate": "R26.png"
+  },
+  {
+    "id": "cadillac",
+    "team": "Cadillac",
+    "year": "2026",
+    "code": "MAC-26",
+    "base": "edece9",
+    "second": "111115",
+    "trim": "a1a2a5",
+    "special": "曜石黑 · 珍珠白",
+    "number": "11",
+    "signature": "宽扁入口与前拉杆",
+    "finish": 3,
+    "gloss": 76,
+    "wheelbase": 3390,
+    "sweep": 238,
+    "wingHeight": 674,
+    "wingBow": 46,
+    "row": 10,
+    "closeup": {
+      "yaw": -1.46,
+      "pitch": 0.173,
+      "span": 1.35,
+      "centre": [
+        -1.42,
+        0.392,
+        0.339
+      ]
+    },
+    "swatches": [
+      "d9b780",
+      "393745",
+      "803243",
+      "c0c2cf",
+      "f3eadc",
+      "6a7285"
+    ],
+    "mixes": [
+      {
+        "name": "香槟金",
+        "color": "d9b780",
+        "recipe": 2,
+        "gloss": 82
+      },
+      {
+        "name": "黑珍珠",
+        "color": "393745",
+        "recipe": 3,
+        "gloss": 88
+      },
+      {
+        "name": "月光银",
+        "color": "c0c2cf",
+        "recipe": 5,
+        "gloss": 74
+      }
+    ],
+    "plate": "MAC-26.png"
+  }
+]
