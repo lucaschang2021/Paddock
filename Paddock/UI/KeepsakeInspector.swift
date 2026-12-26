@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 import simd
 
@@ -189,6 +190,78 @@ struct KeepsakeInspector: View {
     }
 }
 
+/// A turn only needs a frame source while the card is moving. Keep the frame
+/// callbacks out of the generic inspector's async task and its cancellation path.
+@MainActor @Observable
+private final class CardTurnDriver {
+    private(set) var pose = CardOrientation()
+    @ObservationIgnored private var link: CADisplayLink?
+    @ObservationIgnored private var start = CardOrientation().rotation
+    @ObservationIgnored private var target = CardOrientation().rotation
+    @ObservationIgnored private var began: CFTimeInterval = 0
+
+    // The run loop retains the link, which retains its target. Never retain the
+    // driver through that chain, even when the inspector is removed mid-frame.
+    @MainActor private final class Tick: NSObject {
+        weak var owner: CardTurnDriver?
+
+        @objc func advance(_ sender: CADisplayLink) {
+            guard let owner else { sender.invalidate(); return }
+            owner.advance(sender)
+        }
+    }
+
+    func cancel() {
+        link?.invalidate()
+        link = nil
+    }
+
+    func finish() {
+        guard link != nil else { return }
+        cancel()
+        pose.rotation = target
+    }
+
+    func drag(dx: Double, dy: Double, width: Double) {
+        cancel()
+        pose.drag(dx: dx, dy: dy, width: width)
+    }
+
+    func twist(_ angle: Double) {
+        cancel()
+        pose.turn(angle: angle, axis: SIMD3(0, 0, 1))
+    }
+
+    func flip(reduceMotion: Bool) {
+        // A second tap reverses the pending turn, even before the halfway point.
+        let facing = link == nil ? pose.normal.z : target.act(SIMD3(0, 0, 1)).z
+        aim(at: simd_quatd(angle: facing >= 0 ? .pi : 0, axis: SIMD3(0, 1, 0)),
+            reduceMotion: reduceMotion)
+    }
+
+    func aim(at destination: simd_quatd, reduceMotion: Bool) {
+        cancel()
+        guard !reduceMotion else { pose.rotation = destination; return }
+        start = pose.rotation
+        target = destination
+        began = CACurrentMediaTime()
+        let tick = Tick()
+        tick.owner = self
+        let next = CADisplayLink(target: tick, selector: #selector(Tick.advance(_:)))
+        next.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link = next
+        next.add(to: .main, forMode: .common)
+    }
+
+    private func advance(_ sender: CADisplayLink) {
+        guard sender === link else { return }
+        let t = max(0, (sender.targetTimestamp - began) / 0.32)
+        guard t < 1 else { finish(); return }
+        pose.rotation = simd_slerp(start, target, t * t * (3 - 2 * t))
+    }
+}
+
+@MainActor
 struct CardInspector<Front: View, Reverse: View, Actions: View>: View {
     let title: String
     let label: String
@@ -203,10 +276,11 @@ struct CardInspector<Front: View, Reverse: View, Actions: View>: View {
     @Environment(\.verticalSizeClass) private var vertical
     @Environment(\.colorScheme) private var scheme
     @State private var consumer = UUID()
-    @State private var pose = CardOrientation()
+    @Environment(\.scenePhase) private var phase
+    @State private var turn = CardTurnDriver()
     @State private var lastDrag = CGSize.zero
     @State private var lastTwist = 0.0
-    @State private var turning: Task<Void, Never>?
+    private var pose: CardOrientation { turn.pose }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -236,7 +310,17 @@ struct CardInspector<Front: View, Reverse: View, Actions: View>: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { source.show(consumer, true) }
-        .onDisappear { turning?.cancel(); source.show(consumer, false) }
+        .onDisappear { turn.cancel(); source.show(consumer, false) }
+        .onChange(of: phase) { _, value in
+            if value != .active {
+                turn.finish()
+                lastDrag = .zero
+                lastTwist = 0
+            }
+        }
+        .onChange(of: reduceMotion) { _, enabled in
+            if enabled { turn.finish() }
+        }
     }
 
     private var controls: some View {
@@ -244,9 +328,9 @@ struct CardInspector<Front: View, Reverse: View, Actions: View>: View {
             Text(title).font(.headline).multilineTextAlignment(.center)
             Text("拖动旋转 · 双指扭转").font(.subheadline).foregroundStyle(.secondary)
             HStack(spacing: 12) {
-                Button { flip() } label: { Label("翻面", systemImage: "arrow.triangle.2.circlepath") }
+                Button { turn.flip(reduceMotion: reduceMotion) } label: { Label("翻面", systemImage: "arrow.triangle.2.circlepath") }
                     .accessibilityIdentifier("keepsake-flip")
-                Button { aim(at: CardOrientation().rotation) } label: { Label("复位", systemImage: "arrow.counterclockwise") }
+                Button { turn.aim(at: CardOrientation().rotation, reduceMotion: reduceMotion) } label: { Label("复位", systemImage: "arrow.counterclockwise") }
                     .disabled(abs(pose.rotation.real) > 0.999999)
                     .accessibilityIdentifier("keepsake-reset")
             }
@@ -283,44 +367,22 @@ struct CardInspector<Front: View, Reverse: View, Actions: View>: View {
             .accessibilityHint("上下轻扫转动四分之一圈，或使用翻面按钮")
             .accessibilityAdjustableAction { direction in
                 let angle = direction == .increment ? Double.pi / 2 : -Double.pi / 2
-                aim(at: simd_quatd(angle: angle, axis: SIMD3(0, 1, 0)) * pose.rotation)
+                turn.aim(at: simd_quatd(angle: angle, axis: SIMD3(0, 1, 0)) * pose.rotation,
+                         reduceMotion: reduceMotion)
             }
             .accessibilityIdentifier("keepsake-face")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                 .onChanged { value in
-                    turning?.cancel()
-                    pose.drag(dx: value.translation.width - lastDrag.width,
+                    turn.drag(dx: value.translation.width - lastDrag.width,
                               dy: value.translation.height - lastDrag.height, width: width)
                     lastDrag = value.translation
                 }.onEnded { _ in lastDrag = .zero })
             .simultaneousGesture(RotateGesture().onChanged { value in
-                turning?.cancel()
-                pose.turn(angle: value.rotation.radians - lastTwist, axis: SIMD3(0, 0, 1))
+                turn.twist(value.rotation.radians - lastTwist)
                 lastTwist = value.rotation.radians
             }.onEnded { _ in lastTwist = 0 })
-        }
-    }
-
-    private func flip() {
-        aim(at: simd_quatd(angle: pose.normal.z >= 0 ? .pi : 0, axis: SIMD3(0, 1, 0)))
-    }
-
-    private func aim(at target: simd_quatd) {
-        turning?.cancel()
-        guard !reduceMotion else { pose.rotation = target; return }
-        let start = pose.rotation
-        turning = Task { @MainActor in
-            let clock = ContinuousClock()
-            let began = clock.now
-            while !Task.isCancelled {
-                let elapsed = began.duration(to: clock.now).components
-                let t = min(1, (Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18) / 0.32)
-                pose.rotation = simd_slerp(start, target, t * t * (3 - 2 * t))
-                if t >= 1 { return }
-                try? await Task.sleep(for: .milliseconds(16))
-            }
         }
     }
 }

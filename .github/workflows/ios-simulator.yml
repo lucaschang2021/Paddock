@@ -43,10 +43,11 @@ jobs:
           set -euo pipefail
           xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=4 build
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=5 build
           app="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/Paddock.app"
           plutil -lint "$app/Info.plist"
           test "$(plutil -extract DTPlatformName raw "$app/Info.plist")" = iphoneos
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 5
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.paddock.ios
           xcrun lipo "$app/Paddock" -verify_arch arm64
           test -s "$app/default.metallib"
@@ -54,14 +55,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/output/Payload"
           ditto "$app" "$RUNNER_TEMP/output/Payload/Paddock.app"
           cd "$RUNNER_TEMP/output"
-          ditto -c -k --keepParent Payload Paddock-Cards-v4.ipa
-          unzip -tq Paddock-Cards-v4.ipa
-          shasum -a 256 Paddock-Cards-v4.ipa
+          ditto -c -k --keepParent Payload Paddock-Cards-v5.ipa
+          unzip -tq Paddock-Cards-v5.ipa
+          shasum -a 256 Paddock-Cards-v5.ipa
       - uses: actions/upload-artifact@v4
         if: matrix.target == 'iPhone'
         with:
-          name: Paddock-Cards-v4-iPhone
-          path: ${{ runner.temp }}/output/Paddock-Cards-v4.ipa
+          name: Paddock-Cards-v5-iPhone
+          path: ${{ runner.temp }}/output/Paddock-Cards-v5.ipa
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -84,14 +85,17 @@ jobs:
           print(max(items)[-1] if items else "")')
           test -n "$UDID"
           xcrun simctl boot "$UDID" || xcrun simctl bootstatus "$UDID" -b
-          swift test --filter KeepsakePrintTests
+          swift test --filter 'KeepsakePrintTests|CardOrientationTests'
           xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/sim" build-for-testing
           xcrun simctl bootstatus "$UDID" -b
           xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/sim" \
             -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testStudioLightProofs \
+            -only-testing:PaddockUITests/RadarFlowTests/testStudioRapidFlipStress \
             -resultBundlePath "$RUNNER_TEMP/light.xcresult" test-without-building
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/light.xcresult" --compact \
+            | python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["passedTests"] >= 2 and s["failedTests"] == 0'
       - name: Extract simulator card screenshots
         if: always() && matrix.target == 'Studio'
         run: |
@@ -101,7 +105,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && matrix.target == 'Studio'
         with:
-          name: Paddock-Cards-v4-Simulator
+          name: Paddock-Cards-v5-Simulator
           path: ${{ runner.temp }}/slabs
           retention-days: 4
           compression-level: 0

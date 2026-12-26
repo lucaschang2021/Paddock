@@ -427,6 +427,55 @@ final class RadarFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testStudioRapidFlipStress() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        app.launchEnvironment["PADDOCK_TEST_REFLECTION"] = "tilt-right"
+        app.launch()
+        let wall = app.buttons["tab-wall"]
+        XCTAssertTrue(wall.waitForExistence(timeout: 15))
+        wall.tap()
+        let studio = app.buttons["open-studio"]
+        reveal(studio, in: app)
+        studio.tap()
+        let proof = app.descendants(matching: .any).matching(identifier: "studio-001").firstMatch
+        let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+        let flip = app.buttons["keepsake-flip"]
+        let reset = app.buttons["keepsake-reset"]
+        func expectSide(_ side: String) {
+            let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", side), object: face)
+            XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 5), .completed, side)
+            XCTAssertEqual(app.state, .runningForeground)
+        }
+        for _ in 0..<2 {
+            XCTAssertTrue(proof.waitForExistence(timeout: 8))
+            proof.tap()
+            XCTAssertTrue(face.waitForExistence(timeout: 8))
+            expectSide("正面")
+            // Single tap() calls can wait for the app to idle between events.
+            // Multi-taps exercise interruption and reversal during a single turn.
+            for _ in 0..<3 {
+                flip.tap(withNumberOfTaps: 5, numberOfTouches: 1)
+                expectSide("背面")
+                reset.tap()
+                let upright = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: reset)
+                XCTAssertEqual(XCTWaiter.wait(for: [upright], timeout: 5), .completed)
+                expectSide("正面")
+            }
+            let center = face.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            center.press(forDuration: 0.08, thenDragTo: center.withOffset(CGVector(dx: 48, dy: -22)))
+            XCTAssertTrue(reset.isEnabled)
+            flip.tap()
+            expectSide("背面")
+            flip.tap()
+            expectSide("正面")
+            app.buttons["close-detail"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 5))
+        }
+    }
+
+    @MainActor
     func testStudioLightProofs() {
         continueAfterFailure = false
         for pose in ["left", "right"] {
