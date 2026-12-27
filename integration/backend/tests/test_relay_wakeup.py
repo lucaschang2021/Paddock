@@ -4,7 +4,9 @@ import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+import pytest
 
 from scripts import muse_relay as relay
 
@@ -88,3 +90,116 @@ def test_sleep_respects_actual_retry_and_producer_cooldown(tmp_path: Path) -> No
         assert relay.retry_deadline(path, 200.0) == 10.5
         auth = db.execute("SELECT state FROM jobs WHERE fingerprint='auth'").fetchone()
         assert auth[0] == "blocked"
+
+
+def reviewed_event(slot: int = 0) -> tuple[relay.Json, relay.Json]:
+    event = {
+        "event_id": f"evt-test-{slot}",
+        "post_url": "https://example.invalid/test",
+        "last_checked_at": "2026-01-01T00:00:00Z",
+        "source_platform": "official",
+    }
+    fp = relay.digest(event)
+    body = {
+        "source_id": relay.OFFICIAL,
+        "source_url": event["post_url"],
+        "external_key": event["event_id"],
+        "observed_at": event["last_checked_at"],
+        "body_sha256": fp,
+        "facts": {"title": "Local rehearsal"},
+    }
+    return event, {"fingerprint": fp, "body": body, "proof": "a" * 64}
+
+
+@pytest.mark.parametrize(
+    ("status", "header", "expected", "paused"),
+    [
+        (502, None, 5, False),
+        (503, None, 5, False),
+        (504, None, 5, False),
+        (503, "0", 5, True),
+        (503, " 17 ", 17, True),
+        (503, "Thu, 01 Jan 1970 01:00:00 GMT", 3500, True),
+        (503, "invalid", 60, True),
+        (429, None, 60, True),
+        (429, "1", 60, True),
+        (429, "137", 137, True),
+        (500, None, 60, False),
+        (408, None, 60, False),
+    ],
+)
+def test_first_gateway_failure_and_restart(
+    tmp_path: Path, status: int, header: str | None, expected: int, paused: bool
+) -> None:
+    path = tmp_path / "jobs"
+    event, ticket = reviewed_event()
+    tickets = {ticket["fingerprint"]: ticket}
+    remote = relay.Receiver("https://example.invalid", "test", clock=lambda: 100.25)
+    with patch("http.client.HTTPSConnection") as connection:
+        response = connection.return_value.getresponse.return_value
+        response.status = status
+        response.getheader.return_value = header
+        with closing(relay.ledger(path, remote.origin)) as db:
+            assert relay.stage(db, event, ticket) == "queued"
+            relay.flush(db, remote, tickets, lambda: 100.25)
+            due = 100.25 + expected
+            assert db.execute("SELECT due FROM jobs").fetchone()[0] == due
+            assert relay.metrics(db)["deferred_until"] == (due if paused else 0)
+        with closing(relay.ledger(path, remote.origin)) as db:
+            relay.flush(db, remote, tickets, lambda: due - 0.01)
+            assert connection.call_count == 1
+            response.getheader.return_value = None
+            relay.flush(db, remote, tickets, lambda: due)
+            assert connection.call_count == 2
+            assert db.execute("SELECT due FROM jobs").fetchone()[0] == due + 120
+
+
+def test_batch_outage_overrides_early_retry(tmp_path: Path) -> None:
+    remote = Mock(origin="https://example.invalid")
+    remote.request.side_effect = relay.Problem("http_503")
+    tickets = {}
+    with closing(relay.ledger(tmp_path / "jobs", remote.origin)) as db:
+        for slot in range(3):
+            event, ticket = reviewed_event(slot)
+            tickets[ticket["fingerprint"]] = ticket
+            assert relay.stage(db, event, ticket) == "queued"
+        relay.flush(db, remote, tickets, lambda: 100)
+        assert relay.metrics(db)["deferred_until"] == 160
+        relay.flush(db, remote, tickets, lambda: 159)
+        assert remote.request.call_count == 2
+
+
+def test_early_retry_checks_review_again(tmp_path: Path) -> None:
+    remote = Mock(origin="https://example.invalid")
+    remote.request.side_effect = relay.Problem("http_503")
+    event, ticket = reviewed_event()
+    with closing(relay.ledger(tmp_path / "jobs", remote.origin)) as db:
+        relay.stage(db, event, ticket)
+        relay.flush(db, remote, {ticket["fingerprint"]: ticket}, lambda: 100)
+        relay.flush(db, remote, {}, lambda: 105)
+        assert relay.metrics(db)["states"] == {"waiting_review": 1}
+        assert remote.request.call_count == 1
+
+
+@pytest.mark.parametrize("code", ["http_503", "rate_limited"])
+def test_late_retry_after_applies_to_replacement(tmp_path: Path, code: str) -> None:
+    path = tmp_path / "jobs"
+    remote = Mock(origin="https://example.invalid")
+    event, ticket = reviewed_event()
+
+    def replace_while_waiting(*args: object) -> None:
+        with closing(relay.ledger(path, remote.origin)) as other:
+            later = dict(event, last_checked_at="2026-01-02T00:00:00Z")
+            assert relay.stage(other, later, None) == "waiting_review"
+        raise relay.Problem(code, stop=True, delay=300)
+
+    remote.request.side_effect = replace_while_waiting
+    with closing(relay.ledger(path, remote.origin)) as db:
+        relay.stage(db, event, ticket)
+        relay.flush(db, remote, {ticket["fingerprint"]: ticket}, lambda: 100)
+        assert relay.metrics(db)["states"] == {"superseded": 1, "waiting_review": 1}
+        assert relay.metrics(db)["deferred_until"] == 400
+        next_event, current = reviewed_event(1)
+        relay.stage(db, next_event, current)
+        relay.flush(db, remote, {current["fingerprint"]: current}, lambda: 399)
+        assert remote.request.call_count == 1

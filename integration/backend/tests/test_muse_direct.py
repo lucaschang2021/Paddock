@@ -184,7 +184,9 @@ async def isolated_service(
                         return Response(status_code=503)
                     assert secrets.compare_digest(rejected[0], key)
                     elapsed = time.monotonic() - rejected[1]
-                    assert elapsed >= 59.9
+                    # One bounded retry on a reviewed event without Retry-After.
+                    # It must respect the new floor and beat a normal 15 s poll.
+                    assert 4.99 <= elapsed < 15.0, elapsed
                     recovered = True
                     print("RELAY_SAME_KEY_RETRY_MS", round(elapsed * 1000), flush=True)
                 return await call_next(request)

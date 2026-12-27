@@ -130,6 +130,24 @@ class Problem(Exception):
         self.code, self.stop, self.delay, self.permanent = code, stop, delay, permanent
 
 
+def retry_after(value: str, now: float) -> int:
+    """Honor a receiver's wait in seconds or HTTP date, rounding up."""
+    value = value.strip()
+    try:
+        if value.isascii() and value.isdecimal():
+            seconds = int(value)
+        else:
+            deadline = parsedate_to_datetime(value)
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=UTC)
+            seconds = math.ceil(deadline.timestamp() - now)
+        if seconds > 2**53:
+            raise ValueError("delay exceeds clock precision")
+    except (ValueError, TypeError, OverflowError, OSError):
+        return 60
+    return max(0, seconds)
+
+
 class Receiver:
     def __init__(
         self,
@@ -188,20 +206,14 @@ class Receiver:
             ):
                 raise Problem("review_gate_not_deployed", stop=True)
             if reply.status == 429:
-                delay = reply.getheader("Retry-After") or ""
-                try:
-                    if delay.isdigit():
-                        seconds = int(delay)
-                    else:
-                        deadline = parsedate_to_datetime(delay)
-                        if deadline.tzinfo is None:
-                            deadline = deadline.replace(tzinfo=UTC)
-                        seconds = math.ceil(deadline.timestamp() - self.clock())
-                    if seconds > 2**53:
-                        raise ValueError("delay exceeds clock precision")
-                except (ValueError, TypeError, OverflowError, OSError):
-                    seconds = 60
+                seconds = retry_after(reply.getheader("Retry-After") or "", self.clock())
                 raise Problem("rate_limited", stop=True, delay=max(60, seconds))
+            if reply.status in (502, 503, 504):
+                wait = reply.getheader("Retry-After")
+                if wait is not None:
+                    raise Problem(
+                        f"http_{reply.status}", stop=True, delay=retry_after(wait, self.clock())
+                    )
             if reply.status not in ({200, 202} if payload else {200}):
                 transient = reply.status >= 500 or reply.status in (408, 425)
                 raise Problem(
@@ -505,6 +517,10 @@ def flush(
 
         with db:
             db.execute("BEGIN IMMEDIATE")
+            # A newer review can supersede this job while the request is in
+            # flight. The receiver's cooldown still applies to the whole origin.
+            if failure and failure.stop and failure.delay:
+                db.execute("UPDATE config SET paused=max(paused,?)", (clock() + failure.delay,))
             if not db.execute(
                 """SELECT 1 FROM jobs WHERE fingerprint=? AND attempts=?
                 AND state IN ('queued','retry') AND body=?""",
@@ -536,6 +552,16 @@ def flush(
                 ):
                     failure = Problem(failure.code, permanent=True)
                 retry_delay = min(21600, 60 * 2 ** min(row["attempts"], 9))
+                # Allow one early retry for a reviewed event after a transient
+                # gateway failure. Never accelerate scans, denied access, 429s,
+                # ambiguous transport errors, a second failure or a batch outage.
+                if (
+                    attempt == 1
+                    and "facts" in body
+                    and failure.code in ("http_502", "http_503", "http_504")
+                    and consecutive_failures == 1
+                ):
+                    retry_delay = 5
                 failed_at = clock()
                 due = 0.0 if failure.permanent else failed_at + max(failure.delay, retry_delay)
                 state = "blocked" if failure.permanent else "retry"
