@@ -311,6 +311,27 @@ jobs:
           print(f"READBACK HTTP_ms={index-start} discover_ms={shown-start} booking_check_ms={verified-tap} handoff_ms={accepted-verified}")
           store, layout = map(stamp, ("STORE", "FEATURE_LAYOUT"))
           print(f"DISCOVER_STAGES index_to_store_ms={store-index} store_to_layout_ms={layout-store} layout_to_card_ms={shown-layout}")
+          import statistics
+          marks = ("APP_INIT","COLD_START_0","COLD_INDEX","INDEX_MAPPED","INDEX_RESUMED",
+                   "SAVE_BEGIN","SAVE_DONE","STORE","FEATURE_LAYOUT","FEATURE")
+          metrics = ("bootstrap","http","map","main_resume","merge","save","publish","layout","card")
+          samples = {"A": [], "B": []}
+          for key in ("", "A1", "B1", "B2", "A2", "A3", "B3"):
+              times = [stamp((key+"_" if key else "")+m) for m in marks]
+              if times != sorted(times):
+                  raise SystemExit("Unordered first-load stages: " + (key or "initial"))
+              gaps = [b-a for a,b in zip(times,times[1:])]
+              result = [times[-1]-times[0], times[-1]-times[2], *gaps]
+              if key:
+                  samples[key[0]].append(result)
+              print("FIRST_LOAD_MS", key or "initial", *[f"{k}={v}" for k,v in zip(("init_to_card","post_http",*metrics),result)])
+          for mode, rows in samples.items():
+              medians = map(statistics.median, zip(*rows))
+              print("FIRST_MEDIAN_MS", mode, *[f"{k}={v}" for k,v in zip(("init_to_card","post_http",*metrics),medians)])
+          import os
+          base = pathlib.Path(os.environ["RUNNER_TEMP"])
+          (base / "cloud-booking-accepted").write_text(str(accepted))
+          (base / "cloud-booking-tapped").write_text(str(tap))
           PY
       - name: Export only the named PNG evidence from XCTest
         if: always() && !cancelled() && steps.readback.outcome != 'skipped'
@@ -320,7 +341,7 @@ jobs:
           test -d "$result"
           xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/attachments"
           python3 - <<'PY'
-          import json, os, pathlib
+          import json, os, pathlib, re
           base = pathlib.Path(os.environ["RUNNER_TEMP"])
           source, output = base / "attachments", base / "evidence"
           output.mkdir(exist_ok=True)
@@ -334,6 +355,16 @@ jobs:
                   key = next((s for s in expected if s in label or s in name), None)
                   if not key or pathlib.Path(name).name != name:
                       continue
+                  if key == "Cloud-Munich-Safari" and (base/"cloud-booking-accepted").is_file():
+                      stamp = re.search(r"Cloud-Munich-Safari-([0-9]{13})", label)
+                      if not stamp:
+                          raise SystemExit("Missing ticket confirmation time")
+                      reached = int(stamp.group(1))
+                      accepted = int((base/"cloud-booking-accepted").read_text())
+                      tapped = int((base/"cloud-booking-tapped").read_text())
+                      if reached < accepted:
+                          raise SystemExit("Invalid external handoff order")
+                      print(f"PUBLIC_TICKET_PAGE tap_to_xctest_ms={reached-tapped} accepted_to_xctest_ms={reached-accepted}")
                   png = (source / name).read_bytes()
                   if not png.startswith(b"\x89PNG\r\n\x1a\n"):
                       raise SystemExit("Expected original PNG bytes")

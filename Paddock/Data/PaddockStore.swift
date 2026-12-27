@@ -417,6 +417,9 @@ final class PaddockStore {
                     next.changeSequence = cursor
                 }
             }
+            #if MUSE_INTEGRATION && targetEnvironment(simulator)
+            ArrivalClock.mark("INDEX_RESUMED")
+            #endif
             try Task.checkCancellation()
             // A newer detail read or another scene may have retired an event
             // while this list request was in flight, even on a 304 response.
@@ -573,12 +576,18 @@ final class PaddockStore {
         var edition = StoredRadarEdition(snapshot, retiredThrough: retired ?? retiredThrough)
         edition.suppressRetired()
         reader.editionData = try JSONEncoder().encode(edition)
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+        ArrivalClock.mark("SAVE_BEGIN")
+        #endif
         do { try context.save() }
         catch {
             context.rollback()
             reader.editionData = previousData
             throw error
         }
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+        ArrivalClock.mark("SAVE_DONE")
+        #endif
         installedData = reader.editionData
         retiredThrough = edition.retiredThrough
         show(edition.snapshot)

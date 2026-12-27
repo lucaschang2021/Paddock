@@ -134,7 +134,8 @@ final class RadarFlowTests: XCTestCase {
         let hasVenue = place.waitForExistence(timeout: 12)
         let hasTickets = ticket.waitForExistence(timeout: 12)
         XCTAssertEqual(safari.state, .runningForeground)
-        capture("Munich-Safari")
+        let pageConfirmed = Int64(Date().timeIntervalSince1970 * 1000)
+        capture("Munich-Safari-\(pageConfirmed)")
         print("PUBLIC_TICKET_PAGE title=\(hasTitle) venue=\(hasVenue) tickets=\(hasTickets)")
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
@@ -144,6 +145,24 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["重新连接"].exists)
         capture("Munich-Returned")
         XCTAssertTrue(hasTitle && hasVenue && hasTickets, "The verified ticket page was not confirmed on screen")
+
+        // Discard in-memory SwiftData between launches, while keeping the OS,
+        // server and UI test process the same. Only the first launch above
+        // interacts with Safari. No synthetic dates, events or notifications.
+        for sample in ["A1", "B1", "B2", "A2", "A3", "B3"] {
+            app.terminate()
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 12))
+            app.launchEnvironment["PADDOCK_FIRST_LOAD"] = sample
+            app.launch()
+            let actual = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-")).firstMatch
+            XCTAssertTrue(actual.waitForExistence(timeout: 50))
+            let label = actual.label
+            XCTAssertTrue((actual.identifier == "feature-e76a8fbb-9e35-4148-b87f-905d3478c54b" &&
+                            label.contains("Pineapple Park") && label.contains("可预约")) ||
+                           (presence == "both" && actual.identifier == "feature-5e46daba-5424-4301-b6d0-834269f2efa7" &&
+                            label.contains("Jewel Changi Airport") && label.contains("预约状态待公布")))
+            XCTAssertFalse(app.buttons["重新连接"].exists)
+        }
     }
     #endif
 

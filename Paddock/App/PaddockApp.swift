@@ -8,6 +8,9 @@ struct PaddockApp: App {
     private let container: ModelContainer?
 
     init() {
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+        ArrivalClock.mark("APP_INIT")
+        #endif
         let args = ProcessInfo.processInfo.arguments
         let transient = args.contains("-ephemeral-edition") || args.contains("-ephemeral-radar")
         let config = ModelConfiguration(isStoredInMemoryOnly: transient)

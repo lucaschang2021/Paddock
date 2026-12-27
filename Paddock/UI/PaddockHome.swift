@@ -67,12 +67,28 @@ struct PaddockHome: View {
         RadarNotices.shared.consumed(notice)
     }
 
+    // The diagnostic runner alternates the original and idle schedules on
+    // the same simulator. There is no runtime switch in a device build.
+    private var idleBeforeIndex: Bool {
+        #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+        return !ArrivalClock.sample.hasPrefix("A")
+        #else
+        return true
+        #endif
+    }
+
     var body: some View {
+        let visible = discoverable
+        // Keep the original mini-bar as the return target even if a booking opens in detail.
+        let pinned = path.first.flatMap { route in
+            route.entrance == .mini ? events.first { $0.id == route.id } : nil
+        }
+        let countdowns = visible.filter { $0.lifecycle == .scheduled && $0.upcomingBookingTime != nil }
         NavigationStack(path: $path) {
             Group {
                 switch tab {
                 case .discover:
-                    DiscoverView(events: discoverable, garage: garage, zoom: zoom, selectedCity: $selectedCity,
+                    DiscoverView(events: visible, garage: garage, zoom: zoom, selectedCity: $selectedCity,
                                  configureSource: configureSource, loadedIndex: loadedIndex)
                 case .wall:
                     PosterWall(events: library, garage: garage, zoom: zoom)
@@ -85,18 +101,19 @@ struct PaddockHome: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { LiveryMist(accent: .gray, companion: .gray, showsMark: false) }
+            .background {
+                LiveryMist(accent: .gray, companion: .gray, showsMark: false,
+                          waitingForIndex: idleBeforeIndex && !loadedIndex && visible.isEmpty)
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 GlassEffectContainer(spacing: 6) {
                     VStack(spacing: 8) {
-                        TimelineView(.periodic(from: .now, by: 1)) { tick in
-                            // Keep the original mini-bar as the return target even if a booking opens in detail.
-                            let pinned = path.first.flatMap { route in
-                                route.entrance == .mini ? events.first { $0.id == route.id } : nil
-                            }
-                            if let event = pinned ?? DropEvent.next(in: discoverable, after: tick.date),
-                               let start = event.bookingStartTime {
-                                MiniDropBar(event: event, start: start, now: tick.date, zoom: zoom)
+                        if !idleBeforeIndex || pinned != nil || !countdowns.isEmpty {
+                            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                                if let event = pinned ?? DropEvent.next(in: countdowns, after: tick.date),
+                                   let start = event.bookingStartTime {
+                                    MiniDropBar(event: event, start: start, now: tick.date, zoom: zoom)
+                                }
                             }
                         }
                         FloatingTabs(selection: $tab)

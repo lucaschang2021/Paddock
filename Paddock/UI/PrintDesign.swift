@@ -46,6 +46,7 @@ struct LiveryMist: View {
     var companion: Color = .silverArrow
     var immersive = false
     var showsMark = true
+    var waitingForIndex = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -60,7 +61,7 @@ struct LiveryMist: View {
            process.environment["PADDOCK_PUSH_REPLAY_DAY"] == "2026-12-19",
            process.environment["PADDOCK_API_BASE_URL"] == "https://127.0.0.1:19443" { return true }
         #endif
-        return reduceMotion || lowPower || scenePhase != .active
+        return waitingForIndex || reduceMotion || lowPower || scenePhase != .active
     }
 
     var body: some View {
