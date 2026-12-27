@@ -67,16 +67,6 @@ struct PaddockHome: View {
         RadarNotices.shared.consumed(notice)
     }
 
-    // The diagnostic runner alternates the original and idle schedules on
-    // the same simulator. There is no runtime switch in a device build.
-    private var idleBeforeIndex: Bool {
-        #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
-        return !ArrivalClock.sample.hasPrefix("A")
-        #else
-        return true
-        #endif
-    }
-
     var body: some View {
         let visible = discoverable
         // Keep the original mini-bar as the return target even if a booking opens in detail.
@@ -103,12 +93,12 @@ struct PaddockHome: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
                 LiveryMist(accent: .gray, companion: .gray, showsMark: false,
-                          waitingForIndex: idleBeforeIndex && !loadedIndex && visible.isEmpty)
+                          waitingForIndex: !loadedIndex && visible.isEmpty)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 GlassEffectContainer(spacing: 6) {
                     VStack(spacing: 8) {
-                        if !idleBeforeIndex || pinned != nil || !countdowns.isEmpty {
+                        if pinned != nil || !countdowns.isEmpty {
                             TimelineView(.periodic(from: .now, by: 1)) { tick in
                                 if let event = pinned ?? DropEvent.next(in: countdowns, after: tick.date),
                                    let start = event.bookingStartTime {

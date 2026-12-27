@@ -120,8 +120,10 @@ final class RadarFlowTests: XCTestCase {
         }
         capture("Munich-Booking")
         link.tap()
+        let returned = Int64(Date().timeIntervalSince1970 * 1000)
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 45))
+        let foreground = Int64(Date().timeIntervalSince1970 * 1000)
         // Safari initially exposes a Start Page web view while resolving a URL.
         // Verify public ticket content by text. No interaction with the ticket site.
         let landed = safari.webViews.descendants(matching: .any)
@@ -131,11 +133,15 @@ final class RadarFlowTests: XCTestCase {
             "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "Get tickets", "Tickets kaufen")).firstMatch
         let place = landed.matching(NSPredicate(format: "label CONTAINS[c] %@", "Pineapple Park")).firstMatch
         let hasTitle = title.waitForExistence(timeout: 50)
+        let titleSeen = Int64(Date().timeIntervalSince1970 * 1000)
         let hasVenue = place.waitForExistence(timeout: 12)
+        let venueSeen = Int64(Date().timeIntervalSince1970 * 1000)
         let hasTickets = ticket.waitForExistence(timeout: 12)
-        XCTAssertEqual(safari.state, .runningForeground)
         let pageConfirmed = Int64(Date().timeIntervalSince1970 * 1000)
-        capture("Munich-Safari-\(pageConfirmed)")
+        XCTAssertEqual(safari.state, .runningForeground)
+        // Independent wall times for the gesture, system handoff and three
+        // accessibility lookups. These are upper bounds on visible content.
+        capture("Munich-Safari-\(pageConfirmed)-\(returned)-\(foreground)-\(titleSeen)-\(venueSeen)")
         print("PUBLIC_TICKET_PAGE title=\(hasTitle) venue=\(hasVenue) tickets=\(hasTickets)")
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
@@ -145,6 +151,10 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["重新连接"].exists)
         capture("Munich-Returned")
         XCTAssertTrue(hasTitle && hasVenue && hasTickets, "The verified ticket page was not confirmed on screen")
+
+        // Do not leave the media-heavy ticket page running beside the other
+        // launch measurements on this disposable simulator.
+        safari.terminate()
 
         // Discard in-memory SwiftData between launches, while keeping the OS,
         // server and UI test process the same. Only the first launch above
