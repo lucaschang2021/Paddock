@@ -309,6 +309,8 @@ jobs:
           if any(root.glob("arrival-PUSH*")) or (root / "arrival-BOOKING_REJECTED").exists():
               raise SystemExit("Unexpected notification activity or failed handoff")
           print(f"READBACK HTTP_ms={index-start} discover_ms={shown-start} booking_check_ms={verified-tap} handoff_ms={accepted-verified}")
+          store, layout = map(stamp, ("STORE", "FEATURE_LAYOUT"))
+          print(f"DISCOVER_STAGES index_to_store_ms={store-index} store_to_layout_ms={layout-store} layout_to_card_ms={shown-layout}")
           PY
       - name: Export only the named PNG evidence from XCTest
         if: always() && !cancelled() && steps.readback.outcome != 'skipped'

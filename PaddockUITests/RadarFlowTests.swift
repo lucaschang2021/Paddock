@@ -122,10 +122,20 @@ final class RadarFlowTests: XCTestCase {
         link.tap()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 45))
-        // Observe the system handoff only. Do not interact with the ticket site.
-        _ = safari.webViews.firstMatch.waitForExistence(timeout: 5)
+        // Safari initially exposes a Start Page web view while resolving a URL.
+        // Verify public ticket content by text. No interaction with the ticket site.
+        let landed = safari.webViews.descendants(matching: .any)
+        let title = landed.matching(NSPredicate(format:
+            "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "Formula 1", "Munich")).firstMatch
+        let ticket = landed.matching(NSPredicate(format:
+            "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "Get tickets", "Tickets kaufen")).firstMatch
+        let place = landed.matching(NSPredicate(format: "label CONTAINS[c] %@", "Pineapple Park")).firstMatch
+        let hasTitle = title.waitForExistence(timeout: 50)
+        let hasVenue = place.waitForExistence(timeout: 12)
+        let hasTickets = ticket.waitForExistence(timeout: 12)
         XCTAssertEqual(safari.state, .runningForeground)
         capture("Munich-Safari")
+        print("PUBLIC_TICKET_PAGE title=\(hasTitle) venue=\(hasVenue) tickets=\(hasTickets)")
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
         XCTAssertTrue(close.waitForExistence(timeout: 12))
@@ -133,6 +143,7 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertEqual(link.value as? String, "https://feverup.com/m/595215/en")
         XCTAssertFalse(app.buttons["重新连接"].exists)
         capture("Munich-Returned")
+        XCTAssertTrue(hasTitle && hasVenue && hasTickets, "The verified ticket page was not confirmed on screen")
     }
     #endif
 
