@@ -49,7 +49,7 @@ final class RadarFlowTests: XCTestCase {
     }
 
     /// Real iOS Safari, using public URLs only. No notification permission,
-    /// application installation, external ticket tap, credentials or order.
+    /// installation or credentials. Stop after confirming the public ticket page.
     @MainActor
     func testPublicMobileLanding() throws {
         let (host, presence) = try approvedPilot()
@@ -57,16 +57,12 @@ final class RadarFlowTests: XCTestCase {
         let munich = "e76a8fbb-9e35-4148-b87f-905d3478c54b"
         let singapore = "5e46daba-5424-4301-b6d0-834269f2efa7"
 
-        func visit(_ path: String, _ name: String, primary: String, expecting: [String], booking: Bool) throws {
-            let url = try XCTUnwrap(URL(string: "https://" + host + path))
-            safari.open(url)
+        let action = "前往官方预约"
+        func confirm(_ name: String, required: [String], forbidden: [String], ticket: Bool = false) {
             XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 40))
             // Read a single web view atomically. Safari can keep the preceding
             // tab in its accessibility hierarchy during a cross-tab animation.
             let web = safari.webViews.firstMatch
-            let action = "前往官方预约"
-            let required = [primary] + expecting + (booking ? [action] : [])
-            let forbidden = ["允许通知并配对"] + (booking ? [] : [action])
             let limit = Date().addingTimeInterval(65)
             var missing = required, shown: [String] = []
             var consecutive = 0
@@ -81,7 +77,10 @@ final class RadarFlowTests: XCTestCase {
                     collect(snapshot)
                     let content = labels.joined(separator: " ").split(whereSeparator: { $0.isWhitespace })
                         .joined(separator: " ")
-                    missing = required.filter { !content.contains($0) }
+                    missing = required.filter { !content.localizedCaseInsensitiveContains($0) }
+                    if ticket && !["Get tickets", "Tickets kaufen"].contains(where: { content.localizedCaseInsensitiveContains($0) }) {
+                        missing.append("ticket action")
+                    }
                     shown = forbidden.filter { content.contains($0) }
                     consecutive = missing.isEmpty && shown.isEmpty ? consecutive + 1 : 0
                     if consecutive == 2 { break }
@@ -102,9 +101,12 @@ final class RadarFlowTests: XCTestCase {
             frame.lifetime = .keepAlways
             add(frame)
         }
-        try visit("/?event=" + munich, "Munich", primary: "Pineapple Park",
-                  expecting: ["The Formula 1 Exhibition", "2026.07.31", "2027.04.04", "开放预约",
-                              "添加到主屏幕"], booking: true)
+        func visit(_ path: String, _ name: String, primary: String, expecting: [String], booking: Bool) throws {
+            let url = try XCTUnwrap(URL(string: "https://" + host + path))
+            safari.open(url)
+            confirm(name, required: [primary] + expecting + (booking ? [action] : []),
+                    forbidden: ["允许通知并配对"] + (booking ? [] : [action]))
+        }
         if presence == "both" {
             try visit("/?event=" + singapore, "Singapore", primary: "B1 Atrium",
                       expecting: ["Bburago F1 Model Cars", "预约待确认", "截至", "2027",
@@ -116,6 +118,20 @@ final class RadarFlowTests: XCTestCase {
                   expecting: ["Pineapple Park", "请重新确认当前状态"], booking: true)
         try visit("/?event=missing", "Missing", primary: "暂时找不到这条活动",
                   expecting: ["查看全部活动"], booking: false)
+        try visit("/?event=" + munich, "Munich", primary: "Pineapple Park",
+                  expecting: ["The Formula 1 Exhibition", "2026.07.31", "2027.04.04", "开放预约",
+                              "添加到主屏幕"], booking: true)
+        let book = safari.webViews.firstMatch.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", action)).firstMatch
+        guard book.exists, book.isHittable else {
+            XCTFail("The current Munich booking action is not accessible")
+            return
+        }
+        let tapped = Date()
+        book.tap()
+        confirm("Ticket", required: ["Formula 1", "Munich", "Pineapple Park"],
+                forbidden: [action, "允许通知并配对"], ticket: true)
+        print("MOBILE_TICKET tap_to_xctest_ms=\(Int(-tapped.timeIntervalSinceNow * 1000))")
     }
 
     /// An opt-in, read-only check of the signed public projection. No fixture,

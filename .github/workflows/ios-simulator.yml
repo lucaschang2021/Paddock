@@ -293,6 +293,11 @@ jobs:
           PY
           )
           if [[ "$READER_SUITE" == "mobile" ]]; then
+            # Only enter ticketing from a reviewed, current card. Never follow
+            # a redirect in preflight and do not interact with the booking site.
+            route="https://$PADDOCK_CLOUD_HOST/api/book/e76a8fbb-9e35-4148-b87f-905d3478c54b?revision=1"
+            expected='303 https://feverup.com/m/595215/en'
+            test "$(curl -sS -A 'Paddock-Phone-Readback/1.0' --proto '=https' --max-time 18 -o /dev/null -w '%{http_code} %{redirect_url}' "$route")" = "$expected"
             xcodebuild -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
               -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicMobileLanding \
               -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building
@@ -364,7 +369,7 @@ jobs:
           if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
               expected.update("Cloud-Singapore-" + step for step in ("Discover", "Dates", "No-Booking"))
           if os.environ["READER_SUITE"] == "mobile":
-              expected = {"Mobile-Munich", "Mobile-Stale", "Mobile-Missing"}
+              expected = {"Mobile-Munich", "Mobile-Stale", "Mobile-Missing", "Mobile-Ticket"}
               if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
                   expected.add("Mobile-Singapore")
           for case in json.loads((source / "manifest.json").read_text()):
