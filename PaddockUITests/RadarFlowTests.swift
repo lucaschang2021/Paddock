@@ -35,20 +35,70 @@ final class RadarFlowTests: XCTestCase {
 
     #if MUSE_INTEGRATION
     #if PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
-    /// An opt-in, read-only check of the signed public projection. No fixture,
-    /// simulated clock, push authorization, live-stream override or order flow.
     @MainActor
-    func testPublicCloudDiscovery() throws {
+    private func approvedPilot() throws -> (String, String) {
         continueAfterFailure = false
         let environment = ProcessInfo.processInfo.environment
         let host = try XCTUnwrap(environment["PADDOCK_CLOUD_HOST"])
         let presence = try XCTUnwrap(environment["PADDOCK_CLOUD_PRESENCE"])
         let digest = SHA256.hash(data: Data(host.utf8)).map { String(format: "%02x", $0) }.joined()
+        struct UnapprovedOrigin: Error {}
         guard digest == "55b5d9a8d45851d555f38f552a8936b93b7d5c43435290f694e63d317570804c",
-              ["both", "munich"].contains(presence) else {
-            XCTFail("Unapproved public pilot configuration")
-            return
+              ["both", "munich"].contains(presence) else { throw UnapprovedOrigin() }
+        return (host, presence)
+    }
+
+    /// Real iOS Safari, using public URLs only. No notification permission,
+    /// application installation, external ticket tap, credentials or order.
+    @MainActor
+    func testPublicMobileLanding() throws {
+        let (host, presence) = try approvedPilot()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        let pages = safari.webViews.descendants(matching: .any)
+        let action = pages.matching(NSPredicate(format: "label CONTAINS %@", "前往官方预约")).firstMatch
+        let munich = "e76a8fbb-9e35-4148-b87f-905d3478c54b"
+        let singapore = "5e46daba-5424-4301-b6d0-834269f2efa7"
+
+        func visit(_ path: String, _ name: String, primary: String, expecting: [String], booking: Bool) throws {
+            let url = try XCTUnwrap(URL(string: "https://" + host + path))
+            safari.open(url)
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 40))
+            func text(_ phrase: String) -> XCUIElement {
+                pages.matching(NSPredicate(format: "label CONTAINS[c] %@", phrase)).firstMatch
+            }
+            XCTAssertTrue(text(primary).waitForExistence(timeout: 40), "Missing primary content on " + name)
+            let frame = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
+                                      uniformTypeIdentifier: "public.png")
+            frame.name = "Mobile-" + name + ".png"
+            frame.lifetime = .keepAlways
+            add(frame)
+            for phrase in expecting {
+                XCTAssertTrue(text(phrase).waitForExistence(timeout: 8), "Missing " + phrase + " on " + name)
+            }
+            XCTAssertEqual(action.exists, booking)
+            XCTAssertFalse(text("允许通知并配对").exists)
         }
+        try visit("/?event=" + munich, "Munich", primary: "Pineapple Park",
+                  expecting: ["The Formula 1 Exhibition", "2026.07.31", "2027.04.04", "开放预约",
+                              "添加到主屏幕"], booking: true)
+        if presence == "both" {
+            try visit("/?event=" + singapore, "Singapore", primary: "B1 Atrium",
+                      expecting: ["Bburago F1 Model Cars", "预约待确认", "截至", "2027",
+                                  "暂无已核实的预约入口"], booking: false)
+        }
+        // The pilot is pinned to revision 1. This address must return to the
+        // card and ask for a fresh decision, never continue on to ticketing.
+        try visit("/api/book/" + munich + "?revision=0", "Stale", primary: "原预约入口已变更",
+                  expecting: ["Pineapple Park", "请重新确认当前状态"], booking: true)
+        try visit("/?event=missing", "Missing", primary: "暂时找不到这条活动",
+                  expecting: ["查看全部活动"], booking: false)
+    }
+
+    /// An opt-in, read-only check of the signed public projection. No fixture,
+    /// simulated clock, push authorization, live-stream override or order flow.
+    @MainActor
+    func testPublicCloudDiscovery() throws {
+        let (host, presence) = try approvedPilot()
         let app = XCUIApplication()
         app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
         app.launchEnvironment["PADDOCK_API_BASE_URL"] = "https://" + host

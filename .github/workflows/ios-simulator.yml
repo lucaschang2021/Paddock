@@ -5,15 +5,15 @@ on:
       suite:
         type: choice
         description: Independent simulator checks
-        options: [both, notification, foreground, cloud]
+        options: [both, notification, foreground, cloud, mobile]
         default: both
       public_feed:
         type: string
-        description: Cloud only, approved public HTTPS hostname without scheme, path or credentials
+        description: Cloud and mobile only, approved public HTTPS hostname without scheme, path or credentials
         required: false
       presence:
         type: choice
-        description: Cloud only, required public activities
+        description: Cloud and mobile only, required public activities
         options: [both, munich]
         default: both
       studio:
@@ -24,7 +24,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && inputs.suite != 'cloud'
+    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && inputs.suite != 'cloud' && inputs.suite != 'mobile'
     name: iPhone 17 · ${{ matrix.channel }}
     strategy:
       fail-fast: false
@@ -229,10 +229,12 @@ jobs:
           compression-level: 0
 
   cloud:
-    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && inputs.suite == 'cloud'
+    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && (inputs.suite == 'cloud' || inputs.suite == 'mobile')
     name: iPhone 17 · public read-only feed
     runs-on: macos-26
     timeout-minutes: 25
+    env:
+      READER_SUITE: ${{ inputs.suite }}
     steps:
       - name: Pin the isolated public host before any app request
         run: |
@@ -267,7 +269,7 @@ jobs:
           xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
             'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION -DPADDOCK_CLOUD_TEST' build-for-testing
-      - name: Verify public Discover, official ticket handoff and return
+      - name: Verify the selected public reader on the isolated iPhone
         id: readback
         run: |
           set -euo pipefail
@@ -290,6 +292,12 @@ jobs:
           print(runfile)
           PY
           )
+          if [[ "$READER_SUITE" == "mobile" ]]; then
+            xcodebuild -quiet -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
+              -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicMobileLanding \
+              -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building
+            exit 0
+          fi
           xcodebuild -quiet -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
             -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicCloudDiscovery \
             -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building
@@ -348,6 +356,10 @@ jobs:
           expected = {"Cloud-Munich-" + step for step in ("Discover", "Dates", "Booking", "Safari", "Returned")}
           if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
               expected.update("Cloud-Singapore-" + step for step in ("Discover", "Dates", "No-Booking"))
+          if os.environ["READER_SUITE"] == "mobile":
+              expected = {"Mobile-Munich", "Mobile-Stale", "Mobile-Missing"}
+              if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
+                  expected.add("Mobile-Singapore")
           for case in json.loads((source / "manifest.json").read_text()):
               for item in case["attachments"]:
                   name = item["exportedFileName"]
@@ -379,7 +391,7 @@ jobs:
         if: always() && !cancelled() && steps.readback.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
-          name: Paddock-cloud-preview
+          name: ${{ inputs.suite == 'mobile' && 'Paddock-mobile-preview' || 'Paddock-cloud-preview' }}
           path: ${{ runner.temp }}/evidence/*.png
           if-no-files-found: error
           retention-days: 1
