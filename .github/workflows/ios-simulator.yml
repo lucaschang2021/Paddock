@@ -293,7 +293,7 @@ jobs:
           PY
           )
           if [[ "$READER_SUITE" == "mobile" ]]; then
-            xcodebuild -quiet -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
+            xcodebuild -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
               -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicMobileLanding \
               -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building
             exit 0

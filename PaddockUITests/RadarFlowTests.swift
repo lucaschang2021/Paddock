@@ -54,8 +54,6 @@ final class RadarFlowTests: XCTestCase {
     func testPublicMobileLanding() throws {
         let (host, presence) = try approvedPilot()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        let pages = safari.webViews.descendants(matching: .any)
-        let action = pages.matching(NSPredicate(format: "label CONTAINS %@", "前往官方预约")).firstMatch
         let munich = "e76a8fbb-9e35-4148-b87f-905d3478c54b"
         let singapore = "5e46daba-5424-4301-b6d0-834269f2efa7"
 
@@ -63,20 +61,46 @@ final class RadarFlowTests: XCTestCase {
             let url = try XCTUnwrap(URL(string: "https://" + host + path))
             safari.open(url)
             XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 40))
-            func text(_ phrase: String) -> XCUIElement {
-                pages.matching(NSPredicate(format: "label CONTAINS[c] %@", phrase)).firstMatch
+            // Read a single web view atomically. Safari can keep the preceding
+            // tab in its accessibility hierarchy during a cross-tab animation.
+            let web = safari.webViews.firstMatch
+            let action = "前往官方预约"
+            let required = [primary] + expecting + (booking ? [action] : [])
+            let forbidden = ["允许通知并配对"] + (booking ? [] : [action])
+            let limit = Date().addingTimeInterval(65)
+            var missing = required, shown: [String] = []
+            var consecutive = 0
+            repeat {
+                if web.exists, let snapshot = try? web.snapshot() {
+                    var labels: [String] = []
+                    @MainActor func collect(_ node: any XCUIElementSnapshot) {
+                        labels.append(node.label)
+                        if let value = node.value as? String { labels.append(value) }
+                        for child in node.children { collect(child) }
+                    }
+                    collect(snapshot)
+                    let content = labels.joined(separator: " ").split(whereSeparator: { $0.isWhitespace })
+                        .joined(separator: " ")
+                    missing = required.filter { !content.contains($0) }
+                    shown = forbidden.filter { content.contains($0) }
+                    consecutive = missing.isEmpty && shown.isEmpty ? consecutive + 1 : 0
+                    if consecutive == 2 { break }
+                } else {
+                    consecutive = 0
+                }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+            } while Date() < limit
+            guard consecutive == 2 else {
+                XCTFail("Mobile-\(name) unstable. Missing \(missing). Unexpected \(shown)")
+                return
             }
-            XCTAssertTrue(text(primary).waitForExistence(timeout: 40), "Missing primary content on " + name)
+            // WebKit accessibility may precede the first painted Safari frame.
+            XCTAssertFalse(web.frame.intersection(safari.frame).isEmpty, "Web content is off-screen on " + name)
             let frame = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
                                       uniformTypeIdentifier: "public.png")
             frame.name = "Mobile-" + name + ".png"
             frame.lifetime = .keepAlways
             add(frame)
-            for phrase in expecting {
-                XCTAssertTrue(text(phrase).waitForExistence(timeout: 8), "Missing " + phrase + " on " + name)
-            }
-            XCTAssertEqual(action.exists, booking)
-            XCTAssertFalse(text("允许通知并配对").exists)
         }
         try visit("/?event=" + munich, "Munich", primary: "Pineapple Park",
                   expecting: ["The Formula 1 Exhibition", "2026.07.31", "2027.04.04", "开放预约",
