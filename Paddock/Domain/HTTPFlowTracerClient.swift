@@ -465,21 +465,9 @@ struct RadarHint {
 #if MUSE_INTEGRATION && targetEnvironment(simulator)
 // Simulator-only, numeric wall-clock markers. No URLs, user data or event payloads.
 enum ArrivalClock {
-    #if PADDOCK_CLOUD_TEST
-    static let sample: String = {
-        let process = ProcessInfo.processInfo
-        guard process.arguments.contains("-ephemeral-radar"),
-              let value = process.environment["PADDOCK_FIRST_LOAD"],
-              ["A1", "B1", "B2", "A2", "A3", "B3"].contains(value) else { return "" }
-        return value + "_"
-    }()
-    #else
-    static let sample = ""
-    #endif
-
     static func mark(_ name: String) {
         let ms = Int64(Date().timeIntervalSince1970 * 1000)
-        let path = FileManager.default.temporaryDirectory.appendingPathComponent("arrival-" + sample + name)
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("arrival-" + name)
         try? Data(String(ms).utf8).write(to: path, options: .withoutOverwriting)
     }
 }

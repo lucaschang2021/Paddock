@@ -319,23 +319,15 @@ jobs:
           print(f"READBACK HTTP_ms={index-start} discover_ms={shown-start} booking_check_ms={verified-tap} handoff_ms={accepted-verified}")
           store, layout = map(stamp, ("STORE", "FEATURE_LAYOUT"))
           print(f"DISCOVER_STAGES index_to_store_ms={store-index} store_to_layout_ms={layout-store} layout_to_card_ms={shown-layout}")
-          import statistics
           marks = ("APP_INIT","MODEL_READY","FIRST_ACTIVE","COLD_START_0","COLD_INDEX","INDEX_MAPPED","INDEX_RESUMED",
                    "SAVE_BEGIN","SAVE_DONE","STORE","FEATURE_LAYOUT","FEATURE")
           metrics = ("model","first_active","prepare_read","http","map","main_resume","merge","save","publish","layout","card")
-          samples = {"A": [], "B": []}
-          for key in ("", "A1", "B1", "B2", "A2", "A3", "B3"):
-              times = [stamp((key+"_" if key else "")+m) for m in marks]
-              if times != sorted(times):
-                  raise SystemExit("Unordered first-load stages: " + (key or "initial"))
-              gaps = [b-a for a,b in zip(times,times[1:])]
-              result = [times[-1]-times[0], times[-1]-times[marks.index("COLD_INDEX")], *gaps]
-              if key:
-                  samples[key[0]].append(result)
-              print("FIRST_LOAD_MS", key or "initial", *[f"{k}={v}" for k,v in zip(("init_to_card","post_http",*metrics),result)])
-          for mode, rows in samples.items():
-              medians = map(statistics.median, zip(*rows))
-              print("FIRST_MEDIAN_MS", mode, *[f"{k}={v}" for k,v in zip(("init_to_card","post_http",*metrics),medians)])
+          times = [stamp(name) for name in marks]
+          if times != sorted(times):
+              raise SystemExit("Unordered first-load stages")
+          gaps = [b-a for a,b in zip(times,times[1:])]
+          print("FIRST_LOAD_MS initial", f"init_to_card={shown-times[0]}", f"post_http={shown-index}",
+                *[f"{key}={value}" for key,value in zip(metrics,gaps)])
           import os
           base = pathlib.Path(os.environ["RUNNER_TEMP"])
           (base / "cloud-booking-accepted").write_text(str(accepted))

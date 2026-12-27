@@ -126,8 +126,11 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var bookingText: String {
         // A stale "open" on a postponed or cancelled revision cannot be offered
         // as a live reservation, even if the producer has not cleared its URL.
-        if Self.entryStatuses.contains(bookingStatus ?? ""), !acceptsEntry {
-            return lifecycle == .postponed ? "预约状态待公布" : "预约已关闭"
+        if Self.entryStatuses.contains(bookingStatus ?? "") {
+            if !acceptsEntry {
+                return lifecycle == .postponed ? "预约状态待公布" : "预约已关闭"
+            }
+            if !isSample && bookingURL == nil { return "预约入口待确认" }
         }
         return Self.bookingText(for: bookingStatus)
     }
@@ -193,12 +196,20 @@ struct DropEvent: Identifiable, Codable, Hashable {
         return Self.bookingDestination(officialBooking)
     }
 
+    // Source posts remain readable in provenance. They cannot authorize a
+    // ticket action or a booking-open alert, even when a feed labels one open.
+    private static let discoveryDomains = [
+        "instagram.com", "xiaohongshu.com", "xhslink.com", "douyin.com", "threads.net", "threads.com"
+    ]
+
     /// Only public web destinations belong on the ticket button. Keep local
     /// development API addresses and announcement links on separate paths.
     static func bookingDestination(_ text: String) -> URL? {
         guard let url = webURL(text), let host = url.host(percentEncoded: true)?.lowercased(),
               url.port == nil || url.port == 443,
-              !host.contains("%"), !host.hasSuffix(".local"), !host.hasSuffix(".localhost")
+              host.utf8.count <= 253, !host.contains("%"), !host.hasSuffix(".local"),
+              !host.hasSuffix(".localhost"), !host.hasSuffix(".internal"),
+              !discoveryDomains.contains(where: { host == $0 || host.hasSuffix("." + $0) })
         else { return nil }
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         guard labels.count >= 2, let suffix = labels.last, suffix.count >= 2,

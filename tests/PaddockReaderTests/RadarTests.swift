@@ -830,11 +830,43 @@ final class RadarTests: XCTestCase {
         return row
     }
 
+    func testSocialPostCanExplainAnEventButDoesNotOpenBooking() async throws {
+        let social = "https://www.instagram.com/p/example"
+        var provenance = source
+        provenance["source_url"] = social
+        var row = bookable()
+        row["sources"] = [provenance]
+        row["booking_url"] = social
+        let data = try page([row])
+        StubTransport.reply = { _ in (200, [:], data) }
+        let records = try await client().events()
+        var event = try XCTUnwrap(records.first)
+        XCTAssertEqual(event.sources.first?.sourceURL.absoluteString, social)
+        for status in ["open", "reopened", "waitlist"] {
+            event.bookingStatus = status
+            for destination: String? in [nil, social, "https://XHSLink.com/a/abc",
+                                        "https://m.xiaohongshu.com/1", "https://v.douyin.com/1",
+                                        "https://threads.net/@team", "https://www.threads.com/@team"] {
+                event.officialBooking = destination
+                XCTAssertNil(event.bookingURL)
+                XCTAssertEqual(event.bookingText, "预约入口待确认")
+            }
+        }
+        event.bookingStatus = "open"
+        event.officialBooking = "https://feverup.com/m/595215/en"
+        XCTAssertEqual(event.bookingURL?.absoluteString, event.officialBooking)
+        XCTAssertEqual(event.bookingText, "可预约")
+        XCTAssertNotNil(DropEvent.bookingDestination("https://notinstagram.com/tickets"))
+        event.publishedLifecycle = .cancelled
+        event.officialBooking = nil
+        XCTAssertEqual(event.bookingText, "预约已关闭")
+    }
+
     func testBookingRequiresPublicHTTPSAndRetainsExactTicketParameters() {
         let signed = "https://tickets.example.invalid:443/show/23?slot=4%2F6&lang=en#dates"
         XCTAssertEqual(DropEvent.bookingDestination(signed)?.absoluteString, signed)
         for unsafe in ["https://127.0.0.1/book", "https://localhost/", "https://booking.local",
-                       "https://booking.localhost", "https://[::1]/", "https://2130706433/",
+                       "https://booking.localhost", "https://booking.internal", "https://[::1]/", "https://2130706433/",
                        "https://10.0.0.1/", "https://tickets.invalid:8080/",
                        "https://user@tickets.invalid/", "http://tickets.invalid/",
                        "https://invalid..example/", "https://-tickets.invalid/"] {

@@ -186,10 +186,16 @@ final class IntelligenceAlertsTests: XCTestCase {
         }
         for unsafe: String? in [nil, "http://untrusted.invalid", "https://user@host.invalid",
                                 "https://127.0.0.1/book", "https://localhost/book",
-                                "https://tickets.invalid:8443/", "https://[::1]/book"] {
+                                "https://tickets.invalid:8443/", "https://[::1]/book",
+                                "https://www.instagram.com/p/example", "https://v.douyin.com/1"] {
             var absent = event
             absent.officialBooking = unsafe
             XCTAssertTrue(ledger.plan([absent], watched: [id], now: now).isEmpty)
+            var verified = event
+            verified.revision = 3
+            let unverified = baseline([absent])
+            XCTAssertEqual(unverified.plan([verified], watched: [], now: now).map(\.kind), [.bookingOpened])
+            XCTAssertTrue(baseline([verified]).plan([verified], watched: [], now: now).isEmpty)
         }
     }
 

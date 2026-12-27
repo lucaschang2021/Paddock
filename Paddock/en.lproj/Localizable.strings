@@ -220,6 +220,7 @@
 "已售罄" = "Sold out";
 "预约已关闭" = "Booking closed";
 "预约状态待公布" = "Booking details pending";
+"预约入口待确认" = "Booking link unconfirmed";
 "预约状态" = "Booking status";
 "已公布" = "Announced";
 "进行中" = "In progress";

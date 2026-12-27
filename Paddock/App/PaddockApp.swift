@@ -123,19 +123,6 @@ private struct EditionReader: View {
     @Environment(\.scenePhase) private var phase
     @State private var store = PaddockStore()
     @State private var returningFromBackground = false
-    @State private var showSlowStart = false
-
-    // A fast first read should not build an empty carousel and rebuild it a
-    // moment later. Never hide cached data, errors, a notification or the
-    // navigation controls when the source is slow.
-    private var waitingForFirstRead: Bool {
-        #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
-        if ArrivalClock.sample.hasPrefix("A") { return false }
-        #endif
-        return endpoint != nil && !showSlowStart && store.isRefreshing &&
-            store.refreshedAt == nil && store.errorMessage == nil &&
-            store.garage?.editionData.isEmpty == true && store.events.isEmpty && store.savedEvents.isEmpty
-    }
 
     var body: some View {
         let request = phase == .active && store.garage != nil ? RadarNotices.shared.incoming : nil
@@ -143,12 +130,8 @@ private struct EditionReader: View {
             !RadarNotices.simulatorRehearsal &&
             (store.offersLiveChanges || ProcessInfo.processInfo.environment["PADDOCK_LIVE_HINTS"] == "1"
              || (endpoint != nil && RadarNotices.shared.origin?.endpoint == endpoint))
-        let waiting = request == nil && waitingForFirstRead
         Group {
-            if waiting {
-                ProgressView("正在读取在线活动")
-                    .preferredColorScheme(store.garage.flatMap { Appearance(rawValue: $0.appearance)?.scheme })
-            } else if let garage = store.garage {
+            if let garage = store.garage {
                 PaddockHome(events: store.events, garage: garage, configureSource: configure,
                             savedEvents: store.savedEvents, loadedIndex: endpoint == nil || store.refreshedAt != nil, refreshDetail: { id in
                     if let endpoint { await store.refreshDetail(id, in: context, from: HTTPFlowTracerClient(endpoint: endpoint)) }
@@ -189,11 +172,6 @@ private struct EditionReader: View {
             } else {
                 ProgressView("正在读取围场")
             }
-        }
-        .task(id: waiting) {
-            guard waiting else { return }
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            if !Task.isCancelled { showSlowStart = true }
         }
         .task(id: phase == .active) {
             guard phase == .active else { return }
