@@ -239,6 +239,7 @@ struct DiscoverView: View {
     private func eventFacts(_ event: DropEvent) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(event.occurrenceText).timingType().fontWeight(.medium).foregroundStyle(.primary)
+                .accessibilityLabel("举办时间，\(event.occurrenceText)")
             Text("\(event.statusText) · \(event.organizer ?? AppLanguage.text("主办方待公布"))")
             Text(LocalizedStringKey(event.bookingText)).fontWeight(.semibold).foregroundStyle(.primary)
             if let hint = event.timingHint { Text(hint) }

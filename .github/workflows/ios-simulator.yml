@@ -5,7 +5,16 @@ on:
       suite:
         type: choice
         description: Independent simulator checks
-        options: [both, notification, foreground]
+        options: [both, notification, foreground, cloud]
+        default: both
+      public_feed:
+        type: string
+        description: Cloud only, approved public HTTPS hostname without scheme, path or credentials
+        required: false
+      presence:
+        type: choice
+        description: Cloud only, required public activities
+        options: [both, munich]
         default: both
       studio:
         type: boolean
@@ -15,7 +24,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock'
+    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && inputs.suite != 'cloud'
     name: iPhone 17 · ${{ matrix.channel }}
     strategy:
       fail-fast: false
@@ -32,7 +41,8 @@ jobs:
           persist-credentials: false
       - name: Verify app source membership
         run: python3 scripts/check_xcode_sources.py
-      - name: Select Xcode and an available iOS 26 iPhone
+      - &select_iphone
+        name: Select Xcode and an available iOS 26 iPhone
         shell: bash
         run: |
           set -euo pipefail
@@ -51,7 +61,8 @@ jobs:
           xcodebuild -version
           xcrun simctl boot "$UDID" || xcrun simctl bootstatus "$UDID" -b
           mkdir -p "$RUNNER_TEMP/preview"
-      - name: Prepare the Metal compiler for poster reflections
+      - &prepare_metal
+        name: Prepare the Metal compiler for poster reflections
         run: |
           if ! xcrun --sdk iphoneos metal --version; then
             xcodebuild -downloadComponent MetalToolchain
@@ -214,5 +225,127 @@ jobs:
           name: ${{ matrix.channel == 'notification' && 'Paddock-native-preview' || 'Paddock-foreground-preview' }}
           path: ${{ runner.temp }}/evidence
           if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+
+  cloud:
+    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && inputs.suite == 'cloud'
+    name: iPhone 17 · public read-only feed
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - name: Pin the isolated public host before any app request
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          with open(os.environ["GITHUB_EVENT_PATH"]) as event:
+              inputs = json.load(event)["inputs"]
+          host = inputs.get("public_feed", "")
+          presence = inputs.get("presence", "both")
+          if not isinstance(host, str) or hashlib.sha256(host.encode()).hexdigest() != "55b5d9a8d45851d555f38f552a8936b93b7d5c43435290f694e63d317570804c":
+              raise SystemExit("Expected the exact approved pilot hostname without scheme, path or credentials")
+          if presence not in ("both", "munich"):
+              raise SystemExit("Unsupported pilot inventory")
+          print("::add-mask::" + host)
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              print("PADDOCK_CLOUD_HOST=" + host, file=env)
+              print("PADDOCK_CLOUD_PRESENCE=" + presence, file=env)
+          PY
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - *select_iphone
+      - *prepare_metal
+      - name: Run Swift tests including published list and detail readback
+        run: |
+          set -euo pipefail
+          python3 scripts/check_xcode_sources.py
+          PADDOCK_READONLY_SMOKE_URL="https://$PADDOCK_CLOUD_HOST" swift test
+      - name: Build only for the isolated iPhone simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION -DPADDOCK_CLOUD_TEST' build-for-testing
+      - name: Verify public Discover, official ticket handoff and return
+        id: readback
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$UDID" -b
+          # Pass only the two checked values into the temporary UI test runner.
+          # Keep the file alongside its build products for __TESTROOT__.
+          runfile=$(python3 - <<'PY'
+          import os, pathlib, plistlib
+          products = pathlib.Path(os.environ["RUNNER_TEMP"]) / "build/Build/Products"
+          runfile, = products.glob("*.xctestrun")
+          plan = plistlib.loads(runfile.read_bytes())
+          if "TestConfigurations" in plan:
+              target, = (t for c in plan["TestConfigurations"] for t in c["TestTargets"]
+                         if t.get("BlueprintName") == "PaddockUITests")
+          else:
+              target = plan["PaddockUITests"]
+          for key in ("PADDOCK_CLOUD_HOST", "PADDOCK_CLOUD_PRESENCE"):
+              target.setdefault("EnvironmentVariables", {})[key] = os.environ[key]
+          runfile.write_bytes(plistlib.dumps(plan))
+          print(runfile)
+          PY
+          )
+          xcodebuild -quiet -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
+            -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicCloudDiscovery \
+            -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building
+          data_dir=$(xcrun simctl get_app_container "$UDID" app.paddock.ios data)
+          python3 - "$data_dir/tmp" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          def stamp(name):
+              value = (root / ("arrival-" + name)).read_text()
+              if len(value) != 13 or not value.isdecimal():
+                  raise SystemExit("Invalid timing marker")
+              return int(value)
+          start, index, shown, tap, verified, accepted = map(stamp, (
+              "COLD_START_0", "COLD_INDEX", "FEATURE", "BOOKING_TAP", "BOOKING_VERIFIED", "BOOKING_ACCEPTED"))
+          if not start <= index <= shown <= tap <= verified <= accepted:
+              raise SystemExit("Unordered readback markers")
+          if any(root.glob("arrival-PUSH*")) or (root / "arrival-BOOKING_REJECTED").exists():
+              raise SystemExit("Unexpected notification activity or failed handoff")
+          print(f"READBACK HTTP_ms={index-start} discover_ms={shown-start} booking_check_ms={verified-tap} handoff_ms={accepted-verified}")
+          PY
+      - name: Export only the named PNG evidence from XCTest
+        if: always() && !cancelled() && steps.readback.outcome != 'skipped'
+        run: |
+          set -euo pipefail
+          result="$RUNNER_TEMP/preview/cloud.xcresult"
+          test -d "$result"
+          xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/attachments"
+          python3 - <<'PY'
+          import json, os, pathlib
+          base = pathlib.Path(os.environ["RUNNER_TEMP"])
+          source, output = base / "attachments", base / "evidence"
+          output.mkdir(exist_ok=True)
+          expected = {"Cloud-Munich-" + step for step in ("Discover", "Dates", "Booking", "Safari", "Returned")}
+          if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
+              expected.update("Cloud-Singapore-" + step for step in ("Discover", "Dates", "No-Booking"))
+          for case in json.loads((source / "manifest.json").read_text()):
+              for item in case["attachments"]:
+                  name = item["exportedFileName"]
+                  label = item.get("suggestedHumanReadableName") or name
+                  key = next((s for s in expected if s in label or s in name), None)
+                  if not key or pathlib.Path(name).name != name:
+                      continue
+                  png = (source / name).read_bytes()
+                  if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+                      raise SystemExit("Expected original PNG bytes")
+                  (output / (key + ".png")).write_bytes(png)
+                  expected.remove(key)
+          if expected:
+              raise SystemExit("Missing public readback captures: " + ", ".join(sorted(expected)))
+          PY
+      - name: Save public screenshots only
+        if: always() && !cancelled() && steps.readback.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paddock-cloud-preview
+          path: ${{ runner.temp }}/evidence/*.png
+          if-no-files-found: error
           retention-days: 1
           compression-level: 0

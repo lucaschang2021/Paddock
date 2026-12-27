@@ -83,6 +83,7 @@
 "已取消" = "Cancelled";
 "已结束" = "Ended";
 "举办时间待公布" = "Event time to be announced";
+"截至 %@，开始日期待公布" = "Through %@, start date to be announced";
 "状态" = "Status";
 "活动状态" = "Event status";
 "主办方" = "Organizer";

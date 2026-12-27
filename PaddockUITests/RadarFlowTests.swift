@@ -1,4 +1,7 @@
 import XCTest
+#if PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+import CryptoKit
+#endif
 
 final class RadarFlowTests: XCTestCase {
     private let id = "82966a76-4601-4ebb-b95c-32aeebdb601a"
@@ -31,6 +34,108 @@ final class RadarFlowTests: XCTestCase {
     }
 
     #if MUSE_INTEGRATION
+    #if PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+    /// An opt-in, read-only check of the signed public projection. No fixture,
+    /// simulated clock, push authorization, live-stream override or order flow.
+    @MainActor
+    func testPublicCloudDiscovery() throws {
+        continueAfterFailure = false
+        let environment = ProcessInfo.processInfo.environment
+        let host = try XCTUnwrap(environment["PADDOCK_CLOUD_HOST"])
+        let presence = try XCTUnwrap(environment["PADDOCK_CLOUD_PRESENCE"])
+        let digest = SHA256.hash(data: Data(host.utf8)).map { String(format: "%02x", $0) }.joined()
+        guard digest == "55b5d9a8d45851d555f38f552a8936b93b7d5c43435290f694e63d317570804c",
+              ["both", "munich"].contains(presence) else {
+            XCTFail("Unapproved public pilot configuration")
+            return
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
+        app.launchEnvironment["PADDOCK_API_BASE_URL"] = "https://" + host
+        app.launch()
+        let features = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
+        let link = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
+        let lifecycle = app.descendants(matching: .any).matching(identifier: "event-lifecycle").firstMatch
+        let close = app.buttons["close-detail"].firstMatch
+        XCTAssertTrue(features.firstMatch.waitForExistence(timeout: 70))
+
+        func capture(_ name: String) {
+            let image = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
+                                      uniformTypeIdentifier: "public.png")
+            image.name = "Cloud-" + name + ".png"
+            image.lifetime = .keepAlways
+            add(image)
+        }
+
+        func open(_ id: String, _ name: String, fields: [String], date: String, bookable: Bool) {
+            XCTAssertTrue(features.firstMatch.waitForExistence(timeout: 12))
+            let card = features.matching(identifier: "feature-" + id).firstMatch
+            // The selected page is not necessarily the first API item. Account
+            // for the narrow sliver of the next card exposed by the carousel.
+            func centered(_ item: XCUIElement) -> Bool {
+                item.exists && item.isHittable && abs(item.frame.midX - app.frame.midX) < app.frame.width * 0.2
+            }
+            for left in [true, false] where !centered(card) {
+                guard let visible = features.allElementsBoundByIndex.first(where: centered) else { break }
+                if left { visible.swipeLeft() } else { visible.swipeRight() }
+            }
+            XCTAssertTrue(centered(card), "Expected the reviewed Discover card in the center")
+            XCTAssertFalse(app.buttons["重新连接"].exists)
+            XCTAssertFalse(app.buttons["feature-silver-arrows"].exists)
+            let label = card.label
+            for fact in fields + ["已公布", date, bookable ? "可预约" : "预约状态待公布"] {
+                XCTAssertTrue(label.contains(fact), "Missing public fact on \(name): \(fact)")
+            }
+            XCTAssertEqual(label.contains("提供预约入口"), bookable)
+            capture(name + "-Discover")
+            card.tap()
+            XCTAssertTrue(lifecycle.waitForExistence(timeout: 15))
+            XCTAssertEqual(lifecycle.value as? String, "已公布")
+            let timing = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "举办时间，" + date)).firstMatch
+            reveal(timing, in: app)
+            XCTAssertTrue(app.buttons["写入日历"].exists)
+            capture(name + "-Dates")
+        }
+
+        if presence == "both" {
+            open("5e46daba-5424-4301-b6d0-834269f2efa7", "Singapore",
+                 fields: ["Bburago F1 Model Cars Pop-Up", "Jewel Changi Airport", "B1 Atrium", "Singapore"],
+                 date: "截至 2027-01-03，开始日期待公布", bookable: false)
+            XCTAssertFalse(app.buttons["写入日历"].isEnabled)
+            reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
+            XCTAssertFalse(link.exists)
+            XCTAssertFalse(app.buttons["toggle-attendance"].exists)
+            capture("Singapore-No-Booking")
+            close.tap()
+        }
+        open("e76a8fbb-9e35-4148-b87f-905d3478c54b", "Munich",
+             fields: ["The Formula 1 Exhibition - Munich", "Pineapple Park", "Germany"],
+             date: "2026-07-31 — 2027-04-04", bookable: true)
+        XCTAssertTrue(app.buttons["写入日历"].isEnabled)
+        reveal(link, in: app)
+        guard link.isEnabled, link.isHittable,
+              link.value as? String == "https://feverup.com/m/595215/en" else {
+            XCTFail("Unexpected or unavailable official booking destination")
+            return
+        }
+        capture("Munich-Booking")
+        link.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 45))
+        // Observe the system handoff only. Do not interact with the ticket site.
+        _ = safari.webViews.firstMatch.waitForExistence(timeout: 5)
+        XCTAssertEqual(safari.state, .runningForeground)
+        capture("Munich-Safari")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
+        XCTAssertTrue(close.waitForExistence(timeout: 12))
+        XCTAssertTrue(link.waitForExistence(timeout: 12))
+        XCTAssertEqual(link.value as? String, "https://feverup.com/m/595215/en")
+        XCTAssertFalse(app.buttons["重新连接"].exists)
+        capture("Munich-Returned")
+    }
+    #endif
+
     @MainActor
     func testCloudArrival() throws {
         try verifyArrival("Cloud", timeout: 700)

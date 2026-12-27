@@ -57,7 +57,7 @@ struct IntelligenceAlertLedger: Codable {
 
         init(_ event: DropEvent) {
             startDate = event.startDate
-            endDate = event.endDate
+            endDate = event.lastCivilDate
             startsAt = event.startsAt
             endsAt = event.endsAt
             zone = event.timeZoneID
@@ -178,7 +178,7 @@ struct IntelligenceAlertLedger: Codable {
         }
         guard current.lifecycle == .scheduled, !event.hasFinished(at: now) else { return nil }
         guard let prior else {
-            if event.endsAt == nil && event.endDate == nil {
+            if event.endsAt == nil && event.lastCivilDate == nil {
                 if let start = event.startDate, let zone = TimeZone(identifier: event.timeZoneID),
                    let day = DropEvent.localDays(first: start, last: nil, zone: zone),
                    day.end <= now { return nil }

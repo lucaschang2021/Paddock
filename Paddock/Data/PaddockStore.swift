@@ -73,7 +73,7 @@ struct PlanBaseline: Codable, Equatable {
         lifecycle = event.lifecycle
         booking = event.bookingStatus
         startDate = event.startDate
-        endDate = event.endDate
+        endDate = event.lastCivilDate
         startsAt = event.startsAt
         endsAt = event.endsAt
         zone = event.timeZoneID

@@ -91,6 +91,8 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var publishedLifecycle: EventLifecycle?
     var startDate: String?
     var endDate: String?
+    // An independently reported last day does not establish a calendar interval.
+    var knownUntilDate: String?
     var startsAt: Date?
     var endsAt: Date?
     var attributions: [EventSource]?
@@ -240,11 +242,13 @@ struct DropEvent: Identifiable, Codable, Hashable {
         return DateInterval(start: start, end: end)
     }
 
+    var lastCivilDate: String? { endDate ?? knownUntilDate }
+
     var keepsakeUnlockDate: Date? {
         guard !isSample, lifecycle == .scheduled else { return nil }
         if let endsAt { return endsAt }
-        guard let endDate, let zone = TimeZone(identifier: timeZoneID) else { return nil }
-        return Self.localDays(first: endDate, last: nil, zone: zone)?.end
+        guard let lastCivilDate, let zone = TimeZone(identifier: timeZoneID) else { return nil }
+        return Self.localDays(first: lastCivilDate, last: nil, zone: zone)?.end
     }
 
     func hasFinished(at time: Date) -> Bool {
@@ -260,17 +264,21 @@ struct DropEvent: Identifiable, Codable, Hashable {
             return now
         }
         if let startsAt, startsAt <= now { return startsAt }
-        guard let days, days.start <= now else { return now }
+        // A retrospective entry can suggest the known final day without
+        // inventing an opening time or using it for a published occurrence.
+        let suggestion = days ?? knownUntilDate.flatMap { Self.localDays(first: $0, last: nil, zone: zone) }
+        guard let suggestion, suggestion.start <= now else { return now }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
-        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: days.start)
-        return min(now, noon ?? days.start)
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: suggestion.start)
+        return min(now, noon ?? suggestion.start)
     }
 
     func canRecordAttendance(at time: Date) -> Bool {
         guard !isSample else { return false }
         if lifecycle == .completed { return true }
         guard lifecycle == .scheduled else { return false }
+        if knownUntilDate != nil { return hasFinished(at: time) }
         if let startsAt { return startsAt <= time }
         // Even without a venue zone, a civil date which has not begun anywhere is in the future.
         if let startDate, let zone = TimeZone(identifier: timeZoneID) ?? TimeZone(secondsFromGMT: 14 * 3600),

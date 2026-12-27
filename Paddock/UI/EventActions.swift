@@ -51,7 +51,7 @@ extension DropEvent {
         switch lifecycle {
         case .scheduled:
             if hasFinished(at: Self.displayDate) { AppLanguage.text("已结束") }
-            else if startsAt == nil && startDate == nil { AppLanguage.text("待公布") }
+            else if startsAt == nil && startDate == nil && knownUntilDate == nil { AppLanguage.text("待公布") }
             else { AppLanguage.text("已公布") }
         case .postponed: AppLanguage.text("已延期")
         case .cancelled: AppLanguage.text("已取消")
@@ -74,6 +74,7 @@ extension DropEvent {
     var occurrenceText: String {
         if let startsAt { return [timestamp(startsAt), endsAt.map(timestamp)].compactMap { $0 }.joined(separator: " — ") }
         if let startDate { return [startDate, endDate == startDate ? nil : endDate].compactMap { $0 }.joined(separator: " — ") }
+        if let knownUntilDate { return AppLanguage.format("截至 %@，开始日期待公布", knownUntilDate) }
         return AppLanguage.text("举办时间待公布")
     }
     var occurrence: CalendarOccurrence? {
@@ -81,6 +82,7 @@ extension DropEvent {
         return publishedOccurrence
     }
     var publishedOccurrence: CalendarOccurrence? {
+        guard knownUntilDate == nil else { return nil }
         if let startsAt {
             return CalendarOccurrence(start: startsAt, end: endsAt ?? startsAt, zone: displayZone, allDay: false)
         }

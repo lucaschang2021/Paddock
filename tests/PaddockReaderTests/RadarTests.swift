@@ -489,6 +489,89 @@ final class RadarTests: XCTestCase {
         XCTAssertTrue(MemoryChapter.months([record], sample: false).isEmpty)
     }
 
+    func testKnownUntilDateReadsListAndDetailWithoutInventingAnOpeningDay() async throws {
+        var row = record()
+        row.removeValue(forKey: "start_date")
+        row["known_until_date"] = "2027-01-03"
+        row["time_zone"] = "Asia/Singapore"
+        row["venue"] = "Jewel Changi Airport, B1 Atrium"
+        let listing = try page([row])
+        let detail = try JSONSerialization.data(withJSONObject: row)
+        StubTransport.reply = { request in
+            (200, [:], request.url?.lastPathComponent == "events" ? listing : detail)
+        }
+        let api = try client()
+        let rows = try await api.events()
+        let event = try XCTUnwrap(rows.first)
+        let readback = try await api.event(id: event.id)
+        XCTAssertEqual(event, readback)
+        XCTAssertEqual(event.knownUntilDate, "2027-01-03")
+        XCTAssertEqual(event.venue, "Jewel Changi Airport, B1 Atrium")
+        XCTAssertNil(event.startDate)
+        XCTAssertNil(event.endDate)
+        XCTAssertNil(event.startsAt)
+        XCTAssertNil(event.endsAt)
+        XCTAssertNil(event.upcomingBookingTime)
+        XCTAssertNil(event.bookingURL)
+        let saved = try JSONEncoder().encode(event)
+        XCTAssertEqual(try JSONDecoder().decode(DropEvent.self, from: saved), event)
+        let cutoff = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-01-03T16:00:00Z"))
+        XCTAssertEqual(event.keepsakeUnlockDate, cutoff)
+        XCTAssertFalse(event.hasFinished(at: cutoff.addingTimeInterval(-1)))
+        XCTAssertFalse(event.canRecordAttendance(at: cutoff.addingTimeInterval(-1)))
+        XCTAssertTrue(event.hasFinished(at: cutoff))
+        XCTAssertTrue(event.canRecordAttendance(at: cutoff))
+        let suggestion = event.suggestedAttendance(at: cutoff.addingTimeInterval(86400))
+        XCTAssertLessThan(suggestion, cutoff)
+        XCTAssertGreaterThanOrEqual(suggestion, cutoff.addingTimeInterval(-86400))
+        var revised = event
+        revised.knownUntilDate = "2027-01-04"
+        XCTAssertTrue(PlanBaseline(event).differs(from: revised))
+        XCTAssertFalse(revised.canRecordAttendance(at: cutoff))
+        revised.publishedLifecycle = .cancelled
+        XCTAssertFalse(revised.canRecordAttendance(at: cutoff.addingTimeInterval(172800)))
+    }
+
+    func testKnownUntilDateRejectsInvalidOrAmbiguousDatesAndPreservesOlderRecords() async throws {
+        let api = try client()
+        var bare = record()
+        bare.removeValue(forKey: "start_date")
+        bare["time_zone"] = "Asia/Singapore"
+        var limit = bare
+        limit["known_until_date"] = "2028-02-29"
+        var ranged = bare
+        ranged["start_date"] = "2028-02-27"
+        ranged["end_date"] = "2028-02-29"
+        var malformed = ["2027-02-29", "2028-13-01", "2028-01-32", "0000-01-01",
+                         "2028-2-03", "2028-+1-03", "2028-01-03T00:00:00Z"].map { bad -> [String: Any] in
+            var row = bare
+            row["known_until_date"] = bad
+            return row
+        }
+        malformed.append(bare.merging(["end_date": "2028-02-29"]) { _, new in new })
+        for (field, value) in [("start_date", "2028-01-01"), ("end_date", "2028-02-29"),
+                               ("starts_at", "2028-02-01T00:00:00Z")] {
+            var row = limit
+            row[field] = value
+            malformed.append(row)
+        }
+        for row in malformed {
+            let bytes = try page([row])
+            StubTransport.reply = { _ in (200, [:], bytes) }
+            do { _ = try await api.events(); XCTFail("Invalid civil date accepted") }
+            catch RadarError.invalidEvent {}
+        }
+        for row in [bare, limit, ranged] {
+            let bytes = try page([row])
+            StubTransport.reply = { _ in (200, [:], bytes) }
+            let results = try await api.events()
+            let event = try XCTUnwrap(results.first)
+            XCTAssertEqual(event.startDate, row["start_date"] as? String)
+            XCTAssertEqual(event.endDate, row["end_date"] as? String)
+            XCTAssertEqual(event.knownUntilDate, row["known_until_date"] as? String)
+        }
+    }
+
     func testKeepsakeWaitsForVenueEndAndHonorsCorrections() async throws {
         var row = record()
         row["time_zone"] = "Asia/Shanghai"

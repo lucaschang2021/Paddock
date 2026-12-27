@@ -375,7 +375,7 @@ private struct WireEvent: Decodable {
     let title: String
     let lifecycle: EventLifecycle
     let sources: [Source]
-    let team, location, start_date, end_date, time_zone: String?
+    let team, location, start_date, end_date, known_until_date, time_zone: String?
     let starts_at, ends_at, booking_at, announced_at: Date?
     let booking_channel, poster_url, accent_hex, summary, cover_title, edition: String?
 
@@ -389,7 +389,8 @@ private struct WireEvent: Decodable {
 
     func event() throws -> DropEvent {
         guard revision > 0, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !sources.isEmpty,
-              [start_date, end_date].compactMap({ $0 }).allSatisfy(Self.isCivilDate),
+              [start_date, end_date, known_until_date].compactMap({ $0 }).allSatisfy(Self.isCivilDate),
+              known_until_date == nil || (start_date == nil && end_date == nil && starts_at == nil && ends_at == nil),
               end_date == nil || (start_date != nil && start_date! <= end_date!),
               ends_at == nil || (starts_at != nil && starts_at! <= ends_at!)
         else { throw RadarError.invalidEvent }
@@ -404,6 +405,7 @@ private struct WireEvent: Decodable {
                          posterURL: poster_url ?? "", accentHex: accent_hex ?? "77777D", summary: summary ?? "",
                          coverTitle: cover_title ?? title, edition: edition ?? "", timeZoneID: time_zone ?? "", announcedAt: announced_at,
                          revision: revision, publishedLifecycle: lifecycle, startDate: start_date, endDate: end_date,
+                         knownUntilDate: known_until_date,
                          startsAt: starts_at, endsAt: ends_at, attributions: attributions, activityCategory: activity_category,
                          organizer: organizer, region: region, venue: venue, drivers: drivers, officialBooking: booking_url,
                          bookingStatus: booking_status, verifiedAt: last_verified_at, coordinates: coordinates, pricing: pricing,
@@ -412,7 +414,10 @@ private struct WireEvent: Decodable {
 
     private static func isCivilDate(_ text: String) -> Bool {
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
-        guard parts.map(\.count) == [4, 2, 2], let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) else { return false }
+        guard parts.map(\.count) == [4, 2, 2],
+              parts.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isNumber } }),
+              let year = Int(parts[0]), year > 0,
+              let month = Int(parts[1]), let day = Int(parts[2]) else { return false }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         let components = DateComponents(year: year, month: month, day: day)

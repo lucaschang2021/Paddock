@@ -314,7 +314,7 @@ private struct ScheduleIndex: View {
                                                     if original.booking != event.bookingStatus {
                                                         Text(AppLanguage.text(DropEvent.bookingText(for: original.booking)) + " → " + AppLanguage.text(event.bookingText)).font(.caption)
                                                     }
-                                                    if original.startDate != event.startDate || original.startsAt != event.startsAt || original.endDate != event.endDate || original.endsAt != event.endsAt {
+                                                    if original.startDate != event.startDate || original.startsAt != event.startsAt || original.endDate != event.lastCivilDate || original.endsAt != event.endsAt {
                                                         Text("举办日期已更新").font(.caption)
                                                     }
                                                 }

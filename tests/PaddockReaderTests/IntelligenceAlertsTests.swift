@@ -155,6 +155,20 @@ final class IntelligenceAlertsTests: XCTestCase {
         XCTAssertTrue(ledger.plan([activity(2)], watched: [id], now: now).isEmpty)
     }
 
+    func testKnownUntilRevisionAlertsOnlyWatchersAndStopsAtVenueMidnight() {
+        var initial = activity()
+        initial.startDate = nil
+        initial.endDate = nil
+        initial.knownUntilDate = "2099-03-30"
+        let ledger = baseline([initial])
+        var revised = initial
+        revised.knownUntilDate = "2099-03-31"
+        revised.revision = 2
+        XCTAssertTrue(ledger.plan([revised], watched: [], now: now).isEmpty)
+        XCTAssertEqual(ledger.plan([revised], watched: [id], now: now).map(\.kind), [.scheduleRevised])
+        XCTAssertTrue(ledger.plan([revised], watched: [id], now: .distantFuture).isEmpty)
+    }
+
     func testOfficialBookingOnlyAndNoDuplicateWithTimedReminder() {
         let ledger = baseline([activity()])
         let event = opened()
