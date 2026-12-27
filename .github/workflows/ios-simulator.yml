@@ -4,12 +4,16 @@ on:
     inputs:
       suite:
         type: choice
-        description: Independent simulator checks
-        options: [both, notification, foreground, cloud, mobile]
+        description: Isolated simulator checks or an unsigned iPhone test bundle
+        options: [both, notification, foreground, cloud, mobile, device]
         default: both
       public_feed:
         type: string
-        description: Cloud and mobile only, approved public HTTPS hostname without scheme, path or credentials
+        description: Cloud, mobile and device only, approved HTTPS hostname without scheme, path or credentials
+        required: false
+      test_recipient:
+        type: string
+        description: Device only, one-time public recipient certificate in base64 DER, never a private key
         required: false
       presence:
         type: choice
@@ -24,7 +28,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && inputs.suite != 'cloud' && inputs.suite != 'mobile'
+    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && (inputs.suite == 'both' || inputs.suite == 'notification' || inputs.suite == 'foreground')
     name: iPhone 17 · ${{ matrix.channel }}
     strategy:
       fail-fast: false
@@ -236,7 +240,8 @@ jobs:
     env:
       READER_SUITE: ${{ inputs.suite }}
     steps:
-      - name: Pin the isolated public host before any app request
+      - &pin_public
+        name: Pin the isolated public host before any app request
         run: |
           python3 - <<'PY'
           import hashlib, json, os
@@ -405,6 +410,60 @@ jobs:
         with:
           name: ${{ inputs.suite == 'mobile' && 'Paddock-mobile-preview' || 'Paddock-cloud-preview' }}
           path: ${{ runner.temp }}/evidence/*.png
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  device:
+    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && inputs.suite == 'device'
+    name: Unsigned iPhone test bundle for the pinned public reader
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - *pin_public
+      - name: Check the public recipient and select Xcode
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, pathlib
+          with open(os.environ["GITHUB_EVENT_PATH"]) as event:
+              recipient = json.load(event)["inputs"].get("test_recipient", "")
+          der = base64.b64decode(recipient, validate=True)
+          if not 700 <= len(der) <= 1600:
+              raise SystemExit("Expected one short-lived public test recipient")
+          (pathlib.Path(os.environ["RUNNER_TEMP"]) / "recipient.der").write_bytes(der)
+          PY
+          openssl x509 -inform DER -in "$RUNNER_TEMP/recipient.der" -out "$RUNNER_TEMP/recipient.pem"
+          openssl x509 -in "$RUNNER_TEMP/recipient.pem" -noout -checkend 1800
+          export DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer
+          xcodebuild -version
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - *prepare_metal
+      - name: Build with a separate identity and no Apple signing
+        run: |
+          set -euo pipefail
+          python3 scripts/check_xcode_sources.py
+          xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS='' \
+            PRODUCT_BUNDLE_IDENTIFIER=app.paddock.ios.radar1227 'INFOPLIST_KEY_CFBundleDisplayName=围场实测' \
+            "PADDOCK_API_BASE_URL=https://$PADDOCK_CLOUD_HOST" PADDOCK_PUSH_TRIAL_ORIGIN='' build
+          app="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/Paddock.app"
+          xcrun vtool -show-build "$app/Paddock" | grep -Eiq 'platform[[:space:]]+ios[[:space:]]*$'
+          mkdir "$RUNNER_TEMP/Payload"
+          ditto --norsrc "$app" "$RUNNER_TEMP/Payload/Paddock.app"
+          ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/reader.ipa"
+          python3 scripts/check_reader_package.py "$RUNNER_TEMP/reader.ipa"
+          openssl smime -encrypt -binary -aes256 -in "$RUNNER_TEMP/reader.ipa" -outform DER \
+            -out "$RUNNER_TEMP/reader.p7m" "$RUNNER_TEMP/recipient.pem"
+      - name: Save only the encrypted test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paddock-device-test
+          path: ${{ runner.temp }}/reader.p7m
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
