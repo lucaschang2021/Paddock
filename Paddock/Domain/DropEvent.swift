@@ -121,7 +121,14 @@ struct DropEvent: Identifiable, Codable, Hashable {
         }
     }
 
-    var bookingText: String { Self.bookingText(for: bookingStatus) }
+    var bookingText: String {
+        // A stale "open" on a postponed or cancelled revision cannot be offered
+        // as a live reservation, even if the producer has not cleared its URL.
+        if Self.entryStatuses.contains(bookingStatus ?? ""), !acceptsEntry {
+            return lifecycle == .postponed ? "预约状态待公布" : "预约已关闭"
+        }
+        return Self.bookingText(for: bookingStatus)
+    }
 
     static func bookingText(for status: String?) -> String {
         switch status {
@@ -169,13 +176,36 @@ struct DropEvent: Identifiable, Codable, Hashable {
         return .now
     }
 
+    private static let entryStatuses: Set<String> = ["open", "reopened", "waitlist"]
+
+    var acceptsEntry: Bool {
+        publishedLifecycle == .scheduled && !hasFinished(at: Self.displayDate)
+    }
+
     var bookingURL: URL? {
         // A source's channel can point to an announcement or a social profile.
         // Only the dedicated booking URL may be used for a ticket action.
-        guard !isSample, lifecycle == .scheduled, !hasFinished(at: Self.displayDate),
-              ["open", "reopened", "waitlist"].contains(bookingStatus ?? ""),
+        guard (revision ?? 0) > 0, !sources.isEmpty, acceptsEntry,
+              Self.entryStatuses.contains(bookingStatus ?? ""),
               let officialBooking else { return nil }
-        return Self.webURL(officialBooking)
+        return Self.bookingDestination(officialBooking)
+    }
+
+    /// Only public web destinations belong on the ticket button. Keep local
+    /// development API addresses and announcement links on separate paths.
+    static func bookingDestination(_ text: String) -> URL? {
+        guard let url = webURL(text), let host = url.host(percentEncoded: true)?.lowercased(),
+              url.port == nil || url.port == 443,
+              !host.contains("%"), !host.hasSuffix(".local"), !host.hasSuffix(".localhost")
+        else { return nil }
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.count >= 2, let suffix = labels.last, suffix.count >= 2,
+              suffix.allSatisfy({ $0.isLetter }) || suffix.hasPrefix("xn--"),
+              labels.allSatisfy({ label in
+                  (1...63).contains(label.count) && label.first != "-" && label.last != "-" &&
+                  label.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+              }) else { return nil }
+        return url
     }
     var remotePosterURL: URL? { isSample ? nil : Self.webURL(posterURL) }
 

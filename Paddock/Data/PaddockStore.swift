@@ -225,6 +225,12 @@ private struct StoredRadarEdition: Codable {
     }
 }
 
+enum BookingCheck: Equatable {
+    case confirmed(URL)
+    case changed
+    case unavailable
+}
+
 @MainActor
 @Observable
 final class PaddockStore {
@@ -467,9 +473,34 @@ final class PaddockStore {
     }
 
     func refreshDetail(_ id: UUID, in context: ModelContext, from client: HTTPFlowTracerClient) async {
+        _ = await readDetail(id, in: context, from: client)
+    }
+
+    /// Only an explicit tap requests this final check. A failed refresh must
+    /// never turn the last saved URL into permission to open a browser.
+    func checkBooking(_ displayed: DropEvent, in context: ModelContext,
+                      from client: HTTPFlowTracerClient) async -> BookingCheck {
+        guard let target = displayed.bookingURL,
+              let listed = events.first(where: { $0.id == displayed.id }),
+              listed.revision == displayed.revision, listed.bookingURL == target
+        else { return .changed }
+
+        let fresh = await readDetail(displayed.id, in: context, from: client)
+        guard !Task.isCancelled, garage?.key == client.endpoint.cacheKey else { return .unavailable }
+        guard let current = events.first(where: { $0.id == displayed.id }),
+              current.revision == displayed.revision, current.bookingURL == target
+        else { return .changed }
+        guard let fresh, fresh.revision == displayed.revision,
+              fresh.bookingURL == target, fresh.title == displayed.title,
+              !PlanBaseline(displayed).differs(from: fresh)
+        else { return .unavailable }
+        return .confirmed(target)
+    }
+
+    private func readDetail(_ id: UUID, in context: ModelContext, from client: HTTPFlowTracerClient) async -> DropEvent? {
         guard canRead(client.endpoint), let reader = garage, reader.key == client.endpoint.cacheKey,
               installedData == reader.editionData, lastSnapshot != nil,
-              let listed = events.first(where: { $0.id == id }) else { return }
+              let listed = events.first(where: { $0.id == id }) else { return nil }
         let request = UUID()
         detailReads[id] = request
         defer { if detailReads[id] == request { detailReads[id] = nil } }
@@ -480,22 +511,25 @@ final class PaddockStore {
         }
         do {
             let new = try await client.event(id: id)
-            guard current(), var snapshot = lastSnapshot else { return }
+            guard current(), var snapshot = lastSnapshot else { return nil }
             let latest = (events + savedEvents).filter { $0.id == id }.compactMap(\.revision).max() ?? 0
-            guard let revision = new.revision, revision > latest else { return }
+            guard let revision = new.revision, revision >= latest else { return nil }
+            if revision == latest { return new }
             snapshot.saved.removeAll { $0.id == id }
             snapshot.saved.append(new)
             try commit(snapshot, reader: reader, context: context)
+            return new
         } catch RadarError.http(404) {
-            guard current() else { return }
+            guard current() else { return nil }
             do { try retire([id], reader: reader, context: context) }
-            catch { errorMessage = error.localizedDescription; return }
+            catch { errorMessage = error.localizedDescription; return nil }
             await refresh(in: context, from: client)
         } catch {
-            guard current() else { return }
+            guard current() else { return nil }
             rememberCooldown(error, endpoint: client.endpoint)
             errorMessage = error.localizedDescription
         }
+        return nil
     }
 
     // Revoke live actions and studio membership together. Keep only the

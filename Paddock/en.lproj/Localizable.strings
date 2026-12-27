@@ -105,6 +105,9 @@
 "内置示例活动 · 时间与预约信息仅供体验" = "Sample event · Times and booking details are for demonstration.";
 "前往预约" = "Book now";
 "未能打开预约页面，请稍后再试。" = "Couldn’t open the booking page. Please try again later.";
+"正在核验预约入口" = "Checking the booking link";
+"活动信息已更新，请核对后再预约。" = "The event changed. Check the updated details before booking.";
+"暂时无法核验预约入口，请稍后再试。" = "We couldn’t confirm the booking link. Please try again later.";
 "暂无可用预约入口" = "No booking link available";
 "信息来源" = "Sources";
 "最近来源记录 · %@" = "Last source update · %@";

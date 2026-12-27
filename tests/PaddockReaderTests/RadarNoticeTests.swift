@@ -35,6 +35,26 @@ final class RadarNoticeTests: XCTestCase {
             XCTAssertNil(RadarNotice(bad, readerKey: key, remote: true, opened: false))
         }
     }
+    func testNewerNotificationBlocksStaleBookingAfterFailedRead() throws {
+        var inbox = RadarNoticeInbox()
+        inbox.bind(key)
+        var event = DropEvent(id: id, title: "Munich", team: nil, category: .popup,
+                              location: "Pineapple Park", bookingStartTime: nil, bookingChannel: "",
+                              posterURL: "", accentHex: "194C55", summary: "", coverTitle: "",
+                              edition: "", timeZoneID: "Europe/Berlin", announcedAt: nil, revision: 1)
+        XCTAssertTrue(inbox.allowsBooking(event, readerKey: key))
+        var packet = fields
+        packet["kind"] = "event_cancelled"
+        let notice = try XCTUnwrap(RadarNotice(packet, readerKey: key, remote: true, opened: false))
+        XCTAssertTrue(inbox.receive(notice))
+        XCTAssertFalse(inbox.allowsBooking(event, readerKey: key))
+        let request = try XCTUnwrap(inbox.next)
+        inbox.finish(request, confirmedEvents: nil)
+        XCTAssertFalse(inbox.allowsBooking(event, readerKey: key))
+        event.revision = 2
+        XCTAssertTrue(inbox.allowsBooking(event, readerKey: key))
+        XCTAssertFalse(inbox.allowsBooking(event, readerKey: key + "/other"))
+    }
     func testLocalAlertNeverCrossesReaders() {
         let local = IntelligenceAlert(readerKey: key, eventID: id, revision: 2, kind: .newEvent, body: "")
         XCTAssertNotNil(RadarNotice(local.userInfo, readerKey: key, remote: false, opened: true))

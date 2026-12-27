@@ -170,7 +170,9 @@ final class IntelligenceAlertsTests: XCTestCase {
             unavailable.bookingStatus = status
             XCTAssertTrue(ledger.plan([unavailable], watched: [id], now: now).isEmpty)
         }
-        for unsafe: String? in [nil, "http://untrusted.invalid", "https://user@host.invalid"] {
+        for unsafe: String? in [nil, "http://untrusted.invalid", "https://user@host.invalid",
+                                "https://127.0.0.1/book", "https://localhost/book",
+                                "https://tickets.invalid:8443/", "https://[::1]/book"] {
             var absent = event
             absent.officialBooking = unsafe
             XCTAssertTrue(ledger.plan([absent], watched: [id], now: now).isEmpty)

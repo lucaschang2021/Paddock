@@ -129,6 +129,14 @@ private struct EditionReader: View {
                 PaddockHome(events: store.events, garage: garage, configureSource: configure,
                             savedEvents: store.savedEvents, loadedIndex: endpoint == nil || store.refreshedAt != nil, refreshDetail: { id in
                     if let endpoint { await store.refreshDetail(id, in: context, from: HTTPFlowTracerClient(endpoint: endpoint)) }
+                }, checkBooking: { event in
+                    guard let endpoint else { return .unavailable }
+                    let result = await store.checkBooking(event, in: context, from: HTTPFlowTracerClient(endpoint: endpoint))
+                    if case .confirmed = result,
+                       !RadarNotices.shared.allowsBooking(event, readerKey: endpoint.cacheKey) {
+                        return .unavailable
+                    }
+                    return result
                 })
                     .preferredColorScheme(Appearance(rawValue: garage.appearance)?.scheme)
                     .safeAreaInset(edge: .top, spacing: 0) {

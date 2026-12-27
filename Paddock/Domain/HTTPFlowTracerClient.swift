@@ -260,17 +260,19 @@ struct HTTPFlowTracerClient: FlowTracerClient {
 
     func event(id: UUID) async throws -> DropEvent {
         let url = endpoint.base.appendingPathComponent("v1/events").appendingPathComponent(id.uuidString.lowercased())
-        let (data, response) = try await get(url, tag: nil)
+        let (data, response) = try await get(url, tag: nil, exactDetail: true)
         guard response.statusCode == 200 else { throw RadarError.invalidResponse }
         let event = try Self.decoder.decode(WireEvent.self, from: data).event()
         guard event.id == id else { throw RadarError.invalidEvent }
         return event
     }
 
-    private func get(_ url: URL, tag: String?, coldStart: Bool = false) async throws -> (Data, HTTPURLResponse) {
+    private func get(_ url: URL, tag: String?, coldStart: Bool = false,
+                     exactDetail: Bool = false) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(tag, forHTTPHeaderField: "If-None-Match")
+        if exactDetail { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
         if fromHint { request.setValue("stream", forHTTPHeaderField: "X-Paddock-Refresh") }
         for attempt in 0...(coldStart ? 3 : 2) {
             try Task.checkCancellation()
@@ -283,6 +285,8 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 #endif
                 let (data, result) = try await session.data(for: request)
                 guard let http = result as? HTTPURLResponse else { throw RadarError.invalidResponse }
+                // Neither a ticket URL nor a withdrawal may come from a redirected resource.
+                if exactDetail && http.url != url { throw RadarError.invalidResponse }
                 #if MUSE_INTEGRATION && targetEnvironment(simulator)
                 if coldStart && http.statusCode == 200 { ArrivalClock.mark("COLD_INDEX") }
                 if fromHint && http.statusCode == 200 {

@@ -73,6 +73,13 @@ struct RadarNoticeInbox {
     private(set) var pendingOpen: RadarNotice?
     var next: Request? { requests.first }
 
+    /// A notification can arrive ahead of the read replica or while the
+    /// booking check is in flight. A failed refresh still leaves this floor.
+    func allowsBooking(_ event: DropEvent, readerKey: String) -> Bool {
+        guard reader == nil || reader == readerKey, let revision = event.revision else { return false }
+        return revision >= (presented[event.id] ?? 0)
+    }
+
     init() {}
 
     mutating func bind(_ key: String?) {

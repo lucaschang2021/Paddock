@@ -31,6 +31,7 @@ struct PaddockHome: View {
     var savedEvents: [DropEvent] = []
     var loadedIndex = true
     var refreshDetail: (UUID) async -> Void = { _ in }
+    var checkBooking: @MainActor (DropEvent) async -> BookingCheck = { _ in .unavailable }
     @Environment(\.modelContext) private var context
     @Namespace private var zoom
     @State private var tab = PaddockTab.discover
@@ -80,7 +81,7 @@ struct PaddockHome: View {
                 case .schedule:
                     let planned = Set(garage.planned)
                     ScheduleIndex(events: library.filter { planned.contains($0.id) }, listedIDs: listedIDs,
-                                  garage: garage, zoom: zoom)
+                                  garage: garage, zoom: zoom, checkBooking: checkBooking)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -110,7 +111,8 @@ struct PaddockHome: View {
             .navigationDestination(for: DropRoute.self) { route in
                 if let event = library.first(where: { $0.id == route.id }) {
                     let current = event.isCurrent(in: listedIDs)
-                    let detail = EventDestination(event: event, garage: garage, current: current, entrance: route.entrance) {
+                    let detail = EventDestination(event: event, garage: garage, current: current, entrance: route.entrance,
+                                                  checkBooking: checkBooking) {
                         guard path.last == route else { return }
                         path.removeLast()
                     }
@@ -165,6 +167,7 @@ private struct EventDestination: View {
     let garage: Garage
     let current: Bool
     let entrance: Entrance
+    let checkBooking: @MainActor (DropEvent) async -> BookingCheck
     let close: () -> Void
     @State private var readingEvent = false
 
@@ -175,7 +178,7 @@ private struct EventDestination: View {
                   let record = garage.attendance?.first(where: { $0.eventID == event.id }) {
             KeepsakeInspector(event: record.cardEvent ?? event, record: record, onClose: close) { readingEvent = true }
         } else {
-            DropDetailSheet(event: event, garage: garage, current: current, onClose: close)
+            DropDetailSheet(event: event, garage: garage, current: current, checkBooking: checkBooking, onClose: close)
         }
     }
 }
@@ -266,6 +269,7 @@ private struct ScheduleIndex: View {
     let listedIDs: Set<UUID>
     let garage: Garage
     let zoom: Namespace.ID
+    let checkBooking: @MainActor (DropEvent) async -> BookingCheck
 
     private func section(_ event: DropEvent) -> Int {
         if !event.isCurrent(in: listedIDs) { return 2 }
@@ -321,7 +325,8 @@ private struct ScheduleIndex: View {
                                     }
                                 }.buttonStyle(.plain).accessibilityIdentifier("schedule-\(event.displayID)")
                                 if event.isCurrent(in: listedIDs), let url = event.bookingURL {
-                                    Link("前往预约", destination: url).font(.subheadline)
+                                    BookingButton(event: event, url: url, check: checkBooking)
+                                        .font(.subheadline)
                                 }
                             }
                         }

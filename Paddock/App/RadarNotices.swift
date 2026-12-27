@@ -90,6 +90,9 @@ final class RadarNotices {
     private var inbox = RadarNoticeInbox()
     var incoming: RadarNoticeInbox.Request? { inbox.next }
     var pendingOpen: RadarNotice? { inbox.pendingOpen }
+    func allowsBooking(_ event: DropEvent, readerKey: String) -> Bool {
+        inbox.allowsBooking(event, readerKey: readerKey)
+    }
     @ObservationIgnored private var code: String?
     @ObservationIgnored private var activeOrigin: PushTrialOrigin?
     @ObservationIgnored private var timeout: Task<Void, Never>?

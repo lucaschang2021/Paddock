@@ -36,13 +36,96 @@ struct BookingDateLabel: View {
     }
 }
 
+/// Detail and itinerary have the same last-mile check. Leaving the screen or
+/// switching apps cancels the handoff, even when the network reply arrives late.
+struct BookingButton: View {
+    let event: DropEvent
+    let url: URL
+    let check: @MainActor (DropEvent) async -> BookingCheck
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
+    @State private var pending: DropEvent?
+    @State private var message: String?
+
+    private var title: LocalizedStringKey {
+        event.bookingStatus == "waitlist" ? "候补登记" : "前往预约"
+    }
+
+    var body: some View {
+        Button {
+            guard pending == nil, phase == .active else { return }
+            #if MUSE_INTEGRATION && targetEnvironment(simulator)
+            ArrivalClock.mark("BOOKING_TAP")
+            #endif
+            pending = event
+        } label: {
+            Group {
+                if pending != nil {
+                    ProgressView("正在核验预约入口")
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Label(title, systemImage: "arrow.up.right.square")
+                                .fontWeight(.semibold).fixedSize()
+                            Spacer(minLength: 12)
+                            Text(verbatim: url.host() ?? "").font(.caption).fixedSize()
+                        }
+                        VStack(spacing: 2) {
+                            Label(title, systemImage: "arrow.up.right.square")
+                                .fontWeight(.semibold)
+                            Text(verbatim: url.host() ?? "").font(.caption)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .disabled(pending != nil)
+        .accessibilityIdentifier("booking-link")
+        #if MUSE_INTEGRATION
+        .accessibilityValue(Text(verbatim: url.absoluteString))
+        #endif
+        .onChange(of: phase) { _, value in if value != .active { pending = nil } }
+        .onDisappear { pending = nil }
+        .task(id: pending) {
+            guard let displayed = pending else { return }
+            let result = await check(displayed)
+            guard !Task.isCancelled, pending == displayed else { return }
+            pending = nil
+            guard phase == .active else { return }
+            switch result {
+            case .confirmed(let destination) where displayed.bookingURL == destination && url == destination:
+                #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                ArrivalClock.mark("BOOKING_VERIFIED")
+                #endif
+                openURL(destination) { accepted in
+                    #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                    ArrivalClock.mark(accepted ? "BOOKING_ACCEPTED" : "BOOKING_REJECTED")
+                    #endif
+                    if !accepted { message = "未能打开预约页面，请稍后再试。" }
+                }
+            case .changed:
+                message = "活动信息已更新，请核对后再预约。"
+            default:
+                message = "暂时无法核验预约入口，请稍后再试。"
+            }
+        }
+        .alert("预约渠道", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("好") { message = nil }
+        } message: {
+            Text(AppLanguage.text(message ?? ""))
+        }
+    }
+}
+
 struct DropDetailSheet: View {
     let event: DropEvent
     let garage: Garage
     let current: Bool
+    let checkBooking: @MainActor (DropEvent) async -> BookingCheck
     let onClose: () -> Void
     @Environment(\.modelContext) private var context
-    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var type
     @State private var saving = false
     @State private var message: String?
@@ -234,40 +317,10 @@ struct DropDetailSheet: View {
                         Text(event.displayBookingChannel)
                         Text("内置示例活动 · 时间与预约信息仅供体验").font(.caption).foregroundStyle(.secondary)
                     } else {
-                        if current && !event.bookingChannel.isEmpty && DropEvent.webURL(event.bookingChannel) == nil { Text(event.displayBookingChannel) }
+                        if current && event.acceptsEntry && !event.bookingChannel.isEmpty && DropEvent.webURL(event.bookingChannel) == nil { Text(event.displayBookingChannel) }
                         if current, let url = event.bookingURL {
-                            Button {
-                                #if MUSE_INTEGRATION && targetEnvironment(simulator)
-                                ArrivalClock.mark("BOOKING_TAP")
-                                #endif
-                                openURL(url) { accepted in
-                                    #if MUSE_INTEGRATION && targetEnvironment(simulator)
-                                    ArrivalClock.mark(accepted ? "BOOKING_ACCEPTED" : "BOOKING_REJECTED")
-                                    #endif
-                                    if !accepted { message = "未能打开预约页面，请稍后再试。" }
-                                }
-                            } label: {
-                                ViewThatFits(in: .horizontal) {
-                                    HStack {
-                                        Label("前往预约", systemImage: "arrow.up.right.square")
-                                            .fontWeight(.semibold).fixedSize()
-                                        Spacer(minLength: 12)
-                                        Text(verbatim: url.host() ?? "").font(.caption).fixedSize()
-                                    }
-                                    VStack(spacing: 2) {
-                                        Label("前往预约", systemImage: "arrow.up.right.square")
-                                            .fontWeight(.semibold)
-                                        Text(verbatim: url.host() ?? "").font(.caption)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.glassProminent)
-                            .accessibilityIdentifier("booking-link")
-                            #if MUSE_INTEGRATION
-                            .accessibilityValue(Text(verbatim: url.absoluteString))
-                            #endif
+                            BookingButton(event: event, url: url, check: checkBooking)
+                                .buttonStyle(.glassProminent)
                         } else {
                             Text("暂无可用预约入口").foregroundStyle(.secondary)
                         }

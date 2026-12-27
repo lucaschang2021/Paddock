@@ -244,9 +244,9 @@ struct DiscoverView: View {
             if let hint = event.timingHint { Text(hint) }
             if event.bookingURL != nil {
                 Label("提供预约入口", systemImage: "arrow.up.right.square")
-            } else if event.scheduled, !event.bookingChannel.isEmpty, DropEvent.webURL(event.bookingChannel) == nil {
+            } else if event.acceptsEntry, !event.bookingChannel.isEmpty, DropEvent.webURL(event.bookingChannel) == nil {
                 Text(event.displayBookingChannel)
-            } else if event.scheduled, event.bookingStatus == nil || event.bookingStatus == "unknown" {
+            } else if event.acceptsEntry, event.bookingStatus == nil || event.bookingStatus == "unknown" {
                 Text("参与方式待公布")
             }
         }.font(.caption).foregroundStyle(.secondary)

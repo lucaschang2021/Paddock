@@ -161,13 +161,18 @@ jobs:
             triggers=(HINT_1 HINT_2 HINT_3 HINT_4)
             [[ ! -e "$data_dir/tmp/arrival-PUSH_1" ]] || exit 1
           fi
-          checks+=(BOOKING_TAP BOOKING_ACCEPTED)
+          checks+=(BOOKING_TAP BOOKING_VERIFIED BOOKING_ACCEPTED)
           [[ ! -e "$data_dir/tmp/arrival-BOOKING_REJECTED" ]] || exit 1
           for phase in "${checks[@]}"; do
             value="$(cat "$data_dir/tmp/arrival-$phase")"
             [[ "$value" =~ ^[0-9]{13}$ ]] || exit 1
             echo "IOS_${phase}_MS $value"
           done
+          tapped=$(cat "$data_dir/tmp/arrival-BOOKING_TAP")
+          checked=$(cat "$data_dir/tmp/arrival-BOOKING_VERIFIED")
+          handed=$(cat "$data_dir/tmp/arrival-BOOKING_ACCEPTED")
+          (( tapped <= checked && checked <= handed )) || exit 1
+          echo "BOOKING_TIMING detail_ms=$((checked-tapped)) handoff_ms=$((handed-checked))"
           # Refuse evidence from a polling fallback or a stale first frame.
           states=(1_1 1_2 1_3 2_1)
           for i in 0 1 2 3; do

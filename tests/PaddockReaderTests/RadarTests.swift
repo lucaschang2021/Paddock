@@ -747,6 +747,129 @@ final class RadarTests: XCTestCase {
         return row
     }
 
+    func testBookingRequiresPublicHTTPSAndRetainsExactTicketParameters() {
+        let signed = "https://tickets.example.invalid:443/show/23?slot=4%2F6&lang=en#dates"
+        XCTAssertEqual(DropEvent.bookingDestination(signed)?.absoluteString, signed)
+        for unsafe in ["https://127.0.0.1/book", "https://localhost/", "https://booking.local",
+                       "https://booking.localhost", "https://[::1]/", "https://2130706433/",
+                       "https://10.0.0.1/", "https://tickets.invalid:8080/",
+                       "https://user@tickets.invalid/", "http://tickets.invalid/",
+                       "https://invalid..example/", "https://-tickets.invalid/"] {
+            XCTAssertNil(DropEvent.bookingDestination(unsafe), unsafe)
+        }
+        XCTAssertNotNil(DropEvent.webURL("https://127.0.0.1:19443"))
+    }
+
+    @MainActor
+    func testBookingTapRequiresMatchingDetailAndHonorsCooldownWithoutOpeningCache() async throws {
+        let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = db.mainContext
+        let api = try client()
+        let store = PaddockStore()
+        let row = bookable(2)
+        let listing = try page([row])
+        StubTransport.reply = { _ in (200, ["ETag": "public"], listing) }
+        await store.refresh(in: context, from: api)
+        let shown = try XCTUnwrap(store.events.first)
+        let link = try XCTUnwrap(shown.bookingURL)
+        let bytes = try JSONSerialization.data(withJSONObject: row)
+        let detailPath = "/api/v1/events/" + id.uuidString.lowercased()
+        StubTransport.reply = { request in
+            XCTAssertEqual(request.url?.path, detailPath)
+            XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-cache")
+            return (200, [:], bytes)
+        }
+        let verified = await store.checkBooking(shown, in: context, from: api)
+        XCTAssertEqual(verified, .confirmed(link))
+        var moved = row
+        moved["booking_url"] = "https://other.invalid/reserve"
+        var changedVenue = row
+        changedVenue["venue"] = "A different venue"
+        for inconsistent in [moved, changedVenue, bookable(1)] {
+            let detail = try JSONSerialization.data(withJSONObject: inconsistent)
+            StubTransport.reply = { _ in (200, [:], detail) }
+            let result = await store.checkBooking(shown, in: context, from: api)
+            XCTAssertEqual(result, .unavailable)
+        }
+        StubTransport.reply = { _ in (429, ["Retry-After": "120"], Data()) }
+        let blocked = await store.checkBooking(shown, in: context, from: api)
+        XCTAssertEqual(blocked, .unavailable)
+        StubTransport.reply = { _ in XCTFail("Must honor Retry-After"); return (200, [:], bytes) }
+        let duringCooldown = await store.checkBooking(shown, in: context, from: api)
+        XCTAssertEqual(duringCooldown, .unavailable)
+        XCTAssertEqual(store.events.first?.bookingURL, link)
+    }
+
+    @MainActor
+    func testBookingRevisionChangeRequiresFreshTapEvenOnSameDomain() async throws {
+        let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = db.mainContext
+        let api = try client()
+        let store = PaddockStore()
+        let listing = try page([bookable()])
+        StubTransport.reply = { _ in (200, [:], listing) }
+        await store.refresh(in: context, from: api)
+        let original = try XCTUnwrap(store.events.first)
+        var move = bookable(2)
+        move["booking_url"] = "https://tickets.invalid/updated"
+        move["start_date"] = "2099-01-02"
+        let detail = try JSONSerialization.data(withJSONObject: move)
+        StubTransport.reply = { _ in (200, [:], detail) }
+        let oldTap = await store.checkBooking(original, in: context, from: api)
+        XCTAssertEqual(oldTap, .changed)
+        let latest = try XCTUnwrap(store.events.first)
+        XCTAssertEqual(latest.revision, 2)
+        let newTap = await store.checkBooking(latest, in: context, from: api)
+        XCTAssertEqual(newTap, .confirmed(try XCTUnwrap(latest.bookingURL)))
+        for (offset, status) in ["postponed", "cancelled"].enumerated() {
+            var revoked = bookable(3 + offset)
+            revoked["lifecycle"] = status
+            let withdrawal = try JSONSerialization.data(withJSONObject: revoked)
+            StubTransport.reply = { _ in (200, [:], withdrawal) }
+            if offset == 0 {
+                let pending = await store.checkBooking(latest, in: context, from: api)
+                XCTAssertEqual(pending, .changed)
+            } else {
+                await store.refreshDetail(id, in: context, from: api)
+            }
+            let stopped = try XCTUnwrap(store.events.first)
+            XCTAssertEqual(stopped.lifecycle.rawValue, status)
+            XCTAssertNil(stopped.bookingURL)
+            XCTAssertNotEqual(stopped.bookingText, "可预约")
+        }
+    }
+
+    @MainActor
+    func testLateBookingCheckCannotOpenAfterForegroundCancellation() async throws {
+        let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = db.mainContext
+        let api = try client()
+        let store = PaddockStore()
+        let listing = try page([bookable()])
+        StubTransport.reply = { _ in (200, [:], listing) }
+        await store.refresh(in: context, from: api)
+        let displayed = try XCTUnwrap(store.events.first)
+        let started = expectation(description: "Booking request pending")
+        let gate = AsyncStream<Void>.makeStream()
+        let delayed = HTTPFlowTracerClient(endpoint: api.endpoint, session: api.session) { _ in
+            started.fulfill()
+            for await _ in gate.stream { break }
+        }
+        StubTransport.reply = { _ in (503, [:], Data()) }
+        let pending = Task { await store.checkBooking(displayed, in: context, from: delayed) }
+        await fulfillment(of: [started], timeout: 5)
+        let cancelled = try page([record(revision: 2, lifecycle: "cancelled")])
+        StubTransport.reply = { _ in (200, [:], cancelled) }
+        await store.refresh(in: context, from: api)
+        let late = try JSONSerialization.data(withJSONObject: bookable())
+        StubTransport.reply = { _ in (200, [:], late) }
+        gate.continuation.finish()
+        let result = await pending.value
+        XCTAssertEqual(result, .changed)
+        XCTAssertEqual(store.events.first?.lifecycle, .cancelled)
+    }
+
     @MainActor
     func testValidRemovalSurvivesStaleListingOrRateLimitWithoutAdvancingCursor() async throws {
         let initial = try page([bookable()])
