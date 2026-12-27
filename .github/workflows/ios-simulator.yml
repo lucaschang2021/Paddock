@@ -298,9 +298,24 @@ jobs:
               -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building
             exit 0
           fi
-          xcodebuild -quiet -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
+          xcodebuild -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
             -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicCloudDiscovery \
-            -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building
+            -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building || {
+            rc=$?
+            # Keep the first failure and report only the known clock names.
+            # Never download the simulator container or dump the event cache.
+            data_dir=$(xcrun simctl get_app_container "$UDID" app.paddock.ios data 2>/dev/null || true)
+            if [[ -n "$data_dir" ]]; then
+              for stage in APP_INIT MODEL_READY FIRST_ACTIVE COLD_START_0 COLD_START_1 COLD_INDEX \
+                INDEX_MAPPED INDEX_RESUMED SAVE_BEGIN SAVE_DONE STORE FEATURE_LAYOUT FEATURE \
+                BOOKING_TAP BOOKING_VERIFIED BOOKING_ACCEPTED BOOKING_REJECTED; do
+                if [[ -f "$data_dir/tmp/arrival-$stage" ]]; then
+                  echo "DISCOVER_REACHED $stage"
+                fi
+              done
+            fi
+            exit "$rc"
+          }
           data_dir=$(xcrun simctl get_app_container "$UDID" app.paddock.ios data)
           python3 - "$data_dir/tmp" <<'PY'
           import pathlib, sys
