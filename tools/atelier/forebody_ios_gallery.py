@@ -52,12 +52,15 @@ def get(entries, code):
 
 
 def camera_centre(entries, code):
-    x, y = CENTRES[code]
-    # The new segmented picker removes 32 points from the portrait stage.
-    # At 3x, the optical centre moves up 48 pixels. Existing R26 had a picker.
-    if code in ('A526','MAC-26') and 'Atelier-Track-'+code+'-Show-Nose' in entries:
-        y -= 48
-    return x, y
+    # Register the housing, not the centre of the entire stage. The two cars
+    # with a new picker have different roof heights in the camera framing.
+    # Keep the pre-picker points when replaying an older simulator export.
+    if code not in ('A526', 'MAC-26') or 'Atelier-Track-' + code + '-Show-Nose' not in entries:
+        return CENTRES[code]
+    # The first 16 rows of the isolated cap silhouette span x651..704
+    # from y703 (A526) and x655..702 from y726 (MAC-26) at 1206 x 2622.
+    # Centre the same 54 x 16 test on the housing below the mounting pins.
+    return {'A526': (678, 712), 'MAC-26': (679, 735)}[code]
 
 
 def identify(pic, code, expected, centre=None):
