@@ -179,7 +179,7 @@ def geometry(pieces,block,car=None):
     return dict(raw=raw,display=count,maxError=worst,probes=probes)
 
 
-def open_assembly(file,car):
+def open_assembly(file,car,*,study='exterior study',modules=GROUPS):
     """Open the delivered AP214 document as an assembly, including names and surface colours."""
     doc = TDocStd_Document(TCollection_ExtendedString('XmlXCAF'))
     tree = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
@@ -213,9 +213,9 @@ def open_assembly(file,car):
         return result
 
     roots = children()
-    assert list(roots)==[f'Paddock - {car.team} {car.code} - exterior study']
+    assert list(roots)==[f'Paddock - {car.team} {car.code} - {study}']
     groups = children(next(iter(roots.values())))
-    assert groups.keys()==set(GROUPS), (car.code,groups.keys())
+    assert groups.keys()==set(modules), (car.code,groups.keys())
     return doc,tree,colours,groups,children
 
 

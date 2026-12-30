@@ -29,7 +29,12 @@ def specific(car):
     if TRACK:
         from track_body import race_parts
         from track_wheels import mount
-        return mount(race_parts(car))
+        from forebody_mould import selected
+        parts=mount(race_parts(car))
+        if selected()=='equipped':
+            from forebody_optics import form
+            parts.extend(form(car))
+        return parts
     a = Assembly()
     monocoque(a,car)
     for sign in (-1,1):

@@ -91,6 +91,7 @@ def crc_surface(p,q,n,f,materials):
 
 
 def category(piece):
+    if piece.name.startswith('Camera 2 '):return '14 • Nose instrumentation'
     g=piece.group
     if g in (8,9,10,11):return ('07 • Front left','08 • Front right',
                                '09 • Rear left','10 • Rear right')[g-8]
@@ -119,6 +120,9 @@ def category(piece):
 
 def appearance(p,m):
     name=p.name.lower()
+    if name.startswith('camera 2 '):
+        finish=4 if p.material==23 else 3 if p.material in (6,7) else 1
+        return np.full_like(m,finish)
     if name.startswith(('tyre size','slick')):return np.full_like(m,2)
     if any(k in name for k in ('rear camera glass','lens glass','mirror glass','mirror face','camera window','mirror signal lens')):
         return np.full_like(m,4)
@@ -138,6 +142,9 @@ def bevel(part):
     # Circular profiles are already rolled. On wing tips, plates, and
     # solid flat cut ends use a sub-mm physical fillet in Blender only.
     n=part.name.lower()
+    if n.startswith('camera 2 '):
+        # The outer fairing already has a rolled return in the CAD surface.
+        return .0 if n.endswith('housing') else .075 if n.endswith('glass') else .15
     if n=='mirror signal lens':return .13
     if n=='mirror shell':return .36
     if part.packed_fan:return .18

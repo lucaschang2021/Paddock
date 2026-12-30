@@ -403,10 +403,24 @@ class Binary:
             fp.write(self.data)
 
 
+def assign_charts(car,items,size):
+    if TRACK:
+        from forebody_mould import edition
+        if edition()=='volume':
+            from forebody_press import packing
+            return packing(car,items,size)
+    return pack(items,size)
+
+
 def export(index,car,root,folder,size,paints=False):
     print(car.code,flush=True)
     items = list(panels(car))
-    pack(items,size)
+    assign_charts(car,items,size)
+    write_panels(index,car,root,folder,size,items,paints)
+
+
+def write_panels(index,car,root,folder,size,items,paints=False,*,proof=None):
+    """Emit a complete model from a new or a registered paint layout."""
     mixes=colours(car.id)['mixes'] if paints else []
     bake(folder,index,items,size,car,mixes)
     binary = Binary(car,mixes)
@@ -424,6 +438,7 @@ def export(index,car,root,folder,size,paints=False):
         raise FileExistsError(staged)
     try:
         binary.save(staged)
+        if proof:proof(staged)
         staged.replace(target)
     finally:
         if staged.is_file() and not staged.is_symlink():

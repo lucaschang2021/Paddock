@@ -65,9 +65,9 @@ def angle(a,b):
     return math.degrees(math.atan2(math.hypot(*v),np.trace(q)-1.))
 
 
-def inspect(folder,row,spec):
+def inspect(folder,row,spec,*,assembly=False):
     code=row['code']
-    path=folder/(code+'.blend')
+    path=folder/(code+('-Assembly.blend' if assembly else '.blend'))
     source=digest(path)
     bpy.ops.wm.open_mainfile(filepath=str(path.resolve()),load_ui=False,use_scripts=False)
     scene=bpy.context.scene

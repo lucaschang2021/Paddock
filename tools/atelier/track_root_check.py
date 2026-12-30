@@ -234,7 +234,7 @@ def sleeve_test(before_parts,parts):
     return [[n for _,_,n in version] for version in (a,b)]
 
 
-def shoulder(rows,names):
+def shoulder(rows,names,*,extension=0.):
     """Vertical depth at the shell, blade insertion and sleeve exit."""
     from track_bridge_check import scene_for,levels
     from types import SimpleNamespace
@@ -250,7 +250,9 @@ def shoulder(rows,names):
         # The inboard perimeter precedes the strips. The closing cap is last.
         # Check each chord, including the periodic closing edge.
         a=rows[inner][0][-k:] if exit_ring else rows[inner][0][:k]
-        assert len(a)==k and np.max(abs(a[:,2]))<(206 if exit_ring else 178)
+        # A replacement sleeve may follow the same shaft farther outboard.
+        # Its runout is measured against the original end ring by the caller.
+        assert len(a)==k and np.max(abs(a[:,2]))<(206 if exit_ring else 178)+extension
         deltas=np.roll(a,-1,axis=0)-a
         edge=a[:,None,:]+np.arange(4)[None,:,None]*.25*deltas[:,None,:]
         xyz=np.vstack([edge.reshape(-1,3),a.mean(axis=0)])[None]

@@ -7,6 +7,7 @@ No network access. Input image assets have explicit source and hash records.
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -179,6 +180,12 @@ def setup(o,code,view):
     if code=='W17' and view in ('front','cockpit'):
         from track_bench import headlight,deck
         (headlight if view=='front' else deck)(scene)
+    if o.models.name=='Forebody' and 'ATELIER_SWATCH' not in os.environ:
+        from forebody_gallery import calibrate
+        treatment='stock'
+        if code=='W17':treatment='polar' if view=='cockpit' else 'glaze'
+        if code=='RB22':treatment='twill'
+        calibrate(scene,code,view,trial=treatment)
     return scene
 
 
@@ -283,6 +290,8 @@ def photograph(o,code,view):
     print('Preparing',key,flush=True)
     scene=setup(o,code,view)
     row=inventory(scene)
+    if o.models.name=='Forebody':
+        row.update(gallery=digest(here/'forebody_gallery.py'),treatment=scene['Forebody light'])
     if configuration:
         row['sidebox']=configuration
         row['fitted']=json.loads(scene['Sidebox fit'])

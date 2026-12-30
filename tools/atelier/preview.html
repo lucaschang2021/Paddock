@@ -439,6 +439,7 @@ async function load(){
  const fieldWidth=circuit?240:224;
  const fitBytes='__FIT_BYTES__';
  const ventBytes='__VENT_BYTES__';
+ const redBullFoils='__RB_FOIL_BYTES__',haasFoils='__VF_FOIL_BYTES__';
  const encoded=[mesh,'__IRRADIANCE__','__FIELD__','__WET__','__SHADE__',fitBytes||ventBytes||pathProgram?'__RAYS__':null];
  const originals=await Promise.all(encoded.map((x,i)=>i===5&&!pathProgram?null:unpack(x)));
  function assembly([data,lights,fields,wetFields,shadows,rayData],count){

@@ -299,6 +299,9 @@ def suspension(a,c,x,y,z,d,s,back,*,prior_root=False):
                     first = _root(a,first,end,.56*chord,align=align)
                     if c.id=='mercedes' and not prior_root:
                         _w17_pad(a.pieces[-1],False)
+                    if not prior_root:
+                        from forebody_lower import socket as runout
+                        first=runout(c,a.pieces[-1],first,end)
                 _blade(a,'Upper wishbone',first,end,chord if k<0 else chord*.81,
                        gauge if k<0 else gauge*.83,pitch if k<0 else -pitch*.7,bow if k<0 else 0)
             else:
@@ -323,7 +326,11 @@ def suspension(a,c,x,y,z,d,s,back,*,prior_root=False):
             _w17_pad(a.pieces[-1],True)
     # The carbon blade seats in the sleeve, before the actual rod end.
     p,q = np.asarray(p,float),np.asarray(q,float)
-    _blade(a,'Pull rod' if pulling else 'Push rod',p,q-unit(q-p)*42,
+    socket=p
+    if not back and not prior_root:
+        from forebody_lower import socket as runout
+        socket=runout(c,a.pieces[-1],p,q)
+    _blade(a,'Pull rod' if pulling else 'Push rod',socket,q-unit(q-p)*42,
            35,16,1.4,taper=.56)
     _ferrule(a,p,q,10.3)
     if not back:

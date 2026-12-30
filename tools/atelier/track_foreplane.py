@@ -278,7 +278,8 @@ def _pillar(a,c,s,nose,*,prior_nose=False,prior_keel=False):
         top={'williams':84.,'rb':83.,'audi':62.,'cadillac':73.}.get(c.id,top)
     bow=0.
     if not prior_nose and not prior_keel and c.id in _SEATING:
-        aft,db,dh,sweep,dr,ds,bow=_SEATING[c.id]
+        from forebody_mould import pylon
+        aft,db,dh,sweep,dr,ds,bow=pylon(c,_SEATING[c.id])
         u+=aft/_dimensions(c,0,root)[1]
         root+=ds
         base+=db
@@ -318,7 +319,8 @@ def _pillar(a,c,s,nose,*,prior_nose=False,prior_keel=False):
         for row,t in zip(rows,_FLEX,strict=True):
             row[:,0]+=bow*t
     if not prior_nose and not prior_keel and c.id in _THROATS:
-        _throat(rows,s,_THROATS[c.id])
+        from forebody_mould import pylon
+        _throat(rows,s,pylon(c,_THROATS[c.id]))
     a.skin('Nose pylon',0,rows,3,2)
 
 
@@ -398,6 +400,12 @@ def _nose_drive(a,c,nose,*,prior_nose=False):
         # RB22 twin pushrods retract into longer fixed guides. Keep the
         # pivots, collars and 3.35-degree wing sweep at their survey values.
         inset=0.
+        if c.id=='haas' and not prior_nose:
+            from forebody_mould import edition
+            if edition()=='volume':
+                # Set both sides of the socket 3.5 mm lower. Preserve the
+                # original overlap and full mechanical sweep of VF-26.
+                low-=3.5
         if c.id=='redbull' and not prior_nose:
             low-=4.
             inset=3.45
@@ -724,7 +732,13 @@ def form(a,c,*,datum=None,prior_nose=False,prior_keel=False):
     skins=[[sample(p)[0] for p in add.pieces if p.name==name]
            for name in ('Main plane','First flap','Trim flap')]
     if c.id in _CENTRAL:
-        _nose_drive(add,c,nose,prior_nose=prior_nose)
+        # The protected pylons keep their wing datum. The actuator sleeve
+        # must instead be seated on the actual replacement keel.
+        from forebody_mould import edition
+        guide=nose
+        if datum is not None and edition()=='volume':
+            guide=sample(next(p for p in a.pieces if p.name=='Survival cell and nose'))[0]
+        _nose_drive(add,c,guide,prior_nose=prior_nose)
     for s in (-1,1):
         _pillar(add,c,s,nose,prior_nose=prior_nose,prior_keel=prior_keel)
         _brackets(add,c,s,skins)

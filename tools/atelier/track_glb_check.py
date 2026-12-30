@@ -12,7 +12,7 @@ from PIL import Image, ImageChops
 from assembly import GROUPS
 from colourways import colours
 from edition import TRACK
-from glb import FINISHES, pack, panels
+from glb import FINISHES, assign_charts, panels
 from track_resource_check import check_png, schedule
 
 VARIANTS = 'KHR_materials_variants'
@@ -261,7 +261,7 @@ def check_geometry(doc, views, car, total, edge):
         assert views[view] == values.tobytes(), (car.code, 'stream mismatch', attribute, index)
 
     source = list(panels(car))
-    pack(source, edge)
+    assign_charts(car, source, edge)
     pools = [defaultdict(list) for _ in GROUPS]
     probes, positions = defaultdict(list), {}
     for panel in source:

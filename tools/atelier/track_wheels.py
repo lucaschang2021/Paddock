@@ -150,7 +150,8 @@ HEEL={
 
 
 def drum_return(a,car,x,s):
-    tail,y,step,lip,z,crown,gap=HEEL[car.id]
+    from forebody_lower import heel
+    tail,y,step,lip,z,crown,gap=heel(car,HEEL[car.id])
     # Short flange on the inboard brake shroud. It deliberately stops
     # well before the rolling tyre and the underside of the lower arm.
     a.loft('Drum vane flange',0,[

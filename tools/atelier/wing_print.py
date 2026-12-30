@@ -153,36 +153,17 @@ def rear(c,back):
 
 
 def halo(c):
-    key,bg,ink={
-        'mercedes':('crowdstrike',K,W),'ferrari':('dxc',K,W),
-        'mclaren':('okx',K,W),'redbull':('oracle',NAVY,W),
-        'aston_martin':('aston',c.base,W),'alpine':('bwt',c.second,NAVY),
-        'williams':('airia',K,W),'rb':('xmtrading',K,W),
-        'haas':('orion',W,K),'audi':('gillette',c.base,K),
-        'cadillac':('ifs',c.base,K)
-    }[c.id]
+    from forebody_rail_grid import impress
+    bg={'aston_martin':c.base,'alpine':c.second,'haas':W,'audi':c.base,
+        'cadillac':c.base}.get(c.id,K)
     b=Board(1280,192,bg)
-    for s in (-1,1):
-        if c.id=='mercedes':
-            b.art(key,s*214,-18,248,96,ink)
-            b.art('bonvoy',s*553,42,133,97,ink,angle=180)
-        elif c.id=='audi':
-            b.art('gillette',s*214,-9,216,90,K)
-        elif c.id=='redbull':
-            b.art('damac',s*301,1,252,88,W)
-        elif c.id=='aston_martin':
-            b.art('breitling',s*306,0,336,86,W)
-        elif c.id=='cadillac':
-            if s<0:
-                b.box(K,-320,0,640,212)
-            continue
-        elif c.id=='williams':
-            b.art('airia',s*208,0,189,94,W)
-            b.art('keeper',s*426,0,172,59,W)
-        else:
-            width=340 if c.id not in ('alpine','rb') else 269
-            b.art(key,s*351,0,width,113,ink)
+    # Keep the front-on transfer and the W17 overprints. A separate
+    # atlas window on each flank is reserved for the measured side masks.
+    impress(b,c.code.replace(' ','-'))
     if c.id=='mercedes':
+        for s in (-1,1):
+            b.art('crowdstrike',s*214,-18,248,96,W)
+            b.art('bonvoy',s*553,42,133,97,W,angle=180)
         b.art('benz',0,33,48,90,W)
         b.line(c.trim,22,(-129,-65),(129,-65))
     elif c.id=='ferrari':
@@ -300,8 +281,6 @@ def wake(c):
         logo('ambipar',161,266,54)
     elif c.id=='mclaren':
         logo('speedmark',289,176,95,c.base)
-    elif c.id=='redbull':
-        logo('hardrock',385,132,83)
     elif c.id=='aston_martin':
         logo('cognizant',254,358,61,cut=(76,320))
         logo('circle8',328,165,41)

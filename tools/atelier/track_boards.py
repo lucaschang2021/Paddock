@@ -78,10 +78,15 @@ def sweep(c,x):
     return max(-24.,min(100.,100.-(station-780.)*.202))
 
 
+def surfaces(c):
+    from forebody_lower import boards as fit_plates
+    return fit_plates(c,PLATES[c.id])
+
+
 def profiles(c):
     # Four control sections for each analytical near-field shadow proxy.
     # Include all panels, including those that are partially overlapped.
-    for i,rows in enumerate(PLATES[c.id]):
+    for i,rows in enumerate(surfaces(c)):
         z,half,bend=dimensions(c,i)
         dense=list(rows)
         while len(dense)<4:
@@ -120,7 +125,7 @@ def rivet(a,x,y,z,s):
 
 def rig(a,c,s):
     x0,x1,_,_,upright=SUPPORT[c.id]
-    plates=PLATES[c.id]
+    plates=surfaces(c)
     top=len(plates)-1 if upright<0 else upright-1
     tz,_,_=dimensions(c,top)
     for x in (x0,x1):
@@ -151,6 +156,6 @@ def rig(a,c,s):
 def boards(a,c):
     a.group=7
     for s in (-1,1):
-        for i,rows in enumerate(PLATES[c.id]):
+        for i,rows in enumerate(surfaces(c)):
             panel(a,c,i,s,rows)
         rig(a,c,s)

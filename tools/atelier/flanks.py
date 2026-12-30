@@ -7,6 +7,7 @@ deliberately foreshortened here so the installed print reads at a natural width.
 from PIL import Image, ImageColor, ImageChops, ImageDraw
 from print_frame import Board,W,K
 from press import source
+from forebody_marks import transfer,reading_order
 
 DARK='141519'
 WHITE='f5f5f2'
@@ -61,7 +62,7 @@ def mercedes(b,c):
     b.poly(silver,(-3036,158),(-2434,347),(-1532,531),(-1153,633),(-839,652),
            (-707,607),(-833,494),(-1322,493),(-1718,453),(-2318,302),(-2831,148))
     b.line(teal,11,(-2839,166),(-2098,367),(-1532,497),(-1178,604),(-804,632))
-    b.art('amg',-1011,532,342,34,'151617')
+    b.art('amg',-1010,525,342,34,'090a0c',-.7)
     b.art('petronastext',422,362,738,104,W,1.8)
     b.art('amd',-127,755,133,42,W,8)
     racing_number(b,c,1375,750,128,94,black,'3b7375')
@@ -98,11 +99,17 @@ def ferrari(b,c):
     b.art('ibm',333,678,176,64,'183f83')
     b.art('zyn',2,659,148,51,K)
     b.art('zcg',321,943,111,34,K)
-    b.art('shield',-821,554,95,109)
-    b.art('richardmille',-1078,552,321,31,W)
+    b.art('shield',-798,564,100,123)
+    b.art('richardmille',-1109,555,391,34,'f5f4ef',-.7)
+    b.place(transfer('omr','efeee9'),-1049,453,188,81)
     b.art('puma',-259,549,118,67,W,mirror=not b.back)
-    b.art('unicredit',-2154,420,242,41,W,-16)
-    b.art('uc',-2007,463,44,43,W,-16)
+    # The white keyline is a separate transfer from the red roundel.
+    # Offset along the inclined cheek, printing each side in reading order.
+    x=-2171.+(48. if b.back else 0.)
+    offset=-147. if b.back else 147.
+    y=411.3+.286745*(x+2154.)
+    b.art('unicredit',x,y,242,42,'101526',-16,W,2.68)
+    b.art('uc',x+offset,y+.286745*offset,44,44,'c30914',-16,W,2.68)
     b.art('vpower',2144,774,298,55,W)
     b.art('shell',2342,781,66,61)
     b.art('peroni',2206,672,273,57,W)
@@ -143,7 +150,7 @@ def mclaren(b,c):
     b.art('dell',1224,577,227,85,K)
     b.art('cisco',78,656,176,81,K)
     b.art('richardmille',-947,598,404,36,K,-1)
-    b.art('dpworld',-1058,491,288,36,W)
+    reading_order(b,-1047,494)
     b.poly(K,(-2148,342),(-2156,546),(-2825,277),(-2825,103))
     b.art('arrow',-2349,368,212,39,W,-17)
     b.poly(orange,(1795,952),(2484,951),(2500,593),(1990,507),(1900,647))
@@ -180,7 +187,7 @@ def bulls(b,c,*,prior_roll=False):
         b.art('visa',337,321,714,173,'18245e',14)
         b.oval('0c1d56',1025,450,265,97)
         b.art('fordfull',1025,418,278,143,W,4)
-        b.art('hugo',-940,557,333,74,'b41631')
+        b.art('hugo',-921,561,335,78,'eb0012')
         b.art('mobil',-813,433,253,68,W)
         b.art('visa',2234,819,177,40,W)
         b.art('rb',2232,694,210,166,W)
@@ -204,8 +211,9 @@ def bulls(b,c,*,prior_roll=False):
         b.art('oracle',167,385,1008,137,W,13)
         b.art('rokt',-32,677,217,47,W)
         b.art('fordfull',1503,558,187,83,W)
-        b.art('carlyle',-914,520,331,45,W)
-        b.art('password',-939,413,281,42,W)
+        from forebody_wake import ART
+        for mark,(x,y,w,h)in ART.items():
+            b.art(mark,x,y,w,h,'e0dbd8' if mark=='carlyle' else 'dddde0')
         b.art('ibm',779,175,116,29,W)
         b.art('siemens',559,179,158,23,W)
         b.art('clear',334,167,129,27,W)
@@ -280,7 +288,7 @@ def aston(b,c):
     b.art('valvolineicon',1324,501,119,70)
     b.art('pepperstoneicon',-849,579,45,39,W)
     b.art('pepperstone',-1003,579,247,31,W)
-    b.art('wings',-976,502,318,69,W)
+    b.art('wings',-991,482,376,90,'c2c5c5')
     # Both source files contain a stacked lockup. At the front of the
     # car only the lower inscription fits on the narrow exposed return.
     coin=source('coinpayments',W)
@@ -373,8 +381,10 @@ def williams(b,c):
     b.art('kraken',313,679,286,45,W)
     b.art('claude',-79,681,257,47,W)
     b.art('gulf',1168,446,184,173)
-    b.art('brillio',-911,598,153,42,W)
-    b.art('stephens',-973,501,348,65,W)
+    b.art('brillio',-891,599,154,61,'dfdfdf',-.917)
+    b.art('stephens',-999,487,379,99,'eeeef4')
+    # Small Gulf roundel behind the visible FIA crest on the left cheek.
+    if not b.back:b.art('gulf',-1389,489,114,103,angle=1.83)
     # VAST is on the top deck. The flank mark seen behind the front
     # wheel in the test-day photograph is NorthMark Compute & Cloud.
     b.art('nmc2',-2143,368,154,66,W,-15)
@@ -430,7 +440,7 @@ def haas(b,c):
     badge=source('ruckus',W)
     b.place(badge.crop((97,45,320,94)),360,944,215,42)
     b.place(badge.crop((0,0,97,96)),186,944,56,48)
-    b.art('orion',-978,515,316,86)
+    b.art('orion',-942,519,326,124,angle=-.46)
     b.art('ucm',-1369,415,218,54,W,-9)
     b.poly('111115',(-1812,527),(-2144,539),(-2919,305),(-2999,120),(-1902,114))
     b.art('fia',-2086,395,78,53,W,-15)
@@ -475,14 +485,14 @@ def audi(b,c):
     b.art('castrol',-8,665,267,48,K)
     b.art('visit',221,923,173,111,K)
     b.art('bp',1378,796,164,88,'70c351')
-    b.art('nexo',-990,549,379,68,K)
+    b.art('nexo',-1008,551,398,76,'080809')
     b.art('elevenlabs',-2611,292,252,30,K,-19)
     b.art('fia',-2039,380,92,62,K,-9)
     b.line(red,9,(2429,912),(2429,636),(2339,413))
     racing_number(b,c,1123,749,129,95,'8c8d93',K)
 
 
-def cadillac(b,c):
+def cadillac(b,c,*,racing=True):
     # The two flanks are inverse colourways. Three parallel satin bars
     # expand into the tail. Their interruptions follow the extractor bank.
     hi,lo=(K,c.base) if b.back else (c.base,c.second)
@@ -519,21 +529,34 @@ def cadillac(b,c):
     b.poly(lo,(780,173),(335,379),(63,504),(-148,571),(-390,596),
            (-436,379),(-116,191),(687,161))
     b.line(hi,5,(607,405),(278,486),(23,566),(-196,613),(-439,615))
-    b.poly(hi,(-717,582),(-1336,571),(-1789,470),(-2466,348),(-3100,183),
-           (-2408,395),(-1480,501),(-731,487))
+    # Terminate the new line at the two original breaks. Neither the
+    # forward sweep nor the heel behind the mirror may move with the ink.
+    upper=((-707,583),(-741,588.626),(-1291,580.926),(-1322,575)) if racing else ((-707,583),(-1322,575))
+    b.poly(hi,*upper,(-1789,470),(-2466,348),(-3100,183),
+           (-2408,395),(-1480,501),(-748,506),(-724,553))
     b.place(reverse_mark('twg',hi),243,379,764,184,21)
     b.poly(lo,(-1934,541),(-2251,529),(-2960,309),(-2953,91),(-1887,142))
     b.art('fia',-2038,397,88,60,hi,-10)
     b.art('cadillac',522,918,248,101,hi)
     b.art('core',111,674,394,41,hi)
-    # The cursive script changes ink exactly where it crosses the horizon.
-    # This line lies on the shoulder of the tub, below the central nose print.
-    logo=source('cadscript',hi)
-    light=Image.new('L',logo.size)
-    ImageDraw.Draw(light).polygon([(0,logo.height*.56),(logo.width,logo.height*.56),
-                                 (logo.width,logo.height),(0,logo.height)],fill=255)
-    script=Image.composite(source('cadscript',lo),logo,light)
-    b.place(script,-1001,585,433,89,-1)
+    if racing:
+        from forebody_script_line import pigment
+        pigment(b,hi,lo)
+    else:
+        # Both flanks carry the same legible script. Cut the two inks along
+        # the *painted shoulder*, after rotation, rather than slicing the glyph.
+        # Sampling the local paint also works on the inverse colour scheme.
+        corners=[b.at(*p)for p in ((-1262,648),(-744,516))]
+        rect=tuple(min(a)for a in zip(*corners))+tuple(max(a)for a in zip(*corners))
+        base=b.canvas.crop(rect)
+        inks=[]
+        for pigment in (K,c.base):
+            b.place(source('cadscript',pigment),-1005,591,480,105,-1)
+            inks.append(b.canvas.crop(rect))
+            b.canvas.paste(base,rect)
+        mask=base.convert('L').point([0]*128+[255]*128)
+        assert mask.getextrema()==(0,255)
+        b.canvas.paste(Image.composite(*inks,mask),rect)
     b.art('claro',-911,420,213,67,hi)
     b.art('ifs',2168,778,346,134,hi)
 
@@ -545,6 +568,8 @@ def flank(c,opposite,*,before_rear=False,prior_roll=False):
      'haas':haas,'audi':audi,'cadillac':cadillac}[c.id]
     if (prior_roll or before_rear) and paint is bulls:
         paint(plate,c,prior_roll=True)
+    elif paint is cadillac and (before_rear or prior_roll):
+        paint(plate,c,racing=False)
     else:paint(plate,c)
     if not before_rear:
         from track_finprint import dress

@@ -5,7 +5,12 @@ The compact mesh keeps each original vertex, normal and coating attribute.
 Check signed integer areas against the packed loop normals. Recover cap
 boundaries before choosing alternate diagonals on the compact lattice.
 """
+import os
 import numpy as np
+
+# Leave the archived survey and its face counts reproducible.
+INSTALLED=(os.environ.get('ATELIER_SERIES')=='track' and
+           os.environ.get('ATELIER_DRIVE_PASS')=='installed')
 
 def face_signs(data,faces):
     points=data[faces,:3].astype(np.int64)
@@ -58,11 +63,44 @@ def patch_cap(data,old):
     return np.array(out)
 
 
+def close_lines(data,faces,area):
+    """Restore shared edges lost when three distinct samples become collinear.
+
+    The collapsed face is (a,b,k), with k on the long edge ab. The neighbour
+    (b,a,m) still has area. Insert k into its edge so both sides of the
+    seam use ak and kb. This changes no positions or surface area. Never
+    cross an index split, borrow a material or move a CAD control point.
+    """
+    if not INSTALLED or area.all():return faces[area]
+    f=faces.copy()
+    p=data[:,:3].astype(np.int64)
+    while True:
+        progress=False
+        for i in np.flatnonzero(~area):
+            tri=f[i]
+            side=p[tri]-p[np.roll(tri,-1)]
+            edges=(side*side).sum(1)
+            if not edges.min():continue
+            a,b,k=np.roll(tri,-np.argmax(edges))
+            adjacent=np.flatnonzero((f==a).any(1)&(f==b).any(1))
+            if len(adjacent)!=2:continue
+            j,=(j for j in adjacent if j!=i)
+            if not area[j]:continue
+            m,=(r for r in f[j] if r not in (a,b))
+            new=np.array([(a,m,k),(m,b,k)])
+            if face_signs(data,new)[0].min()<=0:continue
+            f[[i,j]]=new
+            area[i]=True
+            progress=True
+        if not progress:break
+    return f[area]
+
+
 def display_faces(data,faces,source):
     """Return compact triangle indices. Only quantised data may be edited."""
     d,area=face_signs(data,faces)
     bad=np.flatnonzero((d<=0)&area)
-    if not len(bad):return faces[area]
+    if not len(bad):return close_lines(data,faces,area)
     f=faces.copy()
     for i in bad:
         if d[i]>0 or not area[i]:continue
@@ -126,4 +164,4 @@ def display_faces(data,faces,source):
     if np.any((d<=0)&area):raise ValueError('Fold remaining after 1/8 mm packing')
     if np.max(np.abs(source[:,:3]-data[:,:3]/8))>.085001:
         raise ValueError('Excessive display displacement')
-    return f[area]
+    return close_lines(data,f,area)

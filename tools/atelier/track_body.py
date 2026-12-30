@@ -419,4 +419,7 @@ def race_parts(c, *, before_endplate=False, before_rear=False, prior_plan=False,
     if not (before_rear or before_endplate):
         from track_rear_wall import form as rear_panel
         rear_panel(a.pieces,c)
+    if not prior_keel:
+        from forebody_mould import install
+        install(c,a.pieces)
     return a.pieces

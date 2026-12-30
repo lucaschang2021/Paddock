@@ -249,6 +249,7 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
 #endif
     float pixelArea=length(cross(dFdx(p),dFdy(p)));
     float dyeIndex=recipe;
+    vec3 nominal=vec3(.0);
     float topReflectance=.0;
     vec3 dye=pigment;
     vec3 r=reflect(-v,n);
@@ -259,7 +260,19 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
     float abrasion=0.;
     float weave=.0;
     if(padding){dye=vec3(.086,.085,.093);rough=.62;metal=.0;}
-    if(mat==6.0)rough=.255;
+    if(mat==6.0){
+        rough=.255;
+        // R26. The five vanes use a cut, satin aluminium edge. This
+        // piece lies inside the physical recess, separate from the paint.
+        if(circuitMeasured&&team==9.&&p.x> -2.9065&&p.x< -2.895&&
+           p.y>.211&&p.y<.230&&abs(p.z)<.016){
+            rough=.294;
+            metal=.73;
+            coat=.146;
+            clear=.176;
+            dye=vec3(.467,.471,.486);
+        }
+    }
     if(mat==8.0)rough=.78;
     if(mat==20.0)rough=.24;
     if(mat==21.0)rough=.55;
@@ -297,6 +310,45 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
             float id=circuitFinish(p,pigment,primary,mat,recipe,team,race);
             vec3 stack=circuitStack(id);
             if(circuitMeasured)dyeIndex=id;
+            if(race>.5&&team>=0.){
+                vec3 specific=localFilm(p,pigment,mat,team,id,stack);
+                if(specific.x!=stack.x||specific.z!=stack.z)nominal=stack;
+                stack=specific;
+                // Relative pigments are authored in linear colour. The
+                // working dye is still in display space at this point.
+                if(mat==11.&&!cockpitReturn(p)&&!onBow(railDatum(p,team),team)){
+                    if(team==3.)dye*=id==7.?vec3(.24,.26,.30):vec3(.64,.68,.75);
+                    if(team==4.)dye*=id==7.?vec3(.83,.85,.86):vec3(.87,1.04,.95);
+                    if(team==5.&&pigment.r>pigment.g+.04)dye*=vec3(.96,.88,.94);
+                    if(team==7.&&id==17.)dye*=vec3(.77,.85,.95);
+                    if(team==0.&&id==6.)dye*=vec3(.749,.786,.797);
+                }
+                if(mat==1.&&p.x<-.681){
+                    if(team==0.&&id==10.){
+                        float fall=.412+.282*(p.x+2.40)-p.y;
+                        float satin=(1.-smoothstep(.088,.134,abs(p.z)))*(1.-smoothstep(.026,.078,fall));
+                        // Only the upper transfer changes alloy. The small
+                        // pressed disk has its own registered substrate.
+                        float band=smoothstep(-2.62,-2.565,p.x)*(1.-smoothstep(-1.091,-1.027,p.x));
+                        dye*=mix(vec3(1.),mix(vec3(.85,.879,.911),vec3(.95455,.97487,.995),band),satin);
+                    }
+                    if(team==1.&&id==11.)dye*=vec3(.902,.85,.802);
+                    if(team==3.&&(id==17.||id==8.))dye*=vec3(.751,.792,.855);
+                    if(team==4.&&id==12.){
+                        float a=p.x+2.4;
+                        float drop=.45+a*(.298-.121*a)-p.y;
+                        float mica=smoothstep(-2.811,-2.747,p.x)*(1.-smoothstep(-1.861,-1.797,p.x));
+                        mica*=1.-smoothstep(.014,.054,drop);
+                        dye*=vec3(.933,1.06,.967)*mix(vec3(1.),vec3(.92,1.09,1.31),mica);
+                    }
+                    if(team==5.&&id==0.)dye*=vec3(1.017,.789,.986);
+                    if(team==10.&&id==3.&&p.x< -1.06&&abs(p.z)<.118)
+                        dye*=vec3(1.01266,1.02118,1.02146);
+                    if(team==9.&&id==10.)dye*=mix(vec3(1.05056,1.05587,1.06044),vec3(.986),
+                                                    smoothstep(-1.8,-1.472,p.x));
+                }
+                dye=clamp(dye,vec3(0.),vec3(1.));
+            }
             coat=stack.r;
             rough=stack.g;
             metal=stack.b;
@@ -319,8 +371,27 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
                 rough-=.066*strength*tow;
             }
         }
+        if(IS_TRACK&&race>.5&&mat==3.&&(team==4.||team==6.)&&p.x<.729&&p.y>.65&&p.y<1.023&&abs(p.z)<.253){
+            vec2 film=collarFilms(p,team);
+            float zone=max(film.x,film.y);
+            flecks*=1.-zone;
+            rough=mix(rough,mix(team==4.?.366:.384,.314,film.y),zone);
+            metal=mix(metal,mix(team==4.?.145:.127,.076,film.y),zone);
+            coat=mix(coat,mix(team==4.?.189:.166,.245,film.y),zone);
+            clear=mix(clear,.201,zone);
+            if(team==4.){
+                float band=amrDeck(p);
+                flecks*=1.-band;
+                metal=mix(metal,.128,band);
+                coat=mix(coat,.289,band);
+                rough=mix(rough,.328,band);
+            }
+        }
         clear+=.013*(noise2-.5)*detail;
         vec3 peel=peelSlope(p)*(1.-smoothstep(.0018,.0054,footprint));
+        if(IS_TRACK&&race>.5&&team==0.&&mat==1.&&dyeIndex==19.&&n.y>.35&&
+           abs(p.x+2.727)<.094&&abs(p.z)<.067)
+            peel+=foilRelief(p,footprint);
         peel-=n*dot(peel,n);
         coatRay=reflect(-v,normalize(n+peel));
         baseRay=IS_TRACK?reflect(-v,normalize(n+peel+backing)):coatRay;
@@ -358,6 +429,16 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
             rough=.298-.106*weave;
             clear=.073;
             coat=.39;
+            if(race>.5&&mat==0.&&(team==4.||team==10.)){
+                float resin=team==10.?satinCheek(p):.0;
+                float printLayer=team==4.&&p.y>.938&&p.y<1.020&&p.x>.15&&p.x<.305?onIntakePlate(p,n)*smoothstep(.33,.89,luma):.0;
+                float area=max(resin,printLayer);
+                metal=mix(metal,mix(.084,.067,printLayer),area);
+                rough=mix(rough,mix(.452,.324,printLayer),area);
+                coat=mix(coat,mix(.075,.21,printLayer),area);
+                clear=mix(clear,.21,area);
+                baseRay=reflect(-v,normalize(n+fibre.xyz*(1.-.63*area)));
+            }
         }
     }
     if(rubber){
@@ -476,7 +557,21 @@ vec3 finishPaint(vec3 p,vec3 n,vec3 v,vec3 pigment,vec3 primary,float occ,float 
         vec2 top=FILM_TABLE(vec3(u,controlRow/rowsCount,g)).xy;
         topReflectance=(!circuitMeasured&&recipe==1.)?top.y:top.x;
         brdf=vec3(red.x,green.y,blue.z);
-        diffuse=vec3(red.w,green.w,blue.w)*(mainLight+wall+leak+groundDiffuse)+addedScatter;
+        vec3 under=vec3(red.w,green.w,blue.w);
+        if(circuitMeasured&&nominal.x>.0){
+            // Start from the calibrated dye and apply only the change in
+            // coverage and metal. The microfacet difference fades naturally
+            // at grazing. Keep the reflected and transmitted changes paired.
+            float fitted=clamp(topReflectance*coat/nominal.x,.0,.997);
+            float transmitted=clamp((1.-fitted)/max(.003,1.-topReflectance),.0,1.18);
+            vec3 change=microfacet(mix(vec3(f0),base,metal),nv,rough)
+                      -microfacet(mix(vec3(f0),base,nominal.z),nv,rough);
+            brdf=clamp(brdf*transmitted+(1.-fitted)*change,vec3(0.),vec3(1.-fitted));
+            under=clamp(under*transmitted+(1.-fitted)*base*(nominal.z-metal),
+                        vec3(.0),max(vec3(.0),vec3(1.-fitted)-brdf));
+            topReflectance=fitted;
+        }
+        diffuse=under*(mainLight+wall+leak+groundDiffuse)+addedScatter;
     }else if(carbon){
         // Store the angular response of each yarn height separately from
         // the clear resin. A pixel covering several cells uses their mean.

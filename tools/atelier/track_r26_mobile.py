@@ -46,11 +46,45 @@ def signature(piece,vertices):
     return piece.group,piece.name,sha256(np.ascontiguousarray(vertices)).digest()
 
 
+def service_sources(car,changes,stock,*,finished=True):
+    from mobile_geometry import INSTALLED,SURFACE
+    for sign in (-1,1):
+        for p,q,a,b in changes(car,sign):
+            if SURFACE and finished and car.code=='AMR26':
+                from forebody_live_seats import SERVICE,paired_source
+                if p.name in SERVICE:
+                    yield paired_source(car,p,stock)
+                    continue
+            if not INSTALLED or p.name!='AMR26 raised shoulder':
+                yield signature(p,a),q
+                continue
+            # The removable section ends forward of the new rear pickup.
+            # Index on the complete row, including the split edge normals.
+            # No nearest-vertex interpolation across a panel split.
+            from dataclasses import replace
+            shoulder,=(part for part in stock if part.group==p.group and part.name==p.name)
+            assert shoulder.kind=='installed'
+            src,faces=part_mesh(shoulder)
+            lookup={tuple(row):i for i,row in enumerate(src.round(7))}
+            assert len(lookup)==len(src)
+            moved=np.any(a!=b,axis=1)
+            assert np.max(a[moved,0])<1100.
+            dst=src.copy()
+            keys=np.array([lookup[tuple(row)]for row in a[moved].round(7)])
+            assert len(np.unique(keys))==len(keys)
+            assert np.allclose(dst[keys],a[moved],rtol=0.,atol=1.e-6)
+            dst[keys]=b[moved]
+            assert np.array_equal(src[src[:,0]>1100.],dst[dst[:,0]>1100.])
+            x,y,z=dst[faces,:3].transpose(1,0,2)
+            assert np.all((np.cross(y-x,z-x)*dst[faces,3:6].sum(1)).sum(1)>0)
+            yield signature(shoulder,src),replace(shoulder,data=(dst,faces))
+
+
 def parts(car):
     _,_,_,changes,count,_=ASSEMBLIES[car.code]
-    todo={signature(a,v):b for s in (-1,1) for a,b,v,_ in changes(car,s)}
-    keys={(g,n) for g,n,_ in todo}
     stock=unique(car)
+    todo=dict(service_sources(car,changes,stock))
+    keys={(g,n) for g,n,_ in todo}
     revised=stock.copy()
     indices={}
     for i,p in enumerate(stock):
@@ -192,11 +226,12 @@ def publish(path,body):
     tmp.replace(path)
 
 
-def generate(root,model='R26'):
+def generate(root,model='R26',*,basis=None):
     if not TRACK or not __debug__:raise ValueError('Use Track with assertions enabled')
     slot,kit_name,src,_,_,out=ASSEMBLIES[model]
     assert GRID[slot].code==model
-    meta=root/'Checks'/(kit_name+'.json')
+    # The input kit may live in an immutable baseline. Keep Drive reports local.
+    meta=(basis or root)/'Checks'/(kit_name+'.json')
     kit=json.loads(meta.read_bytes())
     assert kit['source'][src]==sha256((HERE/src).read_bytes()).hexdigest()
     anchors=('track_r26_mobile.py','track_fit.py',src,'ray_tree.py','irradiance.py',
@@ -220,6 +255,7 @@ def generate(root,model='R26'):
                for k,(_,n,old,new,source,digest) in fit.records(packed,slot).items()}
     stats.update(size=len(packed),sha256=sha256(packed).hexdigest())
     print(model,stats['changedVertices'],'changed vertices',stats['rows'],'rows',len(packed),'bytes',flush=True)
+    (root/'Checks').mkdir(exist_ok=True)
     publish(ASSETS/out,packed)
     publish(root/'Checks'/(model+'-Drive.json'),(json.dumps(stats,indent=2)+'\n').encode('utf8'))
 
@@ -228,5 +264,6 @@ if __name__=='__main__':
     ap=ArgumentParser(description=__doc__)
     ap.add_argument('track',type=Path)
     ap.add_argument('--car',choices=ASSEMBLIES,default='R26')
+    ap.add_argument('--basis',type=Path,help='Read-only directory containing the original Checks kit')
     cli=ap.parse_args()
-    generate(cli.track,cli.car)
+    generate(cli.track,cli.car,basis=cli.basis)

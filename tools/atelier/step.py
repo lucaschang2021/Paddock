@@ -193,7 +193,7 @@ def colour(car,m,part=None):
     return Quantity_Color(*(x/255 for x in bytes.fromhex(rgb)),Quantity_TOC_sRGB)
 
 
-def export(car,directory):
+def export(car,directory,*,inserts=None):
     document = TDocStd_Document(TCollection_ExtendedString('XmlXCAF'))
     tool = XCAFDoc_DocumentTool.ShapeTool_s(document.Main())
     colours = XCAFDoc_DocumentTool.ColorTool_s(document.Main())
@@ -206,9 +206,13 @@ def export(car,directory):
         name(tool.AddComponent(root,module,origin),title)
         subassemblies.append(module)
     numbers = Counter()
+    # Optional local seating operations are keyed by the physical assembly
+    # part index. The standard export retains its original construction.
+    inserts = {} if inserts is None else inserts
+    assert set(inserts) <= set(range(len(parts)))
     for index,p in enumerate(parts):
         try:
-            solid = build(p,offset(car,p.group))
+            solid = inserts[index] if index in inserts else build(p,offset(car,p.group))
             check(solid)
         except Exception as exc:
             raise ValueError(f'{car.code} {index} {GROUPS[p.group]} / {p.name}') from exc

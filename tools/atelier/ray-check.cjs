@@ -3,22 +3,30 @@ const assert=require('node:assert/strict'), fs=require('node:fs'), path=require(
 const {createHash}=require('node:crypto');
 const {chromium}=require('playwright-core');
 const dir=path.resolve(process.argv[2]),root=__dirname;
-const assets=path.resolve(root,'../../Paddock/Resources',process.env.ATELIER_SERIES==='track'?'Track':'');
+const catalogue=path.resolve(root,'../../Paddock/Resources',process.env.ATELIER_SERIES==='track'?'Track':'');
+// A staged mesh can be checked before it replaces a working installation.
+const staging=process.argv.indexOf('--buffers');
+const assets=staging===-1?catalogue:path.resolve(process.argv[staging+1]);
 const report=path.resolve(process.argv[3]||path.join(dir,'Rays.json'));
 const hash=filename=>createHash('sha256').update(fs.readFileSync(filename)).digest('hex');
 const binary=file=>fs.readFileSync(file).toString('base64');
-const cars=JSON.parse(fs.readFileSync(path.join(assets,'Atelier.json')));
+const cars=JSON.parse(fs.readFileSync(path.join(catalogue,'Atelier.json')));
 // Decode only what the tracer consumes. The reference rays use the separate
 // Python reader. Browser UI tests exercise the full six-file path in fit.js.
-const vents=process.argv.includes('--vents');
-const sideboxes=process.argv.includes('--bahrain');
-assert(!(vents&&sideboxes));
-const fitting=vents||sideboxes,slot=vents?4:9;
-const fit=fitting?fs.readFileSync(path.join(assets,vents?'AMR26.fit':'Atelier.fit')):null;
+const options = [
+    ['--bahrain', 9, 'audi', 'Atelier.fit'],
+    ['--vents', 4, 'aston_martin', 'AMR26.fit'],
+    ['--redbull', 3, 'redbull', 'RB22.fit'],
+    ['--haas', 8, 'haas', 'VF-26.fit']
+].filter(([flag]) => process.argv.includes(flag));
+assert(options.length <= 1);
+const fitting = options.length === 1;
+const [,slot,team,filename] = options[0] ?? [];
+const fit=fitting?fs.readFileSync(path.join(assets,filename)):null;
 if(fitting){
     assert.equal(process.env.ATELIER_SERIES,'track');
     assert.deepEqual([0,4,8,12].map(p=>fit.readUInt32LE(p)),[0x31544650,1,slot,6]);
-    assert.equal(cars[slot].id,vents?'aston_martin':'audi');
+    assert.equal(cars[slot].id,team);
     cars.splice(0,cars.length,cars[slot]);
 }
 const hashes={};

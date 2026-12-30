@@ -5,12 +5,18 @@ triangle samples. The runtime already positions the common wheels relative
 to XF. Match positions, normals, winding, materials and group byte for byte
 before pooling any additional item. A changed model must opt out explicitly.
 """
+import os
 from functools import lru_cache
 from hashlib import sha256
 
 from assembly import shared,specific
 from edition import TRACK
 from grid import GRID
+
+# Build the original survey and the final installed mesh independently.
+# The studio pack and the registered survey must remain reproducible.
+INSTALLED=TRACK and os.environ.get('ATELIER_DRIVE_PASS')=='installed'
+SURFACE=INSTALLED and os.environ.get('ATELIER_BODY_PASS')=='surface'
 
 
 # Finish is selected by the active car's shader. The two aft sets of
@@ -35,6 +41,11 @@ REAR_RODS=frozenset(('Pivot retainer','Suspension clevis','Pivot dust seal',
 
 
 def common_part(p):
+    # The A526 arc enters both cockpit returns. Pool only identical parts.
+    if SURFACE and p.name=='Cockpit return':return False
+    if INSTALLED:
+        from forebody_drive import per_car
+        if per_car(p):return False
     if p.name in REAR_RODS:
         return p.group==0 and p.kind=='rod' and min(p.data[0][0],p.data[1][0])>1000.
     if p.name in REAR:
@@ -64,7 +75,14 @@ def pool():
 
 
 def common(items=None):
-    return (shared() if items is None else items)+pool()[0]
+    stock=pool()[0]
+    pool_items=shared() if items is None else items
+    if SURFACE:
+        from forebody_live_mesh import shared_items
+        from forebody_live_seats import liners
+        pool_items=liners(pool_items,stock)
+        stock=shared_items(stock)
+    return pool_items+stock
 
 
 def unique(car,items=None):
@@ -75,4 +93,21 @@ def unique(car,items=None):
         from collections import Counter
         delta=Counter(pool()[1])-Counter(signatures(base))
         raise ValueError((car.code,'Changed shared geometry',sorted({p[1] for p in delta})))
+    if INSTALLED:
+        from forebody_drive import installed
+        mounted=installed(car,pieces)
+        matches=zip(pieces,mounted[:len(pieces)],strict=True)
+        own=[]
+        changed=[]
+        for old,fresh in matches:
+            if common_part(old):
+                if old is not fresh:
+                    assert SURFACE,('Pooled part changed',old.name)
+                    changed.append(fresh)
+            else:own.append(fresh)
+        if SURFACE:
+            from forebody_live_mesh import NAMES
+            sample=[q for q in common([])if q.name in NAMES]
+            assert len(changed)==6 and signatures(sample)==signatures(changed)
+        return own+mounted[len(pieces):]
     return [p for p in pieces if not common_part(p)]

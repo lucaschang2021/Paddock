@@ -163,6 +163,75 @@ def cheek(c):
     return b.finish()
 
 
+# Lower Halo faces. Space below the side deflectors in the existing sheet,
+# separated by an eight-pixel gutter on all four sides.
+POST_SHEETS={'mclaren','aston_martin','alpine','williams','cadillac'}
+
+def oak_head():
+    """One-colour OAK lockup observed at Suzuka. The small stencil uses
+    the bird and three letters of the upright, without the full wordmark.
+    Source https://www.alpinef1.com/partners/team-partner-oakberry
+    https://alpinef1-assets.dropt.app/Oakberry_4258578bb9.png
+    SHA-256 f7dd429cadae1aa0f5b194a39fecf1faa9a1c870ee6a8b65e34ef5e95162719d
+    """
+    image=Image.new('RGBA',(336,268),(0,0,0,0))
+    d=ImageDraw.Draw(image)
+    white=rgb(W)
+    clear=(0,0,0,0)
+    def curve(a,b,c,q):
+        t=np.linspace(0,1,33)
+        return [tuple(p)for p in np.column_stack([(1-t)**3,3*t*(1-t)**2,3*t*t*(1-t),t**3])@np.array([a,b,c,q])]
+    crest=curve((46,181),(68,148),(107,119),(133,111))
+    crest.extend([(125,112),(147,96),(141,97),(162,81),(155,82),(173,68),
+                  (165,69),(188,48),(181,49),(217,22),(210,23),(245,7),(240,5)])
+    crest.extend(curve((240,5),(285,-4),(301,10),(306,25)))
+    crest.extend(curve((306,25),(341,44),(340,78),(315,112)))
+    crest.extend(curve((315,112),(322,92),(317,89),(315,82)))
+    crest.extend(curve((315,82),(309,101),(257,92),(252,130)))
+    crest.extend([(250,175),(64,175)])
+    d.polygon(crest,white)
+    patch=curve((226,27),(254,26),(265,6),(285,24))
+    patch.extend(curve((285,24),(296,32),(299,51),(282,56)))
+    patch.extend(curve((282,56),(271,62),(271,72),(265,80)))
+    patch.extend(curve((265,80),(249,76),(245,59),(226,27)))
+    d.polygon(patch,clear)
+    d.polygon([(264,27),(271,20),(280,27),(273,34)],white)
+    # Negative-space OAK on the bird's base.
+    d.polygon([(46,170),(250,170),(228,266),(5,266)],white)
+    d.ellipse((26,175,96,248),clear)
+    d.ellipse((42,188,81,235),white)
+    d.polygon([(87,247),(129,175),(150,175),(162,248),(145,248),
+               (144,232),(113,232),(105,247)],clear)
+    d.polygon([(119,220),(136,191),(140,220)],white)
+    d.polygon([(166,247),(181,175),(197,175),(190,205),(225,175),
+               (247,175),(205,210),(231,247),(211,247),(187,215),(181,247)],clear)
+    return image
+
+
+def post_strip(c):
+    b=Board(840,80,K)
+    if c.id=='mclaren':
+        b.art('puma',-350,0,134,74,W)
+    elif c.id=='aston_martin':
+        # Stroll, Bahrain, 11 February. The two sides differ. Crop the
+        # actual post from both angles, not the red and blue intake V.
+        b.art('valvolineicon',-369,0,92,49,W)
+        # Preserve the darker meeting of the two strokes at the base.
+        b.poly('666666',(-384,-24),(-369,0),(-354,-24))
+        b.art('valvoline',-194,0,242,39,W)
+        b.art('aramco',75,0,239,62,W)
+        b.art('nexgenlogo',320,17,37,37,W)
+        b.art('nexgenword',320,-20,150,30,W)
+    elif c.id=='alpine':
+        b.place(oak_head(),-370,0,92,74)
+    elif c.id=='williams':
+        b.art('claude',-254,0,316,66,W)
+    elif c.id=='cadillac':
+        b.art('cadillac',-325,0,178,68,W)
+    else:raise ValueError(c.id)
+    return b.finish()
+
+
 def plate(c,t):
     dst=Image.new('RGBA',(4096,3072),rgb(CARBON))
     dst.paste(flank(c,False),(0,0))
@@ -178,8 +247,11 @@ def plate(c,t):
     dst.paste(front_panel(c,False),(2072,2280))
     dst.paste(front_panel(c,True),(2736,2280))
     dst.paste(wake(c),(2072,2656))
+    if c.id in POST_SHEETS:dst.paste(post_strip(c),(2072,2984))
     dst.paste(cover(c),(3400,2280))
     dst.paste(shoulder(c),(2920,2656))
+    from forebody_brow_art import print_front
+    print_front(dst,c.code.replace(' ','-'))
     return dst
 
 

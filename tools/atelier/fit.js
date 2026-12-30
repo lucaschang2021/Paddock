@@ -57,7 +57,7 @@ async function readFit({slot,payload}){
     return model;
 }
 
-if(circuit&&(fitBytes||ventBytes)){
+if(circuit&&(fitBytes||ventBytes||redBullFoils||haasFoils)){
     const group=document.createElement('div'),choices=document.createElement('div');
     const status=document.createElement('small'),camera=$('#shoot');
     group.id='fitBar';group.hidden=true;
@@ -67,6 +67,8 @@ if(circuit&&(fitBytes||ventBytes)){
     $('.edition').append(group);
     const kits=new Map();
     for(const kit of [
+        {slot:3,id:'redbull',code:'RB22',part:'短翼',base:'进气口',payload:redBullFoils,control:'redBullFoils',stock:'redBullStock'},
+        {slot:8,id:'haas',code:'VF-26',part:'短翼',base:'进气口',payload:haasFoils,control:'haasFoils',stock:'haasStock'},
         {slot:9,id:'audi',code:'R26',part:'侧箱',payload:fitBytes,control:'sidepod'},
         {slot:4,id:'aston_martin',code:'AMR26',part:'百叶',payload:ventBytes,control:'vents',stock:'stockVents'}
     ]){
@@ -75,7 +77,7 @@ if(circuit&&(fitBytes||ventBytes)){
         function option(id,stock){
             const button=document.createElement('button');
             button.id=id;button.type='button';button.hidden=true;
-            button.textContent=(stock?'原版':'巴林')+kit.part;
+            button.textContent=stock?'原版'+(kit.base||kit.part):'巴林'+kit.part;
             button.setAttribute('aria-describedby',status.id);
             button.onclick=()=>select(kit,stock);
             choices.append(button);
@@ -132,8 +134,9 @@ if(circuit&&(fitBytes||ventBytes)){
         if(leave&&!leave.hidden)leave.click();
         sync();
         try{
-            // Cache each validated assembly independently. An older decode may
-            // finish after a switch, but must never write the new car's buffers.
+            // Keep just the selected alternate in addition to the stock set.
+            // Tickets also guard against late decodes after a team change.
+            for(const other of kits.values())if(other!==kit)other.loaded=null;
             kit.loaded??=readFit(kit).catch(error=>{kit.loaded=null;throw error});
             const model=await kit.loaded;
             if(ticket!==request||idx!==kit.slot||nextIndex!==idx)return;

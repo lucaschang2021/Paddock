@@ -1,0 +1,177 @@
+{
+  "columns": [
+    "reference u px",
+    "reference v px",
+    "X mm",
+    "Track Z across mm",
+    "Track Y height mm",
+    "outer mm",
+    "inner mm",
+    "sRGB"
+  ],
+  "annotation": "Photo-based surface transfers. Nominal radii follow the visible major axis in the calibrated shot. SF-26 is placed relative to the nearby FIA shield in a separate race picture. A526 is set back on the shoulder colour break. No bore or hidden structure is implied.",
+  "cars": {
+    "W17": {
+      "photo": "gp-mercedes-4.webp",
+      "rings": [
+        [
+          1518,
+          568,
+          -1647,
+          -142.1,
+          579.54,
+          18.4,
+          11.8,
+          "cde932"
+        ]
+      ],
+      "label": "银肩拐角和青绿回边，前上叉臂下的黄绿标记"
+    },
+    "SF-26": {
+      "photo": "gp-ferrari-4.webp",
+      "rings": [
+        [
+          2514,
+          878,
+          -1993,
+          -124.3,
+          488,
+          13.6,
+          7.3,
+          "c8de25"
+        ],
+        [
+          2509,
+          1108,
+          -2001,
+          -134.77,
+          330,
+          13.6,
+          8.4,
+          "b3c924"
+        ]
+      ],
+      "label": "红色鼻侧和 FIA 贴花旁的两枚小环"
+    },
+    "MCL40": {
+      "photo": "gp-mclaren-4.webp",
+      "rings": [
+        [
+          1433,
+          1114,
+          -1652.54,
+          165.06,
+          353.91,
+          16.4,
+          12.35,
+          "126237"
+        ]
+      ],
+      "label": "前悬接头下方的深绿环，与肩上的灰色圆盖"
+    },
+    "RB22": {
+      "photo": "gp-redbull-4.webp",
+      "rings": [],
+      "label": "牛形图案下的蓝色碳纤维和黄色鼻尖"
+    },
+    "AMR26": {
+      "photo": "gp-aston_martin-4.webp",
+      "rings": [],
+      "label": "弧面前段的 Breitling 与深绿侧臂上的 Cognizant"
+    },
+    "A526": {
+      "photo": "gp-alpine-4.webp",
+      "rings": [
+        [
+          1851,
+          769,
+          -1764.38,
+          140.79,
+          548.79,
+          12.4,
+          6.9,
+          "d5ed39"
+        ]
+      ],
+      "label": "粉色边线与蓝色肩面交界的小环"
+    },
+    "FW48": {
+      "photo": "gp-williams-7.webp",
+      "rings": [
+        [
+          1490,
+          1008,
+          -1745.44,
+          -152.9,
+          535.14,
+          14.45,
+          9.7,
+          "d8eb33"
+        ]
+      ],
+      "label": "Gulf 侧章与蓝肩转折处的细小标记"
+    },
+    "VCARB-03": {
+      "photo": "gp-rb-9.webp",
+      "rings": [],
+      "label": "前翼中间的裸碳区和两侧 HUGO 白底之间的分界"
+    },
+    "VF-26": {
+      "photo": "gp-haas-6.webp",
+      "rings": [],
+      "label": "红色包边在白色鼻尖上方收口，保留下方黑色碳件"
+    },
+    "R26": {
+      "photo": "gp-audi-4.webp",
+      "rings": [
+        [
+          1820,
+          709,
+          -1670.08,
+          -158.84,
+          543.08,
+          15.3,
+          8.7,
+          "d1e923"
+        ],
+        [
+          1832,
+          832,
+          -1681.94,
+          -160.31,
+          416.67,
+          13.35,
+          7.8,
+          "c8e638"
+        ]
+      ],
+      "label": "两处悬架接点旁的黄绿环和银漆反光带"
+    },
+    "MAC-26": {
+      "photo": "gp-cadillac-6.webp",
+      "rings": [
+        [
+          1681,
+          1011,
+          -1637.03,
+          -168.74,
+          497.54,
+          22.9,
+          15.2,
+          "9dbc17"
+        ],
+        [
+          1661,
+          1194,
+          -1612,
+          -168.1,
+          317.32,
+          22.6,
+          17.7,
+          "6e8317"
+        ]
+      ],
+      "label": "反色肩部沿两根叉臂的暗黄绿标记"
+    }
+  }
+}

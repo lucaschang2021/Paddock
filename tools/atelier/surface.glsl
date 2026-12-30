@@ -134,6 +134,46 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
             lay.y-=.149*(.114-p.x)*run*shoulder;
         }
         albedo=circuitInk(lay,n,mat,team,dx,race,base,second,trim,TEX_PASS);
+        if(race&&mat==3.&&(team==4.||team==6.)&&z<.253&&y>.65&&y<1.023&&x<.729){
+            vec2 layer=collarFilms(p,team);
+            albedo=mix(albedo,team==4.?vec3(.0471,.0627,.0863):vec3(.0431,.0510,.0745),layer.x);
+            albedo=mix(albedo,vec3(.8471,.9882,.1451),layer.y);
+            if(team==4.){
+                // The white graphic moved to the outside of each tip plate.
+                float neutral=min(albedo.r,min(albedo.g,albedo.b));
+                float word=rollEdge(x,.174,.502,.003)*(1.-smoothstep(.916,.920,y))
+                           *smoothstep(.259,.782,neutral);
+                albedo=mix(albedo,vec3(.0431,.0588,.0863),amrDeck(p)*(1.-word));
+                if(x>.231&&x<.303&&y>.776&&y<.822&&z>.113){
+                    vec2 pos=vec2(83.5,65.)+vec2((x-.267)*167./.068,(.799-y)*130./.042);
+                    albedo=mix(albedo,vec3(.9098,.9059,.8863),amrFeline(pos)*smoothstep(.113,.162,z));
+                }
+            }
+        }
+        if(race&&team==5.&&mat==1.&&x< -2.50&&z>.066&&y<.32&&abs(n.z)>.50){
+            vec3 radial=alpineSeat(p);
+            float r=length(radial);
+            if(r>.0001&&r<.011){
+                // A turned recess, shallow shoulder and overhanging outer lip.
+                float bevel=smoothstep(.0029,.00356,r)*(1.-smoothstep(.00365,.00454,r));
+                float outer=smoothstep(.0099,.01048,r)*(1.-smoothstep(.0106,.011,r));
+                float slope=(.46*bevel-.26*outer)*(1.-smoothstep(.0028,.008,footprint));
+                vec3 tangent=(radial-n*dot(radial,n))/r;
+                n=normalize(n-slope*tangent);
+            }
+        }
+        if(race&&team==6.&&mat==3.&&fwCollar(p,n)&&fwDeposit(p)>.0){
+            // Fall back to the integral of cos^6 when the flutes are
+            // smaller than a pixel, and tilt only the optical normal.
+            float resolve=1.-smoothstep(.0025,.008,footprint);
+            albedo=fwCopper(p,resolve);
+            float phase=p.x*433.323125;
+            float ridge=.5+.5*cos(phase);
+            float slope=.03208*resolve*fwDeposit(p)*ridge*ridge*sin(phase);
+            n=normalize(n-slope*(vec3(1.,0.,0.)-n*n.x));
+        }
+        if(team==3.&&race&&mat==2.&&p.x>-.645&&p.x<.896&&abs(p.z)>.323&&p.y>.362)
+            albedo=rbShoulder(p,n,albedo,footprint,TEX_PASS);
         if(transfer&&p.x>-.205&&p.x<.432&&lay.y>.373&&lay.y<.563){
             // 2.7 mm keyline, 730 print texels per metre on either hand.
             vec2 st=vec2(1901.5-lay.x*730.,815.-lay.y*730.);
@@ -413,8 +453,54 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     }
     else if(mat==0.0 || mat==8.0){
         albedo=mat==8.0?vec3(.009):carbon;
+        if(IS_TRACK&&race&&team==8.&&mat==0.){
+            float enamel=vfPedestal(p);
+            albedo=mix(albedo,vec3(.909804,.905882,.894118),enamel);
+            // Only the finish switches to the shoulder binder. Geometry,
+            // visibility, the two mirror shells and inner rail stay put.
+            if(enamel>.5)mat=2.;
+        }
+        if(IS_TRACK&&race&&team==0.&&mat==0.&&x>-.582&&x<-.480&&z<.170&&y>.817&&y<.878&&n.y>.20){
+            float deck=x-circuitStations(team).y-.052*sq(z/.201);
+            albedo=mix(albedo,trim,saddleStripe(deck,z));
+        }
         rough=mat==8.0?.76:.29;
         metalness=.19;
+        if(IS_TRACK&&race&&team==1.&&mat==0.){
+            albedo=sfOuter(p,albedo);
+            if(albedo.g>.15){rough=.313;metalness=.037;}
+        }
+        if(IS_TRACK&&race&&team==10.&&mat==0.&&x<-.12&&y>.75&&y<.94)
+            albedo=mix(albedo,vec3(.0314,.0353,.0510),.934*satinCheek(p));
+        if(IS_TRACK&&race&&team==4.&&mat==0.&&x>.150&&x<.305&&y>.938&&y<1.020&&z>.152&&z<.188){
+            // Sample the original 135 x 62 mm print from the port-side atlas.
+            // Widen the transfer to 155 x 82 mm and make both faces legible.
+            vec2 uv=vec2(sign(p.z)*(x-.2275)/.155,(y-.979)/.082);
+            float ink=PRINT_AT(vec2(1816.82,119.31)+uv*vec2(98.55,-45.26)).r;
+            float fill=onIntakePlate(p,n)*smoothstep(.085,.923,ink);
+            albedo=mix(albedo,vec3(.953,.949,.925),fill);
+        }
+        // Separate the single-side R26 attachment from the carbon intake.
+        // The sockets are in the mesh. Only the end land and the bevel
+        // receive a lighter finish. Leave the blind pocket in shadow.
+        if(IS_TRACK&&race&&team==9.&&mat==0.&&x>.097&&x<.217&&y>.917&&y<.976&&p.z>.144&&p.z<.220){
+            bool endPlate=p.z>.21894&&n.z>.92;
+            bool sleeve=y>.954&&p.z>.177&&p.z<.215&&x>.119;
+            albedo=sleeve?vec3(.123,.137,.157):vec3(.171,.188,.208);
+            rough=sleeve?.218:.366;
+            metalness=sleeve?.24:.115;
+            float radial=min(length(p.xy-vec2(.1245,.94125)),length(p.xy-vec2(.16725,.94125)));
+            if(endPlate){
+                albedo=vec3(.382,.399,.421);
+                metalness=.28;
+                rough=.415;
+            }else if(radial<.00665&&p.z>.2105){
+                bool land=p.z>.21805;
+                albedo=land?vec3(.326,.344,.370):vec3(.045,.050,.059);
+                rough=land?.263:.69;
+                metalness=land?.46:.03;
+            }
+        }
     }
 #ifdef BAKE_PIGMENT
     return vec4(albedo,1.0);

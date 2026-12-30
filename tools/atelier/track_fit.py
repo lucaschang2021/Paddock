@@ -22,7 +22,9 @@ def demand(check,message):
 
 
 def edition(slot):
-    demand(type(slot) is int and slot in (4,9),'unknown service kit')
+    # RB22 and VF-26 accept the Sakhir airbox package. The PFT1 payload
+    # still has to match all six installed archives and the exact grid row.
+    demand(type(slot) is int and slot in (3,4,8,9),'unknown service kit')
     return CODE[0],CODE[1],slot,CODE[3]
 
 

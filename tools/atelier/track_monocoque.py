@@ -197,7 +197,9 @@ def frames(car,stations,delta=None,*,prior_nose=False,prior_root=False,prior_kee
     if prior_root:
         return fitted
     upper=crown_return(car,shoulder(car,fitted))
-    return upper if prior_keel else deepen(car,upper)
+    if prior_keel:return upper
+    from forebody_mould import skin
+    return skin(car,deepen(car,upper))
 
 # Cover width, depth over the skin and distance ahead of the post. The
 # body and mounting flange follow a local measurement of the mould. The

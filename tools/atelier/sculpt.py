@@ -39,6 +39,9 @@ def recess_fan(rim,normal):
 
 
 def part_mesh(piece):
+    if piece.kind=='installed':
+        # Packed car only. The STEP and print paths keep the manufactured parts.
+        return piece.data
     if piece.kind=='machined':
         from track_plank import part_mesh as skim
         return skim(piece)

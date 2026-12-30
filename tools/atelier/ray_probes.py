@@ -87,13 +87,17 @@ def generate(index,raw,car,lighting):
     return samples
 
 
-def write(root,bahrain=False,vents=False):
+def write(root,bahrain=False,vents=False,*,intake=None):
     root.mkdir(exist_ok=True,parents=True)
     raw=(ASSETS/'Atelier.mesh').read_bytes()
-    if bahrain or vents:
+    if sum(map(bool,(bahrain,vents,intake)))>1:
+        raise ValueError('One alternate assembly at a time')
+    fitted=bool(bahrain or vents or intake)
+    if fitted:
         from track_fit import extract
-        slot=4 if vents else 9
-        fit=(ASSETS/('AMR26.fit' if vents else 'Atelier.fit')).read_bytes()
+        slot={'RB22':3,'VF-26':8}[intake] if intake else 4 if vents else 9
+        name='Atelier' if bahrain else GRID[slot].code
+        fit=(ASSETS/(name+'.fit')).read_bytes()
         raw=extract(fit,'mesh',raw,slot)
         light=extract(fit,'light',(ASSETS/'Atelier.light').read_bytes(),slot)
         test=[GRID[slot]]
@@ -107,7 +111,7 @@ def write(root,bahrain=False,vents=False):
         end=offset+int(counts[0]+counts[i+1])
         result=generate(i,raw,car,irradiance[offset:end])
         offset=end
-        (root/(car.id+('-fit' if bahrain or vents else '')+'.bin')).write_bytes(result.astype('<f4').tobytes())
+        (root/(car.id+('-fit' if fitted else '')+'.bin')).write_bytes(result.astype('<f4').tobytes())
         print(car.id,result.shape,(result[:,7]>=0.).sum(),flush=True)
 
 
@@ -117,5 +121,7 @@ if __name__=='__main__':
     kits=parser.add_mutually_exclusive_group()
     kits.add_argument('--bahrain',action='store_true')
     kits.add_argument('--vents',action='store_true')
+    kits.add_argument('--redbull',dest='intake',action='store_const',const='RB22')
+    kits.add_argument('--haas',dest='intake',action='store_const',const='VF-26')
     args=parser.parse_args()
-    write(args.folder,args.bahrain,args.vents)
+    write(args.folder,args.bahrain,args.vents,intake=args.intake)
