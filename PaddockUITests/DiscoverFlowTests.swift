@@ -414,6 +414,14 @@ final class DiscoverFlowTests: XCTestCase {
             XCTAssertTrue(app.staticTexts[code].waitForExistence(timeout: 10), code)
             waitForCar(code, in: app)
             keepScreen("Atelier-Track-" + code.replacingOccurrences(of: " ", with: "-"))
+            if code == "RB22" || code == "VF-26" {
+                let intake = code == "RB22" ? "redbull-intake" : "haas-intake"
+                inspectTrackKit(code, id: intake, names: ("原版进气口", "巴林短翼"),
+                                camera: 4, view: "Cockpit", printKey: "survey", in: app)
+            } else {
+                XCTAssertFalse(app.segmentedControls["atelier-redbull-intake"].exists)
+                XCTAssertFalse(app.segmentedControls["atelier-haas-intake"].exists)
+            }
             if code == "R26" { inspectR26Sidepods(in: app) }
             else { XCTAssertFalse(app.segmentedControls["atelier-sidepods"].exists) }
             if code == "AMR26" {

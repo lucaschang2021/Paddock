@@ -447,12 +447,9 @@ private final class ModelStage: MTKView {
         clearColor = MTLClearColorMake(0, 0, 0, 0)
         colorPixelFormat = .bgra8Unorm
         depthStencilPixelFormat = .depth32Float
-        #if targetEnvironment(simulator)
-        autoResizeDrawable = false
-        sampleCount = 1
-        frameLog.notice("Preparing the Metal passes")
-        #else
         sampleCount = device.supportsTextureSampleCount(4) ? 4 : 1
+        #if targetEnvironment(simulator)
+        frameLog.notice("Preparing Metal with \(self.sampleCount, privacy: .public) samples")
         #endif
         let backdropLoader = MTKTextureLoader(device: device)
         backdropTextures = ["hero-stage", "front-stage"].map { key in
@@ -707,20 +704,6 @@ private final class ModelStage: MTKView {
     #if targetEnvironment(simulator)
     private let frameLimit = 1
     private let frameLog = Logger(subsystem: "app.paddock.ios", category: "AtelierFrame")
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        guard !autoResizeDrawable, bounds.width > 0, bounds.height > 0 else { return }
-        // Bound the simulator's fragment cost without substituting a still
-        // or removing the ray, radiance, mirror or final material passes.
-        let scale = min(1.5, 720 / max(bounds.width, bounds.height))
-        let size = CGSize(width: (bounds.width * scale).rounded(.up),
-                          height: (bounds.height * scale).rounded(.up))
-        if drawableSize != size {
-            drawableSize = size
-            setNeedsDisplay()
-        }
-    }
     #else
     private let frameLimit = 2
     #endif

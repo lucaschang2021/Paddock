@@ -76,7 +76,7 @@ python -B tools/atelier/build.py --check-metal
 ## 原生渲染与离线校验
 
 - `build.py --metal-only` 由同一份曲面与漆面代码生成 Metal 库。`--check-metal` 核对源码。展厅以车队行号和版本作为着色器函数常量。换灯、旋转和换漆不需要重新编译。奥迪侧箱的 9.25 标记仍由每帧参数传入，使用 9 号画稿行。
-- `AssemblyLoader` 在界面线程以外准备贴图、光线数据与着色器。模拟器限制绘制像素数及同时提交的帧数。iPhone 保留原生绘制尺寸和可用的四重多重采样。XCTest 从 Metal 帧完成回调读取车型变更。
+- `AssemblyLoader` 在界面线程以外准备贴图、光线数据与着色器。模拟器和 iPhone 都使用原生绘制尺寸，支持时启用四重多重采样。模拟器一次只提交一帧，iPhone 最多允许两帧在途。XCTest 从 Metal 帧完成回调读取车型变更。
 - `ATELIER_FIT_PY` 指向带 Pillow 的图片处理解释器。若 Blender 模块和 Pillow 分属两个既有环境，另设 `ATELIER_CAD_PY` 指向可导入 `bpy` 的解释器。后者运行同一套 `surface_deck` 和 `installed` 校验，仅返回装配和文件摘要。两者同环境时可省略第二项。
 
 ## 输出与验收
