@@ -50,6 +50,14 @@ jobs:
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
             -parallel-testing-enabled NO -only-testing:PaddockUITests/DiscoverFlowTests/testAtelier \
             -resultBundlePath "$RUNNER_TEMP/preview/flow.xcresult" test-without-building
+      - name: Record Atelier frame timings
+        if: always()
+        continue-on-error: true
+        run: |
+          if [[ -n "${UDID:-}" ]]; then
+            xcrun simctl spawn "$UDID" log show --last 35m --style compact \
+              --predicate 'subsystem == "app.paddock.ios" AND category == "AtelierFrame"' | tail -n 120
+          fi
       - name: Collect native screenshots
         if: always()
         run: |

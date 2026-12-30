@@ -1,6 +1,9 @@
 import SwiftUI
 import MetalKit
 import simd
+#if targetEnvironment(simulator)
+import OSLog
+#endif
 
 private extension AtelierSeries {
     private static let trackCars = (try? AtelierSeries.track.catalogue()) ?? []
@@ -378,7 +381,13 @@ private final class ModelStage: MTKView {
         clearColor = MTLClearColorMake(0, 0, 0, 0)
         colorPixelFormat = .bgra8Unorm
         depthStencilPixelFormat = .depth32Float
+        #if targetEnvironment(simulator)
+        autoResizeDrawable = false
+        sampleCount = 1
+        frameLog.notice("Preparing the Metal passes")
+        #else
         sampleCount = device.supportsTextureSampleCount(4) ? 4 : 1
+        #endif
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "paddockCarVertex")
         descriptor.fragmentFunction = library.makeFunction(name: "paddockCarFragment")
@@ -441,6 +450,9 @@ private final class ModelStage: MTKView {
             indicator.centerXAnchor.constraint(equalTo: centerXAnchor),
             indicator.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+        #if targetEnvironment(simulator)
+        frameLog.notice("Metal pipelines ready")
+        #endif
         loader = AssemblyLoader(device: device, series: series, grid: grid, useRays: rayPipeline != nil)
     }
 
@@ -492,6 +504,7 @@ private final class ModelStage: MTKView {
 
     func stop() {
         isPaused = true
+        redrawAfterCompletion = false
         loading?.cancel()
         loading = nil
         pending = nil
@@ -652,7 +665,65 @@ private final class ModelStage: MTKView {
         return pass
     }
 
+    // Coalesce updates before asking CAMetalLayer for another drawable.
+    // In particular, never wait on the main actor for a previous GPU frame.
+    private var submittedFrames = 0
+    private var redrawAfterCompletion = false
+    #if targetEnvironment(simulator)
+    private let frameLimit = 1
+    private let frameLog = Logger(subsystem: "app.paddock.ios", category: "AtelierFrame")
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard !autoResizeDrawable, bounds.width > 0, bounds.height > 0 else { return }
+        // Bound the simulator's fragment cost without substituting a still
+        // or removing the ray, radiance, mirror or final material passes.
+        let scale = min(1.5, 720 / max(bounds.width, bounds.height))
+        let size = CGSize(width: (bounds.width * scale).rounded(.up),
+                          height: (bounds.height * scale).rounded(.up))
+        if drawableSize != size {
+            drawableSize = size
+            setNeedsDisplay()
+        }
+    }
+    #else
+    private let frameLimit = 2
+    #endif
+
+    private func submit(_ buffer: MTLCommandBuffer) {
+        submittedFrames += 1
+        #if targetEnvironment(simulator)
+        let index = item
+        let start = CACurrentMediaTime()
+        let width = Int(drawableSize.width), height = Int(drawableSize.height)
+        frameLog.notice("Submit row \(index, privacy: .public) at \(width, privacy: .public) x \(height, privacy: .public)")
+        #endif
+        buffer.addCompletedHandler { [weak self] command in
+            #if targetEnvironment(simulator)
+            let state = command.status.rawValue
+            let elapsed = Int((CACurrentMediaTime() - start) * 1000)
+            #endif
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.submittedFrames -= 1
+                #if targetEnvironment(simulator)
+                self.frameLog.notice("Finish row \(index, privacy: .public), status \(state, privacy: .public), \(elapsed, privacy: .public) ms")
+                #endif
+                if self.redrawAfterCompletion {
+                    self.redrawAfterCompletion = false
+                    self.setNeedsDisplay()
+                }
+            }
+        }
+        buffer.commit()
+    }
+
     override func draw(_ rect: CGRect) {
+        guard submittedFrames < frameLimit else {
+            redrawAfterCompletion = true
+            return
+        }
+        redrawAfterCompletion = false
         guard let pipeline, let probe, let displayLook, let opticalResponse,
               let buffer = queue?.makeCommandBuffer(),
               let pass = currentRenderPassDescriptor, let screen = currentDrawable else { return }
@@ -662,7 +733,7 @@ private final class ModelStage: MTKView {
             guard pending != nil, let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
             encoder.endEncoding()
             buffer.present(screen)
-            buffer.commit()
+            submit(buffer)
             return
         }
         let common = assembly.common, model = assembly.model, atlas = assembly.atlas
@@ -808,7 +879,7 @@ private final class ModelStage: MTKView {
                 }
             }
         }
-        buffer.commit()
+        submit(buffer)
     }
 }
 
