@@ -18,7 +18,12 @@ final class AtelierMaterialTests: XCTestCase {
         let compact = source.filter { !$0.isWhitespace }
         let foils = compact.components(separatedBy: "printedSpoke(sheet,float3(").count - 1
         XCTAssertEqual(foils, 20, "The W17 has a finite set of mirrored transfers")
-        for token in ["floatink=coverFoil(p)",
+        for token in ["constantfloatatelierTeam[[function_constant(0)]]",
+                      "constantboolatelierTrack[[function_constant(1)]]",
+                      "floatteam=atelierTeam;",
+                      "if(atelierTrack&&painted)",
+                      "boolbahrain=IS_TRACK&&settings.x==9.25;",
+                      "floatink=coverFoil(p)",
                       "printedSpoke(sheet,float3(1386.,-457.,14.))",
                       "#defineFILM_ROWSfloat(opticalResponse.get_height())",
                       "#defineIS_TRACK(atlas.get_width()>2048u)",
@@ -348,6 +353,14 @@ final class AtelierMaterialTests: XCTestCase {
         }
         """
         let library = try device.makeLibrary(source: program, options: nil)
+        for (row, edition) in [(0, true), (9, true), (10, true), (0, false)] {
+            let constants = MTLFunctionConstantValues()
+            var model = Float(row), track = edition
+            constants.setConstantValue(&model, type: .float, index: 0)
+            constants.setConstantValue(&track, type: .bool, index: 1)
+            let fn = try library.makeFunction(name: "paddockCarFragment", constantValues: constants)
+            XCTAssertEqual(fn.functionType, .fragment)
+        }
         let fn = try XCTUnwrap(library.makeFunction(name: "atelierProbe"))
         let pipeline = try device.makeComputePipelineState(function: fn)
         let atlas = try XCTUnwrap(device.makeTexture(descriptor: .texture2DDescriptor(

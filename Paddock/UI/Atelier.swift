@@ -126,9 +126,17 @@ private struct MeshBuffer {
     }
 }
 
+// Every render state in this set uses the same immutable car row.
+private struct CarProgram {
+    let row: Int
+    let main: MTLRenderPipelineState
+    let mirror, radiance, intersections: MTLRenderPipelineState?
+}
+
 /// The loader finishes every write before handing these Metal resources
 /// to the renderer. After that, all render passes only read from them.
 private struct CarAssembly: @unchecked Sendable {
+    let program: CarProgram
     let bodywork: AtelierBodywork
     let common, model: MeshBuffer
     let atlas, floorLight, carField, wetLamps, rayMap: MTLTexture
@@ -142,16 +150,75 @@ private actor AssemblyLoader {
     private let device: MTLDevice
     private let series: AtelierSeries
     private let grid: [CarStudy]
-    private let useRays: Bool
+    private let sampleCount: Int
+    private var recent: [CarProgram] = []
     private var archives: AtelierArchives?
     private var common: MeshBuffer?
     private var currentPlate: (row: Int, texture: MTLTexture)?
 
-    init(device: MTLDevice, series: AtelierSeries, grid: [CarStudy], useRays: Bool) {
+    init(device: MTLDevice, series: AtelierSeries, grid: [CarStudy], sampleCount: Int) {
         self.device = device
         self.series = series
         self.grid = grid
-        self.useRays = useRays
+        self.sampleCount = sampleCount
+    }
+
+    // Pipelines depend on livery coordinates, not the selected inspection
+    // light, paint finish, camera or the removable Bahrain hardware.
+    private func program(for row: Int) throws -> CarProgram {
+        if let cached = recent.first(where: { $0.row == row }) { return cached }
+        guard let library = device.makeDefaultLibrary() else { throw AtelierError.unavailable }
+        #if targetEnvironment(simulator)
+        let log = Logger(subsystem: "app.paddock.ios", category: "AtelierFrame")
+        log.notice("Specialize paint row \(row, privacy: .public)")
+        #endif
+        let descriptor = MTLRenderPipelineDescriptor()
+        let constants = MTLFunctionConstantValues()
+        var model = Float(row), track = series == .track
+        constants.setConstantValue(&model, type: .float, index: 0)
+        constants.setConstantValue(&track, type: .bool, index: 1)
+        let fragment = try library.makeFunction(name: "paddockCarFragment", constantValues: constants)
+        descriptor.vertexFunction = library.makeFunction(name: "paddockCarVertex")
+        descriptor.fragmentFunction = fragment
+        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        descriptor.depthAttachmentPixelFormat = .depth32Float
+        descriptor.rasterSampleCount = 1
+        let reflectionPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        // The RGB target stores linear light. During orbit A holds focal
+        // depth, and at rest it records the coverage of the return ray.
+        descriptor.colorAttachments[0].pixelFormat = .rgba16Float
+        try Task.checkCancellation()
+        let localPipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
+        var rayPipeline: MTLRenderPipelineState?
+        if localPipeline != nil,
+           series.archive("rays") != nil,
+           let shader = library.makeFunction(name: "paddockRayFragment") {
+            descriptor.fragmentFunction = shader
+            descriptor.colorAttachments[1].pixelFormat = .rgba16Float
+            rayPipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
+            descriptor.colorAttachments[1].pixelFormat = .invalid
+            descriptor.fragmentFunction = fragment
+        }
+        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        // The main pass draws back to front. The empty set sits at the far
+        // depth and the floor carries premultiplied reflection and shadow.
+        descriptor.rasterSampleCount = sampleCount
+        let attachment = descriptor.colorAttachments[0]!
+        attachment.isBlendingEnabled = true
+        attachment.sourceRGBBlendFactor = .one
+        attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        attachment.sourceAlphaBlendFactor = .one
+        attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        try Task.checkCancellation()
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let result = CarProgram(row: row, main: pipeline, mirror: reflectionPipeline,
+                                radiance: localPipeline, intersections: rayPipeline)
+        if recent.count == 3 { recent.removeFirst() }
+        recent.append(result)
+        #if targetEnvironment(simulator)
+        log.notice("Paint row \(row, privacy: .public) ready")
+        #endif
+        return result
     }
 
     private func plate(for car: CarStudy) throws -> MTLTexture {
@@ -178,10 +245,13 @@ private actor AssemblyLoader {
             if case .fitted(let kit) = bodywork, series.kit(for: car) != kit {
                 throw AtelierError.unavailable
             }
+            let shaders = try program(for: car.row)
+            try Task.checkCancellation()
             if archives?.bodywork != bodywork {
                 common = nil
                 archives = nil
-                let files = try AtelierArchives(series: series, grid: grid, bodywork: bodywork, useRays: useRays)
+                let files = try AtelierArchives(series: series, grid: grid, bodywork: bodywork,
+                                                 useRays: shaders.intersections != nil)
                 try Task.checkCancellation()
                 common = try MeshBuffer(device: device, data: files.mesh, block: files.blocks[0])
                 archives = files
@@ -251,7 +321,7 @@ private actor AssemblyLoader {
             try Task.checkCancellation()
             let atlas = try plate(for: car)
             try Task.checkCancellation()
-            return CarAssembly(bodywork: bodywork, common: common, model: model, atlas: atlas, floorLight: ground,
+            return CarAssembly(program: shaders, bodywork: bodywork, common: common, model: model, atlas: atlas, floorLight: ground,
                                carField: field, wetLamps: lamps, rayMap: map,
                                lightBuffer: storage, rayBounds: bounds)
         }
@@ -263,10 +333,6 @@ private final class ModelStage: MTKView {
     private var series = AtelierSeries.track
     private var grid: [CarStudy] { series.grid }
     private var queue: MTLCommandQueue?
-    private var pipeline: MTLRenderPipelineState?
-    private var reflectionPipeline: MTLRenderPipelineState?
-    private var localPipeline: MTLRenderPipelineState?
-    private var rayPipeline: MTLRenderPipelineState?
     private struct Selection {
         let item, preset, sequence: Int
         let bodywork: AtelierBodywork
@@ -310,7 +376,7 @@ private final class ModelStage: MTKView {
 
     func prepare(series: AtelierSeries) throws {
         self.series = series
-        guard let device, let library = device.makeDefaultLibrary(),
+        guard let device,
               let commands = device.makeCommandQueue(),
               let lighting = series.archive("ibl"),
               let colour = series.archive("look"),
@@ -388,37 +454,6 @@ private final class ModelStage: MTKView {
         #else
         sampleCount = device.supportsTextureSampleCount(4) ? 4 : 1
         #endif
-        let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = library.makeFunction(name: "paddockCarVertex")
-        descriptor.fragmentFunction = library.makeFunction(name: "paddockCarFragment")
-        descriptor.colorAttachments[0].pixelFormat = colorPixelFormat
-        descriptor.depthAttachmentPixelFormat = depthStencilPixelFormat
-        descriptor.rasterSampleCount = 1
-        reflectionPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
-        // The RGB target stores linear light. During orbit A holds focal
-        // depth, and at rest it records the coverage of the return ray.
-        descriptor.colorAttachments[0].pixelFormat = .rgba16Float
-        localPipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
-        if localPipeline != nil,
-           series.archive("rays") != nil,
-           let shader = library.makeFunction(name: "paddockRayFragment") {
-            descriptor.fragmentFunction = shader
-            descriptor.colorAttachments[1].pixelFormat = .rgba16Float
-            rayPipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
-            descriptor.colorAttachments[1].pixelFormat = .invalid
-            descriptor.fragmentFunction = library.makeFunction(name: "paddockCarFragment")
-        }
-        descriptor.colorAttachments[0].pixelFormat = colorPixelFormat
-        // The main pass draws back to front. The empty set sits at the far
-        // depth and the floor carries premultiplied reflection and shadow.
-        descriptor.rasterSampleCount = sampleCount
-        let attachment = descriptor.colorAttachments[0]!
-        attachment.isBlendingEnabled = true
-        attachment.sourceRGBBlendFactor = .one
-        attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
-        attachment.sourceAlphaBlendFactor = .one
-        attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-        pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         let backdropLoader = MTKTextureLoader(device: device)
         backdropTextures = ["hero-stage", "front-stage"].map { key in
             guard let url = Bundle.main.url(forResource: key, withExtension: "jpg",
@@ -451,9 +486,9 @@ private final class ModelStage: MTKView {
             indicator.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         #if targetEnvironment(simulator)
-        frameLog.notice("Metal pipelines ready")
+        frameLog.notice("Stage textures ready")
         #endif
-        loader = AssemblyLoader(device: device, series: series, grid: grid, useRays: rayPipeline != nil)
+        loader = AssemblyLoader(device: device, series: series, grid: grid, sampleCount: sampleCount)
     }
 
     func apply(_ item: Int, _ finish: PaintChoice, bodywork: AtelierBodywork, preset: Int, sequence: Int, spin: Bool) {
@@ -724,7 +759,7 @@ private final class ModelStage: MTKView {
             return
         }
         redrawAfterCompletion = false
-        guard let pipeline, let probe, let displayLook, let opticalResponse,
+        guard let probe, let displayLook, let opticalResponse,
               let buffer = queue?.makeCommandBuffer(),
               let pass = currentRenderPassDescriptor, let screen = currentDrawable else { return }
         guard let assembly else {
@@ -736,6 +771,11 @@ private final class ModelStage: MTKView {
             submit(buffer)
             return
         }
+        guard grid.indices.contains(item), assembly.program.row == grid[item].row else { return }
+        let pipeline = assembly.program.main
+        let reflectionPipeline = assembly.program.mirror
+        let localPipeline = assembly.program.radiance
+        let rayPipeline = assembly.program.intersections
         let common = assembly.common, model = assembly.model, atlas = assembly.atlas
         let carField = assembly.carField, wetLamps = assembly.wetLamps, floorLight = assembly.floorLight
         let lightBuffer = assembly.lightBuffer, rayMap = assembly.rayMap, rayBounds = assembly.rayBounds
