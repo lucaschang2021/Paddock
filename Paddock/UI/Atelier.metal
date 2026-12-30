@@ -317,33 +317,33 @@ float wakeShadow(float3 p,float3 r,float width,float team,bool trackEdition){
     if(r.z<.018 || p.z>.743 || p.y<.11 || p.x>1.1)return .0;
     float coverage=.0;
     if(trackEdition){
-        if(team==0.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.936000,0.109000,0.134000,0.818000),float4(-0.916000,0.105000,0.141000,0.822400),float4(-0.629000,0.109000,0.143000,0.774728),float4(-0.473000,0.119000,0.138000,0.738816)));
-        if(team==0.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.944000,0.152000,0.201000,0.824000),float4(-0.934000,0.150000,0.204000,0.828400),float4(-0.572000,0.160000,0.199000,0.769214),float4(-0.465000,0.169000,0.196000,0.743200)));
-        if(team==0.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.946000,0.217000,0.298000,0.830000),float4(-0.931000,0.214000,0.335000,0.834400),float4(-0.424000,0.220000,0.293000,0.745318),float4(-0.397000,0.227000,0.249000,0.735464)));
-        if(team==1.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.853000,0.116000,0.201000,0.816576),float4(-0.825000,0.115000,0.203000,0.812920),float4(-0.486000,0.125000,0.212000,0.744442),float4(-0.351000,0.153000,0.180000,0.715172)));
-        if(team==1.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.828000,0.223000,0.280000,0.817526),float4(-0.738000,0.220000,0.284000,0.801346),float4(-0.411000,0.222000,0.279000,0.735292),float4(-0.359000,0.234000,0.249000,0.722788)));
-        if(team==1.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.817000,0.305000,0.343000,0.821304),float4(-0.767000,0.302000,0.353000,0.813204),float4(-0.528000,0.301000,0.358000,0.764926),float4(-0.453000,0.310000,0.329000,0.747776)));
-        if(team==1.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.996000,0.108000,0.433000,0.844000),float4(-0.971000,0.103000,0.498000,0.845200),float4(-0.832000,0.114000,0.501000,0.838534),float4(-0.781000,0.124000,0.437000,0.827032)));
-        if(team==2.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.901000,0.125000,0.175000,0.819000),float4(-0.823000,0.123000,0.180000,0.822600),float4(-0.505000,0.144000,0.184000,0.770080),float4(-0.274000,0.157000,0.171000,0.719818)));
-        if(team==2.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.892000,0.188000,0.454000,0.825000),float4(-0.814000,0.194000,0.462000,0.828600),float4(-0.422000,0.198000,0.296000,0.759314),float4(-0.264000,0.193000,0.208000,0.723798)));
-        if(team==2.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.900000,0.169000,0.428000,0.844000),float4(-0.893000,0.160000,0.466000,0.845200),float4(-0.806000,0.172000,0.471000,0.845200),float4(-0.780000,0.199000,0.444000,0.844000)));
-        if(team==3.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.959000,0.123000,0.208000,0.818000),float4(-0.853000,0.114000,0.205000,0.821176),float4(-0.345000,0.148000,0.185000,0.718560),float4(-0.300000,0.150000,0.162000,0.703870)));
-        if(team==3.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.961000,0.225000,0.275000,0.824000),float4(-0.887000,0.221000,0.281000,0.829600),float4(-0.453000,0.238000,0.288000,0.746376),float4(-0.374000,0.234000,0.265000,0.724818)));
-        if(team==3.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.965000,0.297000,0.398000,0.830000),float4(-0.905000,0.292000,0.475000,0.835600),float4(-0.498000,0.316000,0.392000,0.761466),float4(-0.422000,0.315000,0.333000,0.740514)));
-        if(team==4.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.988000,0.128000,0.196000,0.819000),float4(-0.948000,0.118000,0.198000,0.821800),float4(-0.553000,0.143000,0.207000,0.758776),float4(-0.364000,0.166000,0.199000,0.717798)));
-        if(team==4.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.989000,0.213000,0.284000,0.825000),float4(-0.930000,0.211000,0.289000,0.827800),float4(-0.501000,0.213000,0.295000,0.754272),float4(-0.383000,0.214000,0.227000,0.727636)));
-        if(team==4.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.993000,0.302000,0.345000,0.831000),float4(-0.961000,0.300000,0.352000,0.833800),float4(-0.594000,0.302000,0.376000,0.779058),float4(-0.508000,0.304000,0.321000,0.758886)));
-        if(team==5.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.970000,0.125000,0.191000,0.819000),float4(-0.770000,0.120000,0.200000,0.805010),float4(-0.415000,0.130000,0.200000,0.733300),float4(-0.315000,0.135000,0.180000,0.707900)));
-        if(team==5.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.970000,0.213000,0.390000,0.825000),float4(-0.845000,0.210000,0.413000,0.826160),float4(-0.530000,0.215000,0.307000,0.762530),float4(-0.385000,0.215000,0.240000,0.728040)));
-        if(team==6.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.975000,0.155000,0.433000,0.818000),float4(-0.780000,0.165000,0.464000,0.804430),float4(-0.495000,0.190000,0.320000,0.746860),float4(-0.370000,0.195000,0.219000,0.718010)));
-        if(team==7.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.851000,0.119000,0.344000,0.815172),float4(-0.672000,0.131000,0.351000,0.783414),float4(-0.522000,0.141000,0.334000,0.753114),float4(-0.386000,0.153000,0.269000,0.721242)));
-        if(team==7.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.964000,0.113000,0.382000,0.844000),float4(-0.944000,0.114000,0.394000,0.845200),float4(-0.823000,0.129000,0.386000,0.836716),float4(-0.797000,0.144000,0.351000,0.830264)));
-        if(team==8.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.844000,0.136000,0.218000,0.813758),float4(-0.774000,0.139000,0.220000,0.802018),float4(-0.499000,0.153000,0.239000,0.746468),float4(-0.369000,0.156000,0.187000,0.717808)));
-        if(team==8.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.815000,0.235000,0.340000,0.813900),float4(-0.635000,0.240000,0.345000,0.779940),float4(-0.490000,0.245000,0.350000,0.750650),float4(-0.430000,0.245000,0.285000,0.736130)));
-        if(team==8.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.975000,0.110000,0.455000,0.844000),float4(-0.947500,0.112500,0.457500,0.845200),float4(-0.920000,0.115000,0.460000,0.845200),float4(-0.810000,0.120000,0.465000,0.832890)));
-        if(team==9.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.968000,0.111000,0.158000,0.819000),float4(-0.920000,0.110000,0.178000,0.822200),float4(-0.508000,0.128000,0.177000,0.750086),float4(-0.291000,0.134000,0.152000,0.703052)));
-        if(team==9.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.966000,0.192000,0.340000,0.825000),float4(-0.944000,0.184000,0.356000,0.828200),float4(-0.504000,0.186000,0.307000,0.755278),float4(-0.367000,0.188000,0.204000,0.724404)));
-        if(team==10.)coverage=max(coverage,wakeBoard(p,r,width,float4(-1.000000,0.150000,0.358000,0.818000),float4(-0.920000,0.150000,0.370000,0.820400),float4(-0.570000,0.155000,0.370000,0.760810),float4(-0.355000,0.155000,0.260000,0.714980)));
+        if(team==0.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.994000,0.109091,0.154909,0.823805),float4(-0.713517,0.110761,0.145885,0.783986),float4(-0.575020,0.114336,0.141285,0.762459),float4(-0.473000,0.119038,0.137962,0.744621)));
+        if(team==0.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.994000,0.158091,0.203909,0.829805),float4(-0.651907,0.162102,0.199652,0.779207),float4(-0.535577,0.165296,0.197547,0.761008),float4(-0.465000,0.169053,0.195947,0.749005)));
+        if(team==0.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.988000,0.217160,0.297840,0.835805),float4(-0.976111,0.216356,0.307821,0.834267),float4(-0.952668,0.215662,0.316103,0.830904),float4(-0.918009,0.215100,0.322529,0.825754))+wakeBoard(p,r,width,float4(-0.918009,0.215100,0.322529,0.825754),float4(-0.870731,0.214676,0.327148,0.818585),float4(-0.745957,0.214442,0.329704,0.799231),float4(-0.605819,0.215317,0.323071,0.776751))+wakeBoard(p,r,width,float4(-0.605819,0.215317,0.323071,0.776751),float4(-0.522376,0.216846,0.313020,0.762680),float4(-0.463962,0.219160,0.298505,0.752442),float4(-0.441509,0.220696,0.288926,0.748470))+wakeBoard(p,r,width,float4(-0.441509,0.220696,0.288926,0.748470),float4(-0.423324,0.222492,0.277695,0.745314),float4(-0.408832,0.224565,0.264664,0.742943),float4(-0.397000,0.227044,0.248956,0.741269)));
+        if(team==1.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.853000,0.116168,0.200832,0.820156),float4(-0.699830,0.120842,0.203521,0.788097),float4(-0.547429,0.129920,0.200526,0.757462),float4(-0.431546,0.140756,0.192538,0.735207))+wakePanel(p,r,width,float4(-0.431546,0.140756,0.192538,0.735207),float4(-0.351000,0.153053,0.179947,0.721352)));
+        if(team==1.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.828000,0.223113,0.279887,0.821106),float4(-0.679554,0.221961,0.280323,0.790157),float4(-0.520632,0.224179,0.273925,0.757932),float4(-0.413309,0.228376,0.263186,0.736632))+wakePanel(p,r,width,float4(-0.413309,0.228376,0.263186,0.736632),float4(-0.379838,0.230999,0.256581,0.730184))+wakePanel(p,r,width,float4(-0.379838,0.230999,0.256581,0.730184),float4(-0.359000,0.234030,0.248970,0.726368)));
+        if(team==1.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.817000,0.305075,0.342925,0.824884),float4(-0.727193,0.303123,0.349881,0.805806),float4(-0.605379,0.303488,0.349500,0.781105),float4(-0.508611,0.306080,0.341630,0.761971))+wakePanel(p,r,width,float4(-0.508611,0.306080,0.341630,0.761971),float4(-0.482415,0.307533,0.337022,0.756882))+wakePanel(p,r,width,float4(-0.482415,0.307533,0.337022,0.756882),float4(-0.459500,0.310038,0.328962,0.752356)));
+        if(team==1.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.994200,0.108643,0.432357,0.847284),float4(-0.988759,0.107951,0.443075,0.846905),float4(-0.981052,0.107550,0.452943,0.846413),float4(-0.959959,0.107655,0.468475,0.845150))+wakeBoard(p,r,width,float4(-0.959959,0.107655,0.468475,0.845150),float4(-0.931682,0.108887,0.478668,0.843452),float4(-0.898250,0.111113,0.482637,0.841345),float4(-0.862635,0.114161,0.479897,0.838836))+wakeBoard(p,r,width,float4(-0.862635,0.114161,0.479897,0.838836),float4(-0.829862,0.117595,0.470763,0.836119),float4(-0.802123,0.121151,0.456007,0.833260),float4(-0.781000,0.124619,0.436381,0.830316)));
+        if(team==2.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.894100,0.125099,0.174901,0.823840),float4(-0.774829,0.128672,0.178699,0.810346),float4(-0.584408,0.138906,0.179473,0.780881),float4(-0.416214,0.148793,0.176717,0.751586))+wakePanel(p,r,width,float4(-0.416214,0.148793,0.176717,0.751586),float4(-0.274000,0.157028,0.170972,0.726958)));
+        if(team==2.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.892000,0.188526,0.453474,0.829840),float4(-0.826222,0.192829,0.457585,0.826597),float4(-0.769618,0.195337,0.454702,0.820897),float4(-0.713736,0.196897,0.444253,0.813184))+wakeBoard(p,r,width,float4(-0.713736,0.196897,0.444253,0.813184),float4(-0.657516,0.197792,0.425965,0.804001),float4(-0.607663,0.198193,0.403930,0.795125),float4(-0.545879,0.198255,0.371532,0.783568))+wakePanel(p,r,width,float4(-0.545879,0.198255,0.371532,0.783568),float4(-0.264000,0.193030,0.207970,0.728638)));
+        if(team==2.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.894100,0.169512,0.427488,0.847284),float4(-0.889325,0.167205,0.439665,0.846642),float4(-0.881172,0.166607,0.448283,0.846235),float4(-0.867982,0.167582,0.455244,0.845963))+wakeBoard(p,r,width,float4(-0.867982,0.167582,0.455244,0.845963),float4(-0.851405,0.170241,0.459288,0.845877),float4(-0.830151,0.175105,0.460372,0.845981),float4(-0.809532,0.181887,0.457865,0.846278))+wakePanel(p,r,width,float4(-0.809532,0.181887,0.457865,0.846278),float4(-0.792334,0.190110,0.452103,0.846724))+wakePanel(p,r,width,float4(-0.792334,0.190110,0.452103,0.846724),float4(-0.780000,0.199485,0.443515,0.847284)));
+        if(team==3.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.994000,0.115182,0.206818,0.824750),float4(-0.953573,0.114447,0.207152,0.819772),float4(-0.866697,0.117875,0.206833,0.806781),float4(-0.639648,0.131203,0.203309,0.770160))+wakeBoard(p,r,width,float4(-0.639648,0.131203,0.203309,0.770160),float4(-0.485760,0.140576,0.197056,0.745637),float4(-0.420420,0.144226,0.191480,0.736674),float4(-0.370841,0.146781,0.184258,0.730281))+wakePanel(p,r,width,float4(-0.370841,0.146781,0.184258,0.730281),float4(-0.331377,0.148644,0.174615,0.724613))+wakePanel(p,r,width,float4(-0.331377,0.148644,0.174615,0.724613),float4(-0.300000,0.150024,0.161976,0.719320)));
+        if(team==3.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.992000,0.221105,0.273895,0.830750),float4(-0.848741,0.224017,0.279962,0.809821),float4(-0.617013,0.230613,0.280343,0.772344),float4(-0.456254,0.234208,0.274921,0.745629))+wakePanel(p,r,width,float4(-0.456254,0.234208,0.274921,0.745629),float4(-0.404448,0.234623,0.270394,0.736853))+wakePanel(p,r,width,float4(-0.404448,0.234623,0.270394,0.736853),float4(-0.374000,0.234061,0.264939,0.731568)));
+        if(team==3.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.980000,0.297044,0.318956,0.836750),float4(-0.913543,0.294574,0.324190,0.830236),float4(-0.806162,0.296029,0.329555,0.815045),float4(-0.568868,0.308764,0.339689,0.774604))+wakeBoard(p,r,width,float4(-0.568868,0.308764,0.339689,0.774604),float4(-0.495872,0.313472,0.339071,0.760614),float4(-0.475125,0.315110,0.333322,0.749769),float4(-0.464000,0.315032,0.330968,0.747264)));
+        if(team==4.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.988000,0.128135,0.195865,0.823210),float4(-0.909143,0.126389,0.198096,0.813171),float4(-0.740338,0.134239,0.201016,0.787193),float4(-0.533470,0.149239,0.202074,0.752821))+wakePanel(p,r,width,float4(-0.533470,0.149239,0.202074,0.752821),float4(-0.364000,0.166065,0.198935,0.724208)));
+        if(team==4.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.989000,0.213140,0.283860,0.829210),float4(-0.905468,0.212360,0.286481,0.819305),float4(-0.796402,0.212328,0.285820,0.802650),float4(-0.695166,0.212552,0.282069,0.786198))+wakeBoard(p,r,width,float4(-0.695166,0.212552,0.282069,0.786198),float4(-0.604666,0.212868,0.275526,0.771011),float4(-0.530833,0.213188,0.266929,0.758333),float4(-0.468161,0.213504,0.255848,0.747347))+wakePanel(p,r,width,float4(-0.468161,0.213504,0.255848,0.747347),float4(-0.418585,0.213789,0.242445,0.738450))+wakePanel(p,r,width,float4(-0.418585,0.213789,0.242445,0.738450),float4(-0.383000,0.214026,0.226974,0.731846)));
+        if(team==4.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.993000,0.302085,0.344915,0.835210),float4(-0.933738,0.301329,0.350705,0.827925),float4(-0.843219,0.301345,0.355030,0.815124),float4(-0.683828,0.302113,0.354182,0.791405))+wakeBoard(p,r,width,float4(-0.683828,0.302113,0.354182,0.791405),float4(-0.623468,0.302584,0.349708,0.782090),float4(-0.572924,0.303081,0.342542,0.774078),float4(-0.534998,0.303561,0.333101,0.767834))+wakePanel(p,r,width,float4(-0.534998,0.303561,0.333101,0.767834),float4(-0.508000,0.304034,0.320966,0.763096)));
+        if(team==5.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.970000,0.125131,0.190869,0.825101),float4(-0.801537,0.123873,0.195683,0.802447),float4(-0.569607,0.127126,0.195751,0.762471),float4(-0.453853,0.130073,0.192389,0.740787))+wakeBoard(p,r,width,float4(-0.453853,0.130073,0.192389,0.740787),float4(-0.410152,0.131418,0.190080,0.735536),float4(-0.373059,0.132689,0.187339,0.731428),float4(-0.315000,0.135089,0.179911,0.720401)));
+        if(team==5.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.970000,0.213350,0.389650,0.831101),float4(-0.933806,0.212549,0.394305,0.829182),float4(-0.900050,0.211910,0.394928,0.826689),float4(-0.865083,0.211377,0.391667,0.823325))+wakeBoard(p,r,width,float4(-0.865083,0.211377,0.391667,0.823325),float4(-0.830863,0.211005,0.384688,0.819213),float4(-0.787049,0.210782,0.370916,0.812746),float4(-0.674438,0.211676,0.327496,0.791452))+wakeBoard(p,r,width,float4(-0.674438,0.211676,0.327496,0.791452),float4(-0.544369,0.214012,0.296840,0.765338),float4(-0.487904,0.214669,0.280598,0.754185),float4(-0.437421,0.214980,0.262413,0.744311))+wakePanel(p,r,width,float4(-0.437421,0.214980,0.262413,0.744311),float4(-0.385000,0.215049,0.239951,0.734141)));
+        if(team==6.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.975000,0.155550,0.432450,0.823174),float4(-0.949509,0.158083,0.440742,0.821440),float4(-0.916663,0.160338,0.447012,0.818466),float4(-0.839837,0.164267,0.451164,0.809702))+wakeBoard(p,r,width,float4(-0.839837,0.164267,0.451164,0.809702),float4(-0.769488,0.167960,0.444062,0.799745),float4(-0.701475,0.172576,0.425677,0.788118),float4(-0.628010,0.178556,0.394137,0.773838))+wakeBoard(p,r,width,float4(-0.628010,0.178556,0.394137,0.773838),float4(-0.546309,0.185450,0.348917,0.757311),float4(-0.469967,0.190461,0.296573,0.742348),float4(-0.370000,0.195047,0.218953,0.726284)));
+        if(team==7.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.851000,0.119445,0.343555,0.820977),float4(-0.712331,0.128769,0.343535,0.792123),float4(-0.650479,0.133013,0.339068,0.779436),float4(-0.592157,0.137120,0.331527,0.767601))+wakeBoard(p,r,width,float4(-0.592157,0.137120,0.331527,0.767601),float4(-0.537051,0.141136,0.320851,0.756549),float4(-0.484872,0.145103,0.307008,0.746342),float4(-0.434195,0.149154,0.289549,0.737898))+wakePanel(p,r,width,float4(-0.434195,0.149154,0.289549,0.737898),float4(-0.386000,0.153230,0.268770,0.729647)));
+        if(team==7.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.950000,0.113532,0.381468,0.847284),float4(-0.933321,0.114508,0.388971,0.846132),float4(-0.912948,0.116050,0.392709,0.845331),float4(-0.885753,0.118959,0.392864,0.844020))+wakeBoard(p,r,width,float4(-0.885753,0.118959,0.392864,0.844020),float4(-0.857015,0.123478,0.389626,0.841410),float4(-0.839275,0.127537,0.384439,0.839266),float4(-0.823944,0.132235,0.376515,0.837234))+wakePanel(p,r,width,float4(-0.823944,0.132235,0.376515,0.837234),float4(-0.809814,0.137874,0.365242,0.835296))+wakePanel(p,r,width,float4(-0.809814,0.137874,0.365242,0.835296),float4(-0.797000,0.144410,0.350590,0.833548)));
+        if(team==8.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.844000,0.136162,0.217838,0.817987),float4(-0.676547,0.143975,0.222824,0.782922),float4(-0.548501,0.149689,0.219461,0.757165),float4(-0.444463,0.153792,0.207384,0.736619))+wakePanel(p,r,width,float4(-0.444463,0.153792,0.207384,0.736619),float4(-0.403057,0.155158,0.198145,0.729897))+wakePanel(p,r,width,float4(-0.403057,0.155158,0.198145,0.729897),float4(-0.369000,0.156061,0.186939,0.724637)));
+        if(team==8.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.815000,0.235208,0.339792,0.818129),float4(-0.651042,0.239944,0.342248,0.784020),float4(-0.550781,0.242802,0.335432,0.763577),float4(-0.510983,0.243821,0.327748,0.755643))+wakeBoard(p,r,width,float4(-0.510983,0.243821,0.327748,0.755643),float4(-0.478116,0.244538,0.316999,0.749236),float4(-0.451139,0.244962,0.302785,0.744145),float4(-0.430000,0.245079,0.284921,0.740359)));
+        if(team==8.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.975000,0.110683,0.454317,0.847284),float4(-0.944063,0.113183,0.456817,0.846045),float4(-0.906250,0.115683,0.459317,0.843780),float4(-0.810000,0.120683,0.464317,0.836174)));
+        if(team==9.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.968000,0.111093,0.157907,0.823525),float4(-0.935108,0.111533,0.164282,0.819947),float4(-0.872484,0.113438,0.168905,0.810687),float4(-0.679195,0.120492,0.171667,0.778557))+wakePanel(p,r,width,float4(-0.679195,0.120492,0.171667,0.778557),float4(-0.463029,0.128472,0.165310,0.740075))+wakePanel(p,r,width,float4(-0.463029,0.128472,0.165310,0.740075),float4(-0.295900,0.134036,0.151964,0.714777)));
+        if(team==9.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.966000,0.192293,0.339707,0.829525),float4(-0.948847,0.189196,0.345912,0.827591),float4(-0.916465,0.186840,0.350421,0.823330),float4(-0.818546,0.184472,0.352734,0.809296))+wakeBoard(p,r,width,float4(-0.818546,0.184472,0.352734,0.809296),float4(-0.706725,0.184282,0.345918,0.791919),float4(-0.618719,0.184847,0.332203,0.776877),float4(-0.557809,0.185493,0.314340,0.765687))+wakeBoard(p,r,width,float4(-0.557809,0.185493,0.314340,0.765687),float4(-0.498254,0.186255,0.288236,0.754331),float4(-0.435444,0.187112,0.251859,0.742167),float4(-0.367000,0.188032,0.203968,0.728929)));
+        if(team==10.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.994100,0.150412,0.357588,0.822229),float4(-0.928496,0.150888,0.362435,0.815533),float4(-0.830471,0.151863,0.361428,0.801845),float4(-0.734329,0.152839,0.354948,0.786764))+wakeBoard(p,r,width,float4(-0.734329,0.152839,0.354948,0.786764),float4(-0.641107,0.153716,0.343484,0.771232),float4(-0.558893,0.154386,0.328427,0.756953),float4(-0.482278,0.154876,0.309096,0.743189))+wakePanel(p,r,width,float4(-0.482278,0.154876,0.309096,0.743189),float4(-0.415249,0.155150,0.286534,0.731211))+wakePanel(p,r,width,float4(-0.415249,0.155150,0.286534,0.731211),float4(-0.355000,0.155208,0.259792,0.722509)));
     }else{
         if(team==0. || team==4. || team==10.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.999000,0.123000,0.273000,0.680000),float4(-0.883000,0.123000,0.345000,0.712000),float4(-0.591000,0.129000,0.337000,0.737000),float4(-0.302000,0.176000,0.319000,0.717000)));
         if(team==1. || team==7. || team==8.)coverage=max(coverage,wakeBoard(p,r,width,float4(-0.999000,0.123000,0.304000,0.680000),float4(-0.883000,0.123000,0.376000,0.712000),float4(-0.591000,0.129000,0.368000,0.737000),float4(-0.302000,0.176000,0.350000,0.717000)));
@@ -599,27 +599,125 @@ float3 circuitStack(float finishIndex) {
 // chassis' fore/aft extension. The wing and chassis use separate datums.
 float tipOffset(float x,float team) {
     float reach=team==0.?2.889:team==1.?2.85835:team==2.?2.826:
-                team==3.?2.8478:team==4.?2.918:team==5.?2.9205:
+                team==3.?2.8478:team==4.?2.918:team==5.?2.9105:
                 team==6.?2.8519:team==7.?2.847:team==8.?2.943:
                 team==9.?2.9064:2.8989;
     return x+reach;
 }
 
+// A526 quick-release heads. Keep the distances in the tangent plane of
+// the turned part. The left and right seats share a longitudinal station.
+// The mobile hull keeps its outer skin, the STEP and studio have blind bores.
+float3 alpineSeat(float3 p) {
+    float3 centre=p.x< -2.812?float3(-2.85990,.19520,.096827):
+                p.x< -2.668?float3(-2.76460,.22830,.103682):float3(-2.57210,.28310,.104063);
+    float3 axis=p.x< -2.812?float3(-.277011,-.050698,.959528):
+              p.x< -2.668?float3(-.072406,.209934,.975031):float3(-.085923,.293393,.952123);
+    centre.z*=sign(p.z);
+    axis.z*=sign(p.z);
+    float3 offset=p-centre;
+    return offset-axis*dot(offset,axis);
+}
+
+// The forward fairing is independent of the hoop's carbon or sponsor tape.
+// Only the paired return shells occupy this volume within material 11.
+bool cockpitReturn(float3 p) {
+    return p.x> -1.028&&p.x< -.742&&p.y>.634&&p.y<.702&&abs(p.z)>.026&&abs(p.z)<.209;
+}
+
+// The coloured identification cap is the flat end plane. Preserve the
+// barrel right up to that plane, including the single-window MCL40.
+// 60 microns is less than half of the packed 1/8 mm grid interval.
+bool cameraSleeve(float team,float span) {
+    if(team==5.)return span>.0924&&span<.13494;
+    if(team==1.)return span>.082&&span<.13394;
+    if(team==2.||team==6.)return span>.082&&span<.13294;
+    if(team==4.)return span>.082&&span<.13594;
+    return false;
+}
+
 float circuitFinish(float3 p,float3 dye,float3 primary,float mat,float recipe,float team,float race) {
     float high=max(max(dye.r,dye.g),dye.b);
     float low=min(min(dye.r,dye.g),dye.b);
+    if(race>.5&&(mat==3.||mat==4.)&&p.x>.022&&p.x<.198&&abs(p.z)<.182&&p.y>.788&&p.y<1.012){
+        if(team==7.&&dye.r>.98&&dye.b<.034&&dye.g>.72&&dye.g<.75)return 18.;
+        if(team!=0.&&team!=4.&&team<9.&&high<.14&&low<.084)return 17.;
+    }
     if(mat==4.){
         if(high<.13)return 17.;
         if(low>.795)return 7.;
         return 15.;
     }
+    if(race>.5&&team==6.&&mat==3.&&p.x>.044&&p.x<.264&&p.y>.794&&p.y<1.&&abs(p.z)<.159){
+        if(dye.r>.145&&dye.r>dye.g&&dye.g>dye.b)return 19.;
+        if(high<.14&&low<.084)return 17.;
+    }
+    if(mat==29.&&cameraSleeve(team,abs(p.z)))return 17.;
     if(mat==29.||mat==30.)return 18.;
     bool laminate=mat==9.||mat==10.||mat==15.||mat==17.||mat==19.;
+    if(race>.5){
+        // The front bridge, sill and rim have independent substrates.
+        // Preserve white lettering even where it crosses a black shoe.
+        if(mat==11.){
+            if(cockpitReturn(p)){
+                if(team==2.||team==3.)return 17.;
+                if(team==4.)return 12.;
+                if(team==5.)return 0.;
+                if(team==6.)return 13.;
+                if(team==7.)return 3.;
+                if(team==8.)return 8.;
+                if(team==9.)return 2.;
+                return 8.;
+            }
+            if(high<.149){
+                if(team==3.||team==7.||team==2.)return 17.;
+                if(team==8.||team==10.||team==4.)return 8.;
+                return 6.;
+            }
+            if(low>.84)return team==8.||team==10.?3.:7.;
+            if(team==3.&&high<.38&&dye.b>dye.r)return 17.;
+        }
+        if(mat==1.&&p.x<-.681){
+            float aft=tipOffset(p.x,team);
+            float z=abs(p.z);
+            bool centre=z<.102&&p.y>.193;
+            if(p.x> -2.04&&p.x< -1.575&&p.y>.282&&p.y<.639&&z>.094){
+                // Acid-yellow inspection ink is dielectric even on silver.
+                if(dye.g>.37&&dye.r>.319&&dye.b<.26&&dye.g>dye.r&&team!=4.)return 18.;
+                if(team==2.&&dye.g>.29&&dye.g>1.5*dye.r&&dye.b<.32)return 18.;
+                if(team==2.&&high-low<.05&&low>.331&&high<.566)return 19.;
+            }
+            if(team==0.){
+                if(z<.081&&p.x> -2.825&&p.x< -2.617&&low>.806)return 19.;
+                if(z<.016&&p.x> -2.532&&p.x< -2.498&&dye.g>.43&&dye.g>dye.b+.16)return 18.;
+                if(high-low<.071&&low>.47&&low<.88)return 10.;
+            }
+            if(team==2.&&centre&&p.x> -2.418&&high<.124&&z<.075)return 9.;
+            if(team==3.&&dye.b>dye.r&&high<.235)return 17.;
+            if(team==7.){
+                if(aft<.101&&high<.18)return 17.;
+                if(aft<.178&&z<.059&&dye.b>.32&&dye.r<.136)return 18.;
+            }
+            if(team==8.){
+                if(p.x> -1.23&&p.y>.596&&z<.226&&high<.18)return 8.;
+                if(centre&&p.x> -2.823&&high<.18)return 9.;
+                if(dye.r>.47&&dye.g<.17&&dye.b<.23)return 18.;
+                if(low>.755&&high-low<.109)return 3.;
+            }
+            if(team==9.&&centre&&high<.167&&p.x> -2.804)return 9.;
+            if(team==10.){
+                if(p.x> -1.663&&p.y>.499&&z<.174&&high<.225)return 17.;
+                if(centre&&high<.152&&p.x> -2.821)return 9.;
+                if(high<.154)return 17.;
+                if(low>.825&&high-low<.07)return 3.;
+            }
+        }
+    }
     // A526. Three small annuli along the cheek are visible in
     // the side photograph. The bore depth is unknown. Keep them on
     // the skin and use the metal response only on the exposed rim.
     if(race>.5&&team==5.&&mat==1.&&p.x< -2.484&&abs(p.z)>.066){
-        if(low>.381&&high-low<.081)return 10.;
+        if(p.y<.32&&length(alpineSeat(p))<.01046&&low>.171&&high-low<.097)return 10.;
         if(high<.157)return 17.;
     }
     if(high<.149){
@@ -728,6 +826,379 @@ float3 circuitLayers(float3 p,float3 dye,float3 primary,float mat,float recipe,f
     if(mat==27.)return float3(.33,.123,.05);
     if(mat==28.)return float3(.83,.257,.94);
     return circuitStack(circuitFinish(p,dye,primary,mat,recipe,team,race));
+}
+
+// The interchange texture uses the 20 calibrated finish IDs above.
+// In the live renderer, retain that optical reference and vary only the
+// local lacquer parameters. Units match the measured three-channel stack.
+// The two tables come from ARCH and FOIL in forebody_enamel.py.
+float3 bridgeFilm(float team) {
+    if(team==0.)return float3(.61,1.14,.93); // W17
+    if(team==1.)return float3(.64,1.12,.69); // SF-26
+    if(team==2.)return float3(.42,1.18,.54); // MCL40
+    if(team==3.)return float3(.13,1.375,.36); // RB22
+    if(team==4.)return float3(1.02,.93,.895); // AMR26
+    if(team==5.)return float3(.8,1.09,.79); // A526
+    if(team==6.)return float3(.78,1.06,.71); // FW48
+    if(team==7.)return float3(.75,1.08,.69); // VCARB-03
+    if(team==8.)return float3(.86,1.04,.8); // VF-26
+    if(team==9.)return float3(1.03,.96,.96); // R26
+    return float3(.52,1.09,.68); // MAC-26
+}
+
+float3 mainplaneFilm(float team) {
+    if(team==0.)return float3(.124,.322,.127); // W17
+    if(team==1.)return float3(.093,.327,.127); // SF-26
+    if(team==2.)return float3(.081,.378,.127); // MCL40
+    if(team==3.)return float3(.047,.428,.127); // RB22
+    if(team==4.)return float3(.156,.294,.127); // AMR26
+    if(team==5.)return float3(.069,.369,.127); // A526
+    if(team==6.)return float3(.124,.328,.127); // FW48
+    if(team==7.)return float3(.062,.377,.127); // VCARB-03
+    if(team==8.)return float3(.072,.351,.127); // VF-26
+    if(team==9.)return float3(.113,.328,.127); // R26
+    return float3(.114,.329,.127); // MAC-26
+}
+
+float3 returnTint(float team) {
+    if(team==0.)return float3(0.078431,0.086275,0.101961); // W17
+    if(team==1.)return float3(0.078431,0.082353,0.101961); // SF-26
+    if(team==2.)return float3(0.07451,0.078431,0.105882); // MCL40
+    if(team==3.)return float3(0.062745,0.101961,0.207843); // RB22
+    if(team==4.)return float3(0,0.345098,0.286275); // AMR26
+    if(team==5.)return float3(0.92549,0.533333,0.72549); // A526
+    if(team==6.)return float3(0.043137,0.207843,0.603922); // FW48
+    if(team==7.)return float3(0.956863,0.94902,0.92549); // VCARB-03
+    if(team==8.)return float3(0.098039,0.109804,0.145098); // VF-26 inboard composite
+    if(team==9.)return float3(0.219608,0.219608,0.239216); // R26
+    return float3(0.109804,0.12549,0.164706); // MAC-26
+}
+
+float3 returnFilm(float team) {
+    if(team==0.)return float3(0.199,0.281,0.19); // W17
+    if(team==1.)return float3(0.168,0.317,0.1); // SF-26
+    if(team==2.)return float3(0.121,0.361,0.07); // MCL40
+    if(team==3.)return float3(0.126,0.344,0.08); // RB22
+    if(team==4.)return float3(0.275,0.239,0.48); // AMR26
+    if(team==5.)return float3(0.205,0.302,0.163); // A526
+    if(team==6.)return float3(0.198,0.264,0.41); // FW48
+    if(team==7.)return float3(0.17,0.306,0.12); // VCARB-03
+    if(team==8.)return float3(0.051,0.471,0.052); // VF-26 unpainted weave
+    if(team==9.)return float3(0.212,0.279,0.52); // R26
+    return float3(0.193,0.285,0.245); // MAC-26
+}
+
+// BEGIN FRONT FILMS
+// Generated by forebody_brow_grid.py. The datums are in chassis metres.
+float3 bowDatum(float team){
+    if(team==0.)return float3(0.5356670,0.2090000,0.8243900); // W17
+    if(team==1.)return float3(0.5527370,0.0500000,0.8415600); // SF-26
+    if(team==2.)return float3(0.5676670,0.0700000,0.8472710); // MCL40
+    if(team==3.)return float3(0.6295970,0.4170000,0.8412190); // RB22
+    if(team==4.)return float3(0.6754370,0.2100000,0.8613130); // AMR26
+    if(team==5.)return float3(0.5829770,0.0850000,0.8019420); // A526
+    if(team==6.)return float3(0.6218770,0.1770000,0.8414140); // FW48
+    if(team==7.)return float3(0.5877970,0.1700000,0.8532030); // VCARB-03
+    if(team==8.)return float3(0.5899970,0.2100000,0.8325080); // VF-26
+    if(team==9.)return float3(0.6378570,0.1750000,0.8545690); // R26
+    return float3(0.5145770,0.2270000,0.8561530); // MAC-26
+}
+bool onBow(float3 p,float team){
+    float3 d=bowDatum(team);
+    return p.x+d.x<d.y+.007&&p.y>d.z-.109;
+}
+float3 bowFilm(float3 p,float team,float3 colour){
+    float high=max(colour.r,max(colour.g,colour.b));
+    float low=min(colour.r,min(colour.g,colour.b));
+    if(team==4.&&high<.126)return float3(.093,.384,.047);
+    if((team==0.&&colour.g>colour.r+.28)||(team==4.&&colour.g>.85&&colour.b<.35))return float3(0.1600000,0.2500000,0.1100000);
+    if(team==10.&&high<.18)return float3(0.1020000,0.3420000,0.0520000);
+    if(team==10.&&high<.61)return float3(0.1060000,0.3960000,0.1100000);
+    if((team==8.&&high<.75)||(team==9.&&high<.18))return float3(0.0870000,0.3790000,0.0220000);
+    if(team==9.&&abs(p.z)<.055&&high<.503)return float3(0.2600000,0.2680000,0.7120000);
+    if((team!=8.&&team!=10.&&low>.698)||
+       (team==1.&&colour.b>.248)||(team==2.&&colour.r>.392)||
+       (team==5.&&colour.g<.29))return float3(0.0870000,0.3790000,0.0220000);
+    if(team==0.)return float3(0.2510000,0.2380000,0.1280000); // W17
+    if(team==1.)return float3(0.1760000,0.3110000,0.1150000); // SF-26
+    if(team==2.)return float3(0.1430000,0.3590000,0.0840000); // MCL40
+    if(team==3.)return float3(0.0740000,0.4200000,0.0270000); // RB22
+    if(team==4.)return float3(0.2650000,0.2210000,0.5270000); // AMR26
+    if(team==5.)return float3(0.1490000,0.3310000,0.0450000); // A526
+    if(team==6.)return float3(0.2180000,0.3080000,0.0820000); // FW48
+    if(team==7.)return float3(0.1220000,0.3870000,0.0490000); // VCARB-03
+    if(team==8.)return float3(0.1330000,0.3360000,0.0550000); // VF-26
+    if(team==9.)return float3(0.2430000,0.2540000,0.7860000); // R26
+    return float3(0.1420000,0.3270000,0.0720000); // MAC-26
+}
+// END FRONT FILMS
+
+// BEGIN ENDPLATE STOCKS
+// Generated by forebody_wall_grid.py. Object coordinates in metres.
+float3 wingStack(float team){
+    if(team==0.)return float3(0.0560000,0.3110000,0.0420000); // W17
+    if(team==1.)return float3(0.0520000,0.3350000,0.0380000); // SF-26
+    if(team==2.)return float3(0.0780000,0.3470000,0.0610000); // MCL40
+    if(team==3.)return float3(0.1460000,0.2980000,0.0510000); // RB22
+    if(team==4.)return float3(0.2420000,0.2460000,0.6320000); // AMR26
+    if(team==5.)return float3(0.1900000,0.2830000,0.2240000); // A526
+    if(team==6.)return float3(0.0920000,0.2460000,0.0490000); // FW48
+    if(team==7.)return float3(0.1350000,0.3040000,0.0860000); // VCARB-03
+    if(team==8.)return float3(0.1580000,0.2890000,0.0740000); // VF-26
+    if(team==9.)return float3(0.0460000,0.3370000,0.0250000); // R26
+    return float3(0.1170000,0.2580000,0.0710000); // MAC-26
+}
+float3 shelfStack(float team){
+    if(team==2.)return float3(0.1250000,0.2540000,0.0950000); // MCL40
+    if(team==4.)return float3(0.2360000,0.2510000,0.0820000); // AMR26
+    if(team==5.)return float3(0.1250000,0.2890000,0.0930000); // A526
+    if(team==6.)return float3(0.2330000,0.2120000,0.0970000); // FW48
+    if(team==8.)return float3(0.2080000,0.2290000,0.0910000); // VF-26
+    if(team==9.)return float3(0.0180000,0.4040000,0.0410000); // R26
+    if(team==10.)return float3(0.0410000,0.3460000,0.0540000); // MAC-26
+    return float3(0.0750000,0.3220000,0.0470000);
+}
+float2 wingPocket(float3 p){
+    float r=length(float2(min(0.,p.x+2.155),p.y-.241));
+    float patchMask=(1.-smoothstep(-2.121,-2.111,p.x))*(1.-smoothstep(.024,.028,r));
+    return float2(patchMask,patchMask*smoothstep(.014,.022,r));
+}
+float wingEdge(float3 p,float team){
+    if(team==4.){
+        float edge=0.16800;
+        edge+=0.043000*clamp((p.x-(-2.659000))/0.018000,0.,1.);
+        edge+=0.041000*clamp((p.x-(-2.641000))/0.039000,0.,1.);
+        edge+=0.029000*clamp((p.x-(-2.602000))/0.048000,0.,1.);
+        edge+=0.028000*clamp((p.x-(-2.554000))/0.063000,0.,1.);
+        edge+=0.023000*clamp((p.x-(-2.491000))/0.074000,0.,1.);
+        edge+=0.011000*clamp((p.x-(-2.417000))/0.067000,0.,1.);
+        edge+=0.000000*clamp((p.x-(-2.350000))/0.184000,0.,1.);
+        float stripe=smoothstep(-.0012,.0012,p.y-edge);
+        stripe=max(stripe,smoothstep(-.002,.002,p.x-(.17*p.y-2.177)));
+        stripe=max(stripe,1.-smoothstep(-2.641,-2.631,p.x));
+        stripe=max(stripe,wingPocket(p).x);
+        return stripe;
+    }
+    if(team==5.){
+        float edge=0.15400;
+        edge+=0.039000*clamp((p.x-(-2.671000))/0.029000,0.,1.);
+        edge+=0.024000*clamp((p.x-(-2.642000))/0.041000,0.,1.);
+        edge+=0.028000*clamp((p.x-(-2.601000))/0.059000,0.,1.);
+        edge+=0.032000*clamp((p.x-(-2.542000))/0.076000,0.,1.);
+        edge+=0.023000*clamp((p.x-(-2.466000))/0.076000,0.,1.);
+        edge+=0.012000*clamp((p.x-(-2.390000))/0.069000,0.,1.);
+        edge+=0.004000*clamp((p.x-(-2.321000))/0.192000,0.,1.);
+        float stripe=smoothstep(-.0012,.0012,p.y-edge);
+        return stripe;
+    }
+    if(team==2.){
+        float edge=0.19800;
+        edge+=0.075000*clamp((p.x-(-2.558000))/0.092000,0.,1.);
+        edge+=0.054000*clamp((p.x-(-2.466000))/0.105000,0.,1.);
+        edge+=0.024000*clamp((p.x-(-2.361000))/0.081000,0.,1.);
+        edge+=0.001000*clamp((p.x-(-2.280000))/0.132000,0.,1.);
+        edge+=-0.016000*clamp((p.x-(-2.148000))/0.085000,0.,1.);
+        float stripe=smoothstep(-.0012,.0012,p.y-edge);
+        float hFit=p.x+2.208;
+        float reach=hFit/.116;
+        float ordinate=(p.y-.295+.076*hFit+.011*reach*reach)/.028;
+        stripe=max(stripe,1.-smoothstep(.93,1.07,reach*reach+ordinate*ordinate));
+        return stripe;
+    }
+    return 0.;
+}
+float wingLight(float a){
+    return a<=.04045?a/12.92:pow((a+.055)/1.055,2.4);
+}
+float3 wingFilm(float3 p,float3 pigment,float team){
+    if(abs(p.z)>.685)return shelfStack(team);
+    float high=wingLight(max(pigment.r,max(pigment.g,pigment.b)));
+    float ink=smoothstep(.078,.334,high);
+    if(team==7.||team==2.||team==8.)ink=1.-smoothstep(.21,.82,high);
+    if(team==4.||team==5.||team==10.)ink=0.;
+    float3 stock=mix(wingStack(team),float3(0.0820000,0.3740000,0.0270000),ink);
+    if(team==10.)stock=mix(stock,float3(0.1540000,0.2810000,0.2920000),smoothstep(.041,.234,high));
+    return mix(stock,float3(0.0750000,0.3220000,0.0470000),wingEdge(p,team));
+}
+// END ENDPLATE STOCKS
+// BEGIN A526 FITTED ARCH
+float4 alpineFootFilm(){
+    return float4(0.8390000,0.7040000,0.0760000,0.0560000);
+}
+float alpineRailLift(float3 p){
+    float t=clamp(-p.x/.540,0.,1.);
+    float w=t*(1.-t);
+    float u=2.*t-1.;
+    float f=.054275234+u*(.226418143+u*(-.022178470+u*(-.069275433-.125277314*u)));
+    f+=(p.y-.780)*(.563332-.061435*u-.713178*u*u);
+    f-=(abs(p.z)-.255)*(.136629+.410733*u);
+    return clamp(.044*t*t*(3.-2.*t)+w*w*f,0.,.044);
+}
+// END A526 FITTED ARCH
+
+// Ink, coating and the relative base pigment must all follow the same
+// developed rail. Return shells still use their actual chassis position.
+float3 railDatum(float3 point,float team){
+    if(team==5.)return float3(point.x,point.y-alpineRailLift(point),point.z);
+    return point;
+}
+// VF-26 / the white return beneath the mirror cassette. Positions are
+// body metres. The underplane and the glass are independent components.
+float vfPedestal(float3 p){
+    float z=abs(p.z);
+    return smoothstep(-.610,-.606,p.x)*(1.-smoothstep(-.459,-.455,p.x))*
+           smoothstep(.492,.496,z)*(1.-smoothstep(.552,.556,z))*
+           smoothstep(.5715,.5745,p.y)*(1.-smoothstep(.6595,.6625,p.y));
+}
+float3 vfReturn(float3 p,float mat,float3 coat){
+    float x=p.x,y=p.y,z=abs(p.z);
+    float mask=0.;
+    if(mat==1.){
+        float level=y+.026*(-1.-x);
+        float cove=z-.081*(x+.938);
+        float corner=smoothstep(-.771,-.737,x)*(1.-smoothstep(-.429,-.395,x))*
+                     smoothstep(.218,.245,z)*smoothstep(.615,.624,y);
+        mask=smoothstep(-1.307,-1.281,x)*(1.-smoothstep(-.321,-.295,x))*
+             max(corner,smoothstep(.631,.634,level))*smoothstep(.149,.157,cove);
+    }
+    if(mat==2.){
+        float h=y+x*(.135+.09*x);
+        float root=smoothstep(-.799,-.783,x)*(1.-smoothstep(-.256,-.240,x))*
+                   smoothstep(.456,.487,h)*smoothstep(.211,.255,z)*(1.-smoothstep(.653,.665,y));
+        float shelf=smoothstep(-.804,-.780,x)*(1.-smoothstep(-.377,-.353,x))*smoothstep(.594,.607,y);
+        // Convert the sRGB swatch before the chroma test used in Cycles.
+        float2 ink=mix(coat.rg/12.92,pow((max(coat.rg,float2(.0))+.055)/1.055,float2(2.4)),step(float2(.04045),coat.rg));
+        mask=root*max(shelf,smoothstep(.024,.102,ink.x-ink.y));
+    }
+    return mix(coat,float3(.909804,.905882,.894118),mask);
+}
+float3 localFilm(float3 p,float3 colour,float mat,float team,float id,float3 reference) {
+    if(team==8.&&mat==2.&&vfPedestal(p)>.5)return float3(.118,.361,.057);
+    if(team==6.&&mat==3.&&id==19.&&p.x>.044&&p.x<.264&&p.y>.794&&p.y<1.&&abs(p.z)<.159){
+        float wave=.5+.5*cos(p.x*433.323125);
+        return float3(.144,.311+.082*wave*wave*wave,.617);
+    }
+    float x=p.x,y=p.y,z=abs(p.z);
+    float high=max(colour.r,max(colour.g,colour.b));
+    float low=min(colour.r,min(colour.g,colour.b));
+    if(mat==11.){
+        if(cockpitReturn(p))return returnFilm(team);
+        float3 railPoint=railDatum(p,team);
+        if(onBow(railPoint,team))return bowFilm(railPoint,team,colour);
+        if(id==7.||id==9.)return float3(.086,.389,.022);
+        if(team==3.&&id==17.)return float3(.054,.450,.024);
+        if(team==4.&&id==12.)return float3(.241,.25,.67);
+        if(team==9.&&high<.149)return float3(.354,.272,.067);
+        if((team==8.||team==10.)&&id==8.)return float3(.110,.340,.098);
+        return min(float3(1.),reference*bridgeFilm(team));
+    }
+    if(mat==17.&&x< -1.87&&z>.55)return wingFilm(p,colour,team);
+    if((mat==9.||mat==10.||mat==15.||mat==17.||mat==19.)&&x< -2.09&&z<.665&&y<.254){
+        float foil=(1.-smoothstep(.611,.665,z))*(1.-smoothstep(.190,.254,y));
+        foil*=(1.-smoothstep(-2.29,-2.09,x))*(1.-smoothstep(.046,.169,high));
+        return mix(reference,mainplaneFilm(team),foil);
+    }
+    if(mat!=1.||x>=-.681)return reference;
+    float aft=tipOffset(x,team);
+    if(id==18.&&x> -2.04&&x< -1.575&&z>.094&&colour.g>colour.r&&colour.b<.32)
+        return float3(.092,.385,.034);
+    if(team==0.){
+        if(id==10.)return float3(.370,.194,.794);
+        if(id==19.)return float3(.156,.207,.68);
+        if(id==16.)return float3(.162,.271,.291);
+        if(id==9.||id==18.)return float3(.104,.375,.036);
+    }
+    if(team==1.){
+        if(aft<.036&&high<.157)return float3(.099,.354,.061);
+        if(id==11.)return aft<.162?float3(.222,.257,.21):float3(.466,.236,.247);
+        if(id==8.)return float3(.175,.327,.088);
+    }
+    if(team==2.){
+        if(id==9.)return float3(.065,.383,.015);
+        if(colour.r>.63&&colour.g>.24&&colour.b<.127)return float3(.076,.342,.047);
+    }
+    if(team==3.){
+        if(aft<.807&&colour.r>.68&&colour.g>.419&&colour.b<.28)
+            return float3(.074,.393,.021);
+        if(aft<.827&&colour.r>.46&&colour.g<.235&&colour.b<.275)
+            return float3(.096,.371,.026);
+        if(id==8.||id==17.)return float3(.081,.379,.045);
+        if(id==6.)return float3(.152,.32,.03);
+        if(id==18.)return float3(.17,.330,.060);
+        if(id==0.)return float3(.205,.306,.045);
+    }
+    if(team==4.){
+        if(id==12.)return mix(float3(.355,.221,.712),float3(.232,.255,.65),
+                                1.-smoothstep(.041,.109,z));
+        if(id==18.)return float3(.171,.298,.146);
+        if(high<.136)return float3(.117,.32,.08);
+    }
+    if(team==5.){
+        if(id==10.&&x< -2.484)return float3(.141,.286,.777);
+        if(id==14.)return float3(.265,.298,.601);
+        if(id==0.)return float3(.288,.296,.199);
+    }
+    if(team==6.){
+        if(id==13.&&z<.126)return float3(.238,.309,.582);
+        if(id==13.)return float3(.422,.248,.701);
+        if(id==18.&&colour.r>.485&&colour.g<.19&&z<.125)return float3(.113,.328,.059);
+        if(id==18.||id==7.)return float3(.168,.319,.099);
+    }
+    if(team==7.){
+        if(id==17.&&aft<.128)return float3(.227,.31,.098);
+        if((id==18.||id==7.)&&aft<.178)return float3(.046,.376,.021);
+        if(id==18.)return float3(.147,.361,.013);
+        if(id==6.)return float3(.237,.331,.04);
+    }
+    if(team==8.){
+        if(id==8.&&x> -1.23&&y>.596&&z<.226)return float3(.048,.491,.042);
+        if(id==9.&&z<.116)return float3(.026,.534,.006);
+        if(id==9.)return float3(.042,.453,.016);
+        if(id==3.)return aft<.114?float3(.13,.319,.124):float3(.144,.284,.174);
+        if(id==18.)return float3(.074,.391,.048);
+    }
+    if(team==9.){
+        if(aft<.027&&z<.084&&y<.250)return float3(.137,.357,.583);
+        if(id==9.&&x> -2.792&&x< -2.299&&z<.102)return float3(.056,.429,.020);
+        if(id==10.)return mix(float3(.362,.187,.775),float3(.392,.311,.82),
+                               smoothstep(-1.80,-1.472,x));
+        if(id==18.&&aft<.239)return float3(.099,.338,.035);
+    }
+    if(team==10.){
+        if(x> -1.910&&x< -1.784&&z<.111&&y>.487)return float3(.067,.432,.026);
+        if(id==17.&&x> -1.663&&y>.499&&z<.174)return float3(.117,.367,.305);
+        if(id==17.)return float3(.101,.341,.081);
+        if(id==3.)return float3(.267,.264,.207);
+        if(id==9.)return float3(.062,.382,.013);
+    }
+    return reference;
+}
+
+// In local metres. The white edge, stamping die and print share the
+// 133 mm register of the 2144 mm development. Differentiate the tallest
+// face in object space and soften its normal over a screen pixel.
+float3 foilRelief(float3 point,float footprint) {
+    float2 axis=float2(.0923,.0653);
+    float2 q=float2(point.x+2.727,point.z)/axis;
+    float radius=length(q);
+    float spread=clamp(footprint/.076,.003,.056);
+    float2 radial=q/max(radius,.00025);
+    float pulse=radius-.946;
+    float rim=.044-abs(pulse);
+    float2 ring=-1.48*radial*clamp(pulse/spread,-1.,1.);
+    float2 arm=q.x>=-.5*q.x+.8660254*abs(q.y)?float2(1.,0.):
+             float2(-.5,q.y>=0.?.8660254:-.8660254);
+    float2 crossArm=float2(-arm.y,arm.x);
+    float lengthwise=dot(q,arm);
+    float offsetArm=dot(q,crossArm);
+    float spoke=.1575*(.992-lengthwise)-abs(offsetArm);
+    float2 crest=-.79*(.1575*arm+clamp(offsetArm/spread,-1.,1.)*crossArm);
+    float selectRim=smoothstep(-spread,spread,1.48*rim-.79*spoke);
+    float2 gradient=mix(crest,ring,selectRim);
+    gradient*=smoothstep(-spread,spread,max(rim,spoke))*smoothstep(.006,.046,radius);
+    gradient*=(1.-smoothstep(.0017,.0058,footprint));
+    float2 delta=-(.91*.00078*7.1)*gradient/axis;
+    return float3(delta.x,0.,delta.y);
 }
 
 // The independent race print is measured in millimetres. The two side
@@ -936,17 +1407,715 @@ float serviceLine(float3 p) {
 float2 circuitArc(float3 p,bool satellite){
     float t=clamp((p.x+2.225)/.325,-1.,1.);
     float h=satellite?
-        .474750+t*(.105069+t*(-.006360+t*(.000950+t*(-.013189+t*(-.000829+t*.004618))))):
-        .475560+t*(.085419+t*(.007112+t*(.009472+t*(-.021448+t*(-.003784+t*.007284)))));
+        0.476217+t*(0.104723+t*(-0.008077+t*(0.000751+t*(-0.010345+t*(-0.000640+t*(0.003504)))))):
+        0.475742+t*(0.083968+t*(0.003510+t*(0.008171+t*(-0.016580+t*(-0.003116+t*(0.005565))))));
     float fall=max(0.,h-p.y);
     float a=min(1.675,10.*fall);
-    float3 c=satellite?
-        float3(6.868-.110*t-5.032*t*t-3.312*t*t*t,
-             78.037-10.780*t+2.903*t*t,-20.390+4.948*t):
-        float3(5.575+.001*t-.795*t*t-5.263*t*t*t,
-             66.014+10.161*t-1.108*t*t,-14.278-5.026*t);
-    float s=abs(p.z)+.001*a*(c.x+a*(c.y+a*c.z));
+    float dz=abs(p.z)*10.-1.;
+    float e0=satellite?
+        -13.327680+t*(3.414910+t*(2.738530+t*(2.611600+t*(-0.279520))))+dz*(-22.987330+t*(0.838290+t*(-1.013200))):
+        -28.896380+t*(22.279360+t*(4.698750+t*(-6.257730+t*(-1.453490))))+dz*(-42.121090+t*(21.194540+t*(-0.903880)));
+    float e1=satellite?
+        161.109710+t*(11.702360+t*(19.486390+t*(-5.862740+t*(-0.673480))))+dz*(-78.734370+t*(0.969600+t*(-12.454160))):
+        196.540070+t*(10.950370+t*(5.152350+t*(3.555240+t*(0.080980))))+dz*(-109.820870+t*(-36.322750+t*(5.725860)));
+    float e2=satellite?
+        -86.775040+t*(-10.420790+t*(-13.467330+t*(4.512140)))+dz*(40.237910+t*(10.680390)):
+        -109.421460+t*(-16.686840+t*(-6.265920+t*(-1.202890)))+dz*(66.424380+t*(30.596600));
+    float e3=satellite?
+        15.956480+t*(0.713280+t*(1.439550)):
+        19.380570+t*(1.441730+t*(-0.281040));
+    float s=abs(p.z)+.001*a*(e0+a*(e1+a*(e2+a*e3)));
     return float2(s,fall);
+}
+
+// Chassis points from forebody_stencil.json. p is Y-up in metres.
+// Signed transverse locations prevent mirroring a mark seen on one side.
+float3 witnessDisc(float3 p,float3 centre,float radius,float bore,float3 paint,float3 pigment) {
+    float d=length(p-centre);
+    float coverage=1.-smoothstep(radius-.00066,radius+.00066,d);
+    float rim=smoothstep(bore-.00061,bore+.00061,d);
+    return mix(pigment,mix(float3(.07451,.07843,.10196),paint,rim),coverage);
+}
+
+float3 witnessPrint(float3 p,float team,float3 pigment) {
+    if(p.x< -2.04||p.x> -1.575||p.y<.282||p.y>.639)return pigment;
+    if(team==0.){ // W17
+        pigment=witnessDisc(p,float3(-1.647,.57954,-.1421),.0184,.0118,float3(.803922,.913725,.196078),pigment);
+        return pigment;
+    }
+    if(team==1.){ // SF-26
+        pigment=witnessDisc(p,float3(-1.993,.488,-.1243),.0136,.0073,float3(.784314,.870588,.145098),pigment);
+        pigment=witnessDisc(p,float3(-2.001,.33,-.13477),.0136,.0084,float3(.701961,.788235,.141176),pigment);
+        return pigment;
+    }
+    if(team==2.){ // MCL40
+        pigment=witnessDisc(p,float3(-1.65254,.35391,.16506),.0164,.01235,float3(.070588,.384314,.215686),pigment);
+        return pigment;
+    }
+    if(team==5.){ // A526
+        pigment=witnessDisc(p,float3(-1.76438,.54879,.14079),.0124,.0069,float3(.835294,.929412,.223529),pigment);
+        return pigment;
+    }
+    if(team==6.){ // FW48
+        pigment=witnessDisc(p,float3(-1.74544,.53514,-.1529),.01445,.0097,float3(.847059,.921569,.2),pigment);
+        return pigment;
+    }
+    if(team==9.){ // R26
+        pigment=witnessDisc(p,float3(-1.67008,.54308,-.15884),.0153,.0087,float3(.819608,.913725,.137255),pigment);
+        pigment=witnessDisc(p,float3(-1.68194,.41667,-.16031),.01335,.0078,float3(.784314,.901961,.219608),pigment);
+        return pigment;
+    }
+    if(team==10.){ // MAC-26
+        pigment=witnessDisc(p,float3(-1.63703,.49754,-.16874),.0229,.0152,float3(.615686,.737255,.090196),pigment);
+        pigment=witnessDisc(p,float3(-1.612,.31732,-.1681),.0226,.0177,float3(.431373,.513725,.090196),pigment);
+        return pigment;
+    }
+    return pigment;
+}
+
+// BEGIN RAIL IMPRESSIONS
+// Generated from forebody_bridge.json by forebody_rail_grid.py.
+float hoopCentre(float team,float u){
+    float4 line=float4(0.);
+    float last=0.;
+    if(team==0.){line=float4(0.7273405,0.2274706,-0.0970116,-0.6773596); last=1.3576891;}
+    if(team==1.){line=float4(0.7285008,0.2373054,-0.0693312,-0.2759743); last=0.5451411;}
+    if(team==2.){line=float4(0.7393513,0.2739418,-0.2970351,0.4936206); last=-0.3734787;}
+    if(team==3.){line=float4(0.7216916,0.2038896,-0.0910181,0.3841091); last=-0.4268733;}
+    if(team==4.){line=float4(0.7342650,0.2507996,-0.2524094,0.3674100); last=-0.1829733;}
+    if(team==5.){line=float4(0.7081735,0.1250649,-0.2447136,1.3011917); last=-1.3088129;}
+    if(team==6.){line=float4(0.7318066,0.2360333,-0.2810357,0.5218457); last=-0.3421847;}
+    if(team==7.){line=float4(0.7329752,0.2564072,-0.1450205,0.2824905); last=-0.2914496;}
+    if(team==8.){line=float4(0.7238946,0.2105825,-0.1288202,0.4023093); last=-0.4345855;}
+    if(team==9.){line=float4(0.7276672,0.2322384,-0.1244481,0.3698856); last=-0.3921297;}
+    if(team==10.){line=float4(0.7406716,0.2947344,-0.1445213,-0.5279744); last=1.0905815;}
+    return line.x+u*(line.y+u*(line.z+u*(line.w+u*last)));
+}
+float3 railLetters(float3 p,float3 n,float team,float rise,float3 coat,texture2d<float> atlas, texture2d<float> probe, texture3d<float> contact, texture2d<float> fogImage, texture3d<float> displayLook, texture3d<float> carField, texture3d<float> opticalResponse, float4 rayPixel, texture2d<float> visibilityCone){
+    float side=sign(p.z);
+    float facing=n.z*side;
+    float centre=-p.x;
+    float4 place=float4(0.,0.,1.,1.);
+    float4 tile=float4(0.,0.,1.,1.);
+    float3 dye=float3(1.);
+    float maskOffset=0.;
+    float flip=1.;
+    if(team==0.&&facing>.04&&centre>0.049500&&centre<0.206500){ // amd
+        place=float4(0.1280000,0.0020000,0.1570000,0.0360000);
+        tile=float4(806.0000000,2861.0000000,246.0000000,62.0000000);
+        dye=float3(0.9176471,0.9137255,0.9254902);
+    }
+    if(team==1.&&facing>.04&&centre>0.298000&&centre<0.492000){ // dxc
+        place=float4(0.3950000,0.0010000,0.1940000,0.0300000);
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.9254902,0.9137255,0.9176471);
+    }
+    if(team==2.&&facing>.04&&centre>-0.039500&&centre<0.057500){ // okta
+        place=float4(0.0090000,0.0230000,0.0970000,0.0330000);
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.9372549,0.9411765,0.9450980);
+    }
+    if(team==2.&&facing>.04&&centre>0.189000&&centre<0.347000){ // iron
+        place=float4(0.2680000,0.0000000,0.1580000,0.0170000);
+        tile=float4(1589.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.8980392,0.9019608,0.9098039);
+    }
+    if(team==3.&&facing>.04&&centre>0.233500&&centre<0.434500){ // damac
+        place=float4(0.3340000,0.0010000,0.2010000,0.0220000);
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.1529412,0.1607843,0.2235294);
+    }
+    if(team==4.&&facing>.04&&centre>0.289500&&centre<0.450500){ // cognizant
+        place=float4(0.3700000,0.0010000,0.1610000,0.0270000);
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.8745098,0.8745098,0.8666667);
+    }
+    if(team==4.&&facing>.04&&centre>0.484500&&centre<0.633500){ // breitling
+        place=float4(0.5590000,0.0000000,0.1490000,0.0210000);
+        tile=float4(1589.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.7254902,0.7843137,0.8078431);
+    }
+    if(team==5.&&facing>.04&&centre>0.138500&&centre<0.331500){ // businessolver
+        place=float4(0.2350000,-0.0010000,0.1930000,0.0310000);
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.1803922,0.0901961,0.1803922);
+    }
+    if(team==6.&&facing>.04&&centre>0.317500&&centre<0.436500){ // keeperGold
+        place=float4(0.3770000,0.0010000,0.1190000,0.0260000);
+        tile=float4(817.0000000,2771.0000000,442.0000000,65.0000000);
+        maskOffset=73.0;
+    }
+    if(team==6.&&facing>.04&&centre>0.498000&&centre<0.572000){ // airia
+        place=float4(0.5350000,0.0000000,0.0740000,0.0230000);
+        tile=float4(1589.0000000,2758.0000000,442.0000000,74.0000000);
+        dye=float3(0.9176471,0.9176471,0.9254902);
+    }
+    if(team==6.&&facing>.04&&centre>-0.109500&&centre<-0.026500){ // sainz
+        place=float4(-0.0680000,0.7340000,0.0830000,0.0134000);
+        tile=float4(1589.0000000,2850.0000000,442.0000000,31.0000000);
+        maskOffset=39.0;
+        rise=p.y;
+    }
+    if(team==7.&&facing>.04&&centre>0.265500&&centre<0.408500){ // yugocom
+        place=float4(0.3370000,-0.0020000,0.1430000,0.0270000);
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.8980392,0.8941176,0.8980392);
+    }
+    if(team==7.&&facing>.04&&centre>0.453500&&centre<0.570500){ // xmtrading
+        place=float4(0.5120000,0.0020000,0.1170000,0.0170000);
+        tile=float4(1589.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.9215686,0.9215686,0.9254902);
+    }
+    if(team==8.&&facing>.04&&centre>0.155000&&centre<0.281000){ // playngo
+        place=float4(0.2180000,0.0000000,0.1260000,0.0330000);
+        tile=float4(817.0000000,2771.0000000,442.0000000,65.0000000);
+        maskOffset=73.0;
+    }
+    if(team==8.&&facing>.04&&centre>0.397000&&centre<0.509000){ // orion180
+        place=float4(0.4530000,0.0010000,0.1120000,0.0140000);
+        tile=float4(1589.0000000,2771.0000000,442.0000000,65.0000000);
+        maskOffset=73.0;
+    }
+    if(team==9.&&facing>.04&&centre>0.170000&&centre<0.400000){ // hyatt
+        place=float4(0.2850000,0.0015000,0.2300000,0.0190000);
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.0862745,0.0823529,0.0941176);
+    }
+    if(team==9.&&facing>.04&&centre>0.493500&&centre<0.584500){ // gillette
+        place=float4(0.5390000,0.0010000,0.0910000,0.0220000);
+        tile=float4(1589.0000000,2758.0000000,442.0000000,74.0000000);
+        dye=float3(0.0666667,0.0666667,0.0784314);
+    }
+    if(team==9.&&facing<-.04&&centre>0.342000&&centre<0.484000){ // revolut
+        place=float4(0.4130000,0.0000000,0.1420000,0.0310000);
+        tile=float4(1589.0000000,2848.0000000,442.0000000,74.0000000);
+        dye=float3(0.9137255,0.9058824,0.8941176);
+        flip=-1.;
+    }
+    if(team==10.&&facing>.04&&centre>0.708000&&centre<0.764000){ // cadillac
+        place=float4(0.7360000,0.7460000,0.0560000,0.0220000);
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        dye=float3(0.0745098,0.0784314,0.0941176);
+        rise=p.y;
+    }
+    if(tile.z<2.)return coat;
+    float2 st=float2(.5+flip*side*(p.x+place.x)/place.z,.5-(rise-place.y)/place.w);
+    if(rect(st)<=0.)return coat;
+    float3 ink=PLATE(tile.xy,tile.zw,st);
+    float weight=smoothstep(.04,.27,facing*flip);
+    if(maskOffset>.0){
+        float coverage=PLATE(tile.xy+float2(0.,maskOffset),tile.zw,st).r;
+        return mix(coat,clamp(ink+coat*(1.-coverage),float3(0.),float3(1.)),weight);
+    }
+    return mix(coat,dye,weight*ink.r);
+}
+// END RAIL IMPRESSIONS
+
+// BEGIN FRONT IMPRESSIONS
+// Generated by forebody_brow_grid.py. arc is measured on the bent rail,
+// never on the projected image. Inboard transfers are handled separately.
+float4 postDatum(float team,float side,float height,bool tile){
+    if(team==0.)return tile?float4(1561.0000000,2971.0000000,100.0000000,66.0000000):float4(0.8040000,0.6950000,0.0880000,0.0470000); // nu
+    if(team==5.)return tile?float4(2072.0000000,2984.0000000,100.0000000,80.0000000):float4(0.7795000,0.7030000,0.0620000,0.0520000); // oak
+    if(team==4.&&height>.705)return tile?float4(2722.0000000,2984.0000000,180.0000000,80.0000000):float4(0.8880000,0.7400000,0.0800000,0.0390000); // nexgen
+    if(team==4.&&side<0.)return tile?float4(2072.0000000,2984.0000000,354.0000000,80.0000000):float4(0.9160000,0.6840000,0.1140000,0.0250000); // valvoline
+    if(team==4.&&side>0.)return tile?float4(2442.0000000,2984.0000000,250.0000000,80.0000000):float4(0.9160000,0.6840000,0.0950000,0.0260000); // aramco
+    return float4(0.);
+}
+float4 bowMark(float3 p,float3 n,float team,texture2d<float> atlas, texture2d<float> probe, texture3d<float> contact, texture2d<float> fogImage, texture3d<float> displayLook, texture3d<float> carField, texture3d<float> opticalResponse, float4 rayPixel, texture2d<float> visibilityCone){
+    float3 datum=bowDatum(team);
+    float lead=p.x+datum.x;
+    float delta=p.y-datum.z;
+    float z=abs(p.z);
+    float face=sign(p.z);
+    float tangential=n.z*face;
+    float exposure=smoothstep(-.15,.3,-n.x+.51*n.y+.81*tangential);
+    float panel=(1.-smoothstep(datum.y-.005,datum.y+.007,lead))*smoothstep(-.109,-.065,delta);
+    if(panel<=0.)return float4(0.);
+    float arc=.286*atan2(z+.0000001,.286-lead);
+    float4 curve=float4(0.);
+    float3 skin=float3(0.);
+    float4 badge=float4(0.);
+    float4 labelBox=float4(0.);
+    float4 tile=float4(0.);
+    float3 ink=float3(0.);
+    float dy=0.;
+    if(team==0.){ // W17
+        curve=float4(0.0192520,-0.1330730,-2.1420530,4.1989160);
+        skin=mix(float3(0.0352941,0.0392157,0.0549020),float3(0.1137255,0.1254902,0.1450980),.44);
+        badge=float4(0.0820000,0.0320000,0.0060000,0.1230000); // benz
+        labelBox=float4(0.1930000,0.0019000,0.1840000,0.0288000); // crowdstrike
+        tile=float4(1514.0000000,2810.0000000,248.0000000,96.0000000);
+        ink=float3(0.9490196,0.9490196,0.9372549);
+    }
+    if(team==1.){ // SF-26
+        curve=float4(0.0334370,-0.4890740,-0.4077540,1.6884520);
+        skin=mix(float3(0.0392157,0.0431373,0.0588235),float3(0.1568627,0.1568627,0.1647059),.44);
+        badge=float4(0.1060000,0.0400000,0.0150000,0.2210000); // hp
+    }
+    if(team==2.){ // MCL40
+        curve=float4(-0.0297960,0.5313820,-3.4411450,4.2844400);
+        skin=mix(float3(0.0392157,0.0392157,0.0509804),float3(0.1411765,0.1411765,0.1490196),.44);
+        badge=float4(0.1160000,0.0430000,0.0130000,0.1730000); // mastercard
+    }
+    if(team==3.){ // RB22
+        curve=float4(-0.0233610,0.3894400,-2.9144490,3.6006940);
+        skin=mix(float3(0.0274510,0.0352941,0.0705882),float3(0.1058824,0.1294118,0.1882353),.44);
+        badge=float4(0.0960000,0.0300000,0.0015000,0.3420000); // visa
+        labelBox=float4(0.1850000,0.0012000,0.1120000,0.0195000); // damac
+        tile=float4(817.0000000,2769.0000000,442.0000000,142.0000000);
+        ink=float3(0.9607843,0.9529412,0.9450980);
+    }
+    if(team==4.){ // AMR26
+        curve=float4(-0.0105910,0.1753900,-2.3564410,3.3093100);
+        skin=float3(0.0000000,0.4901961,0.4156863);
+        badge=float4(0.1050000,0.0145000,0.0110000,0.1430000); // wings
+        labelBox=float4(0.1860000,0.0020000,0.1580000,0.0240000); // breitling
+        tile=float4(1589.0000000,2769.0000000,442.0000000,142.0000000);
+        ink=float3(0.9137255,0.9294118,0.9176471);
+    }
+    if(team==5.){ // A526
+        curve=float4(-0.0527680,0.7853950,-4.5565650,5.4694020);
+        skin=float3(0.9294118,0.5568627,0.7294118);
+        badge=float4(0.0770000,0.0340000,0.0100000,0.1960000); // stripes
+    }
+    if(team==6.){ // FW48
+        curve=float4(-0.0173800,0.3207780,-2.7819870,3.6932470);
+        skin=mix(float3(0.0313725,0.0431373,0.0666667),float3(0.1254902,0.1294118,0.1607843),.44);
+        badge=float4(0.0600000,0.0440000,0.0090000,0.1460000); // atlassian
+        labelBox=float4(0.1580000,0.0025000,0.0850000,0.0240000); // airia
+        tile=float4(1589.0000000,2758.0000000,442.0000000,74.0000000);
+        ink=float3(0.9333333,0.9333333,0.9333333);
+    }
+    if(team==7.){ // VCARB-03
+        curve=float4(-0.0323260,0.5629400,-3.7015470,4.6385860);
+        skin=mix(float3(0.0235294,0.0352941,0.0588235),float3(0.1137255,0.1372549,0.1764706),.44);
+        badge=float4(0.0930000,0.0350000,0.0110000,0.1200000); // redpair
+        labelBox=float4(0.1920000,0.0025000,0.1320000,0.0180000); // xmtrading
+        tile=float4(1589.0000000,2769.0000000,442.0000000,142.0000000);
+        ink=float3(0.9254902,0.9215686,0.9098039);
+    }
+    if(team==8.){ // VF-26
+        curve=float4(-0.0117250,0.1855970,-2.0922060,2.6819850);
+        skin=float3(0.9137255,0.9098039,0.9019608);
+        badge=float4(0.0660000,0.0380000,0.0090000,0.1200000); // singha
+        labelBox=float4(0.2240000,0.0016000,0.1060000,0.0145000); // orion180
+        tile=float4(1589.0000000,2771.0000000,442.0000000,65.0000000);
+        dy=73.0;
+    }
+    if(team==9.){ // R26
+        curve=float4(-0.0265200,0.4267260,-2.9988320,3.6381040);
+        skin=float3(0.5372549,0.5372549,0.5450980);
+        badge=float4(0.0510000,0.0560000,0.0040000,0.1600000); // revolutr
+        labelBox=float4(0.1890000,0.0010000,0.1040000,0.0220000); // gillette
+        tile=float4(1589.0000000,2758.0000000,442.0000000,74.0000000);
+        ink=float3(0.0549020,0.0549020,0.0705882);
+    }
+    if(team==10.){ // MAC-26
+        curve=float4(0.0230700,-0.3782270,-0.8888840,2.3099090);
+        skin=float3(0.8784314,0.8823529,0.8862745);
+    }
+    float rise=delta-arc*(curve.x+arc*(curve.y+arc*(curve.z+arc*curve.w)));
+    panel*=smoothstep(-.092,-.050,rise);
+    if(team==0.){
+        panel*=1.-smoothstep(.67,.91,n.y)*smoothstep(.014,.029,lead)*(1.-smoothstep(.120,.159,z));
+        float deck=lead-1.27*z*z;
+        float tape=(1.-smoothstep(.111,.134,z))*smoothstep(.0068,.0092,deck)*
+                   (1.-smoothstep(.0148,.0172,deck))*smoothstep(.46,.85,n.y);
+        skin=mix(skin,float3(0.0156863,0.7294118,0.6549020),tape);
+    }
+    if(team==2.)panel*=smoothstep(-.139,-.105,lead);
+    if(team==8.)panel*=smoothstep(-.109,-.063,lead);
+    if(team==9.){
+        panel*=smoothstep(-.41,-.03,tangential);
+        float key=(1.-smoothstep(.023,.067,z))*smoothstep(-.070,-.042,delta)*
+                  (1.-smoothstep(.012,.040,delta))*exposure;
+        skin=mix(skin,float3(0.0862745,0.0980392,0.1058824),.37*key);
+    }
+    if(team==10.){
+        panel*=smoothstep(-.079,-.045,rise);
+        float lip=smoothstep(.029,.077,z)*(1.-smoothstep(-.009,-.006,rise));
+        float cut=z-.179*delta;
+        float seam=smoothstep(.01762,.01838,cut)*(1.-smoothstep(.01902,.01978,cut))*
+                   smoothstep(-.045,-.039,delta)*(1.-smoothstep(.022,.028,delta))*exposure;
+        skin=mix(skin,mix(float3(0.0313725,0.0352941,0.0470588),float3(0.1215686,0.1254902,0.1450980),.44),lip);
+        skin=mix(skin,float3(0.3372549,0.3411765,0.3529412),.68*seam);
+    }
+    // The substrate stops at the cut. The die is applied over both
+    // pieces. Accumulate premultiplied colour so the lettering survives
+    // even when the new substrate has zero coverage (VF-26 centre).
+    skin*=panel;
+    float outside=exposure*smoothstep(.064,.092,z)*(1.-smoothstep(.09,.13,abs(delta)));
+    if(badge.x>0.){
+        float2 st=float2(.5+p.z/badge.x,.5-(delta+badge.w*(lead+.062)-badge.z)/badge.y);
+        float amount=exposure*(1.-smoothstep(-.009,.019,lead));
+        if(team==3.){
+            st=float2(.5+face*(arc-badge.w)/badge.x,.5-(rise-badge.z)/badge.y);
+            amount=outside;
+        }
+        if(amount>0.&&rect(st)>0.){
+            float3 pigment=PLATE(float2(1290.0000000,2756.0000000),float2(212.0000000,78.0000000),st);
+            float coverage=PLATE(float2(1290.0000000,2844.0000000),float2(212.0000000,78.0000000),st).r;
+            float opacity=amount*coverage;
+            skin=amount*pigment+skin*(1.-opacity);
+            panel+=opacity*(1.-panel);
+        }
+    }
+    if(tile.z>0.&&outside>0.){
+        float2 st=float2(.5+face*(arc-labelBox.x)/labelBox.z,.5-(rise-labelBox.y)/labelBox.w);
+        if(rect(st)>0.){
+            float3 dye=PLATE(tile.xy,tile.zw,st);
+            float mask=dye.r;
+            if(dy>0.)mask=PLATE(tile.xy+float2(0.,dy),tile.zw,st).r;
+            else dye=ink*mask;
+            float opacity=outside*mask;
+            skin=outside*dye+skin*(1.-opacity);
+            panel+=opacity*(1.-panel);
+        }
+    }
+    if(team==4.){
+        // Driver side of the bow. Develop a second strip over its top.
+        float radius=length(float2(.286-lead,z))-.286;
+        float lip=.011+.004*smoothstep(.08,.172,arc)-.017*smoothstep(.192,.317,arc);
+        float depth=radius-lip;
+        float inward=n.x*(.286-lead)-tangential*z;
+        float top=smoothstep(-.16,.31,n.y+1.75*inward);
+        float envelope=(1.-smoothstep(.349,.374,arc))*smoothstep(.797,.826,p.y)*top;
+        float rim=envelope*(1.-smoothstep(-.0008,.0008,depth));
+        float stripe=.00435*(1.-smoothstep(.052,.245,arc));
+        float band=envelope*(1.-smoothstep(.217,.241,arc))*(1.-smoothstep(-.0006,.0006,abs(depth)-stripe));
+        float3 paint=float3(.06275,.08627,.10196);
+        float2 uv=float2(.5-face*arc/.660,.5-(depth+.018)/.040);
+        if(rim>.0&&rect(uv)>.0)paint=mix(paint,float3(.933,.941,.933),PLATE(float2(2072.0000000,2984.0000000),float2(636.0000000,80.0000000),uv).g);
+        skin=mix(skin,paint,rim);
+        panel+=rim*(1.-panel);
+        skin=mix(skin,float3(.855,1.,.157),band);
+        panel+=band*(1.-panel);
+    }
+    return float4(min(float3(1.),skin/max(.000001,panel)),panel);
+}
+// END FRONT IMPRESSIONS
+
+float saddleStripe(float deck,float z){
+    // The narrow foil sits above the rail from about 130 mm out. Both
+    // surfaces follow the same mask, including the ends of the pinstripe.
+    return stripe(deck,.004,.0135)*(1.-smoothstep(.144,.169,z));
+}
+
+// BEGIN OUTBOARD IMPRESSIONS
+// Generated by forebody_wall_grid.py. The film itself stays in the atlas.
+float4 wingRegister(float team){
+    if(team==0.)return float4(-2.4860000,0.2390000,0.7300000,0.4260000); // W17
+    if(team==1.)return float4(-2.4340000,0.2490000,0.6150000,0.3620000); // SF-26
+    if(team==2.)return float4(-2.3220000,0.2520000,0.7020000,0.3980000); // MCL40
+    if(team==3.)return float4(-2.4060000,0.2510000,0.6550000,0.3850000); // RB22
+    if(team==4.)return float4(-2.4000000,0.2430000,0.6460000,0.3980000); // AMR26
+    if(team==5.)return float4(-2.4530000,0.2270000,0.6120000,0.4210000); // A526
+    if(team==6.)return float4(-2.4280000,0.2470000,0.6560000,0.3450000); // FW48
+    if(team==7.)return float4(-2.4250000,0.2490000,0.6030000,0.3600000); // VCARB-03
+    if(team==8.)return float4(-2.4500000,0.2600000,0.6160000,0.3420000); // VF-26
+    if(team==9.)return float4(-2.4210000,0.2640000,0.6330000,0.4020000); // R26
+    return float4(-2.3100000,0.2710000,0.5200000,0.3600000); // MAC-26
+}
+float3 wingPaper(float team){
+    if(team==0.)return float3(0.0627451,0.0666667,0.0862745); // W17
+    if(team==1.)return float3(0.0627451,0.0666667,0.0862745); // SF-26
+    if(team==2.)return float3(1.0000000,0.4000000,0.0000000); // MCL40
+    if(team==3.)return float3(0.0627451,0.0941176,0.1921569); // RB22
+    if(team==4.)return float3(0.0000000,0.3490196,0.3137255); // AMR26
+    if(team==5.)return float3(0.9372549,0.4901961,0.6980392); // A526
+    if(team==6.)return float3(0.0627451,0.0666667,0.0862745); // FW48
+    if(team==7.)return float3(0.9764706,0.9764706,0.9647059); // VCARB-03
+    if(team==8.)return float3(0.9764706,0.9764706,0.9647059); // VF-26
+    if(team==9.)return float3(0.0627451,0.0666667,0.0862745); // R26
+    return float3(0.0627451,0.0666667,0.0862745); // MAC-26
+}
+float3 wingTint(float team){
+    if(team==0.)return float3(0.0352941,0.0392157,0.0666667); // W17
+    if(team==1.)return float3(0.0313725,0.0352941,0.0666667); // SF-26
+    if(team==2.)return float3(1.0000000,0.3803922,0.0078431); // MCL40
+    if(team==3.)return float3(0.0549020,0.0980392,0.2745098); // RB22
+    if(team==4.)return float3(0.0000000,0.3176471,0.2627451); // AMR26
+    if(team==5.)return float3(0.9372549,0.4313725,0.6941176); // A526
+    if(team==6.)return float3(0.0431373,0.0431373,0.0627451); // FW48
+    if(team==7.)return float3(0.8941176,0.9098039,0.9568627); // VCARB-03
+    if(team==8.)return float3(0.9372549,0.9215686,0.9215686); // VF-26
+    if(team==9.)return float3(0.0352941,0.0431373,0.0705882); // R26
+    return float3(0.0431373,0.0509804,0.0745098); // MAC-26
+}
+float3 shelfTint(float team){
+    if(team==2.)return float3(0.0666667,0.0627451,0.0862745); // MCL40
+    if(team==4.)return float3(0.0274510,0.0862745,0.0862745); // AMR26
+    if(team==5.)return float3(0.0705882,0.0666667,0.1333333); // A526
+    if(team==6.)return float3(0.0470588,0.0627451,0.1058824); // FW48
+    if(team==8.)return float3(0.0666667,0.0705882,0.0980392); // VF-26
+    if(team==9.)return float3(0.0431373,0.0549020,0.0784314); // R26
+    if(team==10.)return float3(0.0627451,0.0745098,0.1019608); // MAC-26
+    return float3(0.0470588,0.0549020,0.0784314);
+}
+float2 wingUV(float3 p,float team){
+    float4 layoutMM=wingRegister(team);
+    float2 d=float2(sign(p.z),-1.);
+    float2 uv=.5+d*(p.xy-layoutMM.xy)/layoutMM.zw;
+    if(team==0.){
+        float4 tag=float4(-2.5060000,0.2380000,0.8110000,0.4170000);
+        float q=1.-smoothstep(0.1970000,0.2030000,p.y);
+        uv=mix(uv,.5+d*(p.xy-tag.xy)/tag.zw,q);
+    }
+    if(team==8.)uv.y=max(.240,uv.y);
+    if(team==7.)uv.y-=.039*smoothstep(.586,.67,1.-uv.y);
+    return uv;
+}
+float3 wingLinear(float3 ink){
+    return float3(wingLight(ink.r),wingLight(ink.g),wingLight(ink.b));
+}
+float3 wingPigment(float3 p,float team,float3 ink){
+    float contrast=distance(wingLinear(ink),wingLinear(wingPaper(team)));
+    float3 base=mix(wingTint(team),ink,smoothstep(.002,.038,contrast));
+    if(team==10.){
+        float intensity=wingLight(max(ink.r,max(ink.g,ink.b)));
+        base=mix(base,float3(0.6588235,0.6509804,0.6352941),smoothstep(.013,.043,intensity));
+    }
+    base=mix(base,float3(0.0470588,0.0549020,0.0784314),wingEdge(p,team));
+    if(team==4.){
+        float2 surround=wingPocket(p);
+        base=mix(base,float3(0.1333333,0.1176471,0.1333333),surround.x);
+        base=mix(base,float3(0.4745098,0.3803922,0.3764706),surround.y);
+    }
+    return base;
+}
+// END OUTBOARD IMPRESSIONS
+// W17 / finite silver foils
+float printedSpoke(float2 sheet, float3 patchInfo) {
+    float2 v=sheet-patchInfo.xy;
+    float a=abs(v.x), b=v.y;
+    float leg=max(-b,.5*b+.8660254*a);
+    float sideLeg=.5*a-.8660254*b;
+    float crossArm=(-b>.5*b+.8660254*a)?v.x:((v.x<0.)?-sideLeg:sideLeg);
+    float edge=leg+4.94*abs(crossArm);
+    float shade=.418+.214*smoothstep(-.84,.84,crossArm);
+    return shade*(1.-smoothstep(patchInfo.z-1.55,patchInfo.z+1.55,edge));
+}
+float coverFoil(float3 p) {
+    float2 sheet=float2(p.x, .6*abs(p.z)-.8*p.y)*1000.;
+    float silver=.0;
+    silver=max(silver,printedSpoke(sheet,float3(844.,-597.,21.)));
+    silver=max(silver,printedSpoke(sheet,float3(939.,-631.,26.)));
+    silver=max(silver,printedSpoke(sheet,float3(1027.,-604.,31.)));
+    silver=max(silver,printedSpoke(sheet,float3(1118.,-555.,37.)));
+    silver=max(silver,printedSpoke(sheet,float3(1212.,-507.,36.)));
+    silver=max(silver,printedSpoke(sheet,float3(1305.,-462.,28.)));
+    silver=max(silver,printedSpoke(sheet,float3(1386.,-457.,14.)));
+    silver=max(silver,printedSpoke(sheet,float3(932.,-550.,33.)));
+    silver=max(silver,printedSpoke(sheet,float3(1024.,-504.,45.)));
+    silver=max(silver,printedSpoke(sheet,float3(1114.,-459.,42.)));
+    silver=max(silver,printedSpoke(sheet,float3(1211.,-412.,36.)));
+    silver=max(silver,printedSpoke(sheet,float3(1306.,-384.,23.)));
+    silver=max(silver,printedSpoke(sheet,float3(919.,-462.,42.)));
+    silver=max(silver,printedSpoke(sheet,float3(1016.,-411.,41.)));
+    silver=max(silver,printedSpoke(sheet,float3(1111.,-374.,40.)));
+    silver=max(silver,printedSpoke(sheet,float3(1172.,-331.,24.)));
+    silver=max(silver,printedSpoke(sheet,float3(908.,-370.,31.)));
+    silver=max(silver,printedSpoke(sheet,float3(1041.,-326.,22.)));
+    silver=max(silver,printedSpoke(sheet,float3(827.,-342.,21.)));
+    silver=max(silver,printedSpoke(sheet,float3(1462.,-473.,24.)));
+    return silver;
+}
+// End W17 / finite silver foils
+// RB22 / two interlaced indigo screens. UV follows the rolled shoulder,
+// independent of wheelbase offset and opposite-side lettering direction.
+float rbScreen(float2 v,float pitch,float lo,float hi,float soft,float footprint){
+    float2 q=v/pitch;
+    float index0=dot(floor(q),float2(.381966,.618687));
+    float key=fract(index0+.1736*floor(index0+1.618));
+    float2 edge=abs(fract(q)-.5);
+    float d=edge.x+edge.y-mix(lo,hi,key);
+    float aa=clamp(.35*footprint/pitch,soft,.21);
+    float shape=1.-smoothstep(-aa,aa,d);
+    float average=2.*(lo*lo+lo*hi+hi*hi)/3.;
+    return mix(shape,average,smoothstep(.21,.71,footprint/pitch));
+}
+// Side decal projected on the installed RB22 shoulder. The original die is
+// 1008 x 137 mm at 13 degrees, on the common plate. Solve the inverse map
+// of the new 1008 x 132 mm transfer at 12.7 degrees, in chassis metres.
+// Remap only the print's neighbourhood. Mirroring is handled by the atlas.
+float2 rbSideFilm(float3 p){
+    float2 d=p.xy-float2(.175,.388);
+    float2 q=float2(dot(d,float2(-.975534544,.219846204)),
+                dot(d,float2(.219846204,.975534544)));
+    float film=(1.-smoothstep(.511,.551,abs(q.x)))*
+               (1.-smoothstep(.077,.101,abs(q.y)))*smoothstep(.312,.322,abs(p.z));
+    q.y*=.137/.132;
+    float2 xy=float2(.167,.385)+float2(dot(q,float2(-.974370065,.224951054)),
+                                  dot(q,float2(.224951054,.974370065)));
+    return mix(p.xy,xy,film);
+}
+
+float3 rbShoulder(float3 p,float3 n,float3 coat,float footprint,texture2d<float> atlas, texture2d<float> probe, texture3d<float> contact, texture2d<float> fogImage, texture3d<float> displayLook, texture3d<float> carField, texture3d<float> opticalResponse, float4 rayPixel, texture2d<float> visibilityCone){
+    float x=p.x,h=p.y,z=abs(p.z);
+    float rail=z+x*(.091+.177*x);
+    float crest=.631+x*(-.179-.178*x)-.076*(1.-smoothstep(-.485,-.157,x));
+    float fall=smoothstep(.55,.635,rail)*max(0.,crest-h);
+    float run=z+x*(.122+.101*x)+fall;
+    float2 st=float2(.993*x-.118*run+.119,.118*x+.993*run+.021);
+    float pattern=max(rbScreen(st,.085,.115,.415,.033,footprint),
+                      .764*rbScreen(st+.02125,.0425,.066,.265,.053,footprint));
+    float band=smoothstep(-.645,-.559,x)*(1.-smoothstep(.810,.896,x))*
+               smoothstep(.323,.373,z)*smoothstep(.362,.411,h)*
+               smoothstep(.453,.535,h+x*(.188+.219*x))*smoothstep(.115,.537,n.y);
+    float2 ink=mix(coat.rb/12.92,pow((max(coat.rb,float2(.0))+.055)/1.055,float2(2.4)),step(float2(.04045),coat.rb));
+    float blue=(1.-smoothstep(.023,.075,ink.x))*smoothstep(.011,.033,ink.y-ink.x);
+    float3 deep=mix(float3(25.,46.,116.),float3(11.,22.,67.),pattern)/255.;
+    float3 result=mix(coat,deep,band*blue);
+    float2 uv=float2(.5+sign(p.z)*(x+.419)/.246,.5+(z-.395)/.044);
+    if(h>.555&&rect(uv)>0.){
+        float coverage=PLATE(float2(817.,2769.),float2(442.,142.),uv).r;
+        coverage=smoothstep(.06,.95,coverage)*smoothstep(.555,.585,h);
+        result=mix(result,float3(241.,240.,236.)/255.,coverage);
+    }
+    return result;
+}
+
+// Exterior coating zones measured on the assembled panels. Chassis axes
+// are longitudinal, height and half span. All feather widths are in metres.
+float rollEdge(float x,float a,float b,float f){
+    return smoothstep(a-f,a+f,x)*(1.-smoothstep(b-f,b+f,x));
+}
+float2 collarFilms(float3 p,float team){
+    float x=p.x,y=p.y,z=abs(p.z);
+    if(team==6.){
+        float plate=rollEdge(x,.049,.377,.022)*rollEdge(y,.671,.812,.010)*(1.-smoothstep(.145,.192,z));
+        return float2(.986*plate,0.);
+    }
+    if(team==4.){
+        float h=y-.828;
+        float run=x-(.0257+.146*h);
+        float lip=rollEdge(y,.814,1.018,.004)*(1.-smoothstep(.113,.133,z));
+        float mouth=lip*(1.-smoothstep(.043,.051,run));
+        float seat=rollEdge(x,.023,.316,.024)*rollEdge(y,.671,.831,.018)*(1.-smoothstep(.118,.166,z));
+        float endLine=1.-smoothstep(-.0018,.0018,run-(.013+.115*h));
+        float film=lip*endLine*smoothstep(.002,.005,run)*smoothstep(.824,.851,y);
+        return float2(.975*max(mouth,seat),film);
+    }
+    return float2(0.);
+}
+float satinCheek(float3 p){
+    return rollEdge(p.x,-.589,-.131,.010)*rollEdge(p.y,.771,.922,.016)*rollEdge(abs(p.z),.086,.323,.017);
+}
+float onIntakePlate(float3 p,float3 n){
+    return rollEdge(abs(p.z),.153,.187,.001)*smoothstep(.72,.89,n.z*sign(p.z));
+}
+
+float amrDeck(float3 p){
+    float x=p.x,y=p.y;
+    float gap=x-(.0387+.261*(y-.828));
+    float edge=y-(.835+.142*(x-.33));
+    float trail=x-(.560+.990*(y-.866));
+    return smoothstep(-.0012,.0017,gap)*smoothstep(-.0011,.0011,edge)
+           *(1.-smoothstep(-.002,.002,trail))*(1.-smoothstep(.229,.252,abs(p.z)));
+}
+// BEGIN AMR26 FLANK MARK
+// Generated by forebody_roll_paint.py from the Circuit alpha mask.
+float2 amrStroke(float2 p,float2 a,float2 b,float2 state){
+    float2 e=b-a,q=p-a;
+    float2 d=q-e*clamp(dot(q,e)/dot(e,e),0.,1.);
+    bool crossed=(a.y>p.y)!=(b.y>p.y);
+    bool behind=(e.y*q.x-e.x*q.y)*e.y<0.;
+    return float2(min(state.x,dot(d,d)),crossed&&behind?-state.y:state.y);
+}
+float amrFeline(float2 p){
+    float2 d=float2(40000.,1.);
+    d=amrStroke(p,float2(142.1,129.5),float2(137.6,129.5),d);
+    d=amrStroke(p,float2(137.6,129.5),float2(133.3,125.5),d);
+    d=amrStroke(p,float2(133.3,125.5),float2(131.2,109.5),d);
+    d=amrStroke(p,float2(131.2,109.5),float2(111.3,87.5),d);
+    d=amrStroke(p,float2(111.3,87.5),float2(100.2,66.5),d);
+    d=amrStroke(p,float2(100.2,66.5),float2(103.5,62.9),d);
+    d=amrStroke(p,float2(103.5,62.9),float2(66.5,58.7),d);
+    d=amrStroke(p,float2(66.5,58.7),float2(44.5,42.2),d);
+    d=amrStroke(p,float2(44.5,42.2),float2(36.5,47.1),d);
+    d=amrStroke(p,float2(36.5,47.1),float2(28.5,46.8),d);
+    d=amrStroke(p,float2(28.5,46.8),float2(11.5,40.6),d);
+    d=amrStroke(p,float2(11.5,40.6),float2(8.5,45.7),d);
+    d=amrStroke(p,float2(8.5,45.7),float2(2.5,43.8),d);
+    d=amrStroke(p,float2(2.5,43.8),float2(0.8,39.5),d);
+    d=amrStroke(p,float2(0.8,39.5),float2(3.5,34.4),d);
+    d=amrStroke(p,float2(3.5,34.4),float2(21.9,31.5),d);
+    d=amrStroke(p,float2(21.9,31.5),float2(20.5,26.1),d);
+    d=amrStroke(p,float2(20.5,26.1),float2(11.5,25.9),d);
+    d=amrStroke(p,float2(11.5,25.9),float2(3.0,18.5),d);
+    d=amrStroke(p,float2(3.0,18.5),float2(15.5,0.8),d);
+    d=amrStroke(p,float2(15.5,0.8),float2(19.5,4.2),d);
+    d=amrStroke(p,float2(19.5,4.2),float2(24.5,1.1),d);
+    d=amrStroke(p,float2(24.5,1.1),float2(27.5,6.1),d);
+    d=amrStroke(p,float2(27.5,6.1),float2(51.5,15.1),d);
+    d=amrStroke(p,float2(51.5,15.1),float2(93.5,46.8),d);
+    d=amrStroke(p,float2(93.5,46.8),float2(113.5,52.2),d);
+    d=amrStroke(p,float2(113.5,52.2),float2(121.5,49.7),d);
+    d=amrStroke(p,float2(121.5,49.7),float2(129.9,41.5),d);
+    d=amrStroke(p,float2(129.9,41.5),float2(148.5,8.2),d);
+    d=amrStroke(p,float2(148.5,8.2),float2(158.5,1.1),d);
+    d=amrStroke(p,float2(158.5,1.1),float2(165.5,1.7),d);
+    d=amrStroke(p,float2(165.5,1.7),float2(166.8,6.5),d);
+    d=amrStroke(p,float2(166.8,6.5),float2(164.6,11.5),d);
+    d=amrStroke(p,float2(164.6,11.5),float2(145.3,24.5),d);
+    d=amrStroke(p,float2(145.3,24.5),float2(132.9,48.5),d);
+    d=amrStroke(p,float2(132.9,48.5),float2(122.8,58.5),d);
+    d=amrStroke(p,float2(122.8,58.5),float2(127.8,70.5),d);
+    d=amrStroke(p,float2(127.8,70.5),float2(130.2,94.5),d);
+    d=amrStroke(p,float2(130.2,94.5),float2(139.0,104.5),d);
+    d=amrStroke(p,float2(139.0,104.5),float2(143.1,117.5),d);
+    d=amrStroke(p,float2(143.1,117.5),float2(142.1,129.5),d);
+    return 1.-smoothstep(-1.6,1.6,sqrt(d.x)*d.y);
+}
+// END AMR26 FLANK MARK
+
+// VCARB-03 ring 17. Millimetres, measured at the 72 points on the fold.
+// Solve the two nearly horizontal ends as height over width. The sides
+// taper independently, including the change of slope under the crown.
+float foldCurve(float t,float a,float b,float c,float d){
+    return mix(a,b,t)+t*(1.-t)*(c+d*t);
+}
+bool yellowReturn(float y,float z){
+    float u=y*1000.,v=z*1000.;
+    if(u<852.349){
+        if(v>110.653)return false;
+        if(v<89.141)return u>=foldCurve(v/89.141,846.384,848.293,-1.349,-2.379);
+        return u>=foldCurve((v-89.141)/21.512,848.293,852.349,-1.958,-1.490);
+    }
+    if(u<861.9727)return v<=foldCurve((u-852.3493)/9.6235,110.6525,125.1265,10.9947,-5.1706);
+    if(u<882.6254)return v<=foldCurve((u-861.9727)/20.6527,125.1265,133.4831,7.9785,-6.4855);
+    if(u<946.7543)return v<=foldCurve((u-882.6254)/64.1288,133.4831,148.3331,2.4010,1.2791);
+    if(u<971.8351)return v<=foldCurve((u-946.7543)/25.0809,148.3331,149.2649,2.4303,4.6106);
+    if(u<984.9985)return v<=foldCurve((u-971.8351)/13.1634,149.2649,141.5596,4.0042,0.5505);
+    if(v>141.5596)return false;
+    if(v>124.6095)return u<=foldCurve((141.5596-v)/16.9501,984.9985,993.2349,9.4908,-4.0213);
+    if(v>92.6459)return u<=foldCurve((124.6095-v)/31.9636,993.2349,994.4461,3.1097,-3.4146);
+    return u<=foldCurve((92.6459-v)/92.6459,994.4461,995.0642,0.5310,0.0611);
+}
+
+// Only the outer band. The black rolled margin is selected first.
+// Some faces of the bridge project into the same elevation. Below its
+// upper tangent distinguish the underside of the sleeve by its normal.
+bool fwCollar(float3 p,float3 n) {
+    return p.x>.044&&p.x<.264&&p.y>.794&&p.y<1.&&abs(p.z)<.159&&
+           (p.y>.832||abs(p.z)>.048||n.y<-.865);
+}
+float fwDeposit(float3 p) {
+    float run=p.x+.156*(p.y-.907);
+    return smoothstep(.082,.095,run)*(1.-smoothstep(.248,.253,p.x))*smoothstep(.810,.831,p.y);
+}
+float3 fwCopper(float3 p,float detail) {
+    float wave=.5+.5*cos(p.x*433.323125);
+    float grain=mix(.3125,wave*wave*wave,detail);
+    float3 metal=mix(float3(.737255,.482353,.286275),float3(.517647,.262745,.145098),grain);
+    return mix(float3(.05098,.06667,.09804),metal,fwDeposit(p));
+}
+float3 sfOuter(float3 p,float3 substrate) {
+    if(abs(p.x-.352)>=.045||abs(p.y-.975)>=.006||abs(abs(p.z)-.1725)>=.0025)return substrate;
+    if(p.x<.337)return float3(.0,.572549,.274510);
+    if(p.x<.367)return float3(.956863,.960784,.941176);
+    return float3(.807843,.168627,.215686);
 }
 
 float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
@@ -955,7 +2124,37 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
     float side=sign(p.z);
     float x=p.x,y=p.y,z=abs(p.z);
     float4 stations=circuitStations(team);
+    // Rolled air intake. Exclude the pedestal and the driver's mirror.
+    // Read the fold in chassis axes. A526 and FW48 curve away from the
+    // mean plane, while the VCARB fold has two x values near its crown.
+    if(race&&(mat==3.||mat==4.)&&x>.022&&x<.198&&z<.182&&y>.788&&y<1.012){
+        float3 cut=team==1.?float3(.14668,.1741,.842):
+                 team==2.?float3(.16934,.16666,.833):
+                 team==3.?float3(.05060,.1562,.817):
+                 team==5.?float3(.126898,0.,.789):
+                 team==6.?float3(.067898,0.,.821):
+                 team==8.?float3(.10536,.1518,.807):float3(0.);
+        if(team==7.&&x<.129&&y>.807){
+            if(mat==4.||yellowReturn(y,z))return float3(1.,.737,.024);
+        }
+        if(team==5.||team==6.){
+            float h=team==5.?(y-.87817)/.08869:(y-.90706)/.07981;
+            float3 fit=team==5.?float3(-9.6358,.0114,-3.2478):float3(-8.867,.0117,-4.0001);
+            cut.x+=.001*h*(fit.x+h*(fit.y+h*fit.z));
+        }
+        // The SF-26 scoop base folds back under the lip. Its upper
+        // face shares the cowling material and sits inside the same box.
+        bool pedestal=team==1.&&mat==3.&&y<.865&&z<.045&&x>.141&&n.y>.2;
+        if(!pedestal&&y>cut.z&&cut.x>.0&&(mat==4.||x+cut.y*(y-.895)<=cut.x)){
+            if(team==5.)return float3(.071,.090,.137);
+            if(team==6.)return float3(.055,.075,.125);
+            if(team==3.)return float3(.063,.059,.086);
+            if(team==1.)return float3(.082,.090,.106);
+            return float3(.073,.082,.104);
+        }
+    }
     if(mat==4.)return race?circuitRim(team,p,dx,trim,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone):trim;
+    if(race&&team==6.&&mat==3.&&fwCollar(p,n))return fwCopper(p,1.);
     if(mat==29.){
         // Identification of the selected driver, independent of the
         // other car in the reference gallery (e.g. Norris vs Piastri).
@@ -963,7 +2162,7 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
         // The W17 lid has a low-sheen black skin. A continuous moulding
         // covers the upper face, with the two dark ferrules left exposed.
         if(team==0.)return float3(.127,.125,.132);
-        if(z>.082&&z<.124)return carbon;
+        if(cameraSleeve(team,z))return carbon;
         return yellow?float3(.913,.984,.029):carbon;
     }
     if(mat==30.){
@@ -994,7 +2193,13 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
         float q=z/.654;
         float lead=-2.894+dx+stations.x*(sqrt(q*q+.035)-.187)*1.18;
         float t=(x-lead)/(.475+.043*q-.081*q*q);
-        return PLATE(float2(2560.,1664.),float2(1536.,608.),float2(.5+p.z/1.31,1.-t));
+        float3 face=PLATE(float2(2560.,1664.),float2(1536.,608.),float2(.5+p.z/1.31,1.-t));
+        if(team==7.){
+            float width=.123-.057*(x+2.667);
+            float roll=(1.-smoothstep(-.0023,.0023,z-width))*(1.-smoothstep(-2.411,-2.327,x));
+            face=mix(face,carbon,roll*(1.-smoothstep(.167,.201,y)));
+        }
+        return face;
     }
     if(mat==10.){
         // Settings from track_tail.TAIL, in metres. The first station belongs
@@ -1063,12 +2268,106 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
         if(x>1.910&&x<2.046&&y>.862&&y<.904&&n.z*side>=.13)return base;
     }
     if(mat==11.){
+        if(cockpitReturn(p))return returnTint(team);
         float lead=x-stations.y;
         float3 coat=carbon;
         if(team==4.||team==9.)coat=base;
         if(team==5.)coat=second;
         if(team==8.||team==10.)coat=base;
-        if(team==10.&&side<0.)coat=second;
+        // The enamel and lettering share station heights with the
+        // fitted hoops. Only the crown still uses polar coordinates.
+        float u=-x;
+        float3 railPoint=railDatum(p,team);
+        float rise=railPoint.y-hoopCentre(team,u);
+        if(team==4.){
+            coat=mix(float3(.020,.090,.094),float3(0.,.388,.322),smoothstep(.394,.495,u));
+        }
+        if(team==5.){
+            float boundary=.123-1.08*rise;
+            coat=mix(float3(.043,.173,.427),float3(.906,.525,.702),
+                     smoothstep(-.004,.004,u-boundary));
+        }
+        if(team==8.)coat=float3(.898,.894,.890);
+        if(team==9.){
+            coat=mix(float3(.522,.525,.541),float3(.082,.086,.102),
+                     smoothstep(.04,.25,-side*n.z));
+        }
+        if(team==1.&&x>-.246&&z>.285){
+            coat=mix(float3(.906,.902,.894),coat,smoothstep(.727,.731,y));
+        }
+        if(team==7.&&x>-.239&&z>.274){
+            coat=mix(float3(.043,.075,.196),coat,smoothstep(.728,.754,y));
+        }
+        if(team==2.){
+            float dash=smoothstep(.493,.558,u)*smoothstep(.018,.042,z)*(1.-smoothstep(.090,.114,z));
+            dash*=smoothstep(.839,.851,y)*(1.-smoothstep(.867,.879,y))*smoothstep(-.14,.45,n.y);
+            coat=mix(coat,float3(.992,.314,.129),dash);
+        }
+        if(onBow(railPoint,team)){
+            float4 faceFilm=bowMark(railPoint,n,team,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+            if(faceFilm.a>0.){
+                coat=mix(coat,faceFilm.rgb,faceFilm.a);
+                // On the Alpine, the pink arch blends into the top of
+                // the post transfer. Let the ink run over that blend.
+                if(team!=5.||y>=.737||z>=.036||x>=-.65)return coat;
+            }
+        }
+        if(team==10.){
+            // Ivory on the camera-side arch only. Return the opposite
+            // face to raw laminate. The crest sits above the carbon shoe.
+            float ivory=side<0.?smoothstep(-.003,.003,u-.166+.72*rise)*smoothstep(-.018,-.012,rise):0.;
+            coat=mix(carbon,float3(.894,.890,.882),ivory);
+            if(z<.068&&u>.578){
+                coat=mix(carbon,float3(.886,.890,.882),smoothstep(.717,.720,y));
+                return railLetters(p,n,team,rise,coat,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+            }
+        }
+        if(team==8.&&z<.064&&u>.659){
+            float edge=.784-.544*(u-.708);
+            float black=(1.-smoothstep(.025,.064,z))*smoothstep(.659,.717,u);
+            coat=mix(coat,carbon,black*(1.-smoothstep(-.003,.003,y-edge)));
+        }
+        // Removable film on the curved side faces of the front blade.
+        // Keep type right-reading on both flanks. Polar hoop mapping is
+        // unsuitable here because the compression near the foot is large.
+        if(z<.036&&y<.800&&x<-.650){
+            if(team==8.)return coat;
+            if(team==4.){
+                float belt=.702-.024*(x+.917);
+                coat=mix(carbon,base,smoothstep(belt-.0015,belt+.0015,y));
+            }
+            float2 st=float2(0.);
+            float2 patchSize=float2(0.);
+            float2 patchTop=float2(2072.,2984.);
+            if(team==0.||team==4.||team==5.){
+                float4 mark=team==5.?alpineFootFilm():postDatum(team,side,y,false);
+                float4 box=postDatum(team,side,y,true);
+                patchTop=box.xy;
+                patchSize=box.zw;
+                if(mark.z>0.)st=float2(.5+side*(x+mark.x)/mark.z,.5-(y-mark.y)/mark.w);
+            }
+            if(team==2.){
+                st=float2(.5+(x+.794)/.083,.5-(y-.697)/.045);
+                patchSize=float2(140.,80.);
+            }
+            if(team==6.){
+                st=float2(.5+side*(x+.854)/.109,.5-(y-.682)/.025);
+                patchSize=float2(332.,80.);
+            }
+            if(team==10.){
+                st=float2(.5+side*(x+.746)/.079,.5-(y-.746)/.031);
+                patchSize=float2(190.,80.);
+            }
+            if(patchSize.x>0.&&rect(st)>.0&&n.z*side>.32){
+                float3 printColour=PLATE(patchTop,patchSize,st);
+                float density=team==4.?printColour.r:max(printColour.r,max(printColour.g,printColour.b));
+                float ink=smoothstep(.088,.785,density);
+                float3 paper=team==5.||team==10.?carbon:float3(.945);
+                if(team==4.)paper=y>.705?float3(.906,.914,.902):float3(.933,.937,.929);
+                return mix(coat,paper,ink);
+            }
+            return coat;
+        }
         if(z<.064&&y<stations.z-.038)return coat;
         if(team==0.&&lead<.092&&z<.189&&y>stations.z-.062){
             // A continuous highlight across the saddle, independent of the
@@ -1076,7 +2375,7 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
             float sweep=.052*sq(z/.201);
             float deck=lead-sweep;
             if(n.y>.22){
-                float band=stripe(deck,.004,.0135)*(1.-smoothstep(.144,.169,z));
+                float band=saddleStripe(deck,z);
                 if(band>0.)return mix(coat,trim,band);
                 if(z<.106&&deck>.0175&&deck<.0455){
                     // Second CrowdStrike application facing the cockpit.
@@ -1086,14 +2385,6 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
                     return mix(coat,float3(.95),smoothstep(.084,.686,ink));
                 }
             }
-            if(z<.064&&lead<.011&&n.y>.20){
-                float2 st=float2(p.z,lead+.058);
-                if(z<.043&&abs(st.y)<.043){
-                    float ink=PRINT_AT(float2(1424.,2807.)+st*float2(655.,1214.)).r;
-                    return mix(coat,float3(.916),smoothstep(.21,.74,ink));
-                }
-                return coat;
-            }
             if(z<.065)return coat;
         }
         float arc=.874*z+.69*max(lead,0.);
@@ -1101,27 +2392,47 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
         // projection on its own would repeat the sponsor on the inside.
         float2 outside=normalize(float2(lead-.286,p.z)+float2(.00002));
         float ring=atan2(n.y,dot(n.xz,outside));
+        if(team==0.&&z>.10&&x>-.230&&x<.001){
+            // Compression at the aft fillet creates a second upward
+            // normal below the crown. Register its outer face to the
+            // same station as the fairing and keep the roof ink above.
+            if(rise<.0205&&z>.277&&n.z*side>-.025)
+                return railLetters(p,float3(n.xy,side),team,rise,coat,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+            if(n.y<.932)return coat;
+        }
+        if(team!=0.){
+            if(z>.081&&y>.615)return railLetters(p,n,team,rise,coat,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+            return coat;
+        }
+        // Side sponsor on the outer arc. A polar angle across the
+        // joint would shear and double the word at the front strut.
+        if(team==0.&&x<-.350&&x>-.545&&z>.114&&n.z*side>.045&&n.y<.873){
+            float2 st=float2(.5+side*(x+.448)/.151,.5-(rise-.001)/.032);
+            if(rect(st)>0.){
+                float logo=PLATE(float2(1514.,2810.),float2(248.,96.),st).r;
+                return mix(coat,float3(.944),smoothstep(.064,.736,logo));
+            }
+        }
         if(team==0.&&lead>.082){
             if(x>.171&&x<.388&&n.y>.12&&y>.612&&y<.858)
                 return mix(coat,float3(.714),serviceLine(p));
             // Separate the small decals from the arc used for the
             // forward-facing lettering. Read along the tube centre line.
-            if(x>-.220&&x<-.047){
-                float2 uv=float2(.5+side*(553.+(x+.108)*949.)/1280.,.5-(42.+(ring-1.37)*67.)/192.);
-                if(ring>.46&&ring<2.13)return PLATE(float2(784.,2744.),float2(1280.,192.),uv);
-                return coat;
+            if(x>-.230&&x<-.047){
+                // The Marriott artwork is pre-rotated on the sheet. Keep
+                // the two impressions inside their own polar footprints.
+                if(n.y<.932||y<.70)return coat;
+                float2 st=float2(.5+side*(x+.128)/.131,.5-(ring-1.562)/.724);
+                if(rect(st)<=0.)return coat;
+                float ink=PLATE(float2(1357.5+553.*side,2749.5),float2(133.,97.),st).r;
+                return mix(coat,float3(.931),smoothstep(.09,.73,ink));
             }
             if(arc>.310&&arc<.451&&ring>.963&&ring<1.995){
                 float2 st=float2(.5-side*(arc-.394)/.083,.5+(ring-1.538)/.910);
                 float logo=PLATE(float2(3429.,2996.),float2(176.,46.),st).r*rect(st);
                 return mix(coat,float3(.938),smoothstep(.14,.81,logo));
             }
-            if(arc>.339)return coat;
-        }
-        if(arc<.613&&ring>-.72&&ring<1.95&&lead>-.047&&lead<.489){
-            float2 uv=float2(.5+arc*side/1.205,.5-(ring-.61)/2.66);
-            if(team==0.&&abs(uv.x-.5)<.105&&uv.y>.77)return coat;
-            return PLATE(float2(784.,2744.),float2(1280.,192.),uv);
+            return coat;
         }
         return coat;
     }
@@ -1216,17 +2527,16 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
         return PLATE(float2(2072.,2656.),float2(840.,320.),uv);
     }
     if(mat==17.){
-        if(n.z*side<.06||z>.685){
-            if(team==8.&&z<.686)return trim;
-            return carbon;
-        }
-        float mx=-2.462+dx+(stations.x-.242)*.7;
-        float2 uv=float2(.5+side*(x-mx)/.6,.5-(y-.25)/.34);
-        return PLATE(float2(side>0.?2736.:2072.,2280.),float2(656.,360.),uv);
+        if(z>.685)return shelfTint(team);
+        if(n.z*side<.06)return carbon;
+        float2 st=wingUV(p,team);
+        float3 word=PLATE(float2(side>0.?2736.:2072.,2280.),float2(656.,360.),st);
+        return wingPigment(p,team,word);
     }
     if(mat==15.&&n.z*side<.13)return carbon;
     // Opposite faces use separate, unmirrored artwork.
-    float2 pos=float2(1901.5-x*730.,815.-y*730.);
+    float2 sidePlatePoint=(team==3.&&mat==2.)?rbSideFilm(p):p.xy;
+    float2 pos=float2(1901.5,815.)-sidePlatePoint*730.;
     if(p.z>0.)pos.x=4096.-pos.x;
     float3 coat=PLATE(float2(0.,p.z>0.?832.:0.),float2(4096.,832.),pos/float2(4096.,832.));
     if(mat==15.)return coat;
@@ -1253,6 +2563,14 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
             float3 paper=float3(.959,.959,.947);
             coat=mix(coat,paper,smoothstep(.314,.374,z));
         }
+    }
+    if(team==7.&&mat==3.&&y>.691&&y<.789&&x>-.18&&x<.23){
+        float edge=.6965+.124*x*x;
+        float front=.34*(y-.700)-.176;
+        float band=smoothstep(-.001,.001,y-edge)*smoothstep(-.0015,.0015,x-front);
+        band*=(1.-smoothstep(.181,.227,x))*smoothstep(.269,.307,z)*(1.-smoothstep(.755,.788,y));
+        float3 ground=mix(float3(.067,.094,.263),float3(.043,.075,.196),smoothstep(.711,.738,y));
+        coat=mix(coat,ground,band);
     }
     // A stepped closure at the back of the eight cooling louvres
     // leaves a single transfer on the narrow power-unit cover.
@@ -1349,7 +2667,6 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
             float a=x+2.3;
             float fall=.4312+a*(.3201-a*(.1779+.0161*a))-y;
             maskTop=max(smoothstep(.904,.988,n.y),1.-smoothstep(.012,.016,fall));
-            if(x< -2.556&&fall>.076)coat=carbon;
         }
         if(x< -1.886&&team==8.){
             coat=mix(coat,trim,smoothstep(.528,.583,n.y));
@@ -1359,14 +2676,58 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
             // The edge of the white upper deck is separated from the
             // lower satin band by one dark pinstripe. Fit the datum to
             // stations between the hinge and the foot of the pitot.
-            float a=x+2.3;
-            float fall=.4533+a*(.3242-a*(.1799+.1946*a))-y;
-            float band=smoothstep(.022,.026,fall)*(1.-smoothstep(.057,.061,fall));
-            float edge=smoothstep(-2.854,-2.78,x);
-            coat=mix(coat,mix(base,second,.31),band*edge);
-            maskTop=mix(smoothstep(.782,.915,n.y),1.-smoothstep(.011,.015,fall),edge);
+            float t=(x+2.3669)/.52;
+            float crown=.44257905+t*(.17149731+t*(-.03126411+t*(-.01321567+t*(-.00867838+
+                        t*(.01203439+t*(.00847291-t*.00810458))))));
+            float depth=crown-y;
+            float ridge=.0185+.007*smoothstep(-2.749,-2.522,x);
+            float edge=smoothstep(-2.853,-2.779,x)*(1.-smoothstep(-2.131,-2.057,x));
+            float reach=edge*smoothstep(.059,.078,z);
+            float band=depth-ridge;
+            float pin=smoothstep(-.0011,.0011,band);
+            float satin=smoothstep(.0116,.0144,band);
+            float3 stripeInk=mix(float3(.035,.047,.078),float3(.635,.667,.725),satin);
+            coat=mix(coat,stripeInk,reach*pin*(1.-smoothstep(.0356,.0384,band)));
+            maskTop=mix(maskTop,1.-pin,reach);
         }
         coat=mix(coat,nose,maskTop);
+        if(team==0.&&x> -2.85&&x< -1.87){
+            // Keep the side bands at a measured fall from the W17 crown.
+            float t=(x+2.36)/.49;
+            float crown=.415083+t*(.140290+t*(-.037135+t*(.016910+t*(.021888+t*(-.005318-t*.008551)))));
+            float drop=crown-y;
+            float run=smoothstep(-2.836,-2.763,x)*(1.-smoothstep(-1.996,-1.876,x));
+            float roll=smoothstep(-2.696,-2.229,x);
+            float begin=.026-.002*roll;
+            float end=.039+.001*roll;
+            float3 flank=mix(nose,carbon,smoothstep(end-.001,end+.001,drop));
+            float tape=smoothstep(begin-.0012,begin+.0012,drop)*(1.-smoothstep(end-.001,end+.001,drop));
+            tape*=smoothstep(-2.766,-2.692,x)*smoothstep(.061,.072,z);
+            flank=mix(flank,float3(.008,.737,.698),tape);
+            float under=smoothstep(.064,.067,drop)*(1.-smoothstep(.081,.084,drop));
+            flank=mix(flank,float3(.686,.713,.72),under*smoothstep(-2.409,-2.217,x));
+            // Both vinyl transfers read forwards on the installed cheek.
+            // The separate IWC remains on the wing endplates.
+            float along=x+2.597;
+            float dy=y-.265-.331*along;
+            if(abs(along)<.123&&abs(dy)<.037&&z>.058){
+                float tx=along*.755;
+                float2 at=float2(1901.5-(tx-2.596)*730.,815.-(.273+.287*tx+.751*dy)*730.);
+                if(p.z>0.)at.x=4096.-at.x;
+                float3 mark=PLATE(float2(0.,p.z>0.?832.:0.),float2(4096.,832.),at/float2(4096.,832.));
+                flank=mix(flank,float3(.965),smoothstep(.787,.966,mark.r));
+            }
+            coat=mix(coat,flank,run);
+        }
+        if(team==1.&&x> -2.407&&x< -1.889){
+            // The scarlet cheek runs all the way through the letter strokes.
+            float t=(x+2.225)/.325;
+            float crown=.465932+t*(.096835+t*(-.005518+t*(.003499+t*(-.010119+t*(-.001856+t*.003607)))));
+            float field=smoothstep(-2.407,-2.338,x)*(1.-smoothstep(-1.954,-1.889,x));
+            float band=smoothstep(.027,.034,crown-y)*field*smoothstep(.043,.077,z);
+            float3 printSide=PLATE(float2(0.,p.z>0.?832.:0.),float2(4096.,832.),pos/float2(4096.,832.));
+            coat=mix(coat,printSide,band);
+        }
         if((team==3.||team==7.)&&x> -2.55&&x< -1.9){
             // A single transfer on each cheek. Use the same bull for the
             // shoulder, horns and legs, including the ivory/gold keyline.
@@ -1376,8 +2737,8 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
             float2 tape=float2(uv.x,.5+side*s/.608);
             float3 pattern=PLATE(float2(0.,1664.),float2(2560.,608.),tape);
             float roll=smoothstep(-2.55,-2.493,x)*(1.-smoothstep(-1.992,-1.900,x));
-            float fascia=1.-smoothstep(.156,.171,run.y);
-            fascia*=1.-smoothstep(.243,.258,s);
+            float fascia=satellite?1.-smoothstep(.156,.171,run.y):1.-smoothstep(.173,.185,run.y);
+            fascia*=satellite?1.-smoothstep(.243,.258,s):1.-smoothstep(.264,.278,s);
             // Hold a clean dark edge underneath the white car. Avoid a
             // second white strip on the return below the red device.
             if(satellite){
@@ -1394,48 +2755,209 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
         // where the nose turns down through the end of the mould.
         float fore=tipOffset(x,team);
         if(team==5.&&fore<.458){
-            // Roll the blue pad clear of the front edge and back along
-            // both cheeks. The local transverse radius opens towards
-            // the long return on the pink deck.
-            float lane=clamp(z/.086,0.,1.3);
-            float lane2=lane*lane;
-            float arc=.113+.036*lane2+.062*lane2*lane2*lane2;
-            float frontBand=1.-smoothstep(arc-.0025,arc+.0025,fore);
-            float outer=1.-smoothstep(.43,.608,n.y);
-            float band=max(frontBand,outer)*(1.-smoothstep(.33,.458,fore));
-            coat=mix(coat,float3(.092,.097,.106),band);
-            if(z>.066&&abs(n.z)>.50){
-                float fastener=min(length(float2(fore-.076,y-.182)),
-                                min(length(float2(fore-.173,y-.202)),
-                                    length(float2(fore-.365,y-.247))));
-                float rim=smoothstep(.0027,.0042,fastener)*(1.-smoothstep(.0081,.0095,fastener));
-                float3 recess=mix(float3(.039,.042,.049),float3(.762,.767,.783),rim);
-                coat=mix(coat,recess,1.-smoothstep(.010,.0115,fastener));
+            float boundary=.221+.255*fore+.018*(1.-smoothstep(.042,.095,fore));
+            float above=smoothstep(boundary-.0014,boundary+.0014,y);
+            float reach=1.-smoothstep(.389,.446,fore);
+            float bare=(1.-smoothstep(.201,.431,coat.b))*(1.-smoothstep(.178,.346,coat.r));
+            coat=mix(coat,float3(.069,.273,.536),bare*above*reach);
+            coat=mix(coat,float3(.062,.071,.091),(1.-above)*reach);
+            if(z>.066&&abs(n.z)>.50&&y<.32){
+                float r=length(alpineSeat(p));
+                float head=smoothstep(.00332,.00449,r)*(1.-smoothstep(.01004,.01056,r));
+                float rim=smoothstep(.00889,.00957,r)*(1.-smoothstep(.01014,.01056,r));
+                float groove=smoothstep(.00796,.00852,r)*(1.-smoothstep(.00877,.00942,r));
+                float3 lock=mix(float3(.051,.056,.069),float3(.313,.339,.370),head);
+                lock+=float3(.275*rim-.151*groove);
+                coat=mix(coat,lock,1.-smoothstep(.01067,.01116,r));
             }
         }
         if(fore<.137&&team!=5.){
             float lower=1.-smoothstep(.014,.256,n.y);
             float face=1.-smoothstep(.019,.071,fore);
-            float topLip=team==1.?.051:team==2.?.054:team==4.?.031:
-                         team==7.?.127-.055*z:team==10.?.035:.0;
+            float topLip=team==2.?.054:team==4.?.031:team==10.?.035:.0;
             float rolled=topLip>.0?1.-smoothstep(topLip-.004,topLip+.004,fore-.074*z):.0;
             float stop=max(lower*face,rolled);
-            if(team==9.||team==3.)stop=0.;
+            if(team==9.||team==3.||team==7.)stop=0.;
             if(team==0.)stop*=1.-smoothstep(.194,.211,y);
+            if(team==1.)stop*=1.-smoothstep(.201,.208,y);
             if(team==6.)stop*=1.-smoothstep(.179,.202,y);
             if(team==4.)stop*=1.-smoothstep(.224,.24,y)*smoothstep(.218,.625,maskTop);
-            // The small team crest is a second pass on the bare nose.
-            // The badge is centred at atlas x=222 mm. The longer VCARB
-            // nose now puts it 89 mm behind the tip. Protect the entire
-            // badge before applying the dark rolled edge around it.
-            if(team==7.&&z<.018&&fore>.055&&fore<.119){
-                float stamp=smoothstep(.12,.42,n.y)*smoothstep(.17,.92,nose.r);
-                stop*=1.-stamp;
-                coat=mix(coat,nose,stamp);
-            }
             coat=mix(coat,carbon,stop);
         }
+        if(team==1.&&fore<.18){
+            float a=x+2.4;
+            float drop=.411+a*(.346-.169*a)-y;
+            float lip=.063+.42*(x+2.826);
+            float mask=smoothstep(-2.852,-2.842,x)*(1.-smoothstep(-2.701,-2.691,x));
+            mask*=(1.-smoothstep(-.004,.002,drop-lip))*(1.-smoothstep(.074,.194,coat.r));
+            coat=mix(coat,float3(.682,.008,.078),mask);
+            coat=mix(coat,carbon,(1.-smoothstep(.006,.012,fore))*(1.-smoothstep(.201,.208,y)));
+        }
+        if(team==2.&&x< -1.838&&x> -2.558){
+            float a=x+2.4;
+            float drop=.43+a*(.329-.165*a)-y;
+            float lane=smoothstep(.037,.082,z);
+            float endDart=x+2.542-.026*lane*lane;
+            float lower=.0536+.0105*(x+2.366)+.158*max(.0,x+2.116);
+            lower=mix(.0416+.021*(x+2.48),lower,smoothstep(-2.185,-2.149,x));
+            float sideMask=max(1.-smoothstep(-2.455,-2.401,x),smoothstep(.041,.082,z));
+            float edge=smoothstep(-.0013,.0013,endDart)*(1.-smoothstep(-1.926,-1.838,x));
+            float corner=1.-smoothstep(-.0015,.0015,drop-lower);
+            float rail=edge*corner*sideMask;
+            float excess=(1.-corner)*(1.-smoothstep(.060,.097,drop))*edge*sideMask;
+            excess*=smoothstep(.052,.229,coat.r-coat.b)*(1.-smoothstep(-2.185,-2.149,x));
+            coat=mix(coat,float3(.055,.063,.082),excess);
+            coat=mix(coat,float3(1.,.475,.071),rail*(1.-smoothstep(.159,.307,coat.b)));
+        }
+        if(team==3.&&x< -2.673){
+            float front=(1.-smoothstep(-2.745,-2.673,x))*(1.-smoothstep(.091,.118,z));
+            float lip=front*(1.-smoothstep(-.0015,.0015,y-.221-.777*z*z));
+            coat=mix(coat,float3(.043,.043,.074),lip);
+        }
+        if(team==4.&&x< -1.854&&x> -2.885){
+            float a=x+2.4;
+            float drop=.45+a*(.298-.121*a)-y;
+            float pearl=smoothstep(-2.879,-2.797,x)*(1.-smoothstep(-2.128,-2.046,x));
+            pearl*=(1.-smoothstep(.026,.049,drop))*smoothstep(.02,.065,coat.g-coat.r);
+            pearl*=smoothstep(.145,.515,n.y)*(1.-smoothstep(.306,.64,coat.r));
+            coat=mix(coat,float3(.0,.416,.404),.84*pearl);
+            float limit=.068+.069*(x+2.405);
+            float stroke=.0069+.029*a;
+            float cheek=smoothstep(.031,.064,z)*smoothstep(-2.885,-2.859,x);
+            cheek*=1.-smoothstep(-1.88,-1.854,x);
+            float foot=cheek*smoothstep(-.002,.003,drop-limit)*(1.-smoothstep(.103,.293,coat.r));
+            coat=mix(coat,float3(.035,.039,.067),foot);
+            float edge=cheek*smoothstep(-2.614,-2.402,x);
+            edge*=(1.-smoothstep(-.002,.002,drop-limit))*smoothstep(-.002,.002,drop-limit+stroke);
+            coat=mix(coat,float3(.765,.816,.149),edge);
+        }
+        if(team==7.&&fore<.33){
+            // Develop one continuous boundary through the rolled cheek.
+            // The stencil carries only the crest and Ford oval here.
+            float radius=max(.0,1.-111.*z*z);
+            float bow=.084+.113*radius*(1.-radius);
+            float edge=.269+.208*max(.209-fore,.0)+.245*max(fore-.263,.0);
+            float offset=mix(fore-bow,1.84*(y-edge),smoothstep(.063,.103,z));
+            float sun=smoothstep(-.0009,.0009,offset);
+            float3 lemon=mix(float3(1.,.816,.027),float3(1.,.718,.039),smoothstep(.021,.085,z));
+            float3 field=mix(carbon,lemon,sun);
+            float emblem=(1.-smoothstep(.053,.061,z))*smoothstep(.215,.238,y);
+            float white=smoothstep(.43,.71,min(nose.g,nose.b));
+            float blue=smoothstep(.076,.228,nose.b-nose.r);
+            float royal=blue*smoothstep(.072,.086,fore)*(1.-smoothstep(.192,.202,fore));
+            field=mix(field,nose,max(white,royal)*emblem);
+            float bull=smoothstep(.258,.289,fore)*smoothstep(.037,.159,coat.r);
+            bull*=1.-smoothstep(.048,.18,coat.g);
+            float gate=(1.-smoothstep(.302,.33,fore))*smoothstep(.152,.179,y);
+            coat=mix(coat,field,gate*(1.-bull));
+        }
+        if(team==8.&&x< -1.962){
+            float a=x+2.4;
+            float drop=.419+a*(.302-.052*a)-y;
+            float edge=smoothstep(.022,.049,z)*(1.-smoothstep(-1.988,-1.962,x));
+            edge*=smoothstep(.0358,.0402,drop)*(1.-smoothstep(.0568,.0612,drop));
+            coat=mix(coat,float3(.651,.016,.055),edge);
+            float u=x+2.877;
+            float2 inset=float2(-u,z-.038-.0164*u);
+            float corner=length(max(inset,float2(0.)))+min(.0,max(inset.x,inset.y));
+            float cap=(1.-smoothstep(-2.849,-2.824,x))*(1.-smoothstep(.021,.036,drop));
+            coat=mix(coat,float3(.933,.941,.937),cap*(1.-smoothstep(.039,.042,corner)));
+            float perimeter=smoothstep(.0388,.0412,corner)*(1.-smoothstep(.0568,.0592,corner));
+            perimeter*=(1.-smoothstep(-2.066,-1.986,x))*(1.-smoothstep(.045,.069,drop));
+            coat=mix(coat,float3(.745,.024,.082),perimeter);
+        }
+        if(team==0.&&z>.122&&x<-.709&&x> -1.093){
+            float u=-x;
+            float level=y+.013*(u-1.1);
+            float zone=smoothstep(.122,.173,z)*smoothstep(.709,.725,u)*(1.-smoothstep(1.077,1.093,u));
+            float rim=zone*smoothstep(.5846,.5874,level)*(1.-smoothstep(.6276,.6304,level));
+            float reveal=smoothstep(-.0018,.0018,u-.827-1.44*(level-.59));
+            coat=mix(coat,mix(float3(.047,.059,.086),float3(.016,.478,.467),reveal),rim);
+            float cap=max(.0,level-.547);
+            float kink=.717+.98*(y-.47)+18.6*cap*cap;
+            float mask=zone*smoothstep(.5436,.5464,level)*(1.-smoothstep(.5706,.5734,level));
+            coat=mix(coat,carbon,mask*(1.-smoothstep(-.002,.002,u-kink)));
+        }
+        if(team==2.&&p.z>.082&&x< -1.566&&x> -1.658){
+            float d=length(p-float3(-1.6086,.6053,.1151));
+            coat=mix(coat,float3(.098,.098,.122),1.-smoothstep(.0146,.016,d));
+            coat=mix(coat,float3(.455,.443,.447),1.-smoothstep(.0129,.014,d));
+        }
+        if(team==5.&&x< -1.445&&x> -2.158){
+            float depth=.54879+.258*(x+1.76438)-y;
+            float zone=smoothstep(.087,.12,z)*smoothstep(1.445,1.561,-x)*(1.-smoothstep(2.042,2.158,-x));
+            float stray=zone*smoothstep(.001,.009,depth)*smoothstep(.226,.639,coat.r)*smoothstep(.264,.505,coat.b);
+            coat=mix(coat,float3(.047,.259,.604),stray);
+            float line=smoothstep(-.0042,-.0018,depth)*(1.-smoothstep(.0078,.0102,depth));
+            coat=mix(coat,float3(.075,.141,.259),zone*line);
+        }
+        if(team==8.&&x< -2.584){
+            float seam=.220+.118*(x+2.943);
+            float depth=(1.-smoothstep(-2.758,-2.584,x))*(1.-smoothstep(-.002,.004,y-seam));
+            coat=mix(coat,float3(.063,.063,.082),depth);
+        }
+        if(team==1.&&fore<.152){
+            // The rectangular badge sits above the turn. The print stops
+            // at the carbon lip before the rolled rectangular opening.
+            float rise=.2216+.0046*smoothstep(.047,.085,z);
+            float reverse=1.-smoothstep(.189,.218,y);
+            float cap=(1.-smoothstep(.034+.078*reverse,.07+.081*reverse,fore))*(1.-smoothstep(-.001,.001,y-rise));
+            float wall=(1.-smoothstep(.017,.0177,z))*(1.-smoothstep(.005,.0058,abs(y-.1960625)));
+            float recess=wall*smoothstep(.00032,.0035,fore)*(1.-smoothstep(.0155,.018,fore));
+            coat=mix(coat,mix(float3(.066,.068,.076),float3(.011,.012,.015),recess),cap);
+        }
+        if(team==3.&&x< -2.07){
+            // Preserve the white transfer edge and the fastener below
+            // the blue oval. The yellow is deeper on the rolled flank.
+            float mask=smoothstep(.68,.93,coat.r)*smoothstep(.42,.66,coat.g);
+            mask*=1.-smoothstep(.18,.32,coat.b);
+            float crown=1.-smoothstep(.027,.101,z);
+            float3 sun=mix(float3(1.,.605,.027),float3(1.,.815,.082),crown);
+            coat=mix(coat,sun,mask*(.66+.28*crown));
+        }
+        if(team==6.&&x< -1.837&&z<.119){
+            float paint=maskTop*smoothstep(.28,.54,coat.r);
+            paint*=(1.-smoothstep(.036,.119,coat.g))*(1.-smoothstep(.075,.171,coat.b));
+            coat=mix(coat,float3(.7961,.1451,.1961),paint);
+            float cobalt=smoothstep(.28,.647,coat.b)*(1.-smoothstep(.055,.131,coat.g));
+            coat=mix(coat,float3(.0353,.3490,.8275),cobalt*(1.-smoothstep(.008,.042,coat.r))*maskTop);
+            float t=x+2.4;
+            float drop=.407+t*(.336-.158*t)-y;
+            float d=drop-(.030+.015*smoothstep(-2.786,-2.512,x));
+            float reach=smoothstep(-2.877,-2.841,x)*(1.-smoothstep(-2.219,-2.183,x));
+            reach*=smoothstep(.062,.085,z)*smoothstep(-.023,-.019,d)*(1.-smoothstep(.0269,.0291,d));
+            float3 rail=mix(float3(.035,.322,.686),float3(.741,.125,.231),smoothstep(-.00365,-.00235,d));
+            rail=mix(rail,float3(.953,.953,.949),smoothstep(-.00053,.00093,d));
+            rail=mix(rail,float3(.035,.047,.078),smoothstep(.0042,.0064,d));
+            coat=mix(coat,rail,reach);
+        }
+        if(team==9.&&x< -1.142){
+            float red=smoothstep(.425,.761,coat.r)*(1.-smoothstep(.014,.128,coat.g));
+            coat=mix(coat,float3(.9294,.0392,.0784),red*maskTop);
+            float edge=(1.-smoothstep(.008,.039,fore))*(1.-smoothstep(.062,.094,z))*
+                       (1.-smoothstep(.241,.255,y));
+            float3 inlet=mix(float3(.282,.286,.310),float3(.647,.647,.663),smoothstep(.213,.233,y));
+            coat=mix(coat,inlet,edge);
+        }
+        if(team==10.&&p.z>.030&&x< -1.330){
+            // The other MAC-26 flank is carbon under the white spine.
+            // Stop extrapolating the nose spline at the front bulkhead.
+            float row=(min(x,-1.925)+2.3669)/.52;
+            float crest=.44257905+row*(.17149731+row*(-.03126411+row*(-.01321567+row*(-.00867838+
+                        row*(.01203439+row*(.00847291-row*.00810458))))));
+            float u=max(x+1.925,.0);
+            float depth=crest+u*(.192-.097*u)-y;
+            float border=.0175+.006*smoothstep(-2.852,-2.550,x)+.033*smoothstep(-1.911,-1.492,x);
+            float inside=smoothstep(.030,.065,p.z)*smoothstep(-2.897,-2.865,x);
+            inside*=1.-smoothstep(-1.430,-1.330,x);
+            float reach=inside*smoothstep(-.0007,.0007,depth-border);
+            float seal=abs(x+2.038)<.053&&abs(y-.397-.176*(x+2.038))<.035?1.:0.;
+            float3 layup=mix(carbon,float3(.835,.851,.875),seal*(1.-smoothstep(.14,.85,coat.r)));
+            coat=mix(coat,layup,reach);
+        }
+        coat=witnessPrint(p,team,coat);
     }
+    if(team==8.&&(mat==1.||mat==2.))return vfReturn(p,mat,coat);
     if(team==0.){
         if((mat==2.||mat==3.)&&x>-.251&&x<-.132&&z>.143&&z<.28&&y>.571){
             float2 uv=float2(.5+(p.z-side*.218)/.157,.5-(x+.196)/.049);
@@ -1507,44 +3029,17 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
                     coat=mix(coat,sticker,smoothstep(.19,.531,sticker.r));
                 }
             }
-            // Map the rolled crown, the ledge beside the cooling gill and
-            // the steep outer return. At the ledge the surface rises back up
-            // by a few mm. Continuing its height field would print the same
-            // part of a star a second time. Keep the division in clear paint.
+            // W17. Locate each metallic applique on the reprofiled shell,
+            // excluding the spine and the two adjacent wordmarks.
             if(x>.676&&y>.469&&z>.014&&!(x<.822&&abs(lower-.195)<.021)){
-                float lane=x+.167*z;
-                float crest=.832-.392*(lane-.845);
-                bool flank=z>.236&&y<.668&&n.y<.57;
-                // The third row sits on the ledge. Its local pitch is set by
-                // the narrow shelf between the rolled edge and the upstand.
-                float arc=.724*z+.63*(crest-y)+.009;
-                // Reduce the pitch as the roof flattens toward the fin.
-                arc+=.056*smoothstep(.969,1.204,lane)*smoothstep(.097,.158,z);
-                float row=flank?(.629-.145*(lane-.855)-y)/.083:(arc-.089)/.095;
-                float shelf=.268-.129*(lane-.846);
-                bool ledge=!flank&&z>shelf-.034;
-                bool alternate=!flank&&!ledge&&row>.5;
-                float run=lane-.851-(alternate?.045:0.);
-                float2 star=float2(fract(run/.092+.5)-.5,
-                    flank?fract(row+.5)-.5:ledge?(z-shelf)/.068:row-(alternate?1.:0.));
-                // Three tapered blades, with the upper one pointed towards
-                // the engine spine when viewed from either sidepod.
-                float r=length(star);
-                float a=atan2(star.x,-star.y);
-                a=fract(a*.47746483+.5)*2.0943951-1.0471976;
-                float distanceToEdge=r*(.19*cos(a)+sin(abs(a)));
-                float motif=1.-smoothstep(.062,.075,distanceToEdge);
-                if(flank){
-                    motif*=smoothstep(.505,.54,y)*(1.-smoothstep(.652,.668,y));
-                }else{
-                    motif*=smoothstep(.04,.069,z)*(1.-smoothstep(.291,.318,z));
+                if(x<1.507&&y<.894&&z<.32&&!(x<.816&&y>.748)){
+                    float reach=x+.167*z;
+                    float ink=coverFoil(p);
+                    float band=smoothstep(.721,.758,reach)*smoothstep(.024,.038,z)
+                              *(1.-smoothstep(.304,.32,z))*smoothstep(.492,.499,y);
+                    float3 film=mix(second,float3(.973,.98,1.),sqrt(ink));
+                    coat=mix(coat,film,band);
                 }
-                float3 printFilm=mix(second,float3(.798,.799,.796),motif);
-                float fall=1.-smoothstep(1.182,1.332,x+.76*(z-.124));
-                if(alternate)fall*=1.-smoothstep(1.176,1.225,lane);
-                printFilm=mix(second,printFilm,fall);
-                float startLane=ledge?.71:alternate?.837:.785;
-                coat=mix(coat,printFilm,smoothstep(startLane,startLane+.02,lane));
                 if(x>1.241&&x<1.604){
                     float edge=z-.129+.253*(x-1.431);
                     float2 uv=float2(.5+side*(x-1.431)/.266,.5+edge/.045);
@@ -1818,6 +3313,7 @@ float3 finishPaint(float3 p,float3 n,float3 v,float3 pigment,float3 primary,floa
 #endif
     float pixelArea=length(cross(dfdx(p),dfdy(p)));
     float dyeIndex=recipe;
+    float3 nominal=float3(.0);
     float topReflectance=.0;
     float3 dye=pigment;
     float3 r=reflect(-v,n);
@@ -1828,7 +3324,19 @@ float3 finishPaint(float3 p,float3 n,float3 v,float3 pigment,float3 primary,floa
     float abrasion=0.;
     float weave=.0;
     if(padding){dye=float3(.086,.085,.093);rough=.62;metal=.0;}
-    if(mat==6.0)rough=.255;
+    if(mat==6.0){
+        rough=.255;
+        // R26. The five vanes use a cut, satin aluminium edge. This
+        // piece lies inside the physical recess, separate from the paint.
+        if(circuitMeasured&&team==9.&&p.x> -2.9065&&p.x< -2.895&&
+           p.y>.211&&p.y<.230&&abs(p.z)<.016){
+            rough=.294;
+            metal=.73;
+            coat=.146;
+            clear=.176;
+            dye=float3(.467,.471,.486);
+        }
+    }
     if(mat==8.0)rough=.78;
     if(mat==20.0)rough=.24;
     if(mat==21.0)rough=.55;
@@ -1866,6 +3374,45 @@ float3 finishPaint(float3 p,float3 n,float3 v,float3 pigment,float3 primary,floa
             float id=circuitFinish(p,pigment,primary,mat,recipe,team,race);
             float3 stack=circuitStack(id);
             if(circuitMeasured)dyeIndex=id;
+            if(race>.5&&team>=0.){
+                float3 specific=localFilm(p,pigment,mat,team,id,stack);
+                if(specific.x!=stack.x||specific.z!=stack.z)nominal=stack;
+                stack=specific;
+                // Relative pigments are authored in linear colour. The
+                // working dye is still in display space at this point.
+                if(mat==11.&&!cockpitReturn(p)&&!onBow(railDatum(p,team),team)){
+                    if(team==3.)dye*=id==7.?float3(.24,.26,.30):float3(.64,.68,.75);
+                    if(team==4.)dye*=id==7.?float3(.83,.85,.86):float3(.87,1.04,.95);
+                    if(team==5.&&pigment.r>pigment.g+.04)dye*=float3(.96,.88,.94);
+                    if(team==7.&&id==17.)dye*=float3(.77,.85,.95);
+                    if(team==0.&&id==6.)dye*=float3(.749,.786,.797);
+                }
+                if(mat==1.&&p.x<-.681){
+                    if(team==0.&&id==10.){
+                        float fall=.412+.282*(p.x+2.40)-p.y;
+                        float satin=(1.-smoothstep(.088,.134,abs(p.z)))*(1.-smoothstep(.026,.078,fall));
+                        // Only the upper transfer changes alloy. The small
+                        // pressed disk has its own registered substrate.
+                        float band=smoothstep(-2.62,-2.565,p.x)*(1.-smoothstep(-1.091,-1.027,p.x));
+                        dye*=mix(float3(1.),mix(float3(.85,.879,.911),float3(.95455,.97487,.995),band),satin);
+                    }
+                    if(team==1.&&id==11.)dye*=float3(.902,.85,.802);
+                    if(team==3.&&(id==17.||id==8.))dye*=float3(.751,.792,.855);
+                    if(team==4.&&id==12.){
+                        float a=p.x+2.4;
+                        float drop=.45+a*(.298-.121*a)-p.y;
+                        float mica=smoothstep(-2.811,-2.747,p.x)*(1.-smoothstep(-1.861,-1.797,p.x));
+                        mica*=1.-smoothstep(.014,.054,drop);
+                        dye*=float3(.933,1.06,.967)*mix(float3(1.),float3(.92,1.09,1.31),mica);
+                    }
+                    if(team==5.&&id==0.)dye*=float3(1.017,.789,.986);
+                    if(team==10.&&id==3.&&p.x< -1.06&&abs(p.z)<.118)
+                        dye*=float3(1.01266,1.02118,1.02146);
+                    if(team==9.&&id==10.)dye*=mix(float3(1.05056,1.05587,1.06044),float3(.986),
+                                                    smoothstep(-1.8,-1.472,p.x));
+                }
+                dye=clamp(dye,float3(0.),float3(1.));
+            }
             coat=stack.r;
             rough=stack.g;
             metal=stack.b;
@@ -1888,8 +3435,27 @@ float3 finishPaint(float3 p,float3 n,float3 v,float3 pigment,float3 primary,floa
                 rough-=.066*strength*tow;
             }
         }
+        if(IS_TRACK&&race>.5&&mat==3.&&(team==4.||team==6.)&&p.x<.729&&p.y>.65&&p.y<1.023&&abs(p.z)<.253){
+            float2 film=collarFilms(p,team);
+            float zone=max(film.x,film.y);
+            flecks*=1.-zone;
+            rough=mix(rough,mix(team==4.?.366:.384,.314,film.y),zone);
+            metal=mix(metal,mix(team==4.?.145:.127,.076,film.y),zone);
+            coat=mix(coat,mix(team==4.?.189:.166,.245,film.y),zone);
+            clear=mix(clear,.201,zone);
+            if(team==4.){
+                float band=amrDeck(p);
+                flecks*=1.-band;
+                metal=mix(metal,.128,band);
+                coat=mix(coat,.289,band);
+                rough=mix(rough,.328,band);
+            }
+        }
         clear+=.013*(noise2-.5)*detail;
         float3 peel=peelSlope(p)*(1.-smoothstep(.0018,.0054,footprint));
+        if(IS_TRACK&&race>.5&&team==0.&&mat==1.&&dyeIndex==19.&&n.y>.35&&
+           abs(p.x+2.727)<.094&&abs(p.z)<.067)
+            peel+=foilRelief(p,footprint);
         peel-=n*dot(peel,n);
         coatRay=reflect(-v,normalize(n+peel));
         baseRay=IS_TRACK?reflect(-v,normalize(n+peel+backing)):coatRay;
@@ -1927,6 +3493,16 @@ float3 finishPaint(float3 p,float3 n,float3 v,float3 pigment,float3 primary,floa
             rough=.298-.106*weave;
             clear=.073;
             coat=.39;
+            if(race>.5&&mat==0.&&(team==4.||team==10.)){
+                float resin=team==10.?satinCheek(p):.0;
+                float printLayer=team==4.&&p.y>.938&&p.y<1.020&&p.x>.15&&p.x<.305?onIntakePlate(p,n)*smoothstep(.33,.89,luma):.0;
+                float area=max(resin,printLayer);
+                metal=mix(metal,mix(.084,.067,printLayer),area);
+                rough=mix(rough,mix(.452,.324,printLayer),area);
+                coat=mix(coat,mix(.075,.21,printLayer),area);
+                clear=mix(clear,.21,area);
+                baseRay=reflect(-v,normalize(n+fibre.xyz*(1.-.63*area)));
+            }
         }
     }
     if(rubber){
@@ -2045,7 +3621,21 @@ float3 finishPaint(float3 p,float3 n,float3 v,float3 pigment,float3 primary,floa
         float2 top=FILM_TABLE(float3(u,controlRow/rowsCount,g)).xy;
         topReflectance=(!circuitMeasured&&recipe==1.)?top.y:top.x;
         brdf=float3(red.x,green.y,blue.z);
-        diffuse=float3(red.w,green.w,blue.w)*(mainLight+wall+leak+groundDiffuse)+addedScatter;
+        float3 under=float3(red.w,green.w,blue.w);
+        if(circuitMeasured&&nominal.x>.0){
+            // Start from the calibrated dye and apply only the change in
+            // coverage and metal. The microfacet difference fades naturally
+            // at grazing. Keep the reflected and transmitted changes paired.
+            float fitted=clamp(topReflectance*coat/nominal.x,.0,.997);
+            float transmitted=clamp((1.-fitted)/max(.003,1.-topReflectance),.0,1.18);
+            float3 change=microfacet(mix(float3(f0),base,metal),nv,rough)
+                      -microfacet(mix(float3(f0),base,nominal.z),nv,rough);
+            brdf=clamp(brdf*transmitted+(1.-fitted)*change,float3(0.),float3(1.-fitted));
+            under=clamp(under*transmitted+(1.-fitted)*base*(nominal.z-metal),
+                        float3(.0),max(float3(.0),float3(1.-fitted)-brdf));
+            topReflectance=fitted;
+        }
+        diffuse=under*(mainLight+wall+leak+groundDiffuse)+addedScatter;
     }else if(carbon){
         // Store the angular response of each yarn height separately from
         // the clear resin. A pixel covering several cells uses their mean.
@@ -2700,6 +4290,46 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
             lay.y-=.149*(.114-p.x)*run*shoulder;
         }
         albedo=circuitInk(lay,n,mat,team,dx,race,base,second,trim,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+        if(race&&mat==3.&&(team==4.||team==6.)&&z<.253&&y>.65&&y<1.023&&x<.729){
+            float2 layer=collarFilms(p,team);
+            albedo=mix(albedo,team==4.?float3(.0471,.0627,.0863):float3(.0431,.0510,.0745),layer.x);
+            albedo=mix(albedo,float3(.8471,.9882,.1451),layer.y);
+            if(team==4.){
+                // The white graphic moved to the outside of each tip plate.
+                float neutral=min(albedo.r,min(albedo.g,albedo.b));
+                float word=rollEdge(x,.174,.502,.003)*(1.-smoothstep(.916,.920,y))
+                           *smoothstep(.259,.782,neutral);
+                albedo=mix(albedo,float3(.0431,.0588,.0863),amrDeck(p)*(1.-word));
+                if(x>.231&&x<.303&&y>.776&&y<.822&&z>.113){
+                    float2 pos=float2(83.5,65.)+float2((x-.267)*167./.068,(.799-y)*130./.042);
+                    albedo=mix(albedo,float3(.9098,.9059,.8863),amrFeline(pos)*smoothstep(.113,.162,z));
+                }
+            }
+        }
+        if(race&&team==5.&&mat==1.&&x< -2.50&&z>.066&&y<.32&&abs(n.z)>.50){
+            float3 radial=alpineSeat(p);
+            float r=length(radial);
+            if(r>.0001&&r<.011){
+                // A turned recess, shallow shoulder and overhanging outer lip.
+                float bevel=smoothstep(.0029,.00356,r)*(1.-smoothstep(.00365,.00454,r));
+                float outer=smoothstep(.0099,.01048,r)*(1.-smoothstep(.0106,.011,r));
+                float slope=(.46*bevel-.26*outer)*(1.-smoothstep(.0028,.008,footprint));
+                float3 tangent=(radial-n*dot(radial,n))/r;
+                n=normalize(n-slope*tangent);
+            }
+        }
+        if(race&&team==6.&&mat==3.&&fwCollar(p,n)&&fwDeposit(p)>.0){
+            // Fall back to the integral of cos^6 when the flutes are
+            // smaller than a pixel, and tilt only the optical normal.
+            float resolve=1.-smoothstep(.0025,.008,footprint);
+            albedo=fwCopper(p,resolve);
+            float phase=p.x*433.323125;
+            float ridge=.5+.5*cos(phase);
+            float slope=.03208*resolve*fwDeposit(p)*ridge*ridge*sin(phase);
+            n=normalize(n-slope*(float3(1.,0.,0.)-n*n.x));
+        }
+        if(team==3.&&race&&mat==2.&&p.x>-.645&&p.x<.896&&abs(p.z)>.323&&p.y>.362)
+            albedo=rbShoulder(p,n,albedo,footprint,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
         if(transfer&&p.x>-.205&&p.x<.432&&lay.y>.373&&lay.y<.563){
             // 2.7 mm keyline, 730 print texels per metre on either hand.
             float2 st=float2(1901.5-lay.x*730.,815.-lay.y*730.);
@@ -2979,8 +4609,54 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
     }
     else if(mat==0.0 || mat==8.0){
         albedo=mat==8.0?float3(.009):carbon;
+        if(IS_TRACK&&race&&team==8.&&mat==0.){
+            float enamel=vfPedestal(p);
+            albedo=mix(albedo,float3(.909804,.905882,.894118),enamel);
+            // Only the finish switches to the shoulder binder. Geometry,
+            // visibility, the two mirror shells and inner rail stay put.
+            if(enamel>.5)mat=2.;
+        }
+        if(IS_TRACK&&race&&team==0.&&mat==0.&&x>-.582&&x<-.480&&z<.170&&y>.817&&y<.878&&n.y>.20){
+            float deck=x-circuitStations(team).y-.052*sq(z/.201);
+            albedo=mix(albedo,trim,saddleStripe(deck,z));
+        }
         rough=mat==8.0?.76:.29;
         metalness=.19;
+        if(IS_TRACK&&race&&team==1.&&mat==0.){
+            albedo=sfOuter(p,albedo);
+            if(albedo.g>.15){rough=.313;metalness=.037;}
+        }
+        if(IS_TRACK&&race&&team==10.&&mat==0.&&x<-.12&&y>.75&&y<.94)
+            albedo=mix(albedo,float3(.0314,.0353,.0510),.934*satinCheek(p));
+        if(IS_TRACK&&race&&team==4.&&mat==0.&&x>.150&&x<.305&&y>.938&&y<1.020&&z>.152&&z<.188){
+            // Sample the original 135 x 62 mm print from the port-side atlas.
+            // Widen the transfer to 155 x 82 mm and make both faces legible.
+            float2 uv=float2(sign(p.z)*(x-.2275)/.155,(y-.979)/.082);
+            float ink=PRINT_AT(float2(1816.82,119.31)+uv*float2(98.55,-45.26)).r;
+            float fill=onIntakePlate(p,n)*smoothstep(.085,.923,ink);
+            albedo=mix(albedo,float3(.953,.949,.925),fill);
+        }
+        // Separate the single-side R26 attachment from the carbon intake.
+        // The sockets are in the mesh. Only the end land and the bevel
+        // receive a lighter finish. Leave the blind pocket in shadow.
+        if(IS_TRACK&&race&&team==9.&&mat==0.&&x>.097&&x<.217&&y>.917&&y<.976&&p.z>.144&&p.z<.220){
+            bool endPlate=p.z>.21894&&n.z>.92;
+            bool sleeve=y>.954&&p.z>.177&&p.z<.215&&x>.119;
+            albedo=sleeve?float3(.123,.137,.157):float3(.171,.188,.208);
+            rough=sleeve?.218:.366;
+            metalness=sleeve?.24:.115;
+            float radial=min(length(p.xy-float2(.1245,.94125)),length(p.xy-float2(.16725,.94125)));
+            if(endPlate){
+                albedo=float3(.382,.399,.421);
+                metalness=.28;
+                rough=.415;
+            }else if(radial<.00665&&p.z>.2105){
+                bool land=p.z>.21805;
+                albedo=land?float3(.326,.344,.370):float3(.045,.050,.059);
+                rough=land?.263:.69;
+                metalness=land?.46:.03;
+            }
+        }
     }
 #ifdef BAKE_PIGMENT
     return float4(albedo,1.0);

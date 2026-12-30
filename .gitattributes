@@ -29,3 +29,5 @@ tools/atelier/*.cjs text eol=lf
 tools/atelier/*.js text eol=lf
 tools/atelier/*.glsl text eol=lf
 tools/atelier/*.html text eol=lf
+Paddock/UI/Atelier.metal text eol=lf
+tools/atelier/*-original.svg -text

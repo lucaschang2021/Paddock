@@ -220,7 +220,7 @@ final class AtelierTests: XCTestCase {
         let studio = try CarStudy.decode(Data(contentsOf: resources.appendingPathComponent("Atelier.json")))
         let car = try XCTUnwrap(grid.first { $0.code == "AMR26" })
         XCTAssertEqual(car.row, 4)
-        XCTAssertEqual(grid.compactMap { track.kit(for: $0) }, [.louvers, .sidepods])
+        XCTAssertEqual(grid.compactMap { track.kit(for: $0) }, [.redBullIntake, .louvers, .haasIntake, .sidepods])
         XCTAssertFalse(studio.contains { track.kit(for: $0) != nil })
         XCTAssertNil(AtelierSeries.studio.kit(for: car))
         XCTAssertNil(AtelierSeries.studio.archive(for: .louvers))
@@ -251,6 +251,29 @@ final class AtelierTests: XCTestCase {
 
     func testBundledAMR26FitDecodesOneAssemblyWithBothReflectionPaths() throws {
         try checkBundledFit(.louvers, filename: "AMR26.fit", row: 4)
+    }
+
+    func testBahrainIntakesUseIndependentArchivesAndKeepEachTeamsPaint() throws {
+        let track = AtelierSeries.track, grid = try track.catalogue()
+        for kit in [AtelierKit.redBullIntake, .haasIntake] {
+            let car = try XCTUnwrap(grid.first { $0.id == kit.teamID })
+            let other: AtelierKit = kit == .redBullIntake ? .haasIntake : .redBullIntake
+            XCTAssertEqual(track.kit(for: car), kit)
+            XCTAssertNil(AtelierSeries.studio.kit(for: car))
+            XCTAssertNil(AtelierSeries.studio.archive(for: kit))
+            let fitted = AtelierBodywork.fitted(kit)
+            XCTAssertEqual(fitted.metalRow(car.row), Float(car.row))
+            XCTAssertNotEqual(kit.label(for: fitted), kit.label(for: .fitted(other)))
+            let album = AtelierAlbum(series: track, car: car) { self.resources.appendingPathComponent($0) }
+            XCTAssertEqual(album.angles.filter { kit.printBodywork(at: $0) == fitted }, [.survey])
+            XCTAssertEqual(album.opening(for: car, viewpoint: 0, paint: car.factory(), bodywork: fitted).angle, .survey)
+            XCTAssertNil(album.sidepods(in: .survey))
+            let bytes = try Data(contentsOf: XCTUnwrap(track.archive(for: kit)), options: .mappedIfSafe)
+            XCTAssertThrowsError(try AtelierFit(data: bytes, for: other))
+            XCTAssertThrowsError(try AtelierFit(data: bytes, for: .sidepods))
+        }
+        try checkBundledFit(.redBullIntake, filename: "RB22.fit", row: 3)
+        try checkBundledFit(.haasIntake, filename: "VF-26.fit", row: 8)
     }
 
     private func checkBundledFit(_ kit: AtelierKit, filename: String, row: Int) throws {

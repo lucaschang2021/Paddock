@@ -947,11 +947,11 @@ struct Atelier: View {
         }
         .onChange(of: selected) { _, _ in bodywork = .original }
         .onChange(of: series) { _, _ in bodywork = .original }
-        .alert(LocalizedStringKey(failedKit == .louvers ? "巴林百叶暂时无法加载" : "巴林侧箱暂时无法加载"),
+        .alert(LocalizedStringKey(failedKit?.loadFailure.title ?? ""),
                isPresented: fitAlert) {
             Button("好", role: .cancel) {}
         } message: {
-            Text(LocalizedStringKey(failedKit == .louvers ? "已切回原版百叶。" : "已切回原版侧箱。"))
+            Text(LocalizedStringKey(failedKit?.loadFailure.fallback ?? ""))
         }
         .fullScreenCover(isPresented: $showStills) {
             if !grid.isEmpty {

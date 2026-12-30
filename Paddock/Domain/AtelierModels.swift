@@ -101,18 +101,43 @@ enum AtelierSeries: String, CaseIterable, Hashable, Sendable {
 
 /// The raw value is the grid row written into this component's PFT1 header.
 enum AtelierKit: Int, Sendable {
-    case louvers = 4, sidepods = 9
+    case redBullIntake = 3, louvers = 4, haasIntake = 8, sidepods = 9
 
-    var teamID: String { self == .louvers ? "aston_martin" : "audi" }
-    var code: String { self == .louvers ? "AMR26" : "R26" }
-    var identifier: String { self == .louvers ? "louvers" : "sidepods" }
-    var name: String { self == .louvers ? "百叶" : "侧箱" }
+    private var vehicle: (id: String, code: String, control: String) {
+        switch self {
+        case .redBullIntake: ("redbull", "RB22", "redbull-intake")
+        case .louvers: ("aston_martin", "AMR26", "louvers")
+        case .haasIntake: ("haas", "VF-26", "haas-intake")
+        case .sidepods: ("audi", "R26", "sidepods")
+        }
+    }
+
+    var teamID: String { vehicle.id }
+    var code: String { vehicle.code }
+    var identifier: String { vehicle.control }
+
+    var name: String {
+        switch self {
+        case .redBullIntake, .haasIntake: "进气口短翼"
+        case .louvers: "百叶"
+        case .sidepods: "侧箱"
+        }
+    }
 
     func label(for bodywork: AtelierBodywork) -> String {
         let fitted = bodywork == .fitted(self)
         switch self {
+        case .redBullIntake, .haasIntake: return fitted ? "巴林短翼" : "原版进气口"
         case .louvers: return fitted ? "巴林百叶" : "原版百叶"
         case .sidepods: return fitted ? "巴林侧箱" : "原版侧箱"
+        }
+    }
+
+    var loadFailure: (title: String, fallback: String) {
+        switch self {
+        case .redBullIntake, .haasIntake: ("巴林短翼暂时无法加载", "已切回原版进气口。")
+        case .louvers: ("巴林百叶暂时无法加载", "已切回原版百叶。")
+        case .sidepods: ("巴林侧箱暂时无法加载", "已切回原版侧箱。")
         }
     }
 
