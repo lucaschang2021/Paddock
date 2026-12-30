@@ -57,10 +57,16 @@ enum AtelierSeries: String, CaseIterable, Hashable, Sendable {
         return kit
     }
 
+    /// Each option fits the original race body. Audi has two alternate assemblies.
+    func liveKits(for car: CarStudy) -> [AtelierKit] {
+        guard self == .track, car.belongs(to: self) else { return [] }
+        return AtelierKit.allCases.filter { $0.row == car.row && $0.teamID == car.id && $0.code == car.code }
+    }
+
     func archive(for kit: AtelierKit) -> URL? {
         guard self == .track else { return nil }
         if kit == .sidepods { return archive("fit") }
-        return Self.resources.url(forResource: kit.code, withExtension: "fit", subdirectory: folder)
+        return Self.resources.url(forResource: kit.archiveStem, withExtension: "fit", subdirectory: folder)
     }
 
     var angles: [AtelierAngle] {
@@ -99,9 +105,14 @@ enum AtelierSeries: String, CaseIterable, Hashable, Sendable {
     }
 }
 
-/// The raw value is the grid row written into this component's PFT1 header.
-enum AtelierKit: Int, Sendable {
+/// The PFT1 identifier distinguishes exhibition profiles from the race kit on the same row.
+enum AtelierKit: Int, CaseIterable, Sendable {
     case redBullIntake = 3, louvers = 4, haasIntake = 8, sidepods = 9
+    case alpineNose = 105, audiNose = 109, cadillacNose = 110
+
+    var isNose: Bool { rawValue >= 100 }
+    var row: Int { isNose ? rawValue - 100 : rawValue }
+    var archiveStem: String { isNose ? code + "-Nose" : code }
 
     private var vehicle: (id: String, code: String, control: String) {
         switch self {
@@ -109,6 +120,9 @@ enum AtelierKit: Int, Sendable {
         case .louvers: ("aston_martin", "AMR26", "louvers")
         case .haasIntake: ("haas", "VF-26", "haas-intake")
         case .sidepods: ("audi", "R26", "sidepods")
+        case .audiNose: ("audi", "R26", "audi-nose")
+        case .alpineNose: ("alpine", "A526", "alpine-nose")
+        case .cadillacNose: ("cadillac", "MAC-26", "cadillac-nose")
         }
     }
 
@@ -121,6 +135,7 @@ enum AtelierKit: Int, Sendable {
         case .redBullIntake, .haasIntake: "进气口短翼"
         case .louvers: "百叶"
         case .sidepods: "侧箱"
+        case .alpineNose, .audiNose, .cadillacNose: "鼻锥"
         }
     }
 
@@ -130,6 +145,7 @@ enum AtelierKit: Int, Sendable {
         case .redBullIntake, .haasIntake: return fitted ? "巴林短翼" : "原版进气口"
         case .louvers: return fitted ? "巴林百叶" : "原版百叶"
         case .sidepods: return fitted ? "巴林侧箱" : "原版侧箱"
+        case .alpineNose, .audiNose, .cadillacNose: return fitted ? "展车鼻锥" : "赛道鼻锥"
         }
     }
 
@@ -138,11 +154,12 @@ enum AtelierKit: Int, Sendable {
         case .redBullIntake, .haasIntake: ("巴林短翼暂时无法加载", "已切回原版进气口。")
         case .louvers: ("巴林百叶暂时无法加载", "已切回原版百叶。")
         case .sidepods: ("巴林侧箱暂时无法加载", "已切回原版侧箱。")
+        case .alpineNose, .audiNose, .cadillacNose: ("展车鼻锥暂时无法加载", "已切回赛道鼻锥。")
         }
     }
 
     func printBodywork(at angle: AtelierAngle?) -> AtelierBodywork {
-        angle == .survey || (self == .sidepods && angle == .angle) ? .fitted(self) : .original
+        !isNose && (angle == .survey || (self == .sidepods && angle == .angle)) ? .fitted(self) : .original
     }
 }
 
@@ -150,8 +167,11 @@ enum AtelierBodywork: Hashable, Sendable {
     case original, fitted(AtelierKit)
 
     func metalRow(_ row: Int) -> Float {
-        // Only the R26 requires the quarter-row marking adjustment.
-        Float(row) + (self == .fitted(.sidepods) && row == AtelierKit.sidepods.rawValue ? 0.25 : 0)
+        // The integral part selects artwork. Exact binary fractions select
+        // a part-space registration without moving to a different atlas.
+        guard case .fitted(let kit) = self, kit.row == row else { return Float(row) }
+        if kit.isNose { return Float(row) + 0.125 }
+        return Float(row) + (kit == .sidepods ? 0.25 : 0)
     }
 }
 
@@ -428,7 +448,7 @@ struct AtelierArchives {
         self.bodywork = bodywork
         let fit: AtelierFit?
         if case .fitted(let kit) = bodywork {
-            guard grid.indices.contains(kit.rawValue), series.kit(for: grid[kit.rawValue]) == kit,
+            guard grid.indices.contains(kit.row), series.liveKits(for: grid[kit.row]).contains(kit),
                   let url = series.archive(for: kit) else { throw AtelierError.unavailable }
             fit = try AtelierFit(data: Data(contentsOf: url, options: .alwaysMapped), for: kit)
         } else {
@@ -468,7 +488,7 @@ struct AtelierArchives {
 
     func modelIndex(for item: Int) throws -> Int {
         if case .fitted(let kit) = bodywork {
-            guard item == kit.rawValue else { throw AtelierError.unavailable }
+            guard item == kit.row else { throw AtelierError.unavailable }
             return 0
         }
         guard lightRanges.indices.contains(item) else { throw AtelierError.unavailable }

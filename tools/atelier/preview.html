@@ -729,9 +729,10 @@ async function load(){
     gl.clearColor(0,0,0,0);
     const eye=[cx+d*sy*cp,cy+d*sp,cz+d*co*cp,lens],focus=[cx,cy,cz,lens*aspect],axis=[co,0,-sy,view];
     gl.uniform4fv(u.eye,eye);gl.uniform4fv(u.focus,focus);gl.uniform4fv(u.axis,axis);
-    // Only the Audi sidepod relocates artwork. The AMR26 vents retain row 4.
+    // The atlas row stays integral. Fractions select part-specific registration.
     const fitted=!!installed&&installed!==standard;
-    const row=fitted&&idx===9?9.25:car.row;
+    const row=fitted&&installed.variant==='show'?car.row+.125:
+        fitted&&idx===9&&installed.variant==='bahrain'?9.25:car.row;
     gl.uniform4f(u.settings,row,mode,finish,recipe);
     gl.uniform4f(u.inspection,lampPosition,0,0,inspecting?1:0);
     const geometry=[(3390-car.wheelbase)/1000,car.sweep/1000,view===10?1:0,[1,2,4,7].includes(view)?1:0];
@@ -769,7 +770,7 @@ async function load(){
             gl.activeTexture(gl.TEXTURE11);
             const target=reflector(W>>1,H>>1,gl.RGBA16F,'cone',7);
             if(target.ready){
-                const key=[idx,fitted,W,H,view,yaw,pitch,cx,cy,cz,lens].join(',');
+                const key=[idx,installed?.variant||'standard',W,H,view,yaw,pitch,cx,cy,cz,lens].join(',');
                 if(target.camera!==key){
                     gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);
                     gl.bindTexture(gl.TEXTURE_2D,null);

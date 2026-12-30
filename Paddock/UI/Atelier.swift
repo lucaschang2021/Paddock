@@ -242,7 +242,7 @@ private actor AssemblyLoader {
         return try autoreleasepool {
             guard grid.indices.contains(item) else { throw AtelierError.unavailable }
             let car = grid[item]
-            if case .fitted(let kit) = bodywork, series.kit(for: car) != kit {
+            if case .fitted(let kit) = bodywork, !series.liveKits(for: car).contains(kit) {
                 throw AtelierError.unavailable
             }
             let shaders = try program(for: car.row)
@@ -777,7 +777,7 @@ private final class ModelStage: MTKView {
         let distance: Float = camera == 12 ? simd_length(OrbitCamera.paintOffset) : (camera == 5 ? frontDistance : 9)
         let lens = (2 * distance) / span
         let car = grid[item]
-        // AMR26 keeps its original atlas and row. Only the fitted R26 uses 9.25.
+        // A fraction selects the local transfer. The team specialization stays integral.
         let row = assembly.bodywork.metalRow(car.row)
         let ortho = [1,2,4,7].contains(camera)
         var u = OrbitUniforms(eye: SIMD4(orbit.center + orbit.radial*distance, lens),
@@ -890,7 +890,12 @@ private final class ModelStage: MTKView {
             let appearance = generation, revision = sequence
             let collection = AppLanguage.text(series == .track ? "赛道版" : "创意版")
             let tint = finish.color.map { " #" + $0.uppercased() } ?? ""
-            let body = series.kit(for: car).map { " " + AppLanguage.text($0.label(for: assembly.bodywork)) } ?? ""
+            let selectedKit: AtelierKit?
+            switch assembly.bodywork {
+            case .original: selectedKit = series.liveKits(for: car).first
+            case .fitted(let kit): selectedKit = kit
+            }
+            let body = selectedKit.map { " " + AppLanguage.text($0.label(for: assembly.bodywork)) } ?? ""
             let name = collection + body + tint + " " + car.team + " " + car.code
             let bodywork = assembly.bodywork
             buffer.addCompletedHandler { [weak self] completed in
@@ -962,7 +967,7 @@ struct Atelier: View {
     private var item: Int { grid.firstIndex { $0.id == selected } ?? 0 }
     private var car: CarStudy { grid[item] }
     private var currentBodywork: AtelierBodywork {
-        guard case .fitted(let kit) = bodywork, series.kit(for: car) == kit else { return .original }
+        guard case .fitted(let kit) = bodywork, series.liveKits(for: car).contains(kit) else { return .original }
         return bodywork
     }
     private var fitAlert: Binding<Bool> {
@@ -1270,10 +1275,13 @@ struct Atelier: View {
 
     @ViewBuilder private var viewpoints: some View {
         let names: [LocalizedStringKey] = ["全车", "侧面", "俯视", "前翼", "座舱", "正面", "车尾", "底盘", "进气口", "轮毂", "分解", "特写", "侧箱"]
-        if let kit = series.kit(for: car) {
-            Picker(LocalizedStringKey(kit.name), selection: Binding(get: { currentBodywork }, set: { bodywork = $0 })) {
+        let options = series.liveKits(for: car)
+        if let kit = options.first {
+            Picker(LocalizedStringKey(options.count > 1 ? "车身" : kit.name), selection: Binding(get: { currentBodywork }, set: { bodywork = $0 })) {
                 Text(LocalizedStringKey(kit.label(for: .original))).tag(AtelierBodywork.original)
-                Text(LocalizedStringKey(kit.label(for: .fitted(kit)))).tag(AtelierBodywork.fitted(kit))
+                ForEach(options, id: \.rawValue) { option in
+                    Text(LocalizedStringKey(option.label(for: .fitted(option)))).tag(AtelierBodywork.fitted(option))
+                }
             }
             .pickerStyle(.segmented)
             .frame(maxWidth: 360)

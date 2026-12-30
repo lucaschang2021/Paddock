@@ -245,6 +245,31 @@ final class AtelierTests: XCTestCase {
     }
 
     #if canImport(CryptoKit)
+    func testExhibitionNosesUseCurrentBodyAndIndependentLighting() throws {
+        let series = AtelierSeries.track
+        let cars = try series.catalogue()
+        let noses: [AtelierKit] = [.alpineNose, .audiNose, .cadillacNose]
+        XCTAssertEqual(cars.flatMap { series.liveKits(for: $0) }.filter(\.isNose), noses)
+        XCTAssertEqual(series.liveKits(for: cars[9]), [.sidepods, .audiNose])
+        for kit in noses {
+            let car = cars[kit.row]
+            XCTAssertEqual(car.id, kit.teamID)
+            XCTAssertEqual(car.code, kit.code)
+            XCTAssertTrue(AtelierSeries.studio.liveKits(for: car).isEmpty)
+            XCTAssertNil(AtelierSeries.studio.archive(for: kit))
+            XCTAssertEqual(AtelierBodywork.fitted(kit).metalRow(kit.row), Float(kit.row) + 0.125)
+            XCTAssertEqual(AtelierBodywork.fitted(kit).metalRow(0), 0)
+            XCTAssertEqual(AtelierBodywork.original.metalRow(kit.row), Float(kit.row))
+            XCTAssertEqual(kit.printBodywork(at: .survey), .original)
+            let url = try XCTUnwrap(series.archive(for: kit))
+            let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+            for other in AtelierKit.allCases where other != kit {
+                XCTAssertThrowsError(try AtelierFit(data: bytes, for: other))
+            }
+            try checkBundledFit(kit, filename: kit.code + "-Nose.fit", row: kit.row)
+        }
+    }
+
     func testBundledR26FitDecodesOneAssemblyWithBothReflectionPaths() throws {
         try checkBundledFit(.sidepods, filename: "Atelier.fit", row: 9)
     }

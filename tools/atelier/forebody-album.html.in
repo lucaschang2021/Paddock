@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8"><meta name="generator" content="Paddock Stills">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file:; media-src file:; script-src 'unsafe-inline'; base-uri 'none'; object-src 'none'">
+<title>2026 赛车影集 · Paddock</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#0f1012;--label:#f8f8fa;--quiet:#a0a1a6;--edge:#292a2d;--tint:#24ccba;--mono:'SFMono-Regular',Consolas,monospace}
+body{background:var(--paper);color:var(--label);margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+button,select,a{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent;text-decoration:none;padding:0}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--tint);outline-offset:3px}
+[hidden]{display:none!important}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+header,.actions,.brand,.space,.rail h2,.caption,.tabs,.tools,.moves,.word,.row{display:flex;align-items:center}
+header,.caption,.rail h2,.space{justify-content:space-between}
+header{padding:0 2.3vw;height:65px;border-bottom:1px solid var(--edge)}
+.brand{gap:19px}.word{font:italic 950 20px/1 Arial,sans-serif;letter-spacing:-.9px;gap:9px}
+.word i{width:22px;height:14px;background:linear-gradient(90deg,#ef241d 0 25%,transparent 25% 37%,#ef241d 37% 60%,transparent 60% 72%,#ef241d 72%);transform:skew(-28deg)}
+.brand span{color:#c3c3c5;border-left:1px solid #414144;padding:0 18px;letter-spacing:.06em}
+.actions,.tools,.moves{gap:10px}
+.actions a,.tools button,.tools a,.round{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:37px;min-width:37px;border-radius:24px}
+.actions a,.tools a{color:#e7e7e8;padding:0 11px}
+.actions a:last-child{background:#27272b}
+:is(.actions,.tools) :is(a,button):hover, .round:hover{background:#36373a}
+main{max-width:2100px;margin:auto;display:grid;grid-template-columns:clamp(182px,16vw,252px) minmax(0,1fr)}
+.rail{border-right:1px solid var(--edge);padding:24px 14px 12px 1.4vw;display:flex;flex-direction:column;gap:12px}
+.rail h2,.space{font-size:12px;font-weight:600;color:var(--quiet);letter-spacing:.14em;margin:0}
+.rail h2{padding:0 12px}.count,.pos,.meta,.number,.mono{font-family:var(--mono);letter-spacing:.03em;font-variant-numeric:tabular-nums}
+#list{display:grid;gap:2px}.car{display:grid;align-items:center;text-align:left;grid-template-columns:5px 1fr auto;gap:10px;min-height:clamp(42px,5.85vh,64px);padding:0 11px;border-radius:8px;color:#cccdd0;font-weight:550;white-space:nowrap}
+.car small{font:11px var(--mono);color:var(--quiet)}
+.car i{height:15px;border-radius:2px;background:var(--hue);width:4px}
+.car:hover{background:#1a1b1e}.car[aria-current=true]{background:#28292c;color:white}.car[aria-current=true] small{color:white}
+.note{margin:10px 10px 0;color:var(--quiet);font-size:12px;line-height:1.7}.note b{font-weight:500;color:#ddd}
+#main{min-width:0;padding:0 2.3vw 19px}
+.caption{min-height:84px;gap:12px}
+h1{display:flex;align-items:baseline;gap:12px;font-size:clamp(21px,2vw,34px);line-height:1.16;margin:0;letter-spacing:-.04em}
+#code{font:italic 850 1em Arial,sans-serif;letter-spacing:-.04em;color:var(--tint)}
+.caption p{margin:4px 0 0;color:var(--quiet);font-size:13px}.meta{font-size:12px;margin-left:12px}
+.tools{gap:4px}.tools button{color:#ededee}
+.tiny{font-size:12px;color:var(--quiet)}.tools .round[aria-pressed=true]{background:white;color:black}
+#stage{position:relative;isolation:isolate;background:#050505;height:clamp(290px,calc(100svh - 338px),74vw);display:grid;place-items:center;overflow:hidden;touch-action:pan-y pinch-zoom}
+#shot{display:block;position:absolute;max-width:none;user-select:none;-webkit-user-drag:none;cursor:zoom-in;object-fit:contain;transform-origin:center;will-change:transform}
+#stage.zoomed{touch-action:none}#stage.zoomed img{cursor:grab}#stage.zoomed.drag img{cursor:grabbing}
+#stage>.round{position:absolute;z-index:1;background:#131415a8;border:1px solid #ffffff20;width:43px;height:43px}
+#stage>.round:hover{background:#37383b}.prev{left:14px}.next{right:14px}
+#missing{background:#141416;padding:20px;z-index:1;color:white}
+.bar{display:flex;align-items:center;justify-content:space-between;height:53px}
+.tabs{gap:24px;height:100%}.tabs button{height:100%;position:relative;color:var(--quiet);font-size:13px;font-weight:600}
+.tabs button[aria-pressed=true]{color:white}.tabs button[aria-pressed=true]:after{position:absolute;content:"";bottom:6px;left:0;right:0;height:2px;background:var(--tint)}
+.pos{font-size:13px;color:#ececed}.pos span{color:var(--quiet)}
+#strip{display:grid;grid-template-columns:repeat(var(--num),minmax(0,1fr));gap:8px}
+.thumb{display:block;min-width:0;text-align:center;color:#afb0b4;position:relative}
+.thumb img{width:100%;display:block;aspect-ratio:1.6;object-fit:cover;opacity:.69;border-radius:4px;outline:2px solid transparent;outline-offset:-2px}
+.thumb:hover img,.thumb[aria-current=true] img{opacity:1}
+.thumb span{display:block;margin-top:7px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb[aria-current=true] img{outline-color:var(--tint)}
+.thumb[aria-current=true]{font-weight:700;color:white}
+#pick,.mobileStep{display:none}
+#motion[hidden],#noses[hidden]{display:none}
+#noses{font-size:inherit;color:#f3f4f6;text-decoration:underline;text-underline-offset:3px;margin-left:1em;white-space:nowrap}
+#noses:hover{color:white}
+@media(max-width:680px){#noses{margin-left:.65em}}
+#noses:not([hidden]){display:inline-block}
+footer{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--quiet);padding-top:16px;gap:10px;line-height:1.5}
+#immersive{display:none;z-index:2;position:absolute;top:max(16px,env(safe-area-inset-top));right:20px;gap:6px}
+#immersive button{background:#18191ce0}
+#stage:is(:fullscreen,.wide){width:100vw;height:100dvh;background:black}
+#stage.wide{position:fixed;inset:0;z-index:30}body:has(.wide){overflow:hidden}
+#stage:is(:fullscreen,.wide) #immersive{display:flex}
+#stage:is(:fullscreen,.wide) #frameTitle{display:block;position:absolute;left:18px;bottom:max(12px,env(safe-area-inset-bottom));padding:7px 11px;background:#08090bc0;font-weight:550;font-size:13px;color:#fff;border-radius:6px}
+#frameTitle{display:none}.tools svg{width:20px;height:20px}
+@media(min-width:1650px){#stage{height:clamp(485px,calc(100svh - 368px),62vw)}.rail{padding-right:18px}}
+@media(max-width:1190px){
+  .car{font-size:13px;gap:8px}.rail{padding-left:10px;padding-right:10px}.car small{font-size:10px}
+  #strip{gap:6px}.thumb span{font-size:11px}#stage{height:clamp(290px,calc(100svh - 310px),54vw)}
+}
+@media(max-width:1020px){
+  main{display:block}#main{padding:0 16px 22px}.rail{display:none}
+  #pick{display:block;appearance:none;max-width:52vw;color:white;border-radius:0;padding:9px 26px 9px 0;font-size:19px;font-weight:750;letter-spacing:-.04em}
+  .row{position:relative}.row:after{content:"";display:inline-block;position:absolute;right:5px;top:40%;height:7px;width:7px;border-right:2px solid var(--tint);border-bottom:2px solid var(--tint);transform:rotate(45deg);pointer-events:none}
+  h1{display:none}.caption p{margin:0 0 8px}.caption{min-height:80px}
+  #stage{height:clamp(300px,calc(100svh - 312px),66vw)}#strip{overflow-x:auto;grid-template-columns:repeat(var(--num),minmax(85px,1fr));scrollbar-width:none;scroll-snap-type:x proximity;padding:3px 0}
+  .thumb{scroll-snap-align:center}
+}
+@media(max-width:680px){
+  header{height:58px;padding:0 14px}.word{font-size:18px}.brand span{display:none}
+  .actions{gap:4px}.actions a{font-size:12px;padding:0 8px;gap:5px;min-height:34px}.actions svg{width:16px}
+  #main{padding:0 13px calc(22px + env(safe-area-inset-bottom))}
+  .tools{gap:2px}.caption{min-height:82px;gap:3px}.caption p{font-size:12px}
+  #stage{margin:0 -13px;height:65vw}.meta{display:none}#pick{font-size:clamp(15px,4.65vw,19px);padding-left:0}
+  #stage:not(.wide):not(:fullscreen)>.round{display:none}
+  .mobileStep{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#25262a}
+  .moves{gap:6px}.pos{font-size:12px}
+  #stage:is(:fullscreen,.wide)>.round{top:68%;background:#101113cf}
+  .prev{left:4px}.next{right:4px}.bar{height:54px}
+  .tabs{gap:21px}#strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 7px;overflow:visible}
+  .thumb span{margin-top:3px;font-size:12px}.thumb img{opacity:.84}
+  footer{flex-wrap:wrap;font-size:11px}.keys{display:none}
+}
+@media(max-width:389px){.pos{display:none}.actions a{padding:0 7px}.word i{width:16px}.word{font-size:16px;gap:7px}.actions a>svg{display:none}.tools .tiny{display:none}.caption p{font-size:11px}}
+@media(max-height:480px)and(orientation:landscape){header,.rail,footer{display:none}main{display:block}#stage{height:calc(100svh - 67px);margin:0}.caption{min-height:65px}.caption p{margin:0}.row #pick{padding:1px 25px 4px 0}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0">
+<symbol id="up" viewBox="0 0 24 24"><path d="M6 18 18 6m-11 0h11v11"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+<symbol id="arrows" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+</svg>
+<header><div class="brand"><b class="word"><i></i>PADDOCK</b><span>2026 赛车影集</span></div>
+<div class="actions"><a id="review" href="Mobile.html">实拍对照<svg><use href="#up"/></svg></a><a id="original" target="_blank" rel="noopener">打开原图<svg><use href="#up"/></svg></a></div></header>
+<main>
+<aside class="rail"><h2>车队<span class="count">11</span></h2><nav id="list" aria-label="切换车队"></nav>
+<p class="note"><b>110 张高清渲染</b><br>各车队 7 张整车及细节图<br>另有 3 种车漆试色</p></aside>
+<section id="main">
+<div class="caption">
+<div><div class="row"><select id="pick" aria-label="切换车队"></select><h1><span id="team"></span><i id="code"></i></h1></div>
+<p aria-live="polite"><span id="label"></span><span class="meta" id="meta"></span><a id="noses" aria-label="对照实拍与展车鼻锥" hidden>展车鼻锥 ↗</a></p></div>
+<div class="tools"><a id="motion" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24"><path d="m7 5 12 7-12 7z"/></svg><span class="tiny">扫光</span></a>
+<button class="round" id="zoom" aria-label="放大细看" title="点击图片放大，拖动查看细节" aria-pressed="false"><svg><use href="#plus"/></svg></button>
+<button class="round" id="expand" aria-label="全屏" title="全屏  F"><svg><use href="#arrows"/></svg></button></div></div>
+<div id="stage">
+<img id="shot" alt="" draggable="false" decoding="async">
+<button class="prev round" aria-label="上一张" title="上一张"><svg><use href="#left"/></svg></button>
+<button class="next round" aria-label="下一张" title="下一张"><svg><use href="#right"/></svg></button>
+<div id="immersive"><button class="round" id="loupe" aria-label="放大或还原"><svg><use href="#plus"/></svg></button><button class="round" id="exit" aria-label="退出全屏"><svg><use href="#close"/></svg></button></div>
+<div id="frameTitle"></div><div id="missing" role="alert" hidden>原图未能加载，请检查本机车模工作区。</div>
+</div>
+<div class="bar"><div class="tabs"><button id="single" aria-pressed="true">本车全部</button><button id="same" aria-pressed="false">同机位看全场</button></div><div class="moves"><button class="mobileStep" id="prevSmall" aria-label="上一张"><svg><use href="#left"/></svg></button><div class="pos" id="pos"></div><button class="mobileStep" id="nextSmall" aria-label="下一张"><svg><use href="#right"/></svg></button></div></div>
+<nav id="strip" aria-label="缩略图"></nav>
+<footer><span id="hint">点图放大 · 拖动看细节</span><span class="keys">← → 翻图　 ↑ ↓ 换车　 F 全屏</span></footer>
+</section></main>
+<script>
+'use strict';
+const index=@@ALBUM@@;
+const cars=Object.keys(index.fleet), views=index.views.map(x=>x[0]);
+const $=id=>document.getElementById(id),stage=$('stage'),shot=$('shot');
+let car,view,same=false,scale=1,dx=0,dy=0,drag=null,shown='';
+const wrap=(n,length)=>(n%length+length)%length;
+const codeFile=(c,v)=>index.folder+cars[c]+'-'+views[v]+'.jpg';
+const nameOf=(c,v)=>index.fleet[cars[c]][0]+' '+cars[c]+' · '+index.views[v][1];
+const pad=n=>String(n).padStart(2,'0');
+function route(c,v,compare=same){
+ const key=cars[wrap(c,cars.length)]+'/'+views[wrap(v,views.length)]+(compare?'/grid':'');
+ if(location.hash!=='#'+key){location.hash=key}else update();
+}
+function move(n){if(same)route(car+n,view);else route(car,view+n)}
+function clamp(value,limit){return Math.max(-limit,Math.min(limit,value))}
+function size(){
+ if(!Number.isInteger(car))return;
+ const width=1920,height=index.fleet[cars[car]][2][view];
+ const fit=Math.min(stage.clientWidth/width,stage.clientHeight/height);
+ const w=width*fit,h=height*fit;
+ dx=clamp(dx,Math.max(0,(w*scale-stage.clientWidth)/2));
+ dy=clamp(dy,Math.max(0,(h*scale-stage.clientHeight)/2));
+ shot.style.width=w+'px';shot.style.height=h+'px';
+ shot.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')';
+ stage.classList.toggle('zoomed',scale>1);
+ $('zoom').setAttribute('aria-pressed',String(scale>1));
+}
+function reset(){scale=1;dx=dy=0;drag=null;stage.classList.remove('drag');size()}
+function zoom(x=0,y=0){
+ if(scale>1)return reset();
+ scale=stage.clientWidth>900?2.25:3;
+ dx=x*(1-scale);dy=y*(1-scale);size();
+}
+async function full(){
+ if(document.fullscreenElement){await document.exitFullscreen();reset();return}
+ if(stage.classList.contains('wide')){stage.classList.remove('wide');reset();return}
+ try{if(!stage.requestFullscreen)throw new Error('unsupported');await stage.requestFullscreen()}
+ catch{stage.classList.add('wide')}
+ reset()
+}
+function thumbRow(){
+ const strip=$('strip'),total=same?cars.length:views.length,which=same?car:view;
+ const rowKey=same?'grid-'+view:'case-'+car;
+ if(shown!==rowKey){
+  shown=rowKey;strip.replaceChildren();strip.style.setProperty('--num',total);
+  for(let i=0;i<total;i++){
+   const c=same?i:car,v=same?view:i,btn=document.createElement('button');
+   const img=new Image(),label=document.createElement('span');
+   btn.type='button';btn.className='thumb';btn.title=nameOf(c,v);
+   img.src=codeFile(c,v);img.alt='';img.decoding='async';
+   label.textContent=same?index.fleet[cars[c]][0]:index.views[v][1];
+   btn.append(img,label);btn.onclick=()=>{
+    route(c,v);
+    if(matchMedia('(max-width:680px)').matches&&stage.getBoundingClientRect().top<0)scrollTo(0,0)
+   };
+   strip.append(btn)
+  }
+ }
+ Array.from(strip.children).forEach((b,i)=>b.setAttribute('aria-current',String(i===which)));
+ const btn=strip.children[which];
+ if(strip.scrollWidth>strip.clientWidth+2)strip.scrollLeft+=btn.getBoundingClientRect().left+btn.clientWidth/2-strip.getBoundingClientRect().left-strip.clientWidth/2;
+ $('pos').innerHTML=pad(which+1)+' <span>/ '+pad(total)+'</span>';
+ $('single').setAttribute('aria-pressed',String(!same));$('same').setAttribute('aria-pressed',String(same))
+}
+function update(){
+ let [code,key,mode]=location.hash.slice(1).split('/');
+ car=Math.max(0,cars.indexOf(code));view=Math.max(0,views.indexOf(key));same=mode==='grid';
+ code=cars[car];key=views[view];
+ const [team,tint,sizes]=index.fleet[code];
+ document.documentElement.style.setProperty('--tint',tint);
+ document.title=nameOf(car,view)+' · Paddock';
+ $('code').textContent=code;$('team').textContent=team;$('pick').value=code;
+ Array.from($('list').children).forEach((b,i)=>b.setAttribute('aria-current',String(i===car)));
+ $('meta').textContent='1920 × '+sizes[view];
+ const variable=['angle','feature','survey'].includes(key);
+ $('same').textContent=variable?'同类看全场':'同机位看全场';
+ $('hint').textContent=(same&&variable?'各车取景不同　':'')+'点图放大 · 拖动看细节';
+ const hasShow=['R26','MAC-26','A526'].includes(code);
+ $('label').textContent=index.views[view][1]+(key.startsWith('mix')?'  ·  概念车漆':hasShow?'  ·  赛道版':'  ·  2026 车模渲染');
+ $('frameTitle').textContent=nameOf(car,view);
+ const src=codeFile(car,view);
+ $('original').href=src;
+ const section=({front:'NoseLip',side:'NoseRoot',cockpit:'Hoop',feature:'Camera'})[key]||'Track';
+ $('review').href='Mobile.html#'+code+'/'+section;
+ $('noses').hidden=!hasShow;
+ if(!$('noses').hidden)$('noses').href='Noses.html#'+code;
+ $('motion').hidden=!index.lights;
+ if(index.lights)$('motion').href=index.folder+code+'-light.mp4';
+ if(shot.getAttribute('src')!==src){
+  $('missing').hidden=true;shot.alt=nameOf(car,view);shot.src=src;
+  reset()
+ }
+ thumbRow()
+}
+for(const [i,code] of cars.entries()){
+ const [team,tint]=index.fleet[code],b=document.createElement('button');
+ b.className='car';b.style.setProperty('--hue',tint);
+ const tag=document.createElement('small');tag.textContent=code;
+ b.append(document.createElement('i'),document.createTextNode(team),tag);
+ b.onclick=()=>route(i,view);$('list').append(b);
+ $('pick').add(new Option(team+'   '+code,code))
+}
+$('pick').onchange=e=>route(cars.indexOf(e.target.value),view);
+$('single').onclick=()=>route(car,view,false);$('same').onclick=()=>route(car,view,true);
+$('prevSmall').onclick=document.querySelector('.prev').onclick=()=>move(-1);
+$('nextSmall').onclick=document.querySelector('.next').onclick=()=>move(1);
+$('expand').onclick=$('exit').onclick=full;
+$('zoom').onclick=$('loupe').onclick=()=>zoom();
+shot.onload=()=>{$('missing').hidden=true;size()};
+shot.onerror=()=>{$('missing').hidden=false};
+shot.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx,dy};
+ shot.setPointerCapture(e.pointerId);stage.classList.add('drag')
+};
+shot.onpointermove=e=>{
+ if(!drag||e.pointerId!==drag.id||scale===1)return;
+ dx=drag.dx+e.clientX-drag.x;dy=drag.dy+e.clientY-drag.y;size()
+};
+shot.onpointercancel=()=>{drag=null;stage.classList.remove('drag')};
+shot.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const x=e.clientX-drag.x,y=e.clientY-drag.y,b=stage.getBoundingClientRect();
+ drag=null;stage.classList.remove('drag');
+ if(Math.hypot(x,y)<7)zoom(e.clientX-b.left-b.width/2,e.clientY-b.top-b.height/2);
+ else if(scale===1&&Math.abs(x)>36&&Math.abs(x)>Math.abs(y)*1.55)move(x>0?-1:1)
+};
+addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.target.tagName==='SELECT')return;
+ switch(e.key){
+ case 'ArrowLeft':move(-1);break;case 'ArrowRight':move(1);break;
+ case 'ArrowUp':route(car-1,view);break;case 'ArrowDown':route(car+1,view);break;
+ case 'f':case 'F':full();break;
+ case 'Escape':if(stage.classList.contains('wide'))full();else reset();break;
+ default:return;
+ }
+ e.preventDefault()
+});
+addEventListener('hashchange',update);
+document.addEventListener('fullscreenchange',()=>{reset();requestAnimationFrame(size)});
+new ResizeObserver(size).observe(stage);
+update();
+</script></body></html>

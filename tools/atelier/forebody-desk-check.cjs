@@ -29,6 +29,10 @@ const url=pathToFileURL(path.resolve(pagePath)).href;
         const plots=!i.hidden?[...i.querySelectorAll('canvas')]:[...document.querySelectorAll('#lines canvas')];
         return {
           box:plots.filter(x=>x.parentElement.offsetWidth).map(c=>[c.width,c.height]),
+          phone:document.getElementById('phone').href,
+          album:document.getElementById('album').href,
+          guide:document.getElementById('matched')?.title,
+          book:document.getElementById('matched')?.href,
           title:document.title,caption:document.getElementById('caption').textContent,
           overflow:document.documentElement.scrollWidth-innerWidth,
           empty:[...document.querySelectorAll('a')].filter(a=>!a.hidden&&!a.href).length
@@ -36,6 +40,28 @@ const url=pathToFileURL(path.resolve(pagePath)).href;
       });
       assert(item.box.length>0&&item.box.every(p=>p[0]>270&&p[1]>64),label+' '+JSON.stringify(item));
       assert(item.caption&&!item.caption.includes('undefined')&&item.overflow<2&&item.empty===0,JSON.stringify(item));
+      if(!preview){
+        const [code,,view]=label.split('/');
+        const expected={NoseRoot:'NoseRoot',NoseLip:'NoseLip',Hoop:'Hoop',CameraTest:'Camera',FitRoofAlternate:'Camera',FitSakhirTrack:'Fit'}[view];
+        const guideLetter={NoseLip:'A',NoseRoot:'B',Hoop:'C',FitRoofPrimary:'D',
+          FitRoofAlternate:'G',FitLightRace:'L',FitLightSide:'K',FitLettersLeft:'O',FitLettersRight:'P',PortSide:'N',PortBore:'N',FitCasingsSide:'J',
+          FitOutriggerPrimary:'H',FitOutriggerAlternate:'I'}[view];
+        if(view.startsWith('FitHorns')){
+          const pick={Primary:'02',Alternate:'04',Wide:'06',Clay:'04',Zebra:'04'}[view.slice(8)];
+          assert(code==='A526'&&item.book.endsWith('/A526-Horns.blend')&&item.guide.includes('A526 / '+pick+' '),item.guide);
+          assert(fs.statSync(fileURLToPath(item.book)).size>100000);
+          assert.equal(new URL(item.phone).hash,'#A526/Camera');
+        }else{
+          assert(item.book.endsWith('/Matched.blend')&&item.guide.includes('Matched.blend')&&item.guide.includes(' '+code+' '),item.guide);
+        }
+        if(guideLetter)assert(item.guide.includes(guideLetter+'    '+code),item.guide);
+        const gallery=new URL(item.album);
+        assert(gallery.pathname.endsWith('/Forebody/Photos.html')&&gallery.hash.startsWith('#'+code+'/'));
+        const href=new URL(item.phone);
+        assert(href.protocol==='file:'&&href.pathname.endsWith('/Forebody/Mobile.html'));
+        assert.equal(href.hash.split('/')[0],'#'+code);
+        if(expected)assert.equal(href.hash,'#'+code+'/'+expected);
+      }
       visited.push(label);
     };
     await page.goto(url,{waitUntil:'load'});
@@ -196,6 +222,10 @@ const url=pathToFileURL(path.resolve(pagePath)).href;
         assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
         assert.equal(await button.getAttribute('aria-pressed'),'true');
       };
+      // A full run opens the dialog from the final cross-team section.
+      // Arrow keys must leave that exact parent view in place.
+      const parentHash='#'+visited.at(-1);
+      assert.equal(await page.evaluate(()=>location.hash),parentHash);
       await page.locator('#eleven').click();
       await page.waitForSelector('#fleet[open]');
       for(const v of ['Track','NoseLip','NoseRoot','Hoop','Camera','Flank','Wake'])await testBoard(v);
@@ -219,7 +249,8 @@ const url=pathToFileURL(path.resolve(pagePath)).href;
       assert.equal(await dialog.locator('.fleet-images canvas:first-child').evaluateAll(nodes=>
         new Set(nodes.map(n=>getComputedStyle(n).clipPath)).size),1);
       await page.keyboard.press('ArrowRight');
-      assert.equal(await page.evaluate(()=>location.hash),'#'+firstHash);
+      assert.equal(await page.evaluate(()=>location.hash),parentHash);
+      assert.equal(await page.evaluate(()=>document.body.dataset.ready),parentHash.slice(1));
       await page.setViewportSize({width:390,height:844});
       await testBoard('Hoop');
       await page.waitForSelector('#fleet [data-car="W17"] [data-native="true"]');
@@ -246,10 +277,27 @@ const url=pathToFileURL(path.resolve(pagePath)).href;
       const n=fs.statSync(fileURLToPath(lineup)).size;
       assert(n>1024&&n<8*1024*1024);
     }
+    const matched=await page.evaluate(()=>LINKS.matched);
+    if(matched||!preview){
+      assert(matched.endsWith('/Matched.blend'));
+      assert.equal(await page.locator('#matched').getAttribute('href'),matched);
+      const n=fs.statSync(fileURLToPath(matched)).size;
+      assert(n>1024*1024&&n<56*1024*1024);
+    }
+    const horns=await page.evaluate(()=>!!D.A526.edition.views.FitHornsPrimary);
+    const letters=await page.evaluate(()=>!!D['SF-26'].edition.views.FitLettersLeft);
+    const light=await page.evaluate(()=>!!D.FW48.edition.views.FitLightRace);
+    const primers=await page.evaluate(()=>Object.keys(D).filter(c=>D[c].edition.views.Primer));
+    if(!preview)assert.equal(primers.length,11);
+    const ports=await page.evaluate(()=>Object.keys(D).filter(c=>D[c].edition.views.PortSide));
+    if(!preview)assert.equal(ports.length,10);
+    assert(!ports.includes('VCARB-03'));
     const extrasFor=code=>{
       const names=new Set(['Edition/CameraTest']);
       const family=(key,labels)=>labels.split(' ').forEach(s=>names.add('Edition/'+key+s));
       const pair='Primary Alternate', meshes=' Clay Zebra', triple=pair+' Reverse';
+      if(primers.includes(code))names.add('Edition/Primer');
+      if(ports.includes(code))family('Port','Side Bore'+meshes);
       family('FitRoof',pair+(['VF-26','R26'].includes(code)?meshes:''));
       if(['SF-26','MCL40','AMR26','FW48','R26','MAC-26'].includes(code))names.add('Edition/OpticCases');
       if(['SF-26','MCL40','FW48','VCARB-03','MAC-26'].includes(code))family('FitInduction',pair+meshes);
@@ -262,14 +310,17 @@ const url=pathToFileURL(path.resolve(pagePath)).href;
       if(['RB22','VF-26'].includes(code))family('FitSakhir','Track Angle'+meshes);
       switch(code){
         case 'W17':family('Aerials','Side Japan Reverse'+meshes);break;
-        case 'SF-26':family('FitSpan',pair+' Side'+meshes);break;
+        case 'SF-26':family('FitSpan',pair+' Side'+meshes);
+          if(letters||!preview)family('FitLetters','Left Right');break;
         case 'AMR26':family('FitFlags',triple+' Front'+meshes);break;
         case 'A526':
           family('Tower','Side Reverse'+meshes);
+          if(horns||!preview)family('FitHorns',pair+' Wide'+meshes);
           for(const key of ['Studs','Spoon','Web','Chin'])family('Fit'+key,'Side High LowJP Foot Zebra');
           family('Solar','High Wide Sun');
           break;
         case 'FW48':
+          if(light||!preview)family('FitLight','Side Race');
           family('FitCopper',triple);
           family('FitOutrigger',pair+meshes);break;
         case 'VCARB-03':
@@ -370,6 +421,8 @@ const url=pathToFileURL(path.resolve(pagePath)).href;
           if(extras.has(key))assert(await page.evaluate(()=>{
             const r=d.edition.views[view], pair=proofChoice();
             const cols=r.board||r.project?[2,3]:[1,2];
+            if(r.primer&&pair.labels[1]!=='哑光白底漆')return false;
+            if(r.port&&pair.labels[1]!== (r.board?'试件网格':'N · 内壁试件'))return false;
             if(r.project&&pair.labels[1]!=='叠加投影 · Halo')return false;
             if(r.solar&&pair.labels[0]!=='维修区光源')return false;
             if(r.single&&pair.labels[1]!==('选装横件'+(r.board?'网格':'')))return false;

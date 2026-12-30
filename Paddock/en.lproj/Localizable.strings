@@ -261,6 +261,12 @@
 "车型版本" = "Model collection";
 "赛道版" = "Track";
 "原版侧箱" = "Original sidepods";
+"鼻锥" = "Nose";
+"赛道鼻锥" = "Race nose";
+"展车鼻锥" = "Show car nose";
+"展车鼻锥暂时无法加载" = "Show car nose unavailable";
+"已切回赛道鼻锥。" = "Restored the race nose.";
+"车身" = "Bodywork";
 "巴林侧箱" = "Bahrain sidepods";
 "巴林侧箱暂时无法加载" = "Bahrain sidepods unavailable";
 "已切回原版侧箱。" = "Switched back to the original sidepods.";

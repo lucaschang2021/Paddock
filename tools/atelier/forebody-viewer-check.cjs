@@ -11,6 +11,11 @@ const {chromium} = require(require.resolve('playwright-core', {paths: [__dirname
 const assets = path.resolve(__dirname, '../../Paddock/Resources/Track');
 const read = name => fs.readFileSync(path.join(assets, name));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const noses = {
+    audi: {file: 'R26-Nose.fit', on: '#audiNose', off: '#audiRace'},
+    alpine: {file: 'A526-Nose.fit', on: '#alpineNose', off: '#alpineRace'},
+    cadillac: {file: 'MAC-26-Nose.fit', on: '#cadillacNose', off: '#cadillacRace'}
+};
 const kits = {
     redbull: {file: 'RB22.fit', on: '#redBullFoils', off: '#redBullStock', view: 4, row: 3},
     haas: {file: 'VF-26.fit', on: '#haasFoils', off: '#haasStock', view: 4, row: 8},
@@ -60,7 +65,10 @@ function catalogue() {
         const kit = kits[car.id], stock = chassis(mesh, i);
         const fitted = kit && chassis(fittedMesh(mesh, kit, i), 0);
         if (kit) assert.notEqual(fitted, stock, car.code);
-        return {...car, kit, stock, fitted};
+        const nose = noses[car.id];
+        const profile = nose && chassis(fittedMesh(mesh, nose, 100 + i), 0);
+        if (profile) assert(![stock, fitted].includes(profile), car.code);
+        return {...car, kit, stock, fitted, nose, profile};
     });
 }
 
@@ -71,6 +79,9 @@ async function test(page, cars, source) {
     page.on('request', r => { if (/^(https?|wss?):/i.test(r.url())) errors.push(r.url()) });
     page.setDefaultTimeout(120000);
     await page.goto(source);
+    if (process.env.ATELIER_DRIVE_PASS === 'installed' && process.env.ATELIER_BODY_PASS === 'surface') {
+        assert.equal(await page.locator('#albumLink').getAttribute('href'), 'Forebody/Photos.html');
+    }
     await page.waitForSelector('canvas[data-ready=true], main[data-stills], .warn[data-failed]', {state: 'attached'});
     const canvas = page.locator('canvas');
     assert.equal(await canvas.getAttribute('data-ready'), 'true', await page.locator('.warn').textContent());
@@ -80,7 +91,8 @@ async function test(page, cars, source) {
     // Draw and sample in one task before Chromium discards the backbuffer.
     // The light studio's cockpit and sidepod cameras end on the chassis VAO.
     async function frame(car, view, fitted = false, checkMesh = false) {
-        const label = [car.code, view, fitted ? 'Bahrain' : 'standard'].join(' ');
+        const show = fitted === 'show';
+        const label = [car.code, view, show ? 'show' : fitted ? 'Bahrain' : 'standard'].join(' ');
         const result = await canvas.evaluate(async (el, [view, checkMesh]) => {
             const q = s => document.querySelector(s), gl = el.getContext('webgl2');
             if (view === null) window.onresize();
@@ -115,9 +127,9 @@ async function test(page, cars, source) {
         }, [view, checkMesh]);
         assert.deepEqual(errors, [], label + ' ' + errors.join(', '));
         assert(!result.lost && !result.error && result.visible > 340, label + ' ' + JSON.stringify(result));
-        assert.deepEqual(result.state, {code: car.code, plate: car.id, fit: fitted ? 'bahrain' : car.kit ? 'standard' : null,
-            row: fitted ? car.kit.row : car.row, active: view ?? -1}, label);
-        if (checkMesh) assert.equal(result.mesh, fitted ? car.fitted : car.stock, label + ' native chassis');
+        assert.deepEqual(result.state, {code: car.code, plate: car.id, fit: show ? 'show' : fitted ? 'bahrain' : car.kit || car.nose ? 'standard' : null,
+            row: show ? car.row + .125 : fitted ? car.kit.row : car.row, active: view ?? -1}, label);
+        if (checkMesh) assert.equal(result.mesh, show ? car.profile : fitted ? car.fitted : car.stock, label + ' native chassis');
         return result.image;
     }
 
@@ -131,6 +143,29 @@ async function test(page, cars, source) {
         const wing = await frame(car, 3), cockpit = await frame(car, 4, false, true), front = await frame(car, 5);
         assert.equal(new Set([wing, cockpit, front]).size, 3, car.code + ' static camera');
         fronts.add(front);
+        for (const option of Object.values(noses)) {
+            assert.equal(await page.locator(option.on).isVisible(), option === car.nose);
+            assert.equal(await page.locator(option.off).isVisible(), option === car.nose);
+        }
+        if (car.nose) {
+            const toggle = async choice => {
+                await page.locator(choice).click();
+                await page.locator(car.nose.on + '[aria-busy=false]').waitFor();
+            };
+            await toggle(car.nose.on);
+            assert.notEqual(wing, await frame(car, 3, 'show'), car.code + ' profile');
+            assert.notEqual(front, await frame(car, 5, 'show'), car.code + ' front');
+            await frame(car, 4, 'show', true);
+            if (kit) {
+                await toggle(kit.on);
+                await frame(car, kit.view, true, true);
+                await toggle(car.nose.on);
+                await frame(car, 4, 'show', true);
+            }
+            await toggle(car.nose.off);
+            assert.equal(await frame(car, 4, false, true), cockpit, car.code + ' restore');
+            checked.push(car.nose.file);
+        }
         if (kit) {
             const original = await frame(car, kit.view);
             for (const on of [true, false]) {
@@ -147,7 +182,7 @@ async function test(page, cars, source) {
         console.log('PASS', car.code, 'front wing, cockpit, front, native chassis', kit?.file ?? '');
     }
     assert.equal(fronts.size, 11, 'Repeated front views');
-    assert.deepEqual(checked.sort(), ['AMR26.fit', 'Atelier.fit', 'RB22.fit', 'VF-26.fit']);
+    assert.deepEqual(checked.sort(), ['A526-Nose.fit', 'AMR26.fit', 'Atelier.fit', 'MAC-26-Nose.fit', 'R26-Nose.fit', 'RB22.fit', 'VF-26.fit']);
     await page.locator('#next').click();
     const first = cars[0];
     await page.waitForFunction(id => document.querySelector('canvas:not([aria-busy])')?.dataset.plate === id, first.id);
@@ -174,7 +209,7 @@ async function test(page, cars, source) {
     await page.locator('#modes button').nth(1).click();
     assert.equal(await frame(first, 11), detail, 'factory paint');
     assert.deepEqual(errors, []);
-    console.log('PASS offline Track: 11 live cars, 4 reversible fits, 15 native chassis, rotation, reset, lamp and paint');
+    console.log('PASS offline Track: 11 live cars, 7 reversible fits, 18 native chassis, rotation, reset, lamp and paint');
 }
 
 (async () => {

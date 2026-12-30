@@ -1,12 +1,12 @@
 // PFT1 contains six independent recipes against the embedded Track files.
 // COPY reads only from its own parent. Literal bytes can unalign the next op.
-async function readFit({slot,payload}){
+async function readFit({slot,payload,nose}){
     const count=6,header=16+80*count,limit=48*1024*1024;
     const file=await unpack(payload,limit);
     const bytes=new Uint8Array(file),view=new DataView(file);
     const word=p=>view.getUint32(p,true);
     const requireFit=ok=>{if(!ok)throw Error('装配数据与当前车型不匹配')};
-    requireFit(bytes.length>=header&&word(0)===0x31544650&&word(4)===1&&word(8)===slot&&word(12)===count);
+    requireFit(bytes.length>=header&&word(0)===0x31544650&&word(4)===1&&word(8)===(nose?100+slot:slot)&&word(12)===count);
     let cursor=header;
     const directory=Array.from({length:count},(_,i)=>{
         const entry=16+80*i,start=word(entry),size=word(entry+4);
@@ -54,6 +54,7 @@ async function readFit({slot,payload}){
     requireFit([0x31525642,1,3,2048].every((v,i)=>rays[i]===v));
     requireFit(new Uint8Array(model.rayData,16,32).every((v,i)=>v===model.meshHash[i]));
     if(!pathProgram)model.rayData=null;
+    model.variant=nose?'show':'bahrain';
     return model;
 }
 
@@ -65,8 +66,11 @@ if(circuit&&(fitBytes||ventBytes||redBullFoils||haasFoils)){
     status.id='fitStatus';status.setAttribute('role','status');
     group.append(choices,status);
     $('.edition').append(group);
-    const kits=new Map();
+    const kits=[];
     for(const kit of [
+        {slot:5,id:'alpine',code:'A526',part:'鼻锥',nose:true,payload:'__ALPINE_NOSE__',control:'alpineNose',stock:'alpineRace'},
+        {slot:9,id:'audi',code:'R26',part:'鼻锥',nose:true,payload:'__AUDI_NOSE__',control:'audiNose',stock:'audiRace'},
+        {slot:10,id:'cadillac',code:'MAC-26',part:'鼻锥',nose:true,payload:'__CADILLAC_NOSE__',control:'cadillacNose',stock:'cadillacRace'},
         {slot:3,id:'redbull',code:'RB22',part:'短翼',base:'进气口',payload:redBullFoils,control:'redBullFoils',stock:'redBullStock'},
         {slot:8,id:'haas',code:'VF-26',part:'短翼',base:'进气口',payload:haasFoils,control:'haasFoils',stock:'haasStock'},
         {slot:9,id:'audi',code:'R26',part:'侧箱',payload:fitBytes,control:'sidepod'},
@@ -77,7 +81,7 @@ if(circuit&&(fitBytes||ventBytes||redBullFoils||haasFoils)){
         function option(id,stock){
             const button=document.createElement('button');
             button.id=id;button.type='button';button.hidden=true;
-            button.textContent=stock?'原版'+(kit.base||kit.part):'巴林'+kit.part;
+            button.textContent=kit.nose?(stock?'赛道版':'展车鼻锥'):(stock?'原版'+(kit.base||kit.part):'巴林'+kit.part);
             button.setAttribute('aria-describedby',status.id);
             button.onclick=()=>select(kit,stock);
             choices.append(button);
@@ -85,27 +89,29 @@ if(circuit&&(fitBytes||ventBytes||redBullFoils||haasFoils)){
         }
         if(kit.stock)kit.original=option(kit.stock,true);
         kit.button=option(kit.control,false);
-        kits.set(kit.slot,kit);
+        kits.push(kit);
     }
     let request=0,pending=false;
     function sync(message=''){
-        const kit=nextIndex===idx&&kits.get(idx),on=!!installed&&installed!==standard;
-        group.hidden=!kit;
-        for(const item of kits.values()){
-            item.button.hidden=item!==kit;
-            item.button.setAttribute('aria-pressed',String(item===kit&&on));
-            item.button.setAttribute('aria-busy',String(item===kit&&pending));
+        const available=kits.filter(item=>nextIndex===idx&&item.slot===idx);
+        const active=installed&&installed!==standard?installed.variant:'standard';
+        const on=active!=='standard';
+        group.hidden=!available.length;
+        for(const item of kits){
+            const matches=available.includes(item),selected=matches&&active===(item.nose?'show':'bahrain');
+            item.button.hidden=!matches;
+            item.button.setAttribute('aria-pressed',String(selected));
+            item.button.setAttribute('aria-busy',String(matches&&pending));
+            item.button.title=pending?'取消装配':selected&&!item.original?'恢复赛道版':item.button.textContent;
             if(item.original){
-                item.original.hidden=item!==kit;
-                item.original.setAttribute('aria-pressed',String(item===kit&&!on));
+                item.original.hidden=!matches;
+                item.original.setAttribute('aria-pressed',String(matches&&!on));
             }
         }
-        if(kit){
-            choices.setAttribute('aria-label',kit.code+' '+kit.part+'装配');
-            kit.button.title=pending?'取消装配':on?(kit.original?'巴林':'恢复原版')+kit.part:'切换至巴林'+kit.part;
-            canvas.dataset.fit=on?'bahrain':'standard';
-        }
-        else delete canvas.dataset.fit;
+        if(available.length){
+            choices.setAttribute('aria-label',available[0].code+' 车身装配');
+            canvas.dataset.fit=active;
+        }else delete canvas.dataset.fit;
         const desktop=camera&&!camera.hidden;
         if(desktop){
             camera.disabled=pending||on;
@@ -121,11 +127,12 @@ if(circuit&&(fitBytes||ventBytes||redBullFoils||haasFoils)){
     async function select(kit,stock){
         if(group.hidden||idx!==kit.slot||nextIndex!==idx)return;
         if(pending)return reset();
-        if(installed!==standard){
-            if(kit.original&&!stock)return;
-            install(standard);sync();draw();return;
+        if(stock||installed?.variant===(kit.nose?'show':'bahrain')){
+            if(installed!==standard&&(stock||!kit.original)){
+                install(standard);sync();draw();
+            }
+            return;
         }
-        if(stock)return;
         const ticket=++request;
         pending=true;
         // The desktop Cycles service only knows the original body. Its own
@@ -136,7 +143,7 @@ if(circuit&&(fitBytes||ventBytes||redBullFoils||haasFoils)){
         try{
             // Keep just the selected alternate in addition to the stock set.
             // Tickets also guard against late decodes after a team change.
-            for(const other of kits.values())if(other!==kit)other.loaded=null;
+            for(const other of kits)if(other!==kit)other.loaded=null;
             kit.loaded??=readFit(kit).catch(error=>{kit.loaded=null;throw error});
             const model=await kit.loaded;
             if(ticket!==request||idx!==kit.slot||nextIndex!==idx)return;

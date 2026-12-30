@@ -27,6 +27,7 @@ vec3 assemble(vec3 p,float g,float separation) {
 }
 #include "microsurface.glsl"
 #include "track.glsl"
+// REGISTERED_NOSE_PRINT
 #include "finishes.glsl"
 #include "floor.glsl"
 #include "liveries.glsl"
@@ -80,7 +81,9 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
     // The exact quarter-step is reserved for the R26 Bahrain assembly.
     // Resolve it before any lookup in the eleven independent artwork rows.
     bool bahrain=IS_TRACK&&settings.x==9.25;
+    bool exhibition=IS_TRACK&&(settings.x==5.125||settings.x==9.125||settings.x==10.125);
     float team=bahrain?9.:settings.x;
+    if(exhibition)team=floor(team);
     float row=team*80.0;
     float side=sign(p.z);
     float gloss=settings.z;
@@ -134,6 +137,9 @@ vec4 paint(vec3 p,vec3 n,vec3 eye,float mat,float occ,vec4 settings,vec4 geometr
             lay.y-=.149*(.114-p.x)*run*shoulder;
         }
         albedo=circuitInk(lay,n,mat,team,dx,race,base,second,trim,TEX_PASS);
+        if(exhibition&&race&&mat==1.&&x< -1.68&&z<.140){
+            albedo=exhibitionPrint(p,n,team,albedo,TEX_PASS);
+        }
         if(race&&mat==3.&&(team==4.||team==6.)&&z<.253&&y>.65&&y<1.023&&x<.729){
             vec2 layer=collarFilms(p,team);
             albedo=mix(albedo,team==4.?vec3(.0471,.0627,.0863):vec3(.0431,.0510,.0745),layer.x);

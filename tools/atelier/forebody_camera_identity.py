@@ -15,8 +15,10 @@ import re
 import numpy as np
 from PIL import Image
 
+from forebody_photo_marks import MARKS, SWAPS
 
-# Chassis, gallery number, gallery ID, Course ID, Daylight ID. 1 = yellow.
+
+# Chassis, gallery number, gallery ID, Course ID, first daylight ID. 1 = yellow.
 CHASSIS = (
     ('W17', 63, 0, 0, 0), ('SF-26', 44, 1, 1, 1), ('MCL40', 1, 1, 0, 0),
     ('RB22', 3, 0, 0, 0), ('AMR26', 14, 1, 0, 1), ('A526', 43, 1, 1, 0),
@@ -66,12 +68,43 @@ def inspect(pic, rect, expected, key):
     rect = list(map(int, rect))
     crop = pic.crop(rect)
     r, g, b = np.asarray(crop.convert('RGB'), float).transpose((2, 0, 1))
-    area = (r > 95) & (g > 110) & (g > r * .93) & (b < g * .69) & (b < r * .63)
+    # Chrome and the highlight roll-off can add a large neutral component.
+    # For the chartreuse stripe use the direction of the chroma, independent
+    # of that offset, with a minimum absolute difference above blue. This
+    # rejects cyan bodywork and the orange, green and red sponsor patches.
+    green_delta = g - b
+    red_delta = r - b
+    area = ((r > 95) & (g > 110) & (green_delta > 45) & (red_delta > 28) &
+            (red_delta > .53*green_delta) & (red_delta < 1.21*green_delta))
     fraction = float(area.mean())
-    assert area.size > 800 and (fraction > .03 if expected else fraction < .009), (key, expected, fraction)
+    assert area.size > 800 and (fraction > .06 if expected else fraction < .009), (key, expected, fraction)
     return dict(box=rect, yellow=bool(expected), fraction=round(fraction, 5))
 
+def photographed(pic, cell, code, key):
+    """Independent reference patches. Never translate the fitted camera to centre them."""
+    x, y, w, h = cell
+    assert (w, h) == (1380, 920)
+    u, v, yellow = MARKS[code][int(key == 'Alternate')]
+    box = [x+u-21, y+v-8, x+u+21, y+v+8]
+    pixels = np.asarray(pic.crop(box).convert('RGB'), dtype=float)
+    r, g, b = pixels.transpose(2, 0, 1)
+    fraction = ((r > 95) & (g > 110) & (g > r*.8) & (b < g*.69) & (b < r*.65)).mean()
+    dark = (pixels.max(axis=2) < 120).mean()
+    if yellow:
+        assert fraction > .40, (code, key, fraction)
+    else:
+        assert fraction < .01 and dark > .45, (code, key, fraction, dark)
+    return dict(box=box, yellow=bool(yellow), fraction=round(float(fraction), 5),
+                dark=round(float(dark), 5))
+
+
 def run(root, final=False):
+    for expect, colors in [(False, ((83, 217, 205), (244, 117, 10), (12, 215, 22),
+                                    (235, 10, 13), (226, 224, 207), (17, 17, 21))),
+                           (True, ((207, 229, 165), (180, 223, 9), (167, 170, 12)))]:
+        for rgb in colors:
+            card = Image.new('RGB', (40, 32), rgb)
+            inspect(card, (0, 0, 40, 32), expect, ('swatch', rgb))
     check = root / 'checks'
     folder = root / 'audit'
     survey = read(check / 'InstalledHeads.json')
@@ -80,7 +113,9 @@ def run(root, final=False):
         assert digest(TRACK / 'Atelier.mesh') == survey['mesh']
     grid = read(TRACK / 'Atelier.json')
     assert len(CHASSIS) == len(grid) == len(cameras) == 11
-    report = dict(mesh=survey['mesh'], shader=shaders(), author=digest(Path(__file__)), cars={})
+    report = dict(mesh=survey['mesh'], shader=shaders(), author=digest(Path(__file__)), cars={},
+                  marks=digest(HERE/'forebody_photo_marks.py'), exposure=digest(HERE/'forebody_identity_exposure.py'))
+    assert tuple(MARKS) == tuple(row[0] for row in CHASSIS)
     for car, (code, number, main, side, test) in zip(grid, CHASSIS):
         assert car['code'].replace(' ', '-') == code and int(car['number']) == number
         data = dict(number=number, span=cameras[code]['span'], windows=len(cameras[code]['windows']))
@@ -99,7 +134,20 @@ def run(root, final=False):
                     if key == 'Side':
                         rig, cell, expected = info['rig'], info['cells'][2], side
                     else:
-                        rig, cell, expected = info['shots'][key]['rig'], info['cells'][key + '1'], test
+                        photo = photographed(picture, info['cells'][key+'Photo'], code, key)
+                        data[key+'Photo'] = photo
+                        expected = photo['yellow']
+                        if key == 'Primary':
+                            assert expected == bool(test)
+                        elif code in SWAPS:
+                            stamp = info['sources']['daylightID']
+                            assert stamp == dict(author=report['exposure'], marks=report['marks'],
+                                                 yellow=[test, int(expected)])
+                            for item in info['shots'][key]['frames']:
+                                faces = item['assignment']
+                                assert faces['shade'] == int(expected) and faces['endDiscs'] == 76
+                                assert min(faces['untouched']) >= 480 and faces['bar'] > 500
+                        rig, cell = info['shots'][key]['rig'], info['cells'][key + '1']
                     data[key] = inspect(picture, project(rig, cell, ends), expected, (code, key))
         if final:
             name = code + '-front.jpg'

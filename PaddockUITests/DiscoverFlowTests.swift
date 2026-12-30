@@ -346,6 +346,34 @@ final class DiscoverFlowTests: XCTestCase {
     }
 
     @MainActor
+    private func inspectNose(_ code: String, in app: XCUIApplication) {
+        let controls = code == "R26" ? "sidepods" : (code == "A526" ? "alpine-nose" : "cadillac-nose")
+        let picker = app.segmentedControls["atelier-" + controls]
+        XCTAssertTrue(picker.waitForExistence(timeout: 8))
+        let race = picker.buttons.element(boundBy: 0)
+        let fitted = picker.buttons.element(boundBy: code == "R26" ? 2 : 1)
+        XCTAssertTrue(race.isSelected)
+        XCTAssertEqual(fitted.label, "展车鼻锥")
+        let strip = app.scrollViews["atelier-views"]
+        let front = app.buttons["atelier-view-3"]
+        for _ in 0..<3 where !front.isHittable { strip.swipeLeft(velocity: .slow) }
+        front.tap()
+        let initial = code == "R26" ? "原版侧箱" : "赛道鼻锥"
+        waitForCar(code, in: app, collection: "赛道版", sidepods: initial)
+        keepScreen("Atelier-Track-" + code + "-Race-Nose")
+        fitted.tap()
+        waitForCar(code, in: app, collection: "赛道版", sidepods: "展车鼻锥")
+        XCTAssertTrue(fitted.isSelected && front.isSelected)
+        keepScreen("Atelier-Track-" + code + "-Show-Nose")
+        race.tap()
+        waitForCar(code, in: app, collection: "赛道版", sidepods: initial)
+        XCTAssertTrue(race.isSelected && front.isSelected)
+        app.buttons["atelier-reset"].tap()
+        for _ in 0..<3 where !app.buttons["atelier-view-0"].isHittable { strip.swipeRight() }
+        waitForCar(code, in: app, sidepods: initial)
+    }
+
+    @MainActor
     private func inspectR26Sidepods(in app: XCUIApplication) {
         inspectTrackKit("R26", id: "sidepods", names: ("原版侧箱", "巴林侧箱"),
                         camera: 1, view: "Side", printKey: "angle", in: app)
@@ -422,6 +450,7 @@ final class DiscoverFlowTests: XCTestCase {
                 XCTAssertFalse(app.segmentedControls["atelier-redbull-intake"].exists)
                 XCTAssertFalse(app.segmentedControls["atelier-haas-intake"].exists)
             }
+            if ["R26", "MAC-26", "A526"].contains(code) { inspectNose(code, in: app) }
             if code == "R26" { inspectR26Sidepods(in: app) }
             else { XCTAssertFalse(app.segmentedControls["atelier-sidepods"].exists) }
             if code == "AMR26" {

@@ -3056,6 +3056,152 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
     return coat;
 }
 
+// Vehicle coordinates only. Plate origin (120, 1664), 2144 x 608.
+float3 exhibitionPrint(float3 p,float3 n,float team,float3 colour,texture2d<float> atlas, texture2d<float> probe, texture3d<float> contact, texture2d<float> fogImage, texture3d<float> displayLook, texture3d<float> carField, texture3d<float> opticalResponse, float4 rayPixel, texture2d<float> visibilityCone){
+    float advance=p.x+2.860, height=p.y, across=p.z, span=abs(p.z), up=n.y;
+    if(team==9.){ // R26
+        float ink0=span * 13.84;
+        float ink1=ink0 * ink0;
+        float ink2=advance * 0.41;
+        float ink3=height - 0.263;
+        float ink4=ink3 * 1.28;
+        float ink5=ink2 + ink4;
+        float ink6=ink5 - 0.034;
+        float ink7=ink1 * 0.012;
+        float ink8=ink7 + 0.025;
+        float ink9=ink1 * ink8;
+        float ink10=ink6 + ink9;
+        float ink11=min(ink10,0.093);
+        float ink12=smoothstep(0.234,0.283,ink6);
+        float ink13=1.-smoothstep(0.365,0.47,ink6);
+        float ink14=ink12 * ink13;
+        float ink15=ink14 * 0.042;
+        float ink16=ink6 + ink15;
+        float ink17=max(ink11,ink16);
+        float ink18=1.-smoothstep(0.423,0.569,advance);
+        float ink19=smoothstep(0.14,0.36,up);
+        float ink20=ink18 * ink19;
+        float ink21=1.-smoothstep(0.08,0.097,span);
+        float ink22=ink20 * ink21;
+        float ink23=smoothstep(0.239,0.252,height);
+        float ink24=ink22 * ink23;
+        float ink25=max(ink17,0.0);
+        float ink26=across * 0.964;
+        float3 ink27=PLATE(float2(120.,1664.),float2(2144.,608.),float2(ink25/2.144,.5+ink26/.608));
+        float ink28=smoothstep(0.0005,0.0025,ink17);
+        float3 ink29=mix(float3(0.6588235,0.6588235,0.6705882),ink27,ink28);
+        float ink30=ink27.r;
+        float ink31=ink27.g;
+        float ink32=ink30 - ink31;
+        float ink33=smoothstep(0.22,0.59,ink32);
+        float ink34=smoothstep(0.001,0.003,ink17);
+        float ink35=ink33 * ink34;
+        float3 ink36=mix(ink29,float3(0.9294118,0.0392157,0.0784314),ink35);
+        float ink37=ink27.b;
+        float ink38=1.-smoothstep(0.126,0.26,ink37);
+        float ink39=max(ink35,ink38);
+        float ink40=ink24 * ink39;
+        colour=mix(colour,ink36,ink24); // Silver and crest
+    }
+    if(team==10.){ // MAC-26
+        float ink0=1.-smoothstep(0.684,0.914,advance);
+        float ink1=smoothstep(0.052,0.522,advance);
+        float ink2=ink1 * 0.017;
+        float ink3=span - ink2;
+        float ink4=1.-smoothstep(0.114,0.122,ink3);
+        float ink5=span * 10.0;
+        float ink6=ink5 * ink5;
+        float ink7=advance * 0.095;
+        float ink8=height + ink7;
+        float ink9=ink8 - 0.224;
+        float ink10=ink6 * ink6;
+        float ink11=ink10 * 0.035;
+        float ink12=ink11 + 0.002;
+        float ink13=ink6 * ink12;
+        float ink14=ink9 - ink13;
+        float ink15=smoothstep(-0.0012,0.0012,ink14);
+        float ink16=1.-smoothstep(0.112,0.118,ink3);
+        float ink17=ink15 * ink16;
+        float ink18=ink0 * ink4;
+        float ink19=smoothstep(0.18,0.209,height);
+        float ink20=ink18 * ink19;
+        float ink21=smoothstep(-0.12,0.08,up);
+        float ink22=ink20 * ink21;
+        float ink23=ink8 - 0.26;
+        float ink24=ink23 * 2.26;
+        float ink25=ink24 - 0.11;
+        float ink26=smoothstep(0.088,0.136,span);
+        float ink27=ink26 * -0.12;
+        float ink28=ink27 + 0.864;
+        float ink29=across * ink28;
+        float ink30=max(ink25,0.006);
+        float3 ink31=PLATE(float2(120.,1664.),float2(2144.,608.),float2(ink30/2.144,.5+ink29/.608));
+        float ink32=1.-smoothstep(0.001,1.0,ink17);
+        float ink33=ink22 * ink32;
+        float ink34=ink22 * ink17;
+        float ink35=ink31.b;
+        float ink36=1.-smoothstep(0.33,0.66,ink35);
+        float ink37=ink22 * ink17;
+        float ink38=ink37 * ink36;
+        colour=mix(colour,float3(0.0784314,0.0901961,0.1176471),ink33); // Twill reveal
+        colour=mix(colour,ink31,ink34); // Ivory return
+    }
+    if(team==5.){ // A526
+        float ink0=1.-smoothstep(1.106,1.177,advance);
+        float ink1=1.-smoothstep(0.099,0.112,span);
+        float ink2=height - 0.3;
+        float ink3=advance * 0.06;
+        float ink4=ink2 + ink3;
+        float ink5=span * 10.0;
+        float ink6=ink5 * ink5;
+        float ink7=ink6 * ink6;
+        float ink8=ink7 * 0.02;
+        float ink9=ink4 - ink8;
+        float ink10=smoothstep(-0.004,-0.001,ink9);
+        float ink11=ink0 * ink1;
+        float ink12=smoothstep(0.055,0.25,up);
+        float ink13=ink11 * ink12;
+        float ink14=smoothstep(0.219,0.26,height);
+        float ink15=ink13 * ink14;
+        float ink16=ink4 * 2.5;
+        float ink17=ink16 + 1.7;
+        float ink18=ink4 * ink17;
+        float ink19=ink18 + 0.024;
+        float ink20=smoothstep(0.063,0.139,ink4);
+        float ink21=ink20 * 0.022;
+        float ink22=ink19 - ink21;
+        float ink23=max(ink22,0.052);
+        float ink24=across * 0.987;
+        float3 ink25=PLATE(float2(120.,1664.),float2(2144.,608.),float2(ink23/2.144,.5+ink24/.608));
+        float ink26=ink25.r;
+        float ink27=smoothstep(0.42,0.83,ink26);
+        float ink28=ink25.g;
+        float ink29=1.-smoothstep(0.59,0.79,ink28);
+        float ink30=ink27 * ink29;
+        float ink31=ink25.b;
+        float ink32=ink25.r;
+        float ink33=ink31 - ink32;
+        float ink34=smoothstep(0.16,0.35,ink33);
+        float ink35=ink25.b;
+        float ink36=smoothstep(0.42,0.68,ink35);
+        float ink37=ink34 * ink36;
+        float3 ink38=mix(ink25,float3(0.9490196,0.4039216,0.6784314),ink30);
+        float3 ink39=mix(ink38,float3(0.0862745,0.4823529,0.8156863),ink37);
+        float ink40=1.-smoothstep(0.001,1.0,ink10);
+        float ink41=ink15 * ink40;
+        float ink42=ink15 * ink10;
+        float ink43=ink15 * ink10;
+        float ink44=ink43 * ink37;
+        float ink45=1.-smoothstep(0.08,0.91,ink37);
+        float ink46=1.-smoothstep(0.08,0.91,ink30);
+        float ink47=ink45 * ink46;
+        float ink48=ink15 * ink10;
+        float ink49=ink48 * ink47;
+        colour=mix(colour,float3(0.1019608,0.1176471,0.1568627),ink41); // Carbon lower rim
+        colour=mix(colour,ink39,ink42); // Rounded pink deck
+    }
+    return colour;
+}
 float ribbon(float d,float halfSize,float blur) {
     return 1.0-smoothstep(max(.0,halfSize-blur),halfSize+blur,abs(d));
 }
@@ -4240,7 +4386,9 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
     // The exact quarter-step is reserved for the R26 Bahrain assembly.
     // Resolve it before any lookup in the eleven independent artwork rows.
     bool bahrain=IS_TRACK&&settings.x==9.25;
+    bool exhibition=IS_TRACK&&(settings.x==5.125||settings.x==9.125||settings.x==10.125);
     float team=atelierTeam;
+    if(exhibition)team=floor(team);
     float row=team*80.0;
     float side=sign(p.z);
     float gloss=settings.z;
@@ -4294,6 +4442,9 @@ float4 paint(float3 p,float3 n,float3 eye,float mat,float occ,float4 settings,fl
             lay.y-=.149*(.114-p.x)*run*shoulder;
         }
         albedo=circuitInk(lay,n,mat,team,dx,race,base,second,trim,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+        if(exhibition&&race&&mat==1.&&x< -1.68&&z<.140){
+            albedo=exhibitionPrint(p,n,team,albedo,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+        }
         if(race&&mat==3.&&(team==4.||team==6.)&&z<.253&&y>.65&&y<1.023&&x<.729){
             float2 layer=collarFilms(p,team);
             albedo=mix(albedo,team==4.?float3(.0471,.0627,.0863):float3(.0431,.0510,.0745),layer.x);

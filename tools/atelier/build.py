@@ -5,18 +5,22 @@ from hashlib import sha256
 import gzip
 import json
 import math
+import os
 import struct
 import sys
 from comparison import insert_comparison, insert_film, KEYS
 from closeups import paint_camera, orbit_distance
 from grid import GRID
 from edition import ASSETS, RESOURCES, TRACK
+from forebody_planform_lacquer import shader as exhibition_print
 from lights import panels, detail_panels, panel_axes, wet_sources, inspection_panels, concrete_panels
 
 here = Path(__file__).resolve().parent
 app = here.parents[1]/'Paddock'
 assets = ASSETS
 surface = (here/'surface.glsl').read_text(encoding='utf-8')
+assert surface.count('// REGISTERED_NOSE_PRINT') == 1
+surface = surface.replace('// REGISTERED_NOSE_PRINT',exhibition_print())
 for module in ('wings','cone','microsurface','finishes','liveries','wet','floor','track'):
     surface = surface.replace(f'#include "{module}.glsl"', (here/f'{module}.glsl').read_text(encoding='utf-8'))
 
@@ -204,7 +208,10 @@ if sys.argv[1] not in ('--check-metal','--metal-only'):
         html=html.replace('<button>常规</button><button>分站设计</button>',
                           '<button>自选漆</button><button>赛道涂装</button>')
         html=html.replace('<button>特写</button></div>', '<button>特写</button><button>侧面</button><button>赛道</button><button>结构</button></div>',1)
-        html=html.replace('<button id="compareCoats"', '<a id="albumLink" target="_blank" rel="noopener" href="Track/Track.html">摄影册</a><button id="compareCoats"',1)
+        installed=(os.environ.get('ATELIER_DRIVE_PASS')=='installed' and
+                   os.environ.get('ATELIER_BODY_PASS')=='surface')
+        album='Forebody/Photos.html' if installed else 'Track/Track.html'
+        html=html.replace('<button id="compareCoats"', f'<a id="albumLink" target="_blank" rel="noopener" href="{album}">摄影册</a><button id="compareCoats"',1)
     html = insert_comparison(html,stills)
     html = insert_film(html,stills,embedded=True,track=TRACK)
     browser_plate=plate
@@ -253,7 +260,9 @@ if sys.argv[1] not in ('--check-metal','--metal-only'):
     # constants in the browser shader before the driver compiles the art paths.
     html=html.replace('__FIT_CODE__',(here/'fit.js').read_text(encoding='utf-8') if TRACK else '')
     for token,archive in (('__FIT_BYTES__','Atelier.fit'),('__VENT_BYTES__','AMR26.fit'),
-                          ('__RB_FOIL_BYTES__','RB22.fit'),('__VF_FOIL_BYTES__','VF-26.fit')):
+                          ('__RB_FOIL_BYTES__','RB22.fit'),('__VF_FOIL_BYTES__','VF-26.fit'),
+                          ('__ALPINE_NOSE__','A526-Nose.fit'),('__AUDI_NOSE__','R26-Nose.fit'),
+                          ('__CADILLAC_NOSE__','MAC-26-Nose.fit')):
         change=b64encode(gzip.compress((assets/archive).read_bytes(),mtime=0)).decode() if TRACK else ''
         html=html.replace(token,change)
     del change
