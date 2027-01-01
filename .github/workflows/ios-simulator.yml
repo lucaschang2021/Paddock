@@ -392,7 +392,7 @@ jobs:
               if os.environ["PADDOCK_CLOUD_PRESENCE"] in ("both","trio"):
                   expected.add("Mobile-Singapore")
               if os.environ["PADDOCK_CLOUD_PRESENCE"] == "trio":
-                  expected.add("Mobile-Milan")
+                  expected.update({"Mobile-Milan", "Mobile-Native-Preview"})
           for case in json.loads((source / "manifest.json").read_text()):
               for item in case["attachments"]:
                   name = item["exportedFileName"]

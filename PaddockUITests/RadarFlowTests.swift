@@ -48,8 +48,8 @@ final class RadarFlowTests: XCTestCase {
         return (host, presence)
     }
 
-    /// Real iOS Safari, using public URLs only. No notification permission,
-    /// installation or credentials. Stop after confirming the public ticket page.
+    /// Real iOS Safari, using public URLs only. No notification permission or
+    /// credentials. Stop after confirming the public ticket page.
     @MainActor
     func testPublicMobileLanding() throws {
         let (host, presence) = try approvedPilot()
@@ -108,9 +108,55 @@ final class RadarFlowTests: XCTestCase {
                     forbidden: ["允许通知并配对"] + (booking ? [] : [action]))
         }
         if presence == "trio" {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
+            app.launchEnvironment["PADDOCK_API_BASE_URL"] = "https://" + host
+            app.launch()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
+                .firstMatch.waitForExistence(timeout: 60))
             try visit("/?event=90ae0b87-455d-4d0b-9bfa-391b5707c75a", "Milan", primary: "Allianz MiCo",
                       expecting: ["F1 FanFest", "2027.02.18", "2027.02.20", "预约待确认",
-                                  "免费入场", "暂无已核实的预约入口"], booking: false)
+                                  "免费入场", "暂无已核实的预约入口", "在「围场实测」中查看纪念卡"], booking: false)
+            // Use the deployed anchor, never inject a scheme URL into the app.
+            let nativeLink = safari.webViews.firstMatch.descendants(matching: .link)
+                .matching(NSPredicate(format: "label CONTAINS %@", "在「围场实测」中查看纪念卡")).firstMatch
+            XCTAssertTrue(nativeLink.waitForExistence(timeout: 12))
+            XCTAssertTrue(nativeLink.isHittable)
+            let tapped = Date()
+            nativeLink.tap()
+            if !app.wait(for: .runningForeground, timeout: 1) {
+                // The simulator can surface the system open prompt as a sheet
+                // or alert. Only confirm the explicitly named Paddock target.
+                let open = NSPredicate(format: "label IN %@", ["Open", "打开", "打開"])
+                let prompt = safari.descendants(matching: .any)
+                    .matching(NSPredicate(format: "elementType == %d OR elementType == %d",
+                                          XCUIElement.ElementType.alert.rawValue,
+                                          XCUIElement.ElementType.sheet.rawValue)).firstMatch
+                if prompt.waitForExistence(timeout: 6) {
+                    let labels = [prompt.label] + prompt.staticTexts.allElementsBoundByIndex.map(\.label)
+                    XCTAssertTrue(labels.contains { $0.contains("围场") || $0.contains("Paddock") },
+                                  "Unrecognized app handoff prompt")
+                    let allow = prompt.buttons.matching(open).firstMatch
+                    XCTAssertTrue(allow.isHittable, "Expected the app-open action")
+                    allow.tap()
+                }
+            }
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+            let preview = app.buttons["event-slab-preview"].firstMatch
+            XCTAssertTrue(preview.waitForExistence(timeout: 30))
+            let reached = Date()
+            XCTAssertFalse(app.buttons["collect-now"].exists)
+            preview.tap()
+            let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+            XCTAssertTrue(face.waitForExistence(timeout: 12))
+            XCTAssertTrue(face.label.contains("F1 FanFest") && face.label.contains("Allianz MiCo"))
+            XCTAssertFalse(app.buttons["share-keepsake"].exists)
+            let proof = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
+                                      uniformTypeIdentifier: "public.png")
+            proof.name = "Mobile-Native-Preview.png"
+            proof.lifetime = .keepAlways
+            add(proof)
+            print("MOBILE_TO_APP tap_to_detail_xctest_ms=\(Int(reached.timeIntervalSince(tapped) * 1000))")
         }
         if presence != "munich" {
             try visit("/?event=" + singapore, "Singapore", primary: "B1 Atrium",
