@@ -333,6 +333,11 @@ final class PaddockStore {
                     if ProcessInfo.processInfo.isLowPowerModeEnabled { break }
                     livePulse.received(line, readerKey: endpoint.cacheKey, now: .now)
                     guard let sequence = RadarHint.sequence(line) else { continue }
+                    #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                    // The initial head can already be present in the snapshot.
+                    // This measures delivery, independently of any delta read.
+                    if sequence <= 128 { ArrivalClock.mark("STREAM_HEAD_" + String(sequence)) }
+                    #endif
                     while isRefreshing { try await Task.sleep(for: .milliseconds(80)) }
                     try Task.checkCancellation()
                     guard garage?.key == endpoint.cacheKey, canRead(endpoint) else { break }

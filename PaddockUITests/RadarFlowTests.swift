@@ -335,6 +335,69 @@ final class RadarFlowTests: XCTestCase {
     /// An opt-in, read-only check of the signed public projection. No fixture,
     /// simulated clock, push authorization, live-stream override or order flow.
     @MainActor
+    func testUnattendedPilotDiscovery() throws {
+        let (host, _) = try approvedPilot()
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)"]
+        app.launchEnvironment["PADDOCK_API_BASE_URL"] = "https://" + host
+        app.launch()
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-")).firstMatch
+        let action = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
+        let status = app.descendants(matching: .any).matching(identifier: "event-lifecycle").firstMatch
+        let close = app.buttons["close-detail"].firstMatch
+        func proof(_ label: String) {
+            let shot = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
+                                     uniformTypeIdentifier: "public.png")
+            shot.name = "Radar-Public-" + label + ".png"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        func card(_ id: String, fields: [String], ticket: Bool) -> XCUIElement {
+            // Use the full directory, independent of the current featured pair.
+            let rows = app.buttons.matching(identifier: "grid-" + id)
+            let row = rows.firstMatch
+            reveal(row, in: app)
+            XCTAssertEqual(rows.count, 1)
+            let description = row.label
+            for field in fields + ["已公布", ticket ? "可预约" : "预约状态待公布"] {
+                XCTAssertTrue(description.contains(field), "Missing public field \(field)")
+            }
+            XCTAssertEqual(description.contains("提供预约入口"), ticket)
+            return row
+        }
+        XCTAssertTrue(first.waitForExistence(timeout: 65))
+        XCTAssertFalse(app.buttons["重新连接"].exists)
+        XCTAssertFalse(app.buttons["feature-silver-arrows"].exists)
+        proof("Discover")
+        let pending = card("6c646648-1312-8028-a66e-449172cdd43d", fields: [
+            "Casa F1", "Automobile Club Milano", "2027-02-17", "2027-02-20"], ticket: false)
+        pending.tap()
+        XCTAssertTrue(status.waitForExistence(timeout: 20))
+        XCTAssertEqual(status.value as? String, "已公布")
+        reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
+        XCTAssertFalse(action.exists)
+        XCTAssertFalse(app.buttons["collect-now"].exists)
+        proof("Pending")
+        close.tap()
+        XCTAssertTrue(status.waitForNonExistence(timeout: 15))
+        for _ in 0..<3 where !first.isHittable { app.swipeDown() }
+        let london = card("4fe16460-38eb-85ed-a6e4-0293e082fd3e", fields: [
+            "W50 Live", "26 Leake Street", "London", "2027-02-11", "2027-02-28"], ticket: true)
+        london.tap()
+        XCTAssertTrue(status.waitForExistence(timeout: 20))
+        XCTAssertEqual(status.value as? String, "已公布")
+        XCTAssertFalse(app.buttons["collect-now"].exists)
+        proof("London")
+        reveal(action, in: app)
+        XCTAssertEqual(action.value as? String, "https://www.universe.com/events/w50-live-tickets-SRLPTM")
+        proof("Ticket")
+        action.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 35))
+        print("RADAR_PUBLIC_SAFARI true")
+    }
+
+    @MainActor
     func testPublicCloudDiscovery() throws {
         let (host, presence) = try approvedPilot()
         let app = XCUIApplication()
