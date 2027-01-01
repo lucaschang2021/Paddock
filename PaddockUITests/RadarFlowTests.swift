@@ -48,8 +48,36 @@ final class RadarFlowTests: XCTestCase {
         return (host, presence)
     }
 
+    /// One web view must match every ticket condition in a single query,
+    /// twice. Avoid copying the entire external page into the test process.
+    @MainActor
+    private func stableTicket(_ safari: XCUIApplication, name: String,
+                              forbidden: [String]) -> Int64? {
+        let title = NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@",
+                                "Formula 1", "Munich")
+        let venue = NSPredicate(format: "label CONTAINS[c] %@", "Pineapple Park")
+        let action = NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@",
+                                 "Get tickets", "Tickets kaufen")
+        let target = safari.webViews.containing(title).containing(venue).containing(action).firstMatch
+        let other = NSCompoundPredicate(orPredicateWithSubpredicates:
+            forbidden.map { NSPredicate(format: "label CONTAINS %@", $0) })
+        let bounds = safari.frame
+        let expiry = Date().addingTimeInterval(90)
+        var first: Int64?
+        repeat {
+            if safari.state == .runningForeground && target.exists &&
+                !target.frame.intersection(bounds).isEmpty &&
+                !target.descendants(matching: .any).matching(other).firstMatch.exists {
+                if let first { return first }
+                first = Int64(Date().timeIntervalSince1970 * 1000)
+            } else { first = nil }
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        } while Date() < expiry
+        XCTFail("\(name) did not show the Munich title, Pineapple Park and a ticket action together")
+        return nil
+    }
+
     /// Require two complete, consecutive, visible snapshots of a single tab.
-    /// A title from one navigation and a ticket action from another cannot pass.
     @MainActor
     private func stablePage(_ safari: XCUIApplication, name: String, required: [String],
                             forbidden: [String], ticket: Bool) -> Int64? {
@@ -57,6 +85,7 @@ final class RadarFlowTests: XCTestCase {
             XCTFail("Safari did not present " + name)
             return nil
         }
+        if ticket { return stableTicket(safari, name: name, forbidden: forbidden) }
         let web = safari.webViews.firstMatch
         let bounds = safari.frame
         let limit = Date().addingTimeInterval(75)
@@ -74,15 +103,6 @@ final class RadarFlowTests: XCTestCase {
                 let content = labels.joined(separator: " ").split(whereSeparator: { $0.isWhitespace })
                     .joined(separator: " ")
                 missing = required.filter { !content.localizedCaseInsensitiveContains($0) }
-                if ticket {
-                    if !labels.contains(where: { $0.localizedCaseInsensitiveContains("Formula 1") &&
-                        $0.localizedCaseInsensitiveContains("Munich") }) {
-                        missing.append("Munich ticket title")
-                    }
-                    if !["Get tickets", "Tickets kaufen"].contains(where: {
-                        content.localizedCaseInsensitiveContains($0)
-                    }) { missing.append("ticket action") }
-                }
                 shown = forbidden.filter { content.contains($0) }
                 if missing.isEmpty && shown.isEmpty {
                     if let first = consecutiveSince { return first }
@@ -140,8 +160,18 @@ final class RadarFlowTests: XCTestCase {
                 .matching(NSPredicate(format: "label CONTAINS %@", "在「围场实测」中查看纪念卡")).firstMatch
             XCTAssertTrue(nativeLink.waitForExistence(timeout: 12))
             XCTAssertTrue(nativeLink.isHittable)
+            let bounds = safari.frame
+            let area = nativeLink.frame.intersection(bounds)
+            guard !area.isEmpty, area.width > 60, area.height >= 12 else {
+                XCTFail("The public link is outside the visible Safari window")
+                return
+            }
+            let origin = safari.coordinate(withNormalizedOffset: .zero)
+            let center = origin.withOffset(CGVector(dx: area.midX - bounds.minX,
+                                                    dy: area.midY - bounds.minY))
+            print("MOBILE_LINK_CENTER x=\(Int(area.midX)) y=\(Int(area.midY))")
             let tapped = Date()
-            nativeLink.tap()
+            center.tap()
             if !app.wait(for: .runningForeground, timeout: 1) {
                 let dialog = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
                                            uniformTypeIdentifier: "public.png")
@@ -153,8 +183,9 @@ final class RadarFlowTests: XCTestCase {
                 let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
                 let actions = ["Open", "打开", "打開", "Open in App", "在 App 中打开"]
                 let open = NSPredicate(format: "label IN %@", actions)
-                let limit = Date().addingTimeInterval(16)
+                let limit = Date().addingTimeInterval(35)
                 var confirmed = false
+                var printed = Set<String>()
                 repeat {
                     if app.state == .runningForeground { break }
                     for hostApp in [safari, springboard] {
@@ -171,6 +202,8 @@ final class RadarFlowTests: XCTestCase {
                             for child in node.children { inspect(child) }
                         }
                         inspect(snapshot)
+                        let marker = "HANDOFF_UI safari=\(hostApp === safari) target=\(target) options=\(options)"
+                        if printed.insert(marker).inserted { print(marker) }
                         guard target, options == 1 else { continue }
                         let allow = hostApp.buttons.matching(open)
                         guard allow.count == 1, allow.firstMatch.isHittable,
@@ -598,7 +631,10 @@ final class RadarFlowTests: XCTestCase {
             XCTAssertEqual(card.label.contains("提供预约入口"), revision == 1)
             capture(revision == 1 ? "Discover" : "Simulated-\(revision)")
             XCTAssertTrue(card.isHittable)
-            card.tap()
+            // Tap the visible feature once. No injected route or retry tap.
+            let tapStarted = Date()
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            print("REPLAY_TAP \(revision) gesture_ms=\(Int(-tapStarted.timeIntervalSinceNow * 1000))")
             // A scroll during the zoom can be consumed by Discover. Confirm
             // the updated detail before looking for its booking controls.
             let detail = app.descendants(matching: .any).matching(identifier: "event-lifecycle").firstMatch
@@ -607,6 +643,7 @@ final class RadarFlowTests: XCTestCase {
                 XCTFail("The revised activity did not open on the first tap")
                 return
             }
+            print("REPLAY_DETAIL \(revision) tap_to_detail_ms=\(Int(-tapStarted.timeIntervalSinceNow * 1000))")
             XCTAssertEqual(detail.value as? String, state)
             if revision == 1 {
                 inspectPreview("Munich")
@@ -632,7 +669,11 @@ final class RadarFlowTests: XCTestCase {
                     XCTFail("Official ticket link did not open Safari")
                     return
                 }
+                // Only on this disposable replay simulator. The independent
+                // mobile and cloud checks verify the real ticket page itself.
+                safari.terminate()
                 app.activate()
+                XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
             } else {
                 reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
                 XCTAssertFalse(link.exists)

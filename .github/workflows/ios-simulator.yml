@@ -310,9 +310,28 @@ jobs:
             route="https://$PADDOCK_CLOUD_HOST/api/book/e76a8fbb-9e35-4148-b87f-905d3478c54b?revision=1"
             expected='303 https://feverup.com/m/595215/en'
             test "$(curl -sS -A 'Paddock-Phone-Readback/1.0' --proto '=https' --max-time 18 -o /dev/null -w '%{http_code} %{redirect_url}' "$route")" = "$expected"
+            python3 - "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/Paddock.app/Info.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], "rb") as f:
+              app=plistlib.load(f)
+          urls=app.get("CFBundleURLTypes", [])
+          if (app.get("CFBundleIdentifier") != "app.paddock.ios" or len(urls) != 1 or
+                  urls[0].get("CFBundleURLSchemes") != ["paddock-radar-v1"] or
+                  urls[0].get("CFBundleTypeRole") != "Viewer"):
+              raise SystemExit("Missing isolated event viewer")
+          print("MOBILE_VIEWER verified")
+          PY
             xcodebuild -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
               -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicMobileLanding \
-              -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building
+              -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building || {
+              rc=$?
+              # Only this disposable simulator. No log messages or links leave
+              # the pipe. Count OS mentions of the test scheme, if any.
+              xcrun simctl spawn "$UDID" log show --last 5m --style compact \
+                --predicate 'eventMessage CONTAINS "paddock-radar-v1"' 2>/dev/null |
+                python3 -c 'import sys; lines=[s.lower() for s in sys.stdin if "paddock-radar-v1://" in s]; print("HANDOFF_SCHEME_COUNT",len(lines),{s:sum(s in t for t in lines) for s in ("safari","springboard","launchservices","denied","failed")})' || true
+              exit "$rc"
+            }
             exit 0
           fi
           xcodebuild -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
