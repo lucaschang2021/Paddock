@@ -13,6 +13,8 @@ const mesh = fs.readFileSync(path.join(assets, 'Atelier.mesh'));
 const cars = JSON.parse(fs.readFileSync(path.join(assets, 'Atelier.json'), 'utf8'));
 
 const spread=process.argv.includes('--profile');
+const saddle=process.argv.includes('--saddle');
+assert(!(spread && saddle));
 const selected=process.argv.find(arg=>arg.startsWith('--car='))?.slice(6);
 const profileKinds=new Set([1,2,3,9,10,11,13,15,17,19]);
 function panels(team) {
@@ -24,7 +26,8 @@ function panels(team) {
     for (let i=0; i<length; i+=3) {
         const abc = [i,i+1,i+2].map(k => start+16*mesh.readUIntLE(face+k*step, step));
         const kind = mesh.readInt16LE(abc[0]+12)%32;
-        if (spread?!profileKinds.has(kind):(kind!==2 && kind!==3 && kind!==13)) continue;
+        if (saddle ? kind!==3 && kind!==11 :
+            spread ? !profileKinds.has(kind) : kind!==2 && kind!==3 && kind!==13) continue;
         for (const at of abc) {
             assert.equal(mesh.readInt16LE(at+12)%32, kind);
             if (!ids.has(at)) {
@@ -40,9 +43,9 @@ function panels(team) {
     return {v:encode(new Int16Array(vertices)), i:encode(new Uint32Array(index))};
 }
 
-function setup({source,spread}) {
+function setup({source,spread,saddle}) {
     const canvas = document.createElement('canvas');
-    const W=canvas.width=spread?2480:1280, H=canvas.height=spread?600:560;
+    const W=canvas.width=saddle?1536:spread?2480:1280, H=canvas.height=saddle?640:spread?600:560;
     const gl = canvas.getContext('webgl2',{preserveDrawingBuffer:true,antialias:true,alpha:false});
     if (!gl) throw Error('WebGL2 required');
     function check(label) {
@@ -70,6 +73,12 @@ function setup({source,spread}) {
             float y=view.y*(p.y-.598)-view.z*(depth-.354);
             gl_Position=vec4(view.x*(p.x-.527)/1.122,y/.491,-.60*(depth*view.y+p.y*view.z),1.);
             if(${spread})gl_Position=vec4(view.x*(p.x+.215)/2.79,y/.675,-.6*depth,1.);
+            if(${saddle}) {
+                // Exact vehicle metres. Keep the outboard skin in front
+                // of the return, even at the vertical inspection angle.
+                y=view.y*(p.y-.838)-view.z*(depth-.178);
+                gl_Position=vec4(view.x*(p.x-.195)/.600,y/.250,-.60*(depth*view.y+p.y*view.z),1.);
+            }
         }`);
     add(gl.FRAGMENT_SHADER, `
         in vec3 p; in vec3 n; flat in float kind; out vec4 color;
@@ -106,7 +115,7 @@ function setup({source,spread}) {
     gl.uniform1i(at('atlas'),0);
     const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
     const board=document.createElement('canvas');
-    board.width=spread?W:W*2; board.height=H*2;
+    board.width=spread?W:W*2; board.height=saddle?H*3:H*2;
     const ctx=board.getContext('2d');
     check('init');
     window.proof=async function({team,car,v,i,atlas}) {
@@ -124,13 +133,13 @@ function setup({source,spread}) {
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,tri,gl.STATIC_DRAW);
         check(car.code+' mesh');
         const sizes=[];
-        for(const side of [-1,1]) for(const angle of spread?[0]:[0,58]) {
+        for(const side of [-1,1]) for(const angle of saddle?[0,53,90]:spread?[0]:[0,58]) {
             const rad=angle*Math.PI/180;
             gl.uniform3f(at('view'),side,Math.cos(rad),Math.sin(rad));
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
             gl.drawElements(gl.TRIANGLES,tri.length/4,gl.UNSIGNED_INT,0);
             check(car.code+' draw '+side+'/'+angle);
-            const x=side<0||spread?0:W, y=spread?(side<0?0:H):(angle===0?0:H);
+            const x=side<0||spread?0:W, y=spread?(side<0?0:H):(angle===0?0:angle===90?2*H:H);
             ctx.drawImage(canvas,x,y);
             const pix=ctx.getImageData(x,y,W,H).data;
             // Audi has charcoal ink on aluminium. Measure its unclipped
@@ -148,25 +157,46 @@ function setup({source,spread}) {
             // transfer disappearing behind a wing, seam or foil star.
             // Walk eight sections through each mark on the actual mobile
             // mesh, with the wing endplates present on both sides.
-            if(spread&&car.code==='W17'){
+            if((spread||saddle)&&car.code==='W17'){
+                const span=saddle?1.2:5.58;
+                const length=saddle?.50:1.35;
+                const center=saddle?.195:-.215;
+                const up=saddle?(angle===90?.178:.838):.598;
                 const stripe=(label,X,Y,width,height,slope,min,negative=false)=>{
                     const hits=Array(8).fill(0);
-                    const x0=(.5+side*(X+.215)/5.58)*W;
-                    const half=width*W/11.16+2;
+                    const x0=(.5+side*(X-center)/span)*W;
+                    const half=width*W/(span*2)+2;
                     for(let col=Math.floor(x0-half);col<=Math.ceil(x0+half);col++){
-                        const dx=side*((col+.5)/W-.5)*5.58-.215-X;
+                        const dx=side*((col+.5)/W-.5)*span+center-X;
                         const segment=Math.floor(8*(dx/width+.5));
                         if(segment<0||segment>7)continue;
-                        const y0=H*(.5+(.598-Y-slope*dx)/1.35);
-                        const rise=height*H/2.7;
+                        const y0=H*(.5+(angle===90?-1:1)*(up-Y-slope*dx)/length);
+                        const rise=height*H/(length*2);
                         for(let row=Math.ceil(y0-rise-.5); row<y0+rise-.5; row++){
                             const start=(W*row+col)*4;
                             const r=pix[start],g=pix[start+1],b=pix[start+2];
                             if(negative?Math.max(r,g,b)<88:Math.min(r,g,b)>175)hits[segment]++;
                         }
                     }
-                    if(Math.min(...hits)<min)throw Error(label+' flank '+side+' '+hits);
+                    if(min===0?Math.max(...hits)>0:Math.min(...hits)<min)
+                        throw Error(label+' flank '+side+' at '+angle+' degrees '+hits);
                 };
+                if(saddle){
+                    // Require separate, non-empty transfers and a clear strip
+                    // of carbon between the upper and outside writing.
+                    const mid=.429+side*.064;
+                    if(angle===90){
+                        stripe('Marriott Bonvoy',-.128,.283,.123,.022,-.085,35);
+                        stripe('crown gap',-.128,.300,.117,.003,-.08,0);
+                        stripe('AMD edge',-.128,.312,.150,.012,-.08,18);
+                        stripe('Microsoft return',mid,.137,.315,.090,0,125);
+                    } else if(angle===0){
+                        stripe('AMD',-.126,.759,.145,.036,-.166,200);
+                        stripe('Microsoft lettering',mid,.905,.315,.069,0,440);
+                    }
+                    sizes.push(light);
+                    continue;
+                }
                 stripe('Einhell',-2.593,.298,.243,.027,.365,22);
                 stripe('TeamViewer',.464,.652,.482,.078,-.018,65);
                 stripe('SOLERA',.689+side*.028,.765,.358,.040,-.011,45);
@@ -183,6 +213,7 @@ function setup({source,spread}) {
 async function main() {
     const dir=process.argv[2] && fs.realpathSync(process.argv[2]);
     if(dir) assert.equal(path.basename(dir),'audit');
+    if(saddle)assert.equal(selected,'W17');
     if(selected)assert(cars.some(c=>c.code.replaceAll(' ','-')===selected),'Unknown inspection car');
     const options=require('./render-options.cjs');
     if(process.env.ATELIER_NATIVE_GPU==='1' && process.env.ATELIER_VULKAN==='1' && process.platform==='win32')
@@ -191,7 +222,7 @@ async function main() {
     try {
         const page=await browser.newPage({offline:true, serviceWorkers:'block'});
         page.on('console', m=>{if(m.type()==='error'||m.text().includes('GL_INVALID')) console.error(m.text());});
-        await page.evaluate(setup,{source:base+'\n'+track,spread});
+        await page.evaluate(setup,{source:base+'\n'+track,spread,saddle});
         for(const [team,car] of cars.entries()){
             const code=car.code.replaceAll(' ','-');
             if(selected&&code!==selected)continue;
@@ -200,7 +231,7 @@ async function main() {
             const row=await page.evaluate(x=>window.proof(x),item);
             assert(row.sizes.every(q=>q>1000),code+' missing light pigment');
             if(dir){
-                const out=path.join(dir,(spread?'Profile-':'Banks-')+code+'.webp');
+                const out=path.join(dir,(saddle?'Saddle-':spread?'Profile-':'Banks-')+code+'.webp');
                 assert(!fs.existsSync(out)||fs.lstatSync(out).isFile());
                 fs.writeFileSync(out,Buffer.from(row.image,'base64'));
             }

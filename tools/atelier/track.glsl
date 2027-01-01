@@ -2797,7 +2797,20 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
                 float strength=smoothstep(.054,.076,z);
                 float v=.136*(.116-z)+.90*(y-.899);
                 float u=side*(x-.429-.047*side);
-                vec2 mark=vec2(u/.317,v/.055);
+                // Follow the roll-hoop wall over the engine-cover shoulder.
+                // Only the word bends. Keep all four panes on their surveyed
+                // stations and move the join between the i and the c.
+                float turnIn=smoothstep(.383,.445,x);
+                float taper=smoothstep(.478,.638,x);
+                float nearBank=.016+.0035*smoothstep(.321,.420,x)-.0095*smoothstep(.442,.642,x);
+                float farBank=smoothstep(.250,.410,x)-smoothstep(.431,.597,x);
+                float shift=side>0.?nearBank:-.013-.015*farBank;
+                float level=.909-.005*taper+(side<0.?.004*(1.-turnIn):0.);
+                float acrossInk=.130-.023*taper-z;
+                float heightInk=(.921+.08*turnIn)*(y-level)+(.110+.21*turnIn)*acrossInk;
+                float firstLeg=side>0.?1.-smoothstep(.379,.432,x):smoothstep(.426,.475,x);
+                float lineInk=(1.-.121*firstLeg)*mix(v,heightInk,.58)-.003*turnIn*(1.-taper);
+                vec2 mark=vec2((u-side*shift)/.317,lineInk/.055);
                 float bank=side<0.?.5:0.;
                 if(rect(mark+.5)>.5){
                     vec2 st=vec2(.558-.016*side+.347*mark.x,

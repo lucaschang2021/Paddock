@@ -154,12 +154,27 @@ class SideInk(Coat):
         else:
             cap=airbox_field(self,x,z,h)
             apply(cap,'0e1015',(.307,.235,.189,.139,.132),'Engine lacquer')
-            # The panes and word must remain on the vertical inlet wall.
-            # The front airbox and the removable cowl share this station.
+            # Keep the calibrated panes on the wall. The adjoining word spans
+            # the roll hoop and the more steeply flared removable cover.
+            # Use the sign of the physical bank to keep both impressions
+            # upright, and place the i/c gap across the change of tangent.
             v=plus(.136,sub(.116,z),mul(.90,sub(h,.899)))
             side=self.calc('SIGN',y)
             dx=sub(x,plus(-.047,side,.429))
-            ms,_=self.label('ms',dx,y,v,0.,0.,.317,.055)
+            bend=step(.383,.445,x)
+            tail=step(.478,.638,x)
+            first=step(0.,1.,side)
+            wall=sub(plus(.0035,step(.321,.420,x),.016),mul(.0095,step(.442,.642,x)))
+            seam=sub(step(.250,.410,x),step(.431,.597,x))
+            shift=plus(first,sub(plus(-.015,seam,-.013),wall),wall)
+            lift=plus(-.005,tail,plus(.004,mul(first,sub(1.,bend)),.909))
+            span=sub(plus(-.023,tail,.130),z)
+            rise=plus(plus(.08,bend,.921),sub(h,lift),mul(plus(.21,bend,.110),span))
+            lifted=plus(.58,sub(rise,v),v)
+            front=step(.432,.379,x)
+            leg=plus(first,sub(step(.426,.475,x),front),front)
+            line=plus(plus(-.121,leg,1.),lifted,mul(-.003,bend,sub(1.,tail)))
+            ms,_=self.label('ms',sub(dx,shift),y,line,0.,0.,.317,.055)
             cap=mul(cap,step(.054,.076,z))
             apply(mul(ms,cap),'faf9f7',white,'Microsoft / positive')
             u=mul(side,dx)
@@ -333,7 +348,7 @@ class Transfer(Coat):
 # material slots. Register on the visible wall, leaving the reverse,
 # horizontal wing elements, carbon weave and hardware unchanged.
 GRID_TAG = 'W17 / Bahrain side registration'
-FACES = {'Nose': ('amg', 'einhell'), 'Arch': ('amd', 'nu'),
+FACES = {'Nose': ('amg', 'einhell'), 'Arch': ('amd', 'bonvoy', 'nu'),
          'Floor': ('signify',), 'Foreplane': ('iwc', 'ms'),
          'Aft': ('snapdragon', 'crowdstrike', 'petronastext', 'primax')}
 
@@ -448,9 +463,21 @@ class FacePrint(Coat):
             word('primax',2.252,.372,.119,.023,.01,tab)
         else:
             assert key=='Arch'
-            wall=step(.263,.286,z)
-            lay(rect(-.314,-.022,.691,.807,wall),'101116',black,'Halo saddle')
-            word('amd',-.126,.767,.145,.035,.158,wall)
+            # The outside face and the crown share an edge, not a projection.
+            # The swept crest moves inboard by 13 mm over the AMD lettering.
+            # Leave a narrow, unprinted band at the change of tangent.
+            wall=step(.237,.252,z)
+            lay(rect(-.239,-.031,.704,.821,wall),'101116',black,'Halo saddle')
+            station=add(x,.126)
+            crest=plus(-.092,station,.282)
+            span=sub(z,crest)
+            rim=sub(plus(-.080,station,.313),z)
+            rise=plus(.166,station,plus(.235,rim,sub(h,.7607)))
+            amd,_=self.label('amd',x,y,rise,.122,0.,.151,.037)
+            lay(mul(amd,step(.013,.015,span)),'f7f7f4',white,'AMD / outer face')
+            top,_=self.label('bonvoy',x,y,span,.126,0.,.128,.025,turn=True)
+            ridge=step(.764,.769,plus(.175,station,h))
+            lay(mul(top,ridge),'f7f7f4',white,'Marriott Bonvoy / crown')
             foot=step(.050,.025,z)
             lay(rect(-.893,-.705,.654,.742,foot),'101116',black,'Centre post')
             word('nu',-.802,.685,.087,.044,0.,foot)

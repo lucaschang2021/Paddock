@@ -25,7 +25,9 @@ STUDIO = ('8bbb2a15e57ed16440f929be7f91331c8d88b67fc2e1e88006c5670e8cb550f7',
           'd4206b6f1cdd41d67677cca6f96aa6da5842bf4d0c65a895723eb139e54760ea')
 CIRCUIT = ('2dbb652b8a37337f18f7c50e0aaa8033ea1311359de5e298428ace3be77766ba',
            'a0ec6361151fcdc9da3c44bb426c12d8abbfe8cc19ab4faf749f43e67bd6bc46')
-APPROVED = (FIRST, STUDIO, CIRCUIT)
+CHEEK = ('f2a932cc011421db7808434f308175e25fc5a3aa0b35ef418af7f7d729068d17',
+         '194b79b28934ef45ad0021d0a6fc4ca3d37137114da052fbe46530a3e0cd4fea')
+APPROVED = (FIRST, STUDIO, CIRCUIT, CHEEK)
 CODE = 'W17'
 
 
@@ -57,8 +59,46 @@ def proof():
     assert output.stat().st_size > 100000
 
 
+def overhead(deck):
+    """Inspect both shoulders in the actual cockpit pose, without installing a print.
+
+    The car and camera still refer to the immutable incoming assembly. Only
+    the trial film is applied here. This crop never issues an edition receipt.
+    """
+    import forebody_outfit as outfit
+    import track_studio as studio
+    output = ed.work/'profile/InkTop.png'
+    assert output.resolve() == output and not output.is_symlink() and not output.exists()
+    assert ed.digest(ed.path(CODE)) == deck['sha256']
+    original = sys.argv
+    try:
+        sys.argv = original[:original.index('--')+1] + [
+            str(ed.root), str(output.parent), '--hdri', os.environ['ATELIER_HDR'],
+            '--width', '1920', '--samples', '44', '--device', 'OPTIX',
+            '--cars', CODE, '--views', 'cockpit']
+        opts = studio.arguments()
+    finally:
+        sys.argv = original
+    mark = outfit.installed(ed.root, CODE, deck)
+    scene = studio.setup(opts, CODE, 'cockpit')
+    outfit.seat(scene, ed.root, CODE)
+    outfit.refine(scene, ed.root, CODE, 'cockpit', mark, deck)
+    silver.check_panels(scene)
+    assert scene['Atelier view'] == 'cockpit' and scene[silver.TAG] == silver.identity()
+    r = scene.render
+    assert (r.resolution_x, r.resolution_y, r.resolution_percentage) == (1920, 1200, 100)
+    r.use_border = r.use_crop_to_border = True
+    r.border_min_x, r.border_max_x = .15, .75
+    r.border_min_y, r.border_max_y = .15, .85
+    r.image_settings.file_format = 'PNG'
+    r.filepath = str(output)
+    print('W17 overhead proof', silver.identity(), flush=True)
+    bpy.ops.render.render(write_still=True, scene=scene.name)
+    assert output.stat().st_size > 100000
+
+
 def run(mode):
-    assert __debug__ and mode in ('trial', 'publish', 'verify', 'proof')
+    assert __debug__ and mode in ('trial', 'publish', 'verify', 'proof', 'overhead')
     book, receipt = safe(ed.path(CODE)), safe(ed.receipt(CODE))
     source, register = baseline(book), baseline(receipt)
     old = ed.read(register)
@@ -75,6 +115,8 @@ def run(mode):
         check(initial)
         if mode == 'proof':
             proof()
+        elif mode == 'overhead':
+            overhead(initial)
         print('Verified side registration', expected[0], flush=True)
         return
     assert expected in APPROVED or (source.samefile(book) and register.samefile(receipt))
@@ -102,9 +144,12 @@ def run(mode):
                                     geometry=mesh, author=ed.digest(Path(__file__)))
         assert {k: v for k, v in revised.items() if k not in ('sideMarks', 'silver', 'sha256')} == {
             k: v for k, v in old.items() if k not in ('silver', 'sha256')}
-        if mode == 'proof':
+        if mode in ('proof', 'overhead'):
             check(revised)
-            proof()
+            if mode == 'proof':
+                proof()
+            else:
+                overhead(revised)
             assert expected == (ed.digest(book), ed.digest(receipt))
             return
         ed.relative()
