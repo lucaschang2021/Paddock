@@ -454,4 +454,47 @@ final class IntelligenceAlertsTests: XCTestCase {
             XCTAssertTrue(withdrawn.isEmpty)
         }
     }
+
+    func testRestartRestoresRevisionFloorWithoutReplayingTapOrCrossingReaders() throws {
+        let suite = "PaddockReaderTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let cancellation = try notice(3)
+        XCTAssertEqual(cancellation.origin, .apns)
+        var first = RadarNoticeInbox(defaults: defaults)
+        XCTAssertTrue(first.receive(cancellation))
+        first.finish(try XCTUnwrap(first.next), confirmedEvents: nil)
+
+        var second = RadarNoticeInbox(defaults: defaults)
+        XCTAssertNil(second.next)
+        XCTAssertFalse(second.allowsBooking(opened(2), readerKey: source))
+        XCTAssertFalse(second.receive(cancellation))
+        XCTAssertFalse(second.receive(try notice(2)))
+        XCTAssertTrue(second.receive(try notice(1, tap: true)))
+        let tap = try XCTUnwrap(second.next)
+        XCTAssertEqual(tap.notice.revision, 3)
+        second.finish(tap, confirmedEvents: [opened(2)])
+        XCTAssertNil(second.pendingOpen)
+        let revoked = activity(3, lifecycle: .cancelled)
+        second.confirm([revoked], readerKey: source)
+        let route = try XCTUnwrap(second.pendingOpen)
+        XCTAssertEqual(route.visibleEvent(in: [opened(3), revoked], currentReader: source), revoked)
+        XCTAssertNil(route.visibleEvent(in: [revoked, opened(3)], currentReader: source)?.bookingURL)
+        second.bind(source + "/other")
+        XCTAssertTrue(second.allowsBooking(opened(2), readerKey: source + "/other"))
+        second.bind(source)
+        XCTAssertFalse(second.allowsBooking(opened(2), readerKey: source))
+        XCTAssertTrue(second.allowsBooking(opened(4), readerKey: source))
+        XCTAssertNil(second.pendingOpen)
+    }
+
+    func testAnnouncementFragmentCannotEnableBookingOrAlert() {
+        var event = opened(2)
+        event.announcementURL = URL(string: "https://official.invalid/book")
+        for ticket in ["https://official.invalid/book", "https://official.invalid/book#tickets"] {
+            event.officialBooking = ticket
+            XCTAssertNil(event.bookingURL)
+            XCTAssertTrue(baseline([activity()]).plan([event], watched: [], now: now).isEmpty)
+        }
+    }
 }

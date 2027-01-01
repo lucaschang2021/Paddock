@@ -343,6 +343,38 @@ def validate_https_url(
             )
 
 
+def booking_entry(
+    lifecycle: str, status: str, url: str | None, announcement: str | None
+) -> str | None:
+    """Only an independent public ticket destination can authorize an action."""
+    if lifecycle != "scheduled" or status not in {"open", "reopened", "waitlist"} or not url:
+        return None
+    try:
+        validate_https_url(url)
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        if parts.port not in (None, 443) or len(host) > 253:
+            return None
+        if announcement and (
+            parts._replace(fragment="") == urlsplit(announcement)._replace(fragment="")
+        ):
+            return None
+    except ValueError:
+        return None
+    labels = host.split(".")
+    if len(labels) < 2 or not re.fullmatch(r"[a-z]{2,}|xn--[a-z0-9-]+", labels[-1]):
+        return None
+    if any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", x) for x in labels):
+        return None
+    blocked = (
+        "local", "localhost", "internal", "instagram.com", "xiaohongshu.com",
+        "xhslink.com", "douyin.com", "threads.net", "threads.com",
+    )
+    if any(host == suffix or host.endswith("." + suffix) for suffix in blocked):
+        return None
+    return url
+
+
 def validate_iana_timezone(tz_name: str) -> None:
     """Validate that time_zone is a real IANA TZDB identifier."""
     if not tz_name.strip() or len(tz_name) > 128 or not IANA_TZ_RE.fullmatch(tz_name):

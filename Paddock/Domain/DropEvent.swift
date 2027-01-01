@@ -206,8 +206,17 @@ struct DropEvent: Identifiable, Codable, Hashable {
         // Only the dedicated booking URL may be used for a ticket action.
         guard (revision ?? 0) > 0, !sources.isEmpty, acceptsEntry,
               Self.entryStatuses.contains(bookingStatus ?? ""),
-              let officialBooking else { return nil }
-        return Self.bookingDestination(officialBooking)
+              let destination = verifiedBookingDestination else { return nil }
+        return destination
+    }
+
+    // A fragment on the announcement does not establish an independent sale.
+    var verifiedBookingDestination: URL? {
+        guard let officialBooking, let destination = Self.bookingDestination(officialBooking) else { return nil }
+        if let announcementURL,
+           destination.absoluteString.split(separator: "#").first ==
+            announcementURL.absoluteString.split(separator: "#").first { return nil }
+        return destination
     }
 
     // Source posts remain readable in provenance. They cannot authorize a

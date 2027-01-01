@@ -1328,4 +1328,124 @@ final class RadarTests: XCTestCase {
         XCTAssertTrue(other.events.isEmpty && other.savedEvents.isEmpty)
         XCTAssertNil(other.refreshedAt)
     }
+
+    @MainActor
+    func testExpiredCursorRebuildIsAtomicAndUsesOnlyPageOneBase() async throws {
+        let api = try client()
+        let initial = try page([bookable()])
+        let partial = try page([record(revision: 3, lifecycle: "cancelled")], next: "p2")
+        let tail = try page([])
+        let legacy = Data(#"{"items":[],"next_seq":99,"head_seq":4,"has_more":false}"#.utf8)
+        let base = ["X-Paddock-Live": "events-v1", "X-Paddock-Base-Seq": "99", "ETag": "old"]
+        for status in [409, 410, 200] {
+            let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            let context = db.mainContext
+            let store = PaddockStore()
+            StubTransport.reply = { _ in (200, base, initial) }
+            await store.refresh(in: context, from: api)
+            let garage = try XCTUnwrap(store.garage)
+            let before = garage.editionData
+            var broken = true
+            StubTransport.reply = { request in
+                if request.url?.path.hasSuffix("/changes") == true {
+                    XCTAssertTrue(request.url?.query?.contains("since_seq=99") == true)
+                    return (status, [:], legacy)
+                }
+                XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-cache")
+                let later = request.url?.query?.contains("cursor=p2") == true
+                if later && broken { throw URLError(.notConnectedToInternet) }
+                return (200, ["X-Paddock-Live": "events-v1", "X-Paddock-Base-Seq": later ? "5" : "4"],
+                        later ? tail : partial)
+            }
+            await store.refresh(in: context, from: api, incremental: true)
+            XCTAssertTrue(store.offline)
+            XCTAssertEqual(garage.editionData, before)
+            broken = false
+            await store.refresh(in: context, from: api, incremental: true)
+            XCTAssertNil(store.errorMessage)
+            XCTAssertEqual(store.events.map(\.lifecycle), [.cancelled])
+            XCTAssertEqual(try JSONDecoder().decode(RadarSnapshot.self, from: garage.editionData).changeSequence, 4)
+            let correction = try delta(record(revision: 4, lifecycle: "cancelled"), seq: 5)
+            StubTransport.reply = { request in
+                XCTAssertTrue(request.url?.query?.contains("since_seq=4") == true)
+                return (200, [:], correction)
+            }
+            await store.refresh(in: context, from: api, incremental: true)
+            XCTAssertEqual(store.events.map(\.revision), [4])
+        }
+    }
+
+    @MainActor
+    func testCancellationSurvivesInterruptedBatchOfflineRestartAndStaleList() async throws {
+        let api = try client()
+        let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = db.mainContext
+        let store = PaddockStore()
+        var row = bookable()
+        row["time_zone"] = "Asia/Kuala_Lumpur"
+        let index = try page([row])
+        StubTransport.reply = { _ in (200, ["X-Paddock-Live": "events-v1", "X-Paddock-Base-Seq": "1"], index) }
+        await store.refresh(in: context, from: api)
+        let garage = try XCTUnwrap(store.garage)
+        let old = try XCTUnwrap(store.events.first)
+        let day = try XCTUnwrap(ISO8601DateFormatter().date(from: "2098-12-31T16:05:00Z"))
+        garage.markAttended(id, at: day, event: old)
+        var card = try XCTUnwrap(garage.attendance?.first)
+        card.note = "Personal note"
+        card.printData = Data([1, 2, 3])
+        card.photoID = UUID()
+        try garage.updateMemory(card)
+        try context.save()
+        let issued = garage.attendanceData
+
+        let cancelled = record(revision: 3, lifecycle: "cancelled")
+        let first = try delta(cancelled, seq: 3, more: true)
+        StubTransport.reply = { request in
+            if request.url?.query?.contains("since_seq=1") == true { return (200, [:], first) }
+            throw URLError(.notConnectedToInternet)
+        }
+        await store.refresh(in: context, from: api, incremental: true)
+        XCTAssertTrue(store.offline)
+        XCTAssertEqual(store.events.map(\.lifecycle), [.cancelled])
+        XCTAssertEqual(try JSONDecoder().decode(RadarSnapshot.self, from: garage.editionData).changeSequence, 1)
+        StubTransport.reply = nil
+        let reopened = PaddockStore()
+        await reopened.refresh(in: context, from: api)
+        XCTAssertEqual(reopened.events.map(\.lifecycle), [.cancelled])
+        for rev in [1, 3] {
+            let conflict = try page([bookable(rev)])
+            StubTransport.reply = { _ in (200, [:], conflict) }
+            await reopened.refresh(in: context, from: api)
+            XCTAssertEqual(reopened.events.map(\.lifecycle), [.cancelled])
+            XCTAssertNil(reopened.events.first?.bookingURL)
+        }
+        let rejected = await reopened.checkBooking(old, in: context, from: api)
+        XCTAssertEqual(rejected, .changed)
+        var restored = bookable(4)
+        restored["booking_url"] = "https://tickets.invalid/new"
+        let recovery = try delta(restored, seq: 5)
+        StubTransport.reply = { request in
+            XCTAssertTrue(request.url?.query?.contains("since_seq=1") == true)
+            return (200, [:], recovery)
+        }
+        await reopened.refresh(in: context, from: api, incremental: true)
+        XCTAssertEqual(reopened.events.map(\.revision), [4])
+        let fresh = try XCTUnwrap(reopened.events.first)
+        let detail = try JSONSerialization.data(withJSONObject: restored)
+        StubTransport.reply = { _ in (200, [:], detail) }
+        let result = await reopened.checkBooking(fresh, in: context, from: api)
+        XCTAssertEqual(result, .confirmed(try XCTUnwrap(URL(string: "https://tickets.invalid/new"))))
+        XCTAssertEqual(garage.attendanceData, issued)
+        let months = MemoryChapter.months(garage.attendance ?? [], sample: false)
+        XCTAssertEqual(months.map(\.id), ["2099-01"])
+        XCTAssertEqual(months.filter { $0.id.hasPrefix("2099-") }.flatMap(\.records), [card])
+    }
+
+    func testOnlyHeartbeatCannotCoverPreviousPositiveCursor() {
+        var hint = RadarHint()
+        let now = Date.now
+        hint.received(": keepalive", readerKey: "A", now: now)
+        XCTAssertFalse(hint.covers("A", through: 100, lastIndex: now, now: now))
+    }
 }

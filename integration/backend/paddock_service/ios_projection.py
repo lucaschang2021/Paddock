@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Literal
 
-from paddock_service.intelligence import EventLifecycle, TeamLivery
+from paddock_service.intelligence import EventLifecycle, TeamLivery, booking_entry
 from paddock_service.models import EventRevisionModel, ObservationModel
 from paddock_service.schemas import IOSDropEventWire, IOSEventSourceWire
 
@@ -91,7 +91,13 @@ def project_ios_drop_event(
 
     ios_category = map_ios_category(rev)
     accent = rev.accent_hex.upper() if rev.accent_hex else fallback_hex
-    booking_channel = rev.booking_url or rev.booking_channel or "预约渠道待公布"
+    entry = booking_entry(
+        rev.lifecycle, rev.booking_status, rev.booking_url, rev.official_announcement_url
+    )
+    channel = rev.booking_channel or ""
+    booking_channel = entry or (
+        "预约渠道待公布" if not channel or "://" in channel else channel
+    )
     location = (
         rev.location
         or ", ".join(part for part in (rev.venue, rev.region) if part)

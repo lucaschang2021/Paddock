@@ -15,6 +15,7 @@ from paddock_service.intelligence import (
     SHA256_RE,
     EventLifecycle,
     PaddockDomainError,
+    booking_entry,
     format_rfc3339,
     require_aware_datetime,
     validate_https_url,
@@ -177,13 +178,14 @@ def merge_extended_fields(
     existing: EventRevisionModel,
     incoming: ExtendedRevisionFields,
     incoming_wins: bool,
+    explicit_status: bool = False,
 ) -> ExtendedRevisionFields:
     """Merge Sprint 003 extended fields across revisions or cross-platform sources."""
     existing_booking = BookingStatus(existing.booking_status)
     if incoming_wins:
         next_booking = (
             incoming.booking_status
-            if incoming.booking_status is not BookingStatus.UNKNOWN
+            if explicit_status or incoming.booking_status is not BookingStatus.UNKNOWN
             else existing_booking
         )
         next_official_url = (
@@ -278,8 +280,14 @@ def build_notifications_for_revision(
                 )
 
         # 2. Independent booking status transitions
-        if new_bk is not prev_bk:
-            if new_bk is BookingStatus.OPEN:
+        usable = booking_entry(
+            new_rev.lifecycle, new_bk, new_rev.booking_url, new_rev.official_announcement_url
+        )
+        prior = booking_entry(
+            prev_rev.lifecycle, prev_bk, prev_rev.booking_url, prev_rev.official_announcement_url
+        )
+        if new_bk is not prev_bk or (usable and not prior):
+            if new_bk is BookingStatus.OPEN and usable:
                 emitted.append(
                     (
                         NotificationType.BOOKING_OPENED,
@@ -293,7 +301,7 @@ def build_notifications_for_revision(
                         f"Booking sold out for {new_rev.title}",
                     )
                 )
-            elif new_bk is BookingStatus.REOPENED:
+            elif new_bk is BookingStatus.REOPENED and usable:
                 emitted.append(
                     (
                         NotificationType.BOOKING_REOPENED,
@@ -332,7 +340,7 @@ def build_notifications_for_revision(
         "region": new_rev.region,
         "venue": new_rev.venue,
         "location": new_rev.location,
-        "booking_url": new_rev.booking_url,
+        "booking_url": None,  # A notification is an invalidation, never a ticket.
         "source_id": source_id,
     }
     return [

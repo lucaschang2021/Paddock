@@ -83,7 +83,7 @@ struct IntelligenceAlertLedger: Codable {
             // that official reservations have opened.
             bookable = lifecycle == .scheduled
                 && ["open", "reopened"].contains(event.bookingStatus ?? "")
-                && event.officialBooking.flatMap(DropEvent.bookingDestination) != nil
+                && event.verifiedBookingDestination != nil
         }
     }
 

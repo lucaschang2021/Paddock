@@ -17,6 +17,11 @@ enum RadarEnrollmentResponse: Equatable {
 /// Notifications are invalidation hints. Never follow URLs, dates or booking instructions
 /// from a notification. An authenticated service read supplies the event and its actions.
 struct RadarNotice: Equatable, Sendable {
+    enum Origin: Equatable, Sendable {
+        case pilotLink, apns, local
+    }
+
+    let origin: Origin
     let eventID: UUID
     private(set) var revision: Int
     let readerKey: String
@@ -32,6 +37,7 @@ struct RadarNotice: Equatable, Sendable {
               let id = UUID(uuidString: url.lastPathComponent),
               url.absoluteString == "paddock-radar-v1://event/" + id.uuidString.lowercased()
         else { return nil }
+        origin = .pilotLink
         eventID = id
         revision = 1
         readerKey = reader.cacheKey
@@ -53,6 +59,7 @@ struct RadarNotice: Equatable, Sendable {
         } else {
             guard fields["reader_key"] as? String == readerKey else { return nil }
         }
+        origin = remote ? .apns : .local
         self.eventID = id
         self.revision = revision
         self.readerKey = readerKey
@@ -68,10 +75,11 @@ struct RadarNotice: Equatable, Sendable {
     }
 
     func visibleEvent(in events: [DropEvent], currentReader: String) -> DropEvent? {
-        guard currentReader == readerKey else { return nil }
-        return events.first { $0.id == eventID && !$0.isSample
-            && ($0.revision ?? 0) >= revision && $0.category != .raceWeekend
-            && $0.activityCategory != "race_weekend" }
+        guard currentReader == readerKey,
+              let event = RadarSnapshot.latest(events)[eventID], !event.isSample,
+              (event.revision ?? 0) >= revision, event.category != .raceWeekend,
+              event.activityCategory != "race_weekend" else { return nil }
+        return event
     }
 }
 
@@ -83,6 +91,7 @@ struct RadarNoticeInbox {
         let notice: RadarNotice
     }
 
+    private let defaults: UserDefaults?
     private var reader: String?
     private var requests: [Request] = []
     private var presented: [UUID: Int] = [:]
@@ -94,17 +103,37 @@ struct RadarNoticeInbox {
     /// booking check is in flight. A failed refresh still leaves this floor.
     func allowsBooking(_ event: DropEvent, readerKey: String) -> Bool {
         guard reader == nil || reader == readerKey, let revision = event.revision else { return false }
-        return revision >= (presented[event.id] ?? 0)
+        let floors = reader == nil ? restored(readerKey) : presented
+        return revision >= (floors[event.id] ?? 0)
     }
 
-    init() {}
+    // Persist only the per-reader high-water marks. Never replay a tap,
+    // notification body, device token or destination after launch.
+    init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+    }
+
+    private func restored(_ key: String) -> [UUID: Int] {
+        guard let data = defaults?.data(forKey: "paddock.notice.revisions." + key) else { return [:] }
+        return (try? JSONDecoder().decode([UUID: Int].self, from: data)) ?? [:]
+    }
+
+    private mutating func remember(_ notice: RadarNotice) {
+        guard notice.origin != .pilotLink,
+              notice.revision > (presented[notice.eventID] ?? 0) else { return }
+        presented[notice.eventID] = notice.revision
+        if let defaults, let data = try? JSONEncoder().encode(presented) {
+            defaults.set(data, forKey: "paddock.notice.revisions." + notice.readerKey)
+        }
+    }
 
     mutating func bind(_ key: String?) {
         // A cold-start delegate callback may precede the first scene activation.
         // Preserve that callback only when the configured reader matches.
         if reader != key {
-            self = Self()
+            self = Self(defaults: defaults)
             reader = key
+            if let key { presented = restored(key) }
         }
         if let tap = unverifiedTap {
             unverifiedTap = nil
@@ -116,13 +145,13 @@ struct RadarNoticeInbox {
     /// a previously failed read should be retried.
     @discardableResult
     mutating func receive(_ notice: RadarNotice) -> Bool {
-        if reader == nil { reader = notice.readerKey }
+        if reader == nil { bind(notice.readerKey) }
         guard reader == notice.readerKey else { return false }
         let previous = presented[notice.eventID] ?? 0
         if notice.opened {
             let tap = notice.requiring(atLeast: previous)
             guard pendingOpen != tap, next?.notice != tap else { return false }
-            presented[notice.eventID] = tap.revision
+            remember(tap)
             pendingOpen = nil
             unverifiedTap = nil
             enqueueTap(tap)
@@ -138,13 +167,13 @@ struct RadarNoticeInbox {
            tap.opened, tap.eventID == notice.eventID {
             pendingOpen = nil
             unverifiedTap = nil
-            presented[notice.eventID] = notice.revision
+            remember(notice)
             enqueueTap(tap.requiring(atLeast: notice.revision))
             return true
         }
         requests.removeAll { !$0.notice.opened && $0.notice.eventID == notice.eventID }
         requests.append(Request(notice: notice))
-        presented[notice.eventID] = notice.revision
+        remember(notice)
         return notice.revision > previous
     }
 

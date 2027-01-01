@@ -87,7 +87,9 @@ final class RadarNotices {
     private(set) var removalPending = false
     private(set) var permissionDenied = false
     private(set) var message: String?
-    private var inbox = RadarNoticeInbox()
+    private var inbox = RadarNoticeInbox(
+        defaults: ProcessInfo.processInfo.arguments.contains("-ephemeral-radar") ? nil : .standard
+    )
     var incoming: RadarNoticeInbox.Request? { inbox.next }
     var pendingOpen: RadarNotice? { inbox.pendingOpen }
     func allowsBooking(_ event: DropEvent, readerKey: String) -> Bool {

@@ -341,7 +341,9 @@ final class PaddockStore {
                     while isRefreshing { try await Task.sleep(for: .milliseconds(80)) }
                     try Task.checkCancellation()
                     guard garage?.key == endpoint.cacheKey, canRead(endpoint) else { break }
-                    guard sequence > (lastSnapshot?.changeSequence ?? 0) else { continue }
+                    // A lower head after reconnect can mean the server reset.
+                    // REST decides whether to rebase or ignore an old hint.
+                    guard sequence != (lastSnapshot?.changeSequence ?? 0) else { continue }
                     #if MUSE_INTEGRATION && targetEnvironment(simulator)
                     ArrivalClock.mark("HINT")
                     if sequence <= 16 { ArrivalClock.mark("HINT_" + String(sequence)) }
@@ -432,7 +434,8 @@ final class PaddockStore {
                 do { next = try await client.incremental(previous: previous) }
                 catch let pending as HTTPFlowTracerClient.PendingWithdrawal {
                     if garage === reader, reader.editionData == original {
-                        try retire(pending.ids, reader: reader, context: context)
+                        try retire(pending.ids, reader: reader, context: context,
+                                   cancellations: pending.cancellations)
                     }
                     throw pending.cause
                 }
@@ -484,7 +487,10 @@ final class PaddockStore {
             let retained = reader.retainedIDs
             for (id, old) in prior {
                 if let latest = incoming[id] {
-                    if (old.revision ?? 0) > (latest.revision ?? 0) { next.saved.append(old) }
+                    if RadarSnapshot.prefers(old, over: latest) {
+                        next.saved.removeAll { $0.id == id }
+                        next.saved.append(old)
+                    }
                 } else if retained.contains(id) { next.saved.append(old) }
             }
             offline = false
@@ -578,9 +584,14 @@ final class PaddockStore {
 
     // Revoke live actions and studio membership together. Keep only the
     // personal archive, strip its link, and preserve the durable cursor.
-    private func retire(_ ids: Set<UUID>, reader: Garage, context: ModelContext) throws {
+    private func retire(_ ids: Set<UUID>, reader: Garage, context: ModelContext,
+                        cancellations: [DropEvent] = []) throws {
         guard var snapshot = lastSnapshot else { return }
-        let known = RadarSnapshot.latest(events + savedEvents)
+        let known = RadarSnapshot.latest(events + savedEvents + cancellations)
+        for event in cancellations where !ids.contains(event.id) {
+            snapshot.saved.removeAll { $0.id == event.id }
+            snapshot.saved.append(event)
+        }
         var retired = retiredThrough
         let retained = reader.retainedIDs
         snapshot.saved.removeAll { ids.contains($0.id) }
@@ -589,8 +600,10 @@ final class PaddockStore {
             retired[id] = max(retired[id] ?? 0, event.revision ?? 0)
             if retained.contains(id) { snapshot.saved.append(event) }
         }
-        snapshot.lastFullRead = nil
-        for index in snapshot.pages.indices { snapshot.pages[index].tag = nil }
+        if !ids.isEmpty {
+            snapshot.lastFullRead = nil
+            for index in snapshot.pages.indices { snapshot.pages[index].tag = nil }
+        }
         var edition = StoredRadarEdition(snapshot, retiredThrough: retired)
         edition.suppressRetired()
         do {

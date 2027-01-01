@@ -8,7 +8,7 @@ import hashlib
 import json
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, cast
@@ -34,6 +34,7 @@ from paddock_service.intelligence import (
     Pricing,
     ResolutionState,
     TeamLivery,
+    booking_entry,
     compute_advisory_lock_key,
     compute_blocking_lock_namespace,
     compute_request_sha256,
@@ -388,7 +389,9 @@ def _revision_to_event_wire(
         time_zone=rev.time_zone,
         booking_at=format_rfc3339(rev.booking_at) if rev.booking_at else None,
         booking_channel=rev.booking_channel,
-        booking_url=rev.booking_url,
+        booking_url=booking_entry(
+            rev.lifecycle, rev.booking_status, rev.booking_url, rev.official_announcement_url
+        ),
         drivers=list(rev.drivers or []),
         official_announcement_url=rev.official_announcement_url,
         conflict_evidence=[
@@ -620,7 +623,10 @@ class PaddockService:
             params.starts_before,
             params.has_booking,
             params.updated_since,
-            [(str(i.id), i.revision, i.last_verified_at, len(i.sources)) for i in items],
+            [
+                (str(i.id), i.revision, i.last_verified_at, len(i.sources), i.booking_url)
+                for i in items
+            ],
             next_cursor,
         )
         return EventPageWire(items=items, next_cursor=next_cursor), etag
@@ -650,6 +656,7 @@ class PaddockService:
             str(wire.id),
             wire.revision,
             wire.last_verified_at,
+            wire.booking_url,
             len(wire.sources),
         )
         return wire, etag
@@ -757,6 +764,7 @@ class PaddockService:
         etag = compute_strong_etag(
             API_VERSION,
             "ios_drop_events",
+            [item.bookingChannel for item in projected],
             limit,
             activity_category,
             non_race_only,
@@ -825,7 +833,8 @@ class PaddockService:
                 ),
                 new_booking_status=BookingStatus(r.new_booking_status),
                 summary=r.summary,
-                payload=dict(r.payload or {}),
+                # Also redact legacy rows created before link-free notifications.
+                payload={**(r.payload or {}), "booking_url": None},
                 created_at=format_rfc3339(r.created_at),
             )
             for r, decided_by in page_rows
@@ -833,7 +842,7 @@ class PaddockService:
         ]
         etag = compute_strong_etag(
             API_VERSION,
-            "notifications",
+            "notifications-no-links",
             since_seq,
             [t.value for t in types] if types else [],
             str(event_id) if event_id else None,
@@ -859,6 +868,8 @@ class PaddockService:
             )
             or 0
         )
+        if since_seq > head_seq:
+            raise ServiceError(409, "invalid_change_cursor", "Cursor exceeds the committed head")
         stmt = (
             select(EventNotificationModel)
             # A commit between the two READ COMMITTED statements belongs to
@@ -936,7 +947,7 @@ class PaddockService:
             limit,
             next_seq,
             head_seq,
-            [(i.seq, str(i.event.id), i.event.revision) for i in items],
+            [i.model_dump(mode="json") for i in items],
             [str(event_id) for event_id in removed_event_ids],
         )
         return (
@@ -1714,24 +1725,40 @@ class PaddockService:
             AuthorityTier(primary_src.tier), merged.kind, merged.activity_category
         )
         same_alias_source = source.id == primary_src.id
+        incoming_wins = same_alias_source or in_rank <= ex_rank
+        supplied = obs_in.facts.model_fields_set
         merged_ext = merge_extended_fields(
             existing=current_rev_row,
             incoming=ext_fields,
-            incoming_wins=same_alias_source or (in_rank <= ex_rank),
+            incoming_wins=incoming_wins,
+            explicit_status="booking_status" in supplied,
         )
-        ext_changed = (
-            decision.action != "attach_supporting_only"
-            and extended_fields_changed(current_rev_row, merged_ext)
-        )
-
-        if late or (
-            decision.action
-            in (
-                "noop_unchanged",
-                "attach_supporting_only",
-                "merge_alias_attach_only",
+        # A status observation and its destination belong together. Never borrow
+        # an old sale for a new schedule, a reopening or an explicit clear.
+        previous = _model_to_facts(current_rev_row)
+        moved = any(
+            getattr(merged, field) != getattr(previous, field)
+            for field in (
+                "start_date", "end_date", "starts_at", "ends_at", "time_zone",
+                "location", "booking_at", "lifecycle",
             )
-            and not ext_changed
+        ) or (merged_ext.venue, merged_ext.region) != (
+            current_rev_row.venue, current_rev_row.region
+        )
+        url = None if moved else previous.booking_url
+        if incoming_wins and supplied.intersection({"booking_status", "booking_url"}):
+            url = facts.booking_url
+        merged = replace(
+            merged,
+            booking_url=booking_entry(
+                merged.lifecycle, merged_ext.booking_status, url,
+                merged_ext.official_announcement_url,
+            ),
+        )
+        ext_changed = extended_fields_changed(current_rev_row, merged_ext)
+
+        if late or decision.action == "attach_supporting_only" or (
+            merged == previous and not ext_changed
         ):
             self.session.add(
                 SupportingObservationModel(
@@ -2026,7 +2053,10 @@ class PaddockService:
             time_zone=facts.time_zone,
             booking_at=facts.booking_at,
             booking_channel=facts.booking_channel,
-            booking_url=facts.booking_url,
+            booking_url=booking_entry(
+                facts.lifecycle, ext.booking_status, facts.booking_url,
+                ext.official_announcement_url,
+            ),
             team=facts.team.value if facts.team else None,
             drivers=list(ext.drivers),
             official_announcement_url=ext.official_announcement_url,

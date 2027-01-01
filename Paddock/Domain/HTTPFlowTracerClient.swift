@@ -88,10 +88,19 @@ struct RadarSnapshot: Codable {
 
     static func latest(_ events: [DropEvent]) -> [UUID: DropEvent] {
         var result: [UUID: DropEvent] = [:]
-        for event in events where (result[event.id]?.revision ?? 0) <= (event.revision ?? 0) {
+        for event in events {
+            if let old = result[event.id], prefers(old, over: event) { continue }
             result[event.id] = event
         }
         return result
+    }
+
+    // A conflicting cache copy cannot undo a cancellation at the same revision.
+    static func prefers(_ prior: DropEvent, over incoming: DropEvent) -> Bool {
+        if prior.revision == incoming.revision {
+            return prior.lifecycle == .cancelled && incoming.lifecycle != .cancelled
+        }
+        return (prior.revision ?? 0) > (incoming.revision ?? 0)
     }
 }
 
@@ -101,6 +110,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
     struct PendingWithdrawal: Error {
         let ids: Set<UUID>
         let cause: Error
+        var cancellations: [DropEvent] = []
     }
 
     let endpoint: RadarEndpoint
@@ -146,8 +156,8 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 // Capability only. The service cannot supply an alternate host or URL.
                 hintsAvailable = response.url == url &&
                     response.value(forHTTPHeaderField: "X-Paddock-Live") == "events-v1"
-                // Only a first install's complete, unconditional index can
-                // establish this lower bound. Later pages can never move it.
+                // Only a complete, unconditional bootstrap (including after a
+                // cursor reset) can establish this bound. Never use later pages.
                 if previous == nil, hintsAvailable, response.statusCode == 200,
                    let raw = response.value(forHTTPHeaderField: "X-Paddock-Base-Seq"),
                    raw.utf8.count <= 19, let number = Int(raw), number >= 0, String(number) == raw {
@@ -180,6 +190,22 @@ struct HTTPFlowTracerClient: FlowTracerClient {
     // Conditional pages remain authoritative for membership. Never alter the contents
     // of an ETagged page. Overlay newer revisions, just like a detail refresh.
     func incremental(previous: RadarSnapshot) async throws -> RadarSnapshot {
+        var cancellations: [UUID: DropEvent] = [:]
+        do {
+            return try await readChanges(previous, cancellations: &cancellations)
+        } catch var pending as PendingWithdrawal {
+            pending.cancellations = Array(cancellations.values)
+            throw pending
+        } catch {
+            guard !cancellations.isEmpty else { throw error }
+            // A later broken page cannot leave a validated cancellation bookable.
+            // Keep the previous cursor so the entire window will be retried.
+            throw PendingWithdrawal(ids: [], cause: error, cancellations: Array(cancellations.values))
+        }
+    }
+
+    private func readChanges(_ previous: RadarSnapshot,
+                             cancellations: inout [UUID: DropEvent]) async throws -> RadarSnapshot {
         var seq = previous.changeSequence ?? 0
         var saved = RadarSnapshot.latest(previous.saved)
         var latest = RadarSnapshot.latest(previous.events + previous.saved)
@@ -193,14 +219,27 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             parts.queryItems = [URLQueryItem(name: "since_seq", value: String(seq)),
                                 URLQueryItem(name: "limit", value: "100")]
             guard let url = parts.url else { throw RadarError.pagination }
-            let (data, response) = try await get(url, tag: nil)
-            guard response.statusCode == 200 else { throw RadarError.invalidResponse }
+            let data: Data
+            let response: HTTPURLResponse
+            do {
+                (data, response) = try await get(url, tag: nil)
+            } catch RadarError.http(409), RadarError.http(410) {
+                // Rebuild only from page one, never from a partial window or 304.
+                guard required.isEmpty else { throw RadarError.pagination }
+                return try await snapshot(previous: nil)
+            }
+            guard response.statusCode == 200, response.url == url else { throw RadarError.invalidResponse }
             let feed = try Self.decoder.decode(ChangePage.self, from: data)
+            if let head = feed.head_seq, head >= 0, head < seq, required.isEmpty,
+               feed.items.isEmpty, (feed.removed_event_ids ?? []).isEmpty, !feed.has_more {
+                // Older servers report an out-of-range cursor as an empty HTTP 200.
+                return try await snapshot(previous: nil)
+            }
             let removed = Set(feed.removed_event_ids ?? [])
             let start = seq
             guard feed.items.count + (feed.removed_event_ids?.count ?? 0) <= 100,
                   !feed.items.isEmpty || !removed.isEmpty || !feed.has_more,
-                  feed.head_seq.map({ $0 >= feed.next_seq }) ?? true else {
+                  feed.head_seq.map({ feed.has_more ? $0 > feed.next_seq : $0 == feed.next_seq }) ?? true else {
                 throw RadarError.pagination
             }
             var unknown = false
@@ -214,15 +253,22 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                     unknown = true
                     continue
                 }
-                if (event.revision ?? 0) > (current.revision ?? 0) {
+                if RadarSnapshot.prefers(event, over: current) {
                     latest[event.id] = event
                     saved[event.id] = event
+                }
+            }
+            guard removed.isEmpty ? feed.next_seq == seq : (feed.next_seq >= seq && feed.next_seq > start)
+            else { throw RadarError.pagination }
+            for item in feed.items {
+                let id = item.event.id
+                if let event = saved[id], event.lifecycle == .cancelled {
+                    cancellations[id] = event
                 }
             }
             if !removed.isEmpty {
                 // Redacted rows have no public payload. Confirm membership on
                 // the canonical list before acknowledging their final sequence.
-                guard feed.next_seq >= seq, feed.next_seq > start else { throw RadarError.pagination }
                 for id in removed { required.removeValue(forKey: id) }
                 do {
                     return try await reconcileIndex(previous, required: required, through: feed.next_seq, removed: removed)
@@ -230,7 +276,6 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                     throw PendingWithdrawal(ids: removed, cause: error)
                 }
             }
-            guard feed.next_seq == seq else { throw RadarError.pagination }
             next.changeSequence = seq
             if unknown {
                 return try await reconcileIndex(previous, required: required, through: seq)
@@ -275,7 +320,7 @@ struct HTTPFlowTracerClient: FlowTracerClient {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(tag, forHTTPHeaderField: "If-None-Match")
-        if exactDetail { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
+        if tag == nil { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
         if fromHint { request.setValue("stream", forHTTPHeaderField: "X-Paddock-Refresh") }
         for attempt in 0...(coldStart ? 3 : 2) {
             try Task.checkCancellation()
@@ -449,7 +494,8 @@ struct RadarHint {
     func covers(_ readerKey: String, through sequence: Int?, lastIndex: Date?, now: Date) -> Bool {
         guard readerKey == reader, let pulse, let lastIndex else { return false }
         return (0..<27).contains(now.timeIntervalSince(pulse)) &&
-            (0..<1800).contains(now.timeIntervalSince(lastIndex)) && pending <= (sequence ?? 0)
+            (0..<1800).contains(now.timeIntervalSince(lastIndex)) &&
+            (pending > 0 || (sequence ?? 0) == 0) && pending <= (sequence ?? 0)
     }
 
     static func sequence(_ line: String) -> Int? {
