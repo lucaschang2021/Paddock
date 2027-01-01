@@ -118,6 +118,9 @@ struct DiscoverView: View {
                                         if !event.isSample { eventFacts(event) }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                    // Preserve a single tap target when a revised activity
+                                    // changes from a slab to the fallback poster.
+                                    .contentShape(.interaction, Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .containerRelativeFrame(.horizontal) { width, _ in
@@ -166,6 +169,7 @@ struct DiscoverView: View {
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(.interaction, Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("grid-\(event.displayID)")

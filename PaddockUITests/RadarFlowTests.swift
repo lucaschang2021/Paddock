@@ -587,7 +587,17 @@ final class RadarFlowTests: XCTestCase {
             }
             XCTAssertEqual(card.label.contains("提供预约入口"), revision == 1)
             capture(revision == 1 ? "Discover" : "Simulated-\(revision)")
+            XCTAssertTrue(card.isHittable)
             card.tap()
+            // A scroll during the zoom can be consumed by Discover. Confirm
+            // the updated detail before looking for its booking controls.
+            let detail = app.descendants(matching: .any).matching(identifier: "event-lifecycle").firstMatch
+            guard detail.waitForExistence(timeout: 25) else {
+                capture("Missing-detail-\(revision)")
+                XCTFail("The revised activity did not open on the first tap")
+                return
+            }
+            XCTAssertEqual(detail.value as? String, state)
             if revision == 1 {
                 inspectPreview("Munich")
                 reveal(link, in: app)
@@ -619,7 +629,9 @@ final class RadarFlowTests: XCTestCase {
                 XCTAssertFalse(app.buttons["event-slab-preview"].exists)
             }
             let close = app.buttons["close-detail"].firstMatch
-            if close.waitForExistence(timeout: 8) { close.tap() }
+            XCTAssertTrue(close.waitForExistence(timeout: 12))
+            close.tap()
+            XCTAssertTrue(detail.waitForNonExistence(timeout: 12))
             XCTAssertTrue(card.waitForExistence(timeout: 10))
         }
 
