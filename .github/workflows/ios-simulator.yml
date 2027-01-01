@@ -278,8 +278,12 @@ jobs:
       - name: Build only for the isolated iPhone simulator
         run: |
           set -euo pipefail
+          # A cold start from Safari has no XCTest launch environment.
+          # Pin the same public reader and display name as the device bundle.
           xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            "PADDOCK_API_BASE_URL=https://$PADDOCK_CLOUD_HOST" PADDOCK_PUSH_TRIAL_ORIGIN='' \
+            'INFOPLIST_KEY_CFBundleDisplayName=围场实测' \
             'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION -DPADDOCK_CLOUD_TEST' build-for-testing
       - name: Verify the selected public reader on the isolated iPhone
         id: readback
@@ -304,23 +308,26 @@ jobs:
           print(runfile)
           PY
           )
-          if [[ "$READER_SUITE" == "mobile" ]]; then
-            # Only enter ticketing from a reviewed, current card. Never follow
-            # a redirect in preflight and do not interact with the booking site.
-            route="https://$PADDOCK_CLOUD_HOST/api/book/e76a8fbb-9e35-4148-b87f-905d3478c54b?revision=1"
-            expected='303 https://feverup.com/m/595215/en'
-            test "$(curl -sS -A 'Paddock-Phone-Readback/1.0' --proto '=https' --max-time 18 -o /dev/null -w '%{http_code} %{redirect_url}' "$route")" = "$expected"
-            python3 - "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/Paddock.app/Info.plist" <<'PY'
-          import plistlib, sys
+          # Both suites only enter ticketing after checking the live gate.
+          # Never follow a redirect here or interact with the booking site.
+          route="https://$PADDOCK_CLOUD_HOST/api/book/e76a8fbb-9e35-4148-b87f-905d3478c54b?revision=1"
+          expected='303 https://feverup.com/m/595215/en'
+          test "$(curl -sS -A 'Paddock-Phone-Readback/1.0' --proto '=https' --max-time 18 -o /dev/null -w '%{http_code} %{redirect_url}' "$route")" = "$expected"
+          python3 - "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/Paddock.app/Info.plist" <<'PY'
+          import os, plistlib, sys
           with open(sys.argv[1], "rb") as f:
               app=plistlib.load(f)
           urls=app.get("CFBundleURLTypes", [])
           if (app.get("CFBundleIdentifier") != "app.paddock.ios" or len(urls) != 1 or
+                  app.get("CFBundleDisplayName") != "围场实测" or
+                  app.get("PaddockAPIBaseURL") != "https://" + os.environ["PADDOCK_CLOUD_HOST"] or
+                  app.get("PaddockPushTrialOrigin") or
                   urls[0].get("CFBundleURLSchemes") != ["paddock-radar-v1"] or
                   urls[0].get("CFBundleTypeRole") != "Viewer"):
               raise SystemExit("Missing isolated event viewer")
           print("MOBILE_VIEWER verified")
           PY
+          if [[ "$READER_SUITE" == "mobile" ]]; then
             xcodebuild -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
               -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicMobileLanding \
               -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building || {
@@ -401,7 +408,7 @@ jobs:
           source, output = base / "attachments", base / "evidence"
           output.mkdir(exist_ok=True)
           expected = {"Cloud-Munich-" + step for step in ("Discover", "Dates", "Booking", "Safari", "Returned")}
-          expected.update("Cloud-Munich-" + step for step in ("Preview", "Visit", "Issued", "Reverse", "Wall", "Monthly", "Yearbook"))
+          expected.update("Cloud-Munich-" + step for step in ("Preview", "Visit", "Issued", "Reverse", "Wall", "Restored", "Monthly", "Yearbook"))
           if os.environ["PADDOCK_CLOUD_PRESENCE"] in ("both","trio"):
               expected.update("Cloud-Singapore-" + step for step in ("Discover", "Dates", "No-Booking"))
           if os.environ["PADDOCK_CLOUD_PRESENCE"] == "trio":

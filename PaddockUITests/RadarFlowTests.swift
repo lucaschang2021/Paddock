@@ -278,7 +278,9 @@ final class RadarFlowTests: XCTestCase {
     func testPublicCloudDiscovery() throws {
         let (host, presence) = try approvedPilot()
         let app = XCUIApplication()
-        app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
+        // This suite runs on a fresh throwaway simulator. Use its real
+        // SwiftData store so persistence survives an actual process exit.
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)"]
         app.launchEnvironment["PADDOCK_API_BASE_URL"] = "https://" + host
         app.launch()
         let features = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
@@ -450,6 +452,19 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["monthly-recap"].exists)
         XCTAssertTrue(app.buttons["season-yearbook"].exists)
         capture("Munich-Wall")
+        let originalLabel = cards.firstMatch.label
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 20))
+        let relaunch = Date()
+        app.launch()
+        let wall = app.buttons["tab-wall"].firstMatch
+        XCTAssertTrue(wall.waitForExistence(timeout: 60))
+        wall.tap()
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 25))
+        XCTAssertEqual(cards.count, 1)
+        XCTAssertEqual(cards.firstMatch.label, originalLabel)
+        print("COLD_ARCHIVE count=1 restored_ms=\(Int(-relaunch.timeIntervalSinceNow * 1000))")
+        capture("Munich-Restored")
         app.buttons["monthly-recap"].tap()
         let totals = app.staticTexts["archive-totals"]
         XCTAssertTrue(totals.waitForExistence(timeout: 8))
