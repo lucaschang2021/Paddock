@@ -210,10 +210,10 @@ async def _push(udid: str, path: Path, payload: bytes) -> None:
         stdin=asyncio.subprocess.DEVNULL,
     )
     try:
-        # A cold CoreSimulator command can take longer than the local HTTP round trip.
-        # Never repeat an ambiguous injection. Require both its exit status and
-        # the independently recorded iOS delegate callback in the workflow.
-        assert await asyncio.wait_for(proc.wait(), timeout=60) == 0
+        # Under contention the delegate can arrive > 75 s after simctl starts.
+        # One bounded command only. Keep the loopback service alive until exit
+        # and independently require the delegate and store timestamps in CI.
+        assert await asyncio.wait_for(proc.wait(), timeout=150) == 0
     finally:
         if proc.returncode is None:
             proc.kill()
@@ -305,12 +305,22 @@ async def test_push_simulator(
                     print("PUSH_CAPTURED_MS", captured, step, eid, flush=True)
                     print("PUSH_REPLAY_TO_MOCK_MS", captured - started, step, kind, flush=True)
                     ids.append(eid)
-                    assert not receipt.done(), f"Replay {step} caller left before acknowledgment"
-                    receipt.set_result(eid)
+                    # Arm the UI early for the short-lived background banner.
+                    # Foreground checks have a persistent target and should not
+                    # spend their UI timeout polling during a slow simctl launch.
+                    early = not control or step == 4
+                    if early:
+                        assert not receipt.done(), f"Replay {step} caller left before acknowledgment"
+                        receipt.set_result(eid)
                     if control:
-                        print("PUSH_START_SIMCTL_MS", _ms(), step, flush=True)
+                        launch = _ms()
+                        print("PUSH_START_SIMCTL_MS", launch, step, flush=True)
                         await _push(udid, tmp_path / f"revision-{step}.apns", request.content)
                         print("PUSH_SIMCTL_MS", _ms(), step, eid, flush=True)
+                        print("SIMCTL_DURATION_MS", _ms() - launch, step, flush=True)
+                        if not early:
+                            assert not receipt.done(), f"Replay {step} caller left during injection"
+                            receipt.set_result(eid)
             if control:
                 async with asyncio.timeout(360):
                     while not (root / "muse-done").exists():

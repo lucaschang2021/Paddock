@@ -618,7 +618,9 @@ final class RadarFlowTests: XCTestCase {
         if pushes {
             let banner = springboard.descendants(matching: .any).matching(
                 NSPredicate(format: "label CONTAINS %@", "Silverstone")).firstMatch
-            guard banner.waitForExistence(timeout: 65) else {
+            // Allow a single loaded simulator injection to finish. The server
+            // logs injection duration separately from the in-app response.
+            guard banner.waitForExistence(timeout: 165) else {
                 let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 diagnostic.name = "Simulator-notification-missing"
                 diagnostic.lifetime = .keepAlways
