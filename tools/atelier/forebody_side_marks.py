@@ -75,7 +75,7 @@ def revise(code,doc,prior):
     version=paint.identity() if code=='W17' else sheet['authors'][name]
     if code=='W17':
         sheet['packet']['source']=version
-    groups={}
+    groups,stock={},{}
     for index in range(1,5):
         sc=bpy.data.scenes[ed.title(code,index)]
         assert sc[paint.TAG]==old
@@ -93,6 +93,13 @@ def revise(code,doc,prior):
                 groups[key]=paint.Transfer(code,key).g if code=='W17' else paint.graph()
             if code=='RB22':
                 paint.release_session(mat.node_tree)
+            elif key=='Cover':
+                # The secondary mirror shader also used colour from this atlas.
+                # Retire the obsolete lettering before either BSDF receives it.
+                node,=[n for n in mat.node_tree.nodes if n.label=='Registered unprinted stock']
+                if key not in stock:
+                    stock[key]=paint.Substrate(key).g
+                node.node_tree=stock[key]
             q.node_tree=groups[key]
             assert all(q.inputs[k].is_linked and q.outputs[k].is_linked for k in TARGET)
             mat[paint.TAG]=version

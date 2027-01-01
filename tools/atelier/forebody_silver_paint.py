@@ -43,6 +43,94 @@ class Spoke(Coat):
         self.layout(end)
 
 
+def airbox_field(c,x,z,h):
+    w=c.window
+    return c.mul(w(x,.138,.819,.009),w(h,.752,.993,.01),w(z,.027,.257,.008))
+
+
+class SideInk(Coat):
+    """Develop the signed W17 transfers in vehicle metres before fitting the foils."""
+    def __init__(self, key):
+        g=self.g=bpy.data.node_groups.new('W17 / Side lettering / '+key,'ShaderNodeTree')
+        g['Application']=identity()
+        for direct in ('INPUT','OUTPUT'):
+            for j,k in enumerate(TARGET):
+                g.interface.new_socket(name=k,in_out=direct,
+                    socket_type='NodeSocketFloat' if j else 'NodeSocketColor')
+        start,end=g.nodes.new('NodeGroupInput'),g.nodes.new('NodeGroupOutput')
+        base,*film=list(start.outputs)[:6]
+        add,sub,mul,step,w,plus=self.add,self.sub,self.mul,self.ramp,self.window,self.plus
+        def maximum(a,b):return self.calc('MAXIMUM',a,b)
+        x,y,h=self.xyz(self.node('TexCoord','Vehicle metres').outputs['Object'])
+        z=self.calc('ABSOLUTE',y)
+        def apply(mask,colour,params,title):
+            nonlocal base,film
+            base=self.mix(mask,base,colour,label=title)
+            film=[plus(mask,sub(v,f),f) for f,v in zip(film,params,strict=True)]
+        black=(.238,.365,.426,.153,.098)
+        white=(.337,.244,.209,.183,.018)
+        def print_mark(name,centre,height,width,depth,climb,support,vertical=h):
+            a,_=self.label(name,x,y,vertical,-centre,height,width,depth,rake=-climb)
+            apply(mul(a,support),'faf9f7',white,name+' / positive')
+
+        if key=='Shoulder':
+            # Outboard skin only. Carry the underlying uninterrupted turquoise
+            # ribbon through the area the obsolete white ink used to cover.
+            pod=mul(w(x,-.173,1.193,.027),step(.312,.349,z),step(.206,.244,h))
+            waterline=plus(-.092,x,add(.453,mul(.114,step(-.055,-.348,x))))
+            belt=sub(.057,mul(.034,step(-.168,.296,x)))
+            lift=mul(.026,step(.165,.779,x),step(1.3,.886,x))
+            belt=mul(add(belt,lift),step(1.169,.72,x))
+            t=sub(h,add(waterline,lift))
+            cover=mul(pod,step(.0055,.003,t))
+            apply(cover,'0f1014',black,'Gloss graphite')
+            water=mul(cover,step(.00095,-.00095,t),step(-.00085,.00085,add(t,belt)))
+            apply(water,'039b96',(.299,.283,.336,.165,.368),'Continuous teal')
+            print_mark('petronastext',.320,.333,.772,.101,.048,pod)
+
+            # The cockpit rail is a separate surface. It pinches in at the
+            # trailing end. Maintain one baseline on both sides of the car.
+            rail=mul(w(z,.278,.401,.012),w(h,.564,.734,.014),w(x,-.055,.661,.021))
+            apply(rail,'101114',black,'Cowl return')
+            centre=plus(-.041,step(.18,.623,x),.381)
+            width=mul(.48,sub(centre,z))
+            vertical=add(add(.640,width),mul(.76,sub(h,.640)))
+            print_mark('teamviewer',.338,.640,.473,.055,.017,rail,vertical)
+        else:
+            # Restrict the film to the convex face. Leave spine, emergency
+            # markings, number, and foil constellation undisturbed.
+            cap=airbox_field(self,x,z,h)
+            apply(cap,'101114',black,'Engine lacquer')
+            # Roll the print onto the airbox wall, blending height with
+            # distance from the spine to avoid stretching across the crown.
+            fall=step(.499,.914,x)
+            apex=plus(-.069,fall,.132)
+            dh=plus(.084,fall,sub(h,.911))
+            v=plus(.585,sub(apex,z),mul(.620,dh))
+            side=self.calc('SIGN',y)
+            # Centre the complete lock-up, including the four panes, on
+            # the same station. Keep the coloured squares off the intake step.
+            dx=sub(x,plus(-.035,side,.620))
+            ms,_=self.label('ms',dx,y,v,0.,0.,.270,.049)
+            apply(mul(ms,cap),'faf9f7',white,'Microsoft / positive')
+            u=mul(side,dx)
+            corona=mul(cap,w(u,.146,.206,.0009),w(v,-.027,.027,.0009))
+            a=step(.1755,.1765,u)
+            b=step(-.0005,.0005,v)
+            squares=self.mix(b,self.mix(a,'ffb900','00a4ef'),self.mix(a,'7fba00','f25022'))
+            bars=maximum(w(u,.174,.178,.0005),w(v,-.0025,.0025,.0005))
+            apply(mul(corona,sub(1.,bars)),squares,white,'Microsoft / panes')
+            print_mark('solera',.603,.799,.278,.036,.078,cap)
+            # Paired motif at the far end of SOLERA.
+            dx=mul(side,sub(x,.603))
+            ymark=plus(.078,sub(x,.603),h)
+            twin,_=self.label('solera',dx,1.,ymark,.282,.799,.278,.036)
+            apply(mul(cap,twin,w(dx,-.19,-.142,.001)),'faf9f7',white,'SOLERA / tail')
+        for p,q in zip(end.inputs,[base,*film]):
+            wire(g,q,p)
+        self.layout(end)
+
+
 class Substrate(Coat):
     """Select obsolete ink on the old print, not the reshaped body.
 
@@ -83,6 +171,11 @@ class Substrate(Coat):
             z = self.calc('ABSOLUTE', y)
             mask = mul(band(x,.676,1.571,.006),band(h,.47,.894,.007),
                        ramp(.721,.758,self.plus(.167,z,x)),band(z,.155,.320,.011))
+        if key=='Cover':
+            # A separate diffuse branch detects the cyan mirror enamel.
+            # Retire the old panes before it sees the cover colour.
+            x,y,h=self.xyz(self.node('TexCoord','Airbox blank / m').outputs['Object'])
+            mask=self.calc('MAXIMUM',mask,airbox_field(self,x,self.calc('ABSOLUTE',y),h))
         wire(g, mask, end.inputs['Release'])
         self.layout(end)
 
@@ -131,7 +224,10 @@ class Transfer(Coat):
         control = g.interface.new_socket(name='Transfer', in_out='INPUT', socket_type='NodeSocketFloat')
         control.min_value, control.max_value, control.default_value = 0., 1., 1.
         start, end = g.nodes.new('NodeGroupInput'), g.nodes.new('NodeGroupOutput')
-        colour, *film = list(start.outputs)[:6]
+        plate=self.node('Group','Single flank impression',node_tree=SideInk(key).g)
+        for name in TARGET:
+            wire(g,start.outputs[name],plate.inputs[name])
+        colour,*film=[plate.outputs[k] for k in TARGET]
         add, sub, mul, ramp, band = self.add, self.sub, self.mul, self.ramp, self.window
         xyz = self.node('TexCoord', 'Body metres').outputs['Object']
         x, y, h = self.xyz(xyz)
@@ -240,6 +336,15 @@ def check(sc,code):
         release,=[n for n in mat.node_tree.nodes if n.label=='Registered unprinted stock']
         assert len(release.outputs[0].links)>=2 and release.inputs[0].is_linked
         assert q.node_tree['Application']==identity() and q.inputs['Transfer'].default_value==1.
+        plate,=[n for n in q.node_tree.nodes if n.label=='Single flank impression']
+        assert plate.node_tree['Application']==identity()
+        assert all(plate.inputs[k].is_linked and plate.outputs[k].is_linked for k in TARGET)
+        impressions=[n for n in plate.node_tree.nodes if n.type=='TEX_IMAGE']
+        expected=['ms','solera','solera'] if key=='Cover' else ['petronastext','teamviewer']
+        assert sorted(n.label for n in impressions)==expected
+        assert all(n.image and not n.image.is_missing for n in impressions)
+        if key=='Cover':
+            assert any(n.label=='Airbox blank / m' for n in release.node_tree.nodes)
         for k in TARGET:
             assert p.inputs[k].links[0].from_node==q
             assert q.inputs[k].links[0].from_node.label=='Paddock • '+key+' / '+code
