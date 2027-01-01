@@ -18,7 +18,7 @@ on:
       presence:
         type: choice
         description: Cloud and mobile only, required public activities
-        options: [both, munich]
+        options: [both, munich, trio]
         default: both
       studio:
         type: boolean
@@ -251,7 +251,7 @@ jobs:
           presence = inputs.get("presence", "both")
           if not isinstance(host, str) or hashlib.sha256(host.encode()).hexdigest() != "55b5d9a8d45851d555f38f552a8936b93b7d5c43435290f694e63d317570804c":
               raise SystemExit("Expected the exact approved pilot hostname without scheme, path or credentials")
-          if presence not in ("both", "munich"):
+          if presence not in ("both", "munich", "trio"):
               raise SystemExit("Unsupported pilot inventory")
           print("::add-mask::" + host)
           with open(os.environ["GITHUB_ENV"], "a") as env:
@@ -376,12 +376,16 @@ jobs:
           output.mkdir(exist_ok=True)
           expected = {"Cloud-Munich-" + step for step in ("Discover", "Dates", "Booking", "Safari", "Returned")}
           expected.update("Cloud-Munich-" + step for step in ("Preview", "Visit", "Issued", "Reverse", "Wall", "Monthly", "Yearbook"))
-          if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
+          if os.environ["PADDOCK_CLOUD_PRESENCE"] in ("both","trio"):
               expected.update("Cloud-Singapore-" + step for step in ("Discover", "Dates", "No-Booking"))
+          if os.environ["PADDOCK_CLOUD_PRESENCE"] == "trio":
+              expected.update("Cloud-Milan-" + step for step in ("Discover", "Dates", "No-Booking", "Preview"))
           if os.environ["READER_SUITE"] == "mobile":
               expected = {"Mobile-Munich", "Mobile-Stale", "Mobile-Missing", "Mobile-Ticket"}
-              if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
+              if os.environ["PADDOCK_CLOUD_PRESENCE"] in ("both","trio"):
                   expected.add("Mobile-Singapore")
+              if os.environ["PADDOCK_CLOUD_PRESENCE"] == "trio":
+                  expected.add("Mobile-Milan")
           for case in json.loads((source / "manifest.json").read_text()):
               for item in case["attachments"]:
                   name = item["exportedFileName"]

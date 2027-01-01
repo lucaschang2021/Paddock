@@ -44,7 +44,7 @@ final class RadarFlowTests: XCTestCase {
         let digest = SHA256.hash(data: Data(host.utf8)).map { String(format: "%02x", $0) }.joined()
         struct UnapprovedOrigin: Error {}
         guard digest == "55b5d9a8d45851d555f38f552a8936b93b7d5c43435290f694e63d317570804c",
-              ["both", "munich"].contains(presence) else { throw UnapprovedOrigin() }
+              ["both", "munich", "trio"].contains(presence) else { throw UnapprovedOrigin() }
         return (host, presence)
     }
 
@@ -107,7 +107,12 @@ final class RadarFlowTests: XCTestCase {
             confirm(name, required: [primary] + expecting + (booking ? [action] : []),
                     forbidden: ["允许通知并配对"] + (booking ? [] : [action]))
         }
-        if presence == "both" {
+        if presence == "trio" {
+            try visit("/?event=90ae0b87-455d-4d0b-9bfa-391b5707c75a", "Milan", primary: "Allianz MiCo",
+                      expecting: ["F1 FanFest", "2027.02.18", "2027.02.20", "预约待确认",
+                                  "免费入场", "暂无已核实的预约入口"], booking: false)
+        }
+        if presence != "munich" {
             try visit("/?event=" + singapore, "Singapore", primary: "B1 Atrium",
                       expecting: ["Bburago F1 Model Cars", "预约待确认", "截至", "2027",
                                   "暂无已核实的预约入口"], booking: false)
@@ -159,21 +164,26 @@ final class RadarFlowTests: XCTestCase {
 
         func open(_ id: String, _ name: String, fields: [String], date: String, bookable: Bool) {
             XCTAssertTrue(features.firstMatch.waitForExistence(timeout: 12))
-            let card = features.matching(identifier: "feature-" + id).firstMatch
+            var card = features.matching(identifier: "feature-" + id).firstMatch
             // The selected page is not necessarily the first API item. Account
             // for the narrow sliver of the next card exposed by the carousel.
             func centered(_ item: XCUIElement) -> Bool {
                 item.exists && item.isHittable && abs(item.frame.midX - app.frame.midX) < app.frame.width * 0.2
             }
-            for left in [true, false] where !centered(card) {
-                for _ in 0..<4 where !centered(card) {
-                    guard let visible = features.allElementsBoundByIndex.first(where: centered) else { break }
-                    let initial = visible.identifier
-                    if left { visible.swipeLeft() } else { visible.swipeRight() }
-                    if features.allElementsBoundByIndex.first(where: centered)?.identifier == initial { break }
-                }
+            // Only the two highlights use the carousel. A third real item
+            // must be independently discoverable from the full directory.
+            for _ in 0..<4 where !features.allElementsBoundByIndex.contains(where: centered) {
+                app.swipeDown()
             }
-            XCTAssertTrue(centered(card), "Expected the reviewed Discover card in the center")
+            for left in [true, false] where !centered(card) {
+                guard let visible = features.allElementsBoundByIndex.first(where: centered) else { break }
+                if left { visible.swipeLeft() } else { visible.swipeRight() }
+            }
+            if !centered(card) {
+                card = app.buttons["grid-" + id].firstMatch
+                reveal(card, in: app)
+            }
+            XCTAssertTrue(card.isHittable, "Expected the reviewed Discover card")
             XCTAssertFalse(app.buttons["重新连接"].exists)
             XCTAssertFalse(app.buttons["feature-silver-arrows"].exists)
             let label = card.label
@@ -191,7 +201,32 @@ final class RadarFlowTests: XCTestCase {
             capture(name + "-Dates")
         }
 
-        if presence == "both" {
+        if presence == "trio" {
+            let festival = "90ae0b87-455d-4d0b-9bfa-391b5707c75a"
+            open(festival, "Milan", fields: ["F1 FanFest", "Milan", "Allianz MiCo", "Italy"],
+                 date: "2027-02-18 — 2027-02-20", bookable: false)
+            XCTAssertTrue(app.buttons["写入日历"].isEnabled)
+            reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
+            XCTAssertFalse(link.exists)
+            XCTAssertFalse(app.buttons["collect-now"].exists)
+            XCTAssertFalse(app.buttons["toggle-attendance"].exists)
+            capture("Milan-No-Booking")
+            close.tap()
+            let route = try XCTUnwrap(URL(string: "paddock-radar-v1://event/" + festival))
+            app.open(route)
+            XCTAssertTrue(lifecycle.waitForExistence(timeout: 30))
+            let preview = app.buttons["event-slab-preview"].firstMatch
+            XCTAssertTrue(preview.waitForExistence(timeout: 12))
+            preview.tap()
+            let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+            XCTAssertTrue(face.waitForExistence(timeout: 12))
+            XCTAssertFalse(app.buttons["share-keepsake"].exists)
+            capture("Milan-Preview")
+            app.buttons["close-detail"].firstMatch.tap()
+            XCTAssertTrue(lifecycle.waitForExistence(timeout: 12))
+            close.tap()
+        }
+        if presence != "munich" {
             open("5e46daba-5424-4301-b6d0-834269f2efa7", "Singapore",
                  fields: ["Bburago F1 Model Cars Pop-Up", "Jewel Changi Airport", "B1 Atrium", "Singapore"],
                  date: "截至 2027-01-03，开始日期待公布", bookable: false)
