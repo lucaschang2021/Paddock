@@ -243,7 +243,7 @@ jobs:
     if: github.ref == 'refs/heads/codex/phone-keepsake-01' && github.repository == 'lucaschang2021/Paddock' && (inputs.suite == 'cloud' || inputs.suite == 'mobile')
     name: iPhone 17 · public read-only feed
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       READER_SUITE: ${{ inputs.suite }}
     steps:
@@ -347,6 +347,8 @@ jobs:
           fi
           xcodebuild -xctestrun "$runfile" -destination "platform=iOS Simulator,id=$UDID" \
             -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testPublicCloudDiscovery \
+            -only-testing:PaddockUITests/RadarFlowTests/testPublicTicketDestination \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
             -resultBundlePath "$RUNNER_TEMP/preview/cloud.xcresult" test-without-building || {
             rc=$?
             # Keep the first failure and report only the known clock names.
@@ -380,7 +382,7 @@ jobs:
               raise SystemExit("Unexpected notification activity or failed handoff")
           print(f"READBACK HTTP_ms={index-start} discover_ms={shown-start} booking_check_ms={verified-tap} handoff_ms={accepted-verified}")
           pressed, checked, saved, issued = map(stamp, ("COLLECT_TAP", "COLLECT_VERIFIED", "COLLECT_SAVED", "COLLECT_SHOWN"))
-          if not accepted <= pressed <= checked <= saved <= issued:
+          if not shown <= pressed <= checked <= saved <= issued:
               raise SystemExit("Unordered collection markers")
           print(f"CHECK_IN_TIMING verify_ms={checked-pressed} save_ms={saved-checked} present_ms={issued-saved} total_ms={issued-pressed}")
           store, layout = map(stamp, ("STORE", "FEATURE_LAYOUT"))

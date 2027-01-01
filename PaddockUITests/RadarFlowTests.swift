@@ -429,26 +429,6 @@ final class RadarFlowTests: XCTestCase {
             return
         }
         capture("Munich-Booking")
-        link.tap()
-        let returned = Int64(Date().timeIntervalSince1970 * 1000)
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 45))
-        let foreground = Int64(Date().timeIntervalSince1970 * 1000)
-        guard let first = stablePage(safari, name: "Munich ticket page",
-            required: ["Formula 1", "Munich", "Pineapple Park"],
-            forbidden: ["前往官方预约", "允许通知并配对"], ticket: true) else { return }
-        let pageConfirmed = Int64(Date().timeIntervalSince1970 * 1000)
-        XCTAssertEqual(safari.state, .runningForeground)
-        // Upper bounds on the first complete and the confirmed ticket page.
-        capture("Munich-Safari-\(pageConfirmed)-\(returned)-\(foreground)-\(first)")
-        print("PUBLIC_TICKET_PAGE stable_snapshots=2 validation_ms=\(pageConfirmed - first)")
-        app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
-        XCTAssertTrue(close.waitForExistence(timeout: 12))
-        XCTAssertTrue(link.waitForExistence(timeout: 12))
-        XCTAssertEqual(link.value as? String, "https://feverup.com/m/595215/en")
-        XCTAssertFalse(app.buttons["重新连接"].exists)
-        capture("Munich-Returned")
         close.tap()
         XCTAssertTrue(features.firstMatch.waitForExistence(timeout: 12))
         let id = "e76a8fbb-9e35-4148-b87f-905d3478c54b"
@@ -527,6 +507,59 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertTrue(possibleDays.contains(where: { face.label.contains($0) }))
         app.buttons["close-detail"].firstMatch.tap()
         app.buttons["完成"].firstMatch.tap()
+    }
+
+    /// A slow external provider must not prevent verifying local custody of
+    /// the card. This separate case still requires a real tap and live UI.
+    @MainActor
+    func testPublicTicketDestination() throws {
+        let (host, _) = try approvedPilot()
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
+        app.launchEnvironment["PADDOCK_API_BASE_URL"] = "https://" + host
+        app.launch()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
+            .firstMatch.waitForExistence(timeout: 90))
+        let munich = "e76a8fbb-9e35-4148-b87f-905d3478c54b"
+        app.open(try XCTUnwrap(URL(string: "paddock-radar-v1://event/" + munich)))
+        let close = app.buttons["close-detail"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 45))
+        let link = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
+        reveal(link, in: app)
+        guard link.isEnabled, link.isHittable,
+              link.value as? String == "https://feverup.com/m/595215/en" else {
+            XCTFail("Missing current official Munich ticket action")
+            return
+        }
+        func capture(_ name: String) {
+            let image = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
+                                      uniformTypeIdentifier: "public.png")
+            image.name = "Cloud-" + name + ".png"
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        link.tap()
+        let returned = Int64(Date().timeIntervalSince1970 * 1000)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 45))
+        let foreground = Int64(Date().timeIntervalSince1970 * 1000)
+        guard let first = stablePage(safari, name: "Munich ticket page",
+            required: ["Formula 1", "Munich", "Pineapple Park"],
+            forbidden: ["前往官方预约", "允许通知并配对"], ticket: true) else { return }
+        let pageConfirmed = Int64(Date().timeIntervalSince1970 * 1000)
+        XCTAssertEqual(safari.state, .runningForeground)
+        // Upper bounds on the first complete and the confirmed ticket page.
+        capture("Munich-Safari-\(pageConfirmed)-\(returned)-\(foreground)-\(first)")
+        print("PUBLIC_TICKET_PAGE stable_snapshots=2 validation_ms=\(pageConfirmed - first)")
+        safari.terminate()
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
+        XCTAssertTrue(close.waitForExistence(timeout: 12))
+        XCTAssertTrue(link.waitForExistence(timeout: 12))
+        XCTAssertEqual(link.value as? String, "https://feverup.com/m/595215/en")
+        XCTAssertFalse(app.buttons["重新连接"].exists)
+        capture("Munich-Returned")
+        close.tap()
     }
     #endif
 
