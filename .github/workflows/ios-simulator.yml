@@ -397,7 +397,7 @@ jobs:
               for item in case["attachments"]:
                   name = item["exportedFileName"]
                   label = item.get("suggestedHumanReadableName") or name
-                  optional = {"Mobile-Handoff-Blocked"} if os.environ["READER_SUITE"] == "mobile" else set()
+                  optional = {"Mobile-Handoff-Blocked", "Mobile-First-Response"} if os.environ["READER_SUITE"] == "mobile" else set()
                   key = next((s for s in expected | optional if s in label or s in name), None)
                   if not key or pathlib.Path(name).name != name:
                       continue

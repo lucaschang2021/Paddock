@@ -127,6 +127,11 @@ final class RadarFlowTests: XCTestCase {
             app.launch()
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
                 .firstMatch.waitForExistence(timeout: 60))
+            // Start the web journey from Home, as on the paired phone.
+            // No injected callback, and no pre-existing Paddock return breadcrumb.
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 6) ||
+                          app.state == .runningBackgroundSuspended)
             try visit("/?event=90ae0b87-455d-4d0b-9bfa-391b5707c75a", "Milan", primary: "Allianz MiCo",
                       expecting: ["F1 FanFest", "2027.02.18", "2027.02.20", "预约待确认",
                                   "免费入场", "暂无已核实的预约入口", "在「围场实测」中查看纪念卡"], booking: false)
@@ -138,6 +143,11 @@ final class RadarFlowTests: XCTestCase {
             let tapped = Date()
             nativeLink.tap()
             if !app.wait(for: .runningForeground, timeout: 1) {
+                let dialog = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
+                                           uniformTypeIdentifier: "public.png")
+                dialog.name = "Mobile-First-Response.png"
+                dialog.lifetime = .deleteOnSuccess
+                add(dialog)
                 // Safari's compact presentation can belong to SpringBoard or
                 // an untyped native container. Never authorize from web content.
                 let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")

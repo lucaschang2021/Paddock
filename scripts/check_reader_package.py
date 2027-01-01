@@ -65,6 +65,14 @@ def inspect_ipa(path: Path) -> None:
             ("UIDeviceFamily", [1]),
         ):
             require(info.get(key) == expected, "Unexpected " + key)
+        require(
+            info.get("CFBundleURLTypes") == [{
+                "CFBundleTypeRole": "Viewer",
+                "CFBundleURLName": "com.paddock.radar.pilot.event",
+                "CFBundleURLSchemes": ["paddock-radar-v1"],
+            }],
+            "Expected only the Paddock event viewer scheme",
+        )
         url = info.get("PaddockAPIBaseURL", "")
         require(
             url.startswith("https://")
@@ -85,7 +93,7 @@ def inspect_ipa(path: Path) -> None:
             archive.getinfo(ROOT + "Paddock").external_attr >> 16 & stat.S_IXUSR,
             "Executable permission lost",
         )
-        for asset in ["Assets.car", "WorldCities.sqlite", *info.get("UIAppFonts", [])]:
+        for asset in ["Assets.car", "WorldCities.sqlite", "default.metallib", *info.get("UIAppFonts", [])]:
             require(archive.getinfo(ROOT + asset).file_size > 0, "Missing app resource")
         require(len(info.get("UIAppFonts", [])) == 4, "Missing typography resources")
         print(
