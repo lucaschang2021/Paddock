@@ -265,6 +265,20 @@ struct DropEvent: Identifiable, Codable, Hashable {
         return first <= time && time < end
     }
 
+    /// Manual journal entries respect the bounds we actually know. A last-day
+    /// announcement never supplies a guessed first day for instant issuance.
+    func permitsVisit(_ visit: Date, at now: Date, in zone: TimeZone) -> Bool {
+        guard visit <= now else { return false }
+        if isSample { return true }
+        guard canRecordAttendance(at: now) else { return false }
+        let days = startDate.flatMap { Self.localDays(first: $0, last: endDate, zone: zone) }
+        let last = knownUntilDate.flatMap { Self.localDays(first: $0, last: nil, zone: zone) }
+        if startDate != nil && days == nil || knownUntilDate != nil && last == nil { return false }
+        if let begin = startsAt ?? days?.start, visit < begin { return false }
+        if let end = endsAt ?? days?.end ?? last?.end, visit >= end { return false }
+        return true
+    }
+
     var keepsakeUnlockDate: Date? {
         guard !isSample, lifecycle == .scheduled else { return nil }
         if let endsAt { return endsAt }

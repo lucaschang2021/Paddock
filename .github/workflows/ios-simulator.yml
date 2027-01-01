@@ -206,6 +206,13 @@ jobs:
             value=$(cat "$data_dir/tmp/arrival-$key" 2>/dev/null || true)
             if [[ "$value" =~ ^[0-9]{13}$ ]]; then echo "DEVICE_${key}_MS $value"; fi
           done
+      - name: Stress-test flips and close during motion
+        if: success() && matrix.channel == 'notification'
+        run: |
+          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testStudioRapidFlipStress \
+            -resultBundlePath "$RUNNER_TEMP/preview/stress.xcresult" test-without-building
       - name: Inspect the studio on both sides of the simulated light
         if: success() && inputs.studio && matrix.channel == 'notification'
         run: |

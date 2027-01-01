@@ -17,6 +17,14 @@ struct AttendanceRecord: Codable, Hashable {
     var printData: Data?
     var recoveredSnapshot: Bool?
 
+    // v5 separates the personal visit day from the public opening day.
+    // Already-issued master files retain their original date and artwork.
+    static let visitDayVersion = 5
+    var personalPrintDay: String? {
+        guard (renderVersion ?? 0) >= Self.visitDayVersion, cardEvent?.isSample == false else { return nil }
+        return localDate
+    }
+
     mutating func setDate(_ date: Date, zone: TimeZone) {
         attendedAt = date
         zoneID = zone.identifier
@@ -143,7 +151,7 @@ extension Garage {
                 .events.first(where: { $0.id == event.id }), current == event else { return nil }
         if let existing = attendance?.first(where: { $0.eventID == event.id }) { return existing }
         var record = AttendanceRecord(eventID: event.id, attendedAt: time, cardEvent: event,
-                                      issueID: UUID(), artworkVersion: 4, renderVersion: 4)
+                                      issueID: UUID(), artworkVersion: 4, renderVersion: AttendanceRecord.visitDayVersion)
         record.setDate(time, zone: zone)
         record.city = CityDirectory.matchedCity(in: event.location)
         record.printData = try encodePrint(record)

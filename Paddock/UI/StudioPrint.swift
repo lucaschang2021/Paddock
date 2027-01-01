@@ -219,7 +219,7 @@ struct StudioPrint: Identifiable, Codable {
             customDirection = Self.masters[event.id]?.direction ?? direction
             return
         }
-        printedDay = event.startDate ?? record?.localDate
+        printedDay = record?.personalPrintDay ?? event.startDate ?? record?.localDate
         switch plan ?? SlabPlan(event: event) {
         case .commissioned(let edition):
             plate = edition

@@ -165,7 +165,8 @@ struct KeepsakeInspector: View {
         let print = KeepsakePrint(event: event)
         let inset = master.plate == .munich || master.plate == .silverstone
         let inlay = master.cut ?? (inset ? SlabCut(event: event) : nil)
-        CardInspector(title: event.displayTitle, label: [event.displayTitle, event.displayLocation, event.keepsakeDate(record: record)]
+        let visit = record?.personalPrintDay != nil ? master.printedDay.map { AppLanguage.format("记录于 %@", $0) } : nil
+        CardInspector(title: event.displayTitle, label: [event.displayTitle, event.displayLocation, event.keepsakeDate(record: record), visit ?? ""]
             .filter { !$0.isEmpty }.joined(separator: "，"), closeLabel: closeLabel, onClose: onClose) { light in
             StudioFace(print: master, light: light, inspecting: true)
         } reverse: { light in

@@ -33,6 +33,10 @@ struct MemoryEditor: View {
     private var zone: TimeZone {
         TimeZone(identifier: existing?.zoneID ?? event.timeZoneID) ?? .current
     }
+    private var validVisit: Bool {
+        if let existing, existing.attendedAt == date { return true }
+        return (existing?.cardEvent ?? event).permitsVisit(date, at: .now, in: zone)
+    }
 
     var body: some View {
         NavigationStack {
@@ -59,6 +63,9 @@ struct MemoryEditor: View {
                         Text((existing?.cardEvent ?? event).displayTitle).font(.headline)
                         DatePicker("到场时间", selection: $date, in: ...Date.now).timingType()
                             .environment(\.timeZone, zone)
+                        if !validVisit {
+                            Text("请选择活动期间的到场时间。").font(.footnote).foregroundStyle(.red)
+                        }
                         Text(zone.identifier).font(.caption).timingType()
                     } footer: { Text("这是你自己的到场记录。照片和笔记保存在本机。") }
                     Section {
@@ -82,7 +89,7 @@ struct MemoryEditor: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("保存") { save() }.disabled(loadingPhoto)
+                        Button("保存") { save() }.disabled(loadingPhoto || !validVisit)
                             .accessibilityIdentifier("save-memory")
                     }
                 }
@@ -122,10 +129,11 @@ struct MemoryEditor: View {
 
     private func save() {
         let isNew = existing == nil
-        guard !isNew || event.isSample || event.canRecordAttendance(at: .now) else { return }
+        guard validVisit else { return }
         do {
             var record = existing ?? AttendanceRecord(eventID: event.id, attendedAt: date,
-                cardEvent: event, issueID: UUID(), artworkVersion: 3, renderVersion: 3)
+                cardEvent: event, issueID: UUID(), artworkVersion: 4, renderVersion: AttendanceRecord.visitDayVersion)
+            let priorDay = record.personalPrintDay
             record.setDate(date, zone: zone)
             let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
             record.city = place.isEmpty ? nil : place
@@ -138,6 +146,11 @@ struct MemoryEditor: View {
             }
             if record.printData == nil, let original = record.cardEvent {
                 record.printData = try JSONEncoder().encode(StudioPrint(event: original, record: record))
+            } else if let bytes = record.printData, let day = record.personalPrintDay, priorDay != day {
+                // A deliberate journal correction changes only the day stamp.
+                var master = try JSONDecoder().decode(StudioPrint.self, from: bytes)
+                master.printedDay = day
+                record.printData = try JSONEncoder().encode(master)
             }
             try garage.updateMemory(record)
             try context.save()

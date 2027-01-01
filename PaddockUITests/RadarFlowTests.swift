@@ -305,6 +305,13 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["share-keepsake"].waitForExistence(timeout: 30))
         XCTAssertTrue(face.exists)
         print("CHECK_IN_UI_MS \(Int(Date().timeIntervalSince(start) * 1000))")
+        let local = DateFormatter()
+        local.locale = Locale(identifier: "en_US_POSIX")
+        local.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        local.dateFormat = "yyyy-MM-dd"
+        let possibleDays = [start, Date()].map { local.string(from: $0) }
+        XCTAssertTrue(possibleDays.contains(where: { face.label.contains($0) }),
+                      "The issued card must carry the visit day in Munich")
         capture("Munich-Issued")
         app.buttons["keepsake-flip"].firstMatch.tap()
         let flipped = NSPredicate(format: "value == %@", "背面")
@@ -336,6 +343,7 @@ final class RadarFlowTests: XCTestCase {
         capture("Munich-Yearbook")
         archived.tap()
         XCTAssertTrue(app.buttons["share-keepsake"].waitForExistence(timeout: 8))
+        XCTAssertTrue(possibleDays.contains(where: { face.label.contains($0) }))
         app.buttons["close-detail"].firstMatch.tap()
         app.buttons["完成"].firstMatch.tap()
     }

@@ -98,6 +98,43 @@ final class KeepsakePrintTests: XCTestCase {
         }
     }
 
+    func testPersonalDayIsLocalAndPastPrintsKeepTheirOriginalEncoding() throws {
+        let event = try exhibition(.munich)
+        let zone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        let visit = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-31T23:15:00Z"))
+        var record = AttendanceRecord(eventID: event.id, attendedAt: visit, cardEvent: event, renderVersion: 4)
+        record.setDate(visit, zone: zone)
+        XCTAssertNil(record.personalPrintDay)
+        record.renderVersion = AttendanceRecord.visitDayVersion
+        XCTAssertNotEqual(record.personalPrintDay, event.startDate)
+        XCTAssertEqual(record.personalPrintDay, "2027-01-01")
+        let stored = try JSONDecoder().decode(AttendanceRecord.self, from: JSONEncoder().encode(record))
+        XCTAssertEqual(stored.personalPrintDay, "2027-01-01")
+        XCTAssertEqual(MemoryChapter.months([stored], sample: false).first?.id, "2027-01")
+    }
+
+    func testBackfillRespectsVenueDaysExactHoursAndLaterCancellation() throws {
+        var event = try exhibition(.munich)
+        let zone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        let begin = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-07-30T22:00:00Z"))
+        let end = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-04-04T22:00:00Z"))
+        XCTAssertFalse(event.permitsVisit(begin.addingTimeInterval(-1), at: end, in: zone))
+        XCTAssertTrue(event.permitsVisit(begin, at: end, in: zone))
+        XCTAssertTrue(event.permitsVisit(end.addingTimeInterval(-1), at: end, in: zone))
+        XCTAssertFalse(event.permitsVisit(end, at: end, in: zone))
+        XCTAssertFalse(event.permitsVisit(begin.addingTimeInterval(1), at: begin, in: zone))
+        event.startsAt = begin.addingTimeInterval(3600)
+        event.endsAt = begin.addingTimeInterval(7200)
+        XCTAssertFalse(event.permitsVisit(begin, at: end, in: zone))
+        XCTAssertFalse(event.permitsVisit(begin.addingTimeInterval(7200), at: end, in: zone))
+        let within = begin.addingTimeInterval(5400)
+        XCTAssertTrue(event.permitsVisit(within, at: end, in: zone))
+        event.publishedLifecycle = .cancelled
+        XCTAssertFalse(event.permitsVisit(within, at: end, in: zone))
+        event.publishedLifecycle = .completed
+        XCTAssertTrue(event.permitsVisit(within, at: end, in: zone))
+    }
+
     @MainActor func testPushReconcilesNewArtworkAndWithdrawalWithoutAlteringMemories() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [CardReplay.self]

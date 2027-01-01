@@ -246,6 +246,8 @@
 "月度回顾" = "Monthly recap";
 "已加入收藏墙" = "Added to your wall";
 "到场时间" = "Attended at";
+"请选择活动期间的到场时间。" = "Choose a visit time within the event dates.";
+"官方已公布免费入场，参与方式及安排请以主办方最新公告为准。" = "Admission is free. Check the organizer’s announcement for entry details.";
 "这是你自己的到场记录。照片和笔记保存在本机。" = "Attendance is self-reported. Your photo and note stay on this device.";
 "到访城市" = "City visited";
 "一句话回忆" = "A memory in one line";
