@@ -1,6 +1,7 @@
 import XCTest
 #if PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
 import CryptoKit
+import UIKit
 #endif
 
 final class RadarFlowTests: XCTestCase {
@@ -93,17 +94,33 @@ final class RadarFlowTests: XCTestCase {
         let target = safari.webViews.containing(title).containing(venue).containing(action).firstMatch
         let other = NSCompoundPredicate(orPredicateWithSubpredicates:
             forbidden.map { NSPredicate(format: "label CONTAINS %@", $0) })
-        let bounds = safari.frame
-        let expiry = Date().addingTimeInterval(90)
+        // Safari can report foreground before its first window gets a frame.
+        // Never reuse that launch-time rectangle after a toolbar/tip change.
+        let expiry = Date().addingTimeInterval(125)
         var first: Int64?
         var nextTipCheck = Date()
+        var printed = Set<String>()
         repeat {
             if first == nil, Date() >= nextTipCheck {
                 nextTipCheck = dismissToolbarTip(safari) ? .distantFuture : Date().addingTimeInterval(6)
             }
-            if safari.state == .runningForeground && target.exists &&
-                !target.frame.intersection(bounds).isEmpty &&
-                !target.descendants(matching: .any).matching(other).firstMatch.exists {
+            var visible = false
+            if safari.state == .runningForeground && target.exists {
+                let bounds = safari.frame
+                let web = target.frame
+                let viewport = bounds.isEmpty
+                    ? CGRect(origin: .zero, size: XCUIScreen.main.screenshot().image.size) : bounds
+                let pageInView = !web.intersection(viewport).isEmpty
+                // Some WebKit roots expose only a virtual accessibility
+                // container. Its actual title must then intersect the screen.
+                let heading = target.descendants(matching: .any).matching(title).firstMatch
+                let inView = pageInView || (web.isEmpty && heading.exists &&
+                    !heading.frame.intersection(viewport).isEmpty)
+                let marker = "TICKET_VIEW appEmpty=\(bounds.isEmpty) webEmpty=\(web.isEmpty) visible=\(inView)"
+                if printed.insert(marker).inserted { print(marker) }
+                visible = inView && !target.descendants(matching: .any).matching(other).firstMatch.exists
+            }
+            if visible && safari.state == .runningForeground {
                 if let first { return first }
                 first = Int64(Date().timeIntervalSince1970 * 1000)
             } else { first = nil }
@@ -123,13 +140,12 @@ final class RadarFlowTests: XCTestCase {
         }
         if ticket { return stableTicket(safari, name: name, forbidden: forbidden) }
         let web = safari.webViews.firstMatch
-        let bounds = safari.frame
         let limit = Date().addingTimeInterval(75)
         var missing = required, shown: [String] = []
         var consecutiveSince: Int64?
         var checkedTip = false
         repeat {
-            if let snapshot = try? web.snapshot(), !snapshot.frame.intersection(bounds).isEmpty {
+            if let snapshot = try? web.snapshot(), !snapshot.frame.intersection(safari.frame).isEmpty {
                 var labels: [String] = []
                 @MainActor func collect(_ node: any XCUIElementSnapshot) {
                     labels.append(node.label)
