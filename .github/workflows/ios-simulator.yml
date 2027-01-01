@@ -342,6 +342,10 @@ jobs:
           if any(root.glob("arrival-PUSH*")) or (root / "arrival-BOOKING_REJECTED").exists():
               raise SystemExit("Unexpected notification activity or failed handoff")
           print(f"READBACK HTTP_ms={index-start} discover_ms={shown-start} booking_check_ms={verified-tap} handoff_ms={accepted-verified}")
+          pressed, checked, saved, issued = map(stamp, ("COLLECT_TAP", "COLLECT_VERIFIED", "COLLECT_SAVED", "COLLECT_SHOWN"))
+          if not accepted <= pressed <= checked <= saved <= issued:
+              raise SystemExit("Unordered collection markers")
+          print(f"CHECK_IN_TIMING verify_ms={checked-pressed} save_ms={saved-checked} present_ms={issued-saved} total_ms={issued-pressed}")
           store, layout = map(stamp, ("STORE", "FEATURE_LAYOUT"))
           print(f"DISCOVER_STAGES index_to_store_ms={store-index} store_to_layout_ms={layout-store} layout_to_card_ms={shown-layout}")
           marks = ("APP_INIT","MODEL_READY","FIRST_ACTIVE","COLD_START_0","COLD_INDEX","INDEX_MAPPED","INDEX_RESUMED",
@@ -371,7 +375,7 @@ jobs:
           source, output = base / "attachments", base / "evidence"
           output.mkdir(exist_ok=True)
           expected = {"Cloud-Munich-" + step for step in ("Discover", "Dates", "Booking", "Safari", "Returned")}
-          expected.update("Cloud-Munich-" + step for step in ("Preview", "Visit", "Issued", "Reverse", "Wall"))
+          expected.update("Cloud-Munich-" + step for step in ("Preview", "Visit", "Issued", "Reverse", "Wall", "Monthly", "Yearbook"))
           if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
               expected.update("Cloud-Singapore-" + step for step in ("Discover", "Dates", "No-Booking"))
           if os.environ["READER_SUITE"] == "mobile":

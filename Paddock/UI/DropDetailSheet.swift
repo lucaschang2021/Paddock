@@ -162,6 +162,9 @@ struct DropDetailSheet: View {
                 KeepsakeInspector(event: original, record: record, onClose: { souvenir = nil },
                                   actionTitle: "完成", closeLabel: "返回") { souvenir = nil }
                     .modifier(PosterMotionScope())
+                    #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                    .onAppear { ArrivalClock.mark("COLLECT_SHOWN") }
+                    #endif
             }
         }
         .onChange(of: mayPreview) { _, available in
@@ -298,7 +301,12 @@ struct DropDetailSheet: View {
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("toggle-poster")
                 if current && !attended && event.canCollectNow(at: .now) {
-                    Button { collecting = event } label: {
+                    Button {
+                        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                        ArrivalClock.mark("COLLECT_TAP")
+                        #endif
+                        collecting = event
+                    } label: {
                         Label(collecting == nil ? "我已到场，领取纪念卡" : "正在核对活动",
                               systemImage: "rectangle.on.rectangle.angled").frame(minHeight: 44)
                     }
@@ -307,8 +315,7 @@ struct DropDetailSheet: View {
                     .accessibilityIdentifier("collect-now")
                     Text("按举办地时间记录本次到场，仅保存在本机。")
                         .font(.caption).foregroundStyle(.secondary)
-                }
-                if event.isSample || attended || (current && event.canRecordAttendance(at: .now)) {
+                } else if event.isSample || attended || (current && event.canRecordAttendance(at: .now)) {
                     Button {
                         editingMemory = true
                     } label: {
@@ -428,11 +435,17 @@ struct DropDetailSheet: View {
             if !Task.isCancelled { message = AppLanguage.text(retry) }
             return
         }
+        #if MUSE_INTEGRATION && targetEnvironment(simulator)
+        ArrivalClock.mark("COLLECT_VERIFIED")
+        #endif
         do {
             guard let record = try garage.collectNow(requested, at: .now, encodePrint: { record in
                 try JSONEncoder().encode(StudioPrint(event: requested, record: record))
             }) else { message = AppLanguage.text(retry); return }
             try context.save()
+            #if MUSE_INTEGRATION && targetEnvironment(simulator)
+            ArrivalClock.mark("COLLECT_SAVED")
+            #endif
             souvenir = record
         } catch {
             context.rollback()

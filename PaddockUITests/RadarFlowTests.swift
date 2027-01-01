@@ -166,8 +166,12 @@ final class RadarFlowTests: XCTestCase {
                 item.exists && item.isHittable && abs(item.frame.midX - app.frame.midX) < app.frame.width * 0.2
             }
             for left in [true, false] where !centered(card) {
-                guard let visible = features.allElementsBoundByIndex.first(where: centered) else { break }
-                if left { visible.swipeLeft() } else { visible.swipeRight() }
+                for _ in 0..<4 where !centered(card) {
+                    guard let visible = features.allElementsBoundByIndex.first(where: centered) else { break }
+                    let initial = visible.identifier
+                    if left { visible.swipeLeft() } else { visible.swipeRight() }
+                    if features.allElementsBoundByIndex.first(where: centered)?.identifier == initial { break }
+                }
             }
             XCTAssertTrue(centered(card), "Expected the reviewed Discover card in the center")
             XCTAssertFalse(app.buttons["重新连接"].exists)
@@ -259,6 +263,7 @@ final class RadarFlowTests: XCTestCase {
         app.buttons["close-detail"].firstMatch.tap()
         let collect = app.buttons["collect-now"].firstMatch
         reveal(collect, in: app)
+        XCTAssertFalse(app.buttons["toggle-attendance"].exists)
         capture("Munich-Visit")
         let start = Date()
         collect.tap()
@@ -282,6 +287,22 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["monthly-recap"].exists)
         XCTAssertTrue(app.buttons["season-yearbook"].exists)
         capture("Munich-Wall")
+        app.buttons["monthly-recap"].tap()
+        let totals = app.staticTexts["archive-totals"]
+        XCTAssertTrue(totals.waitForExistence(timeout: 8))
+        XCTAssertTrue(totals.label.contains("1"))
+        let archived = app.buttons["archive-card-" + id].firstMatch
+        XCTAssertTrue(archived.waitForExistence(timeout: 8))
+        capture("Munich-Monthly")
+        app.buttons["完成"].firstMatch.tap()
+        app.buttons["season-yearbook"].tap()
+        app.buttons["卡墙"].firstMatch.tap()
+        XCTAssertTrue(archived.waitForExistence(timeout: 8))
+        capture("Munich-Yearbook")
+        archived.tap()
+        XCTAssertTrue(app.buttons["share-keepsake"].waitForExistence(timeout: 8))
+        app.buttons["close-detail"].firstMatch.tap()
+        app.buttons["完成"].firstMatch.tap()
     }
     #endif
 
