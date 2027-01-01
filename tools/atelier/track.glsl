@@ -740,6 +740,74 @@ vec3 circuitRim(float team,vec3 p,float dx,vec3 trim,TEX_ARG) {
     return mix(black,vec3(.274,.287,.304),stripe(r,.209,.0011));
 }
 
+// Bahrain transfer at identical stations on the left and right walls.
+vec3 silverRailPrint(vec3 p,vec3 ink,TEX_ARG) {
+    float x=p.x,y=p.y,z=abs(p.z),side=sign(p.z);
+    if(x<-.045||x>.665||y<.565||y>.731||z<.279||z>.412)return ink;
+    float edge=.375-.038*smoothstep(.18,.623,x);
+    float height=.84*(y-.656)+.35*(edge-z)+.028*(x-.370);
+    vec2 uv=vec2(side*(x-.370)/.475,height/.049);
+    if(rect(uv+.5)<.5)return ink;
+    vec2 st=vec2(.5-.111*side+.526*uv.x,(.301-.036*uv.y)/.776+(side<0.?.5:0.));
+    float paper=PLATE(vec2(3400.,2280.),vec2(696.,776.),st).r;
+    return mix(ink,vec3(.980,.976,.969),smoothstep(.09,.961,paper));
+}
+
+float silverBand(float x,float lo,float hi,float w){
+    return smoothstep(lo-w,lo+w,x)*(1.-smoothstep(hi-w,hi+w,x));
+}
+
+// Rounded silhouettes measured on the developed surface. Each foil is
+// continuous over the crest. The forward one meets the silver intake.
+float silverIsland(float lane,float d,float t,float rim,vec4 die,float lean,bool intake){
+    float h=(d-.008)/(die.w-.008);
+    float width=mix(die.y,die.z,h);
+    float dx=lane-(die.x+lean*h);
+    vec2 inset=vec2((intake?dx:abs(dx))-.5*width,max(rim,max(.007-t,d-die.w)))+.019;
+    float dist=length(max(inset,vec2(0.)))+min(max(inset.x,inset.y),0.)-.019;
+    return 1.-smoothstep(-.001,.001,dist);
+}
+
+vec3 silverSidePrint(vec3 p,vec3 skin,vec3 dark,TEX_ARG) {
+    float x=p.x,y=p.y,z=abs(p.z),side=sign(p.z);
+    if(x<-.473||x>1.218||y>.668||z<.194)return skin;
+    float pod=silverBand(x,-.464,1.209,.009)*smoothstep(.328,.349,z)*smoothstep(.199,.254,y);
+    float high=.460-.080*x+.132*(1.-smoothstep(-.321,-.104,x))-.019*smoothstep(.49,1.078,x);
+    high+=.036*smoothstep(.094,.714,x)*(1.-smoothstep(.719,1.06,x));
+    float belt=(.028+.035*(1.-smoothstep(-.121,.234,x)))*(1.-smoothstep(.783,1.079,x));
+    float tangent=.677+x*(-.130-.180*x);
+    float d=.702*(y-.460+.065*x)+.790*(tangent-z);
+    float lane=x+.91*d;
+    float turn=smoothstep(.613,.666,z)*smoothstep(-.307,-.243,x);
+    float handoff=max(turn,smoothstep(-.094,-.047,lane));
+    float t=y-high+.164*(1.-smoothstep(.516,.642,z))*(1.-smoothstep(-.318,-.126,x));
+    float heel=silverBand(x,.456,.958,.012)*silverBand(z,.213,.364,.019)*(1.-smoothstep(.587,.613,y));
+    float cover=max(heel,pod*handoff*(1.-smoothstep(.638,.668,y)));
+    if(cover>.0001){
+        float wet=smoothstep(-.001,.001,t+belt)*(1.-smoothstep(-.001,.001,t));
+        float rim=.404-.041*smoothstep(.13,.596,x)-z;
+        float bright=silverIsland(lane,d,t,rim,vec4(.817,.080,.089,.225),-.014,false);
+        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.672,.111,.118,.254),-.028,false));
+        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.478,.163,.161,.287),-.043,false));
+        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.253,.158,.179,.309),-.040,false));
+        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.010,.212,.256,.325),-.020,true));
+        skin=mix(skin,dark,cover);
+        skin=mix(skin,vec3(.0,.533,.506),wet*cover);
+        skin=mix(skin,vec3(.455,.490,.549),bright*cover);
+    }
+    // Keep only the white print from the old PETRONAS rectangle.
+    vec2 uv=vec2(side*(x-.361)/.722,(y-.365+.021*(x-.361))/.094);
+    if(pod>.0&&rect(uv+.5)>.5){
+        vec2 q=uv*vec2(.738,.104);
+        vec2 r=.999507*q+side*.031411*vec2(q.y,-q.x);
+        vec2 centre=vec2(2048.+side*(146.5+.422*730.),815.-.362*730.);
+        vec2 pos=centre+730.*vec2(r.x,-r.y);
+        float paper=PLATE(vec2(0.,side>0.?832.:0.),vec2(4096.,832.),pos/vec2(4096.,832.)).r;
+        skin=mix(skin,vec3(.980,.976,.969),pod*smoothstep(.729,.946,paper));
+    }
+    return skin;
+}
+
 vec3 silverShoulders(vec3 p,vec3 n,vec3 pigment,vec3 base,vec3 second,vec3 trim,TEX_ARG) {
     float x=p.x,y=p.y,z=abs(p.z);
     float pod=x-.66*z-.55*(.62-y)-.075;
@@ -817,7 +885,8 @@ vec3 silverShoulders(vec3 p,vec3 n,vec3 pigment,vec3 base,vec3 second,vec3 trim,
         float band=smoothstep(-.096,-.063,x)*(1.-smoothstep(.723,.758,x));
         skin=mix(skin,second,band*(1.-smoothstep(edge-.008,edge,z)));
     }
-    return skin;
+    skin=silverSidePrint(p,skin,second,TEX_PASS);
+    return silverRailPrint(p,skin,TEX_PASS);
 }
 
 // The safety line crosses the rolled edge of the halo foot. Use the
@@ -1547,6 +1616,241 @@ vec3 sfOuter(vec3 p,vec3 substrate) {
     return vec3(.807843,.168627,.215686);
 }
 
+// BEGIN COVER REGISTRATION
+// Each bank keeps its own source image. Project the existing transfer
+// once in the slanted tangent plane, keeping it off the narrow dorsal fin.
+vec3 bankTransfer(vec3 p,vec3 coat,vec4 die,float rake,vec4 plate,bool colour,TEX_ARG){
+    float span=abs(p.z);
+    if(span<.024)return coat;
+    float run=p.x-die.x;
+    float s=.85*p.y-.527*span;
+    vec2 uv=vec2(run,s-die.y+rake*run)/die.zw;
+    if(rect(uv+.5)<.5)return coat;
+    vec2 pos=vec2(1901.5,815.)-(plate.xy+uv*plate.zw)*730.;
+    if(p.z>0.)pos.x=4096.-pos.x;
+    vec3 stamp=PLATE(vec2(0.,p.z>0.?832.:0.),vec2(4096.,832.),pos/vec2(4096.,832.));
+    float edge=smoothstep(.024,.037,span);
+    if(colour){
+        float vivid=max(stamp.r,max(stamp.g,stamp.b))-min(stamp.r,min(stamp.g,stamp.b));
+        return mix(coat,stamp,edge*smoothstep(.024,.19,vivid));
+    }
+    float light=min(stamp.r,stamp.g);
+    return mix(coat,vec3(.97647,.97647,.96471),edge*smoothstep(.103,.947,light));
+}
+
+vec3 bankPrint(vec3 p,float team,vec3 coat,TEX_ARG){
+    float x=p.x,y=p.y;
+    if(x<.148||x>1.36||y<.553||y>1.016)return coat;
+    if(team==2.){
+        float whiteInk=smoothstep(.094,.140,min(coat.g,coat.b));
+        if(x>.156&&x<.485&&y>.911&&y<.996)
+            coat=mix(coat,vec3(.06667,.07451,.09020),whiteInk);
+        if(x>.587&&x<1.057&&y>.695&&y<.828)
+            coat=mix(coat,vec3(.07451,.07451,.08627),whiteInk);
+        if(x>1.078&&x<1.227&&y>.681&&y<.827){
+            float edge=y-.697-.33835*(x-1.186);
+            coat=mix(coat,vec3(.07451,.07451,.08627),smoothstep(-.001,.002,edge));
+        }
+        // The star comes first on either bank. Keep both glyph sets upright.
+        float ahead=p.z>0.?1.:0.;
+        coat=bankTransfer(p,coat,vec4(.833+.092*ahead,.532,.403,.098),-.027,
+                          vec4(.822,.765,.448,.098),false,TEX_PASS); // geminiword
+        coat=bankTransfer(p,coat,vec4(1.105-.450*ahead,.530+.018*ahead,.112,.125),-.027,
+                          vec4(1.153,.755,.128,.118),true,TEX_PASS); // gemini
+        coat=bankTransfer(p,coat,vec4(.344,.733,.286,.069),-.006,
+                          vec4(.321,.954,.313,.065),false,TEX_PASS); // allwyn
+    }else if(team==5.){
+        if(x>.540&&x<1.055&&y>.718&&y<.895){
+            float paper=smoothstep(.070,.105,coat.r)*smoothstep(.531,.601,coat.b);
+            coat=mix(coat,vec3(.04706,.25882,.60392),paper);
+        }
+        coat=bankTransfer(p,coat,vec4(.720,.566,.462,.157),-.115,
+                          vec4(.798,.806,.492,.151),false,TEX_PASS); // eni
+    }else if(team==6.){
+        if((x>.526&&x<1.345&&y>.643&&y<.742)||(x>.815&&x<1.026&&y>.739&&y<.900)){
+            float hi=.869-min(0.,x-.907)*.09574-max(0.,x-.907)*.31759;
+            float lo=.802-min(0.,x-.848)*.05837-max(0.,x-.848)*.36383;
+            float band=smoothstep(-.001,.001,hi-y)*smoothstep(-.001,.001,y-lo);
+            float sill=.616+.07623*(x-.783)-y;
+            vec3 blue=mix(vec3(.08627,.27059,.85098),vec3(.03529,.43529,.79216),smoothstep(-.001,.001,sill));
+            vec3 stock=mix(blue,vec3(.06275,.43137,.87059),band);
+            coat=mix(coat,stock,smoothstep(.098,.141,coat.r));
+        }
+        coat=bankTransfer(p,coat,vec4(.891,.474,.711,.093),-.030,
+                          vec4(.937,.694,.794,.086),false,TEX_PASS); // atlword
+        coat=bankTransfer(p,coat,vec4(.891,.609,.165,.135),-.030,
+                          vec4(.919,.818,.191,.145),false,TEX_PASS); // atlassian
+    }
+    return coat;
+}
+// END COVER REGISTRATION
+
+// Begin forebody_deck.py
+float podStrip(float q,float a,float b,float w){
+    return smoothstep(a-w,a+w,q)*(1.-smoothstep(b-w,b+w,q));
+}
+vec3 returnPrint(vec3 p,float team,float mat,vec3 ink,TEX_ARG){
+    if(p.x<-.7||p.x>1.56||p.y<.14||p.y>.98)return ink;
+    bool pod=mat==2.;
+    float x=p.x,h=p.y,y=-p.z;
+    // Parts hidden by the cockpit in side elevation also carry the plate.
+    // A second transfer must not flash through the gap under the halo.
+    if(mat==3.&&abs(y)>.17&&abs(y)<.251&&x>-.127&&x<.205&&h>.598&&h<.703){
+        if(team==1.&&h>.621&&x>-.091&&x<.087&&ink.r<.56)ink=vec3(.96,.96,.949);
+        if(team==2.&&h>.607&&x>-.024&&x<.174&&ink.r<.44)ink=vec3(1.,.40,.0);
+        if(team==4.&&h>.642&&ink.r>.324)ink=vec3(.0,.349,.314);
+        if(team==7.&&h>.606&&ink.g>ink.r+.3)ink=vec3(.96,.96,.949);
+    }
+    if(team==1.&&pod){ // SF-26
+        // White rail
+        vec3 pod0=mix(ink,vec3(0.9607843,0.9607843,0.9490196),
+            podStrip(x,(-0.095),0.446,0.003)*podStrip(h,0.615,0.719,0.002)*max((1.-smoothstep(0.206,0.217,abs(y))),podStrip(abs(y),0.4,0.707,0.005))*(1.-smoothstep(0.8322836,0.9211914,ink.r)));
+        return pod0;
+    }
+    if(team==2.&&pod){ // MCL40
+        // Cisco / intake
+        vec3 pod0=mix(ink,vec3(1.0,0.4,0.0),
+            podStrip(x,(-0.025),0.181,0.003)*podStrip(h,0.603,0.704,0.002)*max((1.-smoothstep(0.206,0.217,abs(y))),podStrip(abs(y),0.399,0.697,0.005))*(1.-smoothstep(0.8488706,0.9452769,ink.r)));
+        // Mastercard / channel
+        vec3 pod1=mix(pod0,vec3(0.0745098,0.0745098,0.0862745),
+            podStrip(x,0.281,0.578,0.003)*podStrip(h,0.277,0.419,0.002)*(1.-smoothstep((-0.009),0.009,(abs(y)-(((-0.168)*x+(-0.085))*x+0.594))))*smoothstep(0.0932018,0.2503093,ink.r));
+        // OKX / channel
+        vec3 pod2=mix(pod1,vec3(0.0745098,0.0745098,0.0862745),
+            podStrip(x,(-0.082),0.226,0.003)*podStrip(h,0.38,0.495,0.002)*(1.-smoothstep((-0.009),0.009,(abs(y)-(((-0.168)*x+(-0.085))*x+0.594))))*smoothstep(0.2624418,0.4467238,ink.b));
+        // Dell / return
+        vec3 pod3=mix(pod2,vec3(1.0,0.4,0.0),
+            podStrip(x,1.095,1.353,0.003)*podStrip(h,0.516,0.638,0.002)*(1.-smoothstep(0.8266571,0.9162736,ink.r)));
+        return pod3;
+    }
+    if(team==4.&&pod){
+        // Aramco / green return
+        vec3 pod0=mix(ink,vec3(0.0,0.3490196,0.3137255),
+            podStrip(x,(-0.125),0.104,0.003)*podStrip(h,0.533,0.628,0.002)*podStrip(abs(y),0.391,0.54,0.006)*smoothstep(0.1120749,0.2320942,ink.r));
+        // Aramco / spot keyline
+        vec3 pod1=mix(pod0,vec3(0.0,0.3490196,0.3137255),
+            podStrip(x,(-0.072),0.005,0.003)*podStrip(h,0.56,0.611,0.002)*podStrip(abs(y),0.402,0.464,0.004));
+        return pod1;
+    }
+    if(team==4.&&(mat==3.||mat==13.)){ // AMR26
+        // Spine / green
+        vec3 pod0=mix(ink,vec3(0.0,0.3490196,0.3137255),
+            podStrip(x,0.969,1.416,0.003)*podStrip(h,0.766,0.821,0.002));
+        vec3 inked=pod0;
+        vec2 q=p.xy-vec2(1.217,0.802);
+        q.y-=0.0*q.x;
+        q/=vec2(0.401,0.037);
+        float mask=(1.-smoothstep(0.024,0.039,abs(y)));
+        if(mask<.0001||max(abs(q.x),abs(q.y))>.526)return inked;
+        vec2 origin=vec2(1.194,0.794)+q*vec2(0.423,0.039);
+        origin.y+=0.0*q.x;
+        vec2 pt=vec2(1901.5,815.)-origin*730.;
+        if(p.z>0.)pt.x=4096.-pt.x;
+        vec3 paper=PLATE(vec2(0.,p.z>0.?832.:0.),vec2(4096.,832.),pt/vec2(4096.,832.));
+        // aston
+        return mix(inked,vec3(.9765,.9765,.9647),mask*smoothstep(.064,.954,paper.r));
+    }
+    if(team==5.&&(pod||(mat==3.&&h<.482))){ // A526
+        // Alpine / piping
+        vec3 pod0=mix(vec3(0.0627451,0.3372549,0.7411765),vec3(0.0627451,0.0862745,0.1882353),
+            smoothstep((-0.001),0.001,(h-min(max(((-0.02935)*(x-0.505)+0.469),((-0.16849)*(x-0.505)+0.469)),((-0.12167)*(x-0.698)+0.449))))*(1.-smoothstep((-0.001),0.001,(h-max(max(((-0.02935)*(x-0.505)+0.469),((-0.16849)*(x-0.505)+0.469)),((-0.12167)*(x-0.698)+0.449))))));
+        // BWT / return
+        vec3 pod1=mix(ink,pod0,
+            podStrip(x,0.049,0.824,0.003)*podStrip(h,0.208,0.477,0.002));
+        vec3 inked=pod1;
+        vec2 q=p.xy-vec2(0.44,0.325);
+        q.y-=0.0*q.x;
+        q/=vec2(0.729,0.208);
+        float mask=smoothstep((-0.007),0.007,(abs(y)-(((-0.312)*x+0.158)*x+0.565)));
+        if(mask<.0001||max(abs(q.x),abs(q.y))>.526)return inked;
+        vec2 origin=vec2(0.441,0.345)+q*vec2(0.751,0.239);
+        origin.y+=0.0*q.x;
+        vec2 pt=vec2(1901.5,815.)-origin*730.;
+        if(p.z>0.)pt.x=4096.-pt.x;
+        vec3 paper=PLATE(vec2(0.,p.z>0.?832.:0.),vec2(4096.,832.),pt/vec2(4096.,832.));
+        // bwt
+        float letters=smoothstep(.17,.43,paper.r)*(1.-smoothstep(.497,.500,abs(q.x)));
+        float rim=(1.-smoothstep(.236,.298,paper.b))*(1.-smoothstep(.510,.514,abs(q.x)));
+        inked=mix(inked,vec3(.07059,.09020,.20392),mask*rim);
+        return mix(inked,vec3(.93725,.49020,.69804),mask*letters);
+    }
+    if(team==6.&&(pod||mat==3.)){ // FW48
+        // Williams / wedge
+        vec3 pod0=mix(vec3(0.9607843,0.9607843,0.9490196),vec3(0.0431373,0.0627451,0.0862745),
+            smoothstep((-0.001),0.001,(h-min(((-0.43307)*(x-1.14)+0.394),((-0.95)*(x-1.14)+0.394)))));
+        // Gulf / return
+        vec3 pod1=mix(ink,pod0,
+            (1.-smoothstep(0.0086,0.0096,((x-1.168)*(x-1.168)+(h-0.446)*(h-0.446)))));
+        vec3 inked=pod1;
+        vec2 q=p.xy-vec2(1.18,0.478);
+        q.y-=0.0*q.x;
+        q/=vec2(0.176,0.162);
+        float mask=(1.-smoothstep(0.262,0.285,abs(y)));
+        if(mask<.0001||max(abs(q.x),abs(q.y))>.526)return inked;
+        vec2 origin=vec2(1.168,0.446)+q*vec2(0.184,0.173);
+        origin.y+=0.0*q.x;
+        vec2 pt=vec2(1901.5,815.)-origin*730.;
+        if(p.z>0.)pt.x=4096.-pt.x;
+        vec3 paper=PLATE(vec2(0.,p.z>0.?832.:0.),vec2(4096.,832.),pt/vec2(4096.,832.));
+        // gulf
+        vec2 curve=abs(q)*vec2(1.075,1.);
+        float disc=1.-smoothstep(.489,.503,length(curve));
+        float bar=1.-smoothstep(.128,.140,abs(q.y));
+        return mix(inked,paper,mask*max(disc,bar));
+    }
+    if(team==7.&&(pod||mat==3.)){ // VCARB-03
+        // Cash App / intake
+        vec3 pod0=mix(ink,vec3(0.9607843,0.9607843,0.9490196),
+            (pod?1.:0.)*podStrip(x,(-0.128),0.289,0.003)*podStrip(h,0.598,0.708,0.002)*podStrip(abs(y),0.397,0.7,0.006));
+        // Ford / return
+        vec3 pod1=mix(pod0,vec3(0.0313725,0.0784314,0.1764706),
+            podStrip(x,0.874,1.175,0.003)*podStrip((0.06993*x+h),0.411,0.569,0.002)*smoothstep(0.0823603,0.1381699,ink.g));
+        vec3 inked=pod1;
+        vec2 q=p.xy-vec2(1.044,0.466);
+        q.y-=(-0.06993)*q.x;
+        q/=vec2(0.268,0.133);
+        float mask=(1.-smoothstep(0.31,0.327,abs(y)));
+        if(mask<.0001||max(abs(q.x),abs(q.y))>.526)return inked;
+        vec2 origin=vec2(1.025,0.418)+q*vec2(0.278,0.138);
+        origin.y+=(-0.0194405)*q.x;
+        vec2 pt=vec2(1901.5,815.)-origin*730.;
+        if(p.z>0.)pt.x=4096.-pt.x;
+        vec3 paper=PLATE(vec2(0.,p.z>0.?832.:0.),vec2(4096.,832.),pt/vec2(4096.,832.));
+        // fordfull
+        vec2 d=(q-vec2(0.,.153))/vec2(.464,.349);
+        float rr=dot(d,d);
+        float field=1.-smoothstep(.981,1.028,rr);
+        inked=mix(inked,vec3(.08627,.18039,.40784),field*mask);
+        float white=smoothstep(.11,.96,paper.g);
+        float stem=(1.-smoothstep(.76,.81,rr))*(1.-white);
+        float rule=field*smoothstep(.892,.941,rr);
+        float racing=white*(1.-smoothstep(-.286,-.255,q.y));
+        return mix(inked,vec3(.9765,.9765,.9647),mask*(stem+rule+racing));
+    }
+    if(team==8.&&(pod||(mat==3.&&abs(y)<.39&&h<.56))){ // VF-26
+        // HAAS / channel
+        vec3 pod0=mix(ink,vec3(0.9490196,0.9490196,0.945098),
+            podStrip(x,(-0.312),0.907,0.003)*podStrip((0.19982*x+h),0.321,0.594,0.002)*(1.-smoothstep((-0.009),0.009,(abs(y)-(((-0.153)*x+(-0.018))*x+0.606))))*(1.-smoothstep(0.616379,0.7445036,ink.r)));
+        return pod0;
+    }
+    if(team==9.&&(pod||(mat==3.&&abs(y)<.39&&h<.56))){ // R26
+        // Revolut / titanium
+        vec3 pod0=mix(ink,vec3(0.6980392,0.7019608,0.7137255),
+            podStrip(x,(-0.225),0.431,0.003)*podStrip(h,0.384,0.559,0.002)*(1.-smoothstep((-0.009),0.009,(abs(y)-(((-0.352)*x+0.187)*x+0.55))))*(1.-smoothstep(0.5137611,0.6180314,ink.r)));
+        return pod0;
+    }
+    if(team==10.&&pod){ // MAC-26
+        // Opposite titanium
+        vec3 pod0=mix(vec3(0.2745098,0.2784314,0.2901961),vec3(0.6313725,0.6431373,0.6862745),
+            smoothstep((-0.001),0.001,y));
+        // TWG / return
+        vec3 pod1=mix(ink,pod0,
+            podStrip(x,(-0.169),0.673,0.003)*podStrip((0.3839*x+h),0.358,0.588,0.002)*(1.-smoothstep((-0.009),0.009,(abs(y)-(((-0.126)*x+(-0.118))*x+0.605))))*smoothstep(0.207,0.232,h));
+        return pod1;
+    }
+    return ink;
+}
+// End forebody_deck.py
+
 vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
                 vec3 base,vec3 second,vec3 trim,TEX_ARG) {
     vec3 carbon=vec3(.055,.059,.067);
@@ -1770,6 +2074,7 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             vec2 patchTop=vec2(2072.,2984.);
             if(team==0.||team==4.||team==5.){
                 vec4 mark=team==5.?alpineFootFilm():postDatum(team,side,y,false);
+                if(team==0.)mark=vec4(.816,.695,.081,.041);
                 vec4 box=postDatum(team,side,y,true);
                 patchTop=box.xy;
                 patchSize=box.zw;
@@ -1821,12 +2126,15 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
         // projection on its own would repeat the sponsor on the inside.
         vec2 outside=normalize(vec2(lead-.286,p.z)+vec2(.00002));
         float ring=atan(n.y,dot(n.xz,outside));
-        if(team==0.&&z>.10&&x>-.230&&x<.001){
+        if(team==0.&&z>.10&&x>-.314&&x<.001){
             // Compression at the aft fillet creates a second upward
             // normal below the crown. Register its outer face to the
             // same station as the fairing and keep the roof ink above.
-            if(rise<.0205&&z>.277&&n.z*side>-.025)
-                return railLetters(p,vec3(n.xy,side),team,rise,coat,TEX_PASS);
+            if(rise<.0205&&z>.277&&n.z*side>-.025){
+                vec3 saddle=p;
+                saddle.x=(x+.211)*1.13768-.128;
+                return railLetters(saddle,vec3(n.xy,side),team,rise,coat,TEX_PASS);
+            }
             if(n.y<.932)return coat;
         }
         if(team!=0.){
@@ -1945,10 +2253,11 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             return n.y>.37?PLATE(vec2(1548.,2944.),vec2(126.,120.),loc):carbon;
         }
         if(n.z*side<.08)return carbon;
-        float cx=team==0.?.636:team==1.?.649:team==2.?.638:team==3.?.708:
+        float cx=team==0.?.671:team==1.?.649:team==2.?.638:team==3.?.708:
                  team==4.?(y>.299?.796:.696):team==5.?.716:team==6.?.712:
                  team==7.?.693:team==8.?.642:team==9.?.758:.782;
         float u=side*(x+cx);
+        if(team==0.)y-=.006;
         if(team==7.&&x<-.804)u=side*(x+.881)+.224;
         if(team==10.&&y<.247&&x>-.53)u=side*(x+.421)-.361;
         if(team==10.&&y<.246&&u>.20)return carbon;
@@ -1958,17 +2267,32 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
     if(mat==17.){
         if(z>.685)return shelfTint(team);
         if(n.z*side<.06)return carbon;
-        vec2 st=wingUV(p,team);
+        vec3 printAt=p;
+        if(team==0.){
+            float low=1.-smoothstep(.207,.221,y);
+            printAt.xy+=mix(vec2(.033,-.007),vec2(.029,-.015),low);
+        }
+        vec2 st=wingUV(printAt,team);
         vec3 word=PLATE(vec2(side>0.?2736.:2072.,2280.),vec2(656.,360.),st);
         return wingPigment(p,team,word);
     }
     if(mat==15.&&n.z*side<.13)return carbon;
     // Opposite faces use separate, unmirrored artwork.
     vec2 sidePlatePoint=(team==3.&&mat==2.)?rbSideFilm(p):p.xy;
+    if(team==0.&&mat==15.){
+        // Each rear end-plate face samples its own approved rectangle.
+        // The smaller return under the wheel has a changing visible chord.
+        if(y>.775)sidePlatePoint=vec2(2.213,.834)+(p.xy-vec2(2.173,.849))*vec2(.980,1.011);
+        else if(y>.604)sidePlatePoint=vec2(2.219,.719)+(p.xy-vec2(2.178,.739))*vec2(1.06,.982);
+        else if(y>.400&&y<.491)sidePlatePoint=vec2(2.256,.4095)+(p.xy-vec2(2.269,.416))*vec2(.969,1.04);
+        else if(y>.307&&y<=.400)sidePlatePoint=vec2(2.255,.372)+(p.xy-vec2(2.271,.382))*vec2(.957,.970);
+    }
     vec2 pos=vec2(1901.5,815.)-sidePlatePoint*730.;
     if(p.z>0.)pos.x=4096.-pos.x;
     vec3 coat=PLATE(vec2(0.,p.z>0.?832.:0.),vec2(4096.,832.),pos/vec2(4096.,832.));
     if(mat==15.)return coat;
+    if(race)coat=returnPrint(p,team,mat,coat,TEX_PASS);
+    if((mat==3.||mat==13.)&&(team==2.||team==5.||team==6.))coat=bankPrint(p,team,coat,TEX_PASS);
     // The RB22 shoulder rises into the same side projection as the two
     // transfers on the inner rail. Do not print a second L, or a fragment
     // of the camera-side word, on the outer shoulder. Preserve the blue
@@ -2137,10 +2461,10 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             flank=mix(flank,vec3(.686,.713,.72),under*smoothstep(-2.409,-2.217,x));
             // Both vinyl transfers read forwards on the installed cheek.
             // The separate IWC remains on the wing endplates.
-            float along=x+2.597;
-            float dy=y-.265-.331*along;
+            float along=x+2.670;
+            float dy=y-.266-.344*along;
             if(abs(along)<.123&&abs(dy)<.037&&z>.058){
-                float tx=along*.755;
+                float tx=along*.748;
                 vec2 at=vec2(1901.5-(tx-2.596)*730.,815.-(.273+.287*tx+.751*dy)*730.);
                 if(p.z>0.)at.x=4096.-at.x;
                 vec3 mark=PLATE(vec2(0.,p.z>0.?832.:0.),vec2(4096.,832.),at/vec2(4096.,832.));
@@ -2295,17 +2619,24 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             perimeter*=(1.-smoothstep(-2.066,-1.986,x))*(1.-smoothstep(.045,.069,drop));
             coat=mix(coat,vec3(.745,.024,.082),perimeter);
         }
-        if(team==0.&&z>.122&&x<-.709&&x> -1.093){
+        if(team==0.&&z>.124&&x<-.672&&x> -1.479&&y>.444&&y<.642){
             float u=-x;
-            float level=y+.013*(u-1.1);
-            float zone=smoothstep(.122,.173,z)*smoothstep(.709,.725,u)*(1.-smoothstep(1.077,1.093,u));
-            float rim=zone*smoothstep(.5846,.5874,level)*(1.-smoothstep(.6276,.6304,level));
-            float reveal=smoothstep(-.0018,.0018,u-.827-1.44*(level-.59));
-            coat=mix(coat,mix(vec3(.047,.059,.086),vec3(.016,.478,.467),reveal),rim);
-            float cap=max(.0,level-.547);
-            float kink=.717+.98*(y-.47)+18.6*cap*cap;
-            float mask=zone*smoothstep(.5436,.5464,level)*(1.-smoothstep(.5706,.5734,level));
-            coat=mix(coat,carbon,mask*(1.-smoothstep(-.002,.002,u-kink)));
+            float level=y+.012*(u-1.14);
+            float reveal=smoothstep(-.0013,.0013,u-.822-1.02*(y-.506));
+            float tongue=silverBand(level,.507,.604,.0015)*reveal;
+            float pin=smoothstep(.877,.939,u)*silverBand(level,.614,.648,.0015);
+            vec3 tub=mix(vec3(.055,.063,.078),vec3(.69,.706,.733),tongue);
+            tub=mix(tub,vec3(.012,.557,.533),pin);
+            vec2 signAt=vec2(x+1.130,y-.558-.005*(x+1.130));
+            if(abs(signAt.x)<.17&&abs(signAt.y)<.0175){
+                vec2 origin=vec2(-1.010,.525)+signAt*vec2(1.009,1.);
+                origin.y-=.0122*signAt.x;
+                vec2 st=vec2(1901.5,815.)-origin*730.;
+                if(side>0.)st.x=4096.-st.x;
+                float ink=PLATE(vec2(0.,side>0.?832.:0.),vec2(4096.,832.),st/vec2(4096.,832.)).r;
+                tub=mix(tub,vec3(.031,.035,.039),1.-smoothstep(.155,.682,ink));
+            }
+            coat=mix(coat,tub,smoothstep(.124,.168,z));
         }
         if(team==2.&&p.z>.082&&x< -1.566&&x> -1.658){
             float d=length(p-vec3(-1.6086,.6053,.1151));
@@ -2400,54 +2731,39 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
         if(mat==1.&&x>-.854&&x<-.266&&n.x<-.43&&n.y<.37)coat=second;
         if(mat==3.){
             if(x<.097&&y>.834&&y<.867&&z>.074)coat=trim;
-            // A single wrap around the rolled spine. The side uses
-            // height as a guide and the crown rolls towards the fin.
-            // Constant-Z projection kinks lettering on the sloped flank.
-            // Developed width combines height on the upright flanks with
-            // span across the rounded roof. Register each print against
-            // the body, independent of viewing direction.
+            // One line per sponsor, developed over both sides of the airbox.
             float across=z-.067*(y-.655);
-            // Each transfer crosses the outer tangent once. Include
-            // both Y and Z so a vertical intake wall retains the same
-            // lettering as the inclined roof on the next station.
-            float intake=.128-.009*smoothstep(.27,.461,x)-.029*smoothstep(.436,.708,x);
-            float intakeY=.938-.039*smoothstep(.364,.710,x);
-            // On the opposite shoulder the squares, rather than the thin
-            // tail of the wordmark, wrap onto the vertical intake wall.
-            float wall=side>0.?1.-smoothstep(.321,.414,x):0.;
-            float ms=.122+.888*(z-intake)+(.232+.185*wall)*(intakeY-y);
-            if(x>.167&&x<.801&&y>.814&&z>.038&&z<.229&&ms>.086&&ms<.158){
-                vec2 st=vec2(.5+side*(x-.49),ms/.776+(side<0.?.5:0.));
-                coat=PLATE(vec2(3400.,2280.),vec2(696.,776.),st);
-            }
-            float solera=.175-.037*smoothstep(.59,.91,x);
-            float lower=.195+.913*(z-solera)+.215*(.849-.155*(x-.51)-y);
-            if(x>.434&&x<.832&&y>.739&&y<.904&&z>.094&&z<.257&&abs(lower-.195)<.019){
-                // The car has a second emblem after the word, mirrored
-                // relative to the same source artwork on the shared plate.
-                float along=(.5+side*(x-.632)/.371)*1.185;
-                if(along>0.&&along<1.185){
-                    float logoU=along>1.?1.185-along:along;
-                    vec2 st=vec2(.5+side*.142+(logoU-.5)*.364,lower/.776+(side<0.?.5:0.));
-                    coat=PLATE(vec2(3400.,2280.),vec2(696.,776.),st);
+            float lower=.796-.012*(x-.569)-y;
+            if(x>.138&&x<.819&&y>.752&&y<.993&&z>.027&&z<.257){
+                coat=second;
+                float strength=smoothstep(.054,.076,z);
+                float v=.136*(.116-z)+.90*(y-.924);
+                float u=side*(x-.355-.044*side);
+                vec2 mark=vec2(u/.307,v/.055);
+                float bank=side<0.?.5:0.;
+                if(rect(mark+.5)>.5){
+                    vec2 st=vec2(.558-.016*side+.347*mark.x,
+                                 (.122-.038*mark.y-.00422*side*mark.x)/.776+bank);
+                    float sampleInk=PLATE(vec2(3400.,2280.),vec2(696.,776.),st).r;
+                    coat=mix(second,vec3(.980,.976,.969),strength*smoothstep(.10,.94,sampleInk));
+                }
+                vec2 pane=vec2(u+.2025,v);
+                if(abs(pane.x)<.0375&&abs(v)<.035){
+                    vec3 upper=pane.x<0.?vec3(.949,.314,.133):vec3(.498,.729,0.);
+                    vec3 bottom=pane.x<0.?vec3(0.,.643,.937):vec3(1.,.725,0.);
+                    float cut=smoothstep(.0015,.0025,abs(pane.x))*smoothstep(.0018,.0028,abs(v));
+                    coat=mix(second,v>0.?upper:bottom,cut*strength);
+                }
+                float run=side*(x-.569);
+                vec2 solera=vec2((run>.146?run-.296:run)/.291,lower/.036);
+                if(rect(solera+.5)>.5&&run<.205){
+                    vec2 st=vec2(.5+.142*side+.364*solera.x,
+                                 (.195+.028*solera.y)/.776+bank);
+                    float paper=PLATE(vec2(3400.,2280.),vec2(696.,776.),st).r;
+                    coat=mix(second,vec3(.980,.976,.969),strength*smoothstep(.09,.954,paper));
                 }
             }
-            // Developed transfer on the black rail. Both coordinates come
-            // from the measured shoulder, not a screen-space correction.
-            if(x>-.065&&x<.618&&y>.557&&z>.257&&z<.417){
-                float rail=.356+.016*smoothstep(-.023,.081,x)
-                         -.009*smoothstep(.183,.344,x)-.031*smoothstep(.296,.558,x);
-                float railY=.715-.042*smoothstep(-.03,.132,x)
-                          -.011*smoothstep(.149,.341,x)+.020*smoothstep(.351,.541,x);
-                float height=.301+.868*(z-rail)+.174*(railY-y);
-                float field=smoothstep(-.065,-.030,x)*(1.-smoothstep(.513,.618,x));
-                coat=mix(coat,second,field*(1.-smoothstep(.323,.331,height)));
-                if(abs(height-.301)<.019&&x<.521){
-                    vec2 st=vec2(.5+side*(x-.343),height/.776+(side<0.?.5:0.));
-                    float printed=PLATE(vec2(3400.,2280.),vec2(696.,776.),st).r;
-                    coat=mix(coat,vec3(.919),smoothstep(.176,.645,printed));
-                }
-            }
+            coat=silverRailPrint(p,coat,TEX_PASS);
             if(x>.171&&x<.443&&y>.612&&y<.858&&z>.124&&z<.308&&n.y>.156){
                 float row=x>.285?.246:.147;
                 coat=mix(coat,vec3(.714),serviceLine(p));
@@ -2460,7 +2776,7 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             }
             // W17. Locate each metallic applique on the reprofiled shell,
             // excluding the spine and the two adjacent wordmarks.
-            if(x>.676&&y>.469&&z>.014&&!(x<.822&&abs(lower-.195)<.021)){
+            if(x>.676&&y>.469&&z>.014&&!(x<.822&&abs(lower)<.022)){
                 if(x<1.507&&y<.894&&z<.32&&!(x<.816&&y>.748)){
                     float reach=x+.167*z;
                     float ink=coverFoil(p);

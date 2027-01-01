@@ -1,0 +1,182 @@
+// Audit the real mobile sidepod and cowling triangles, with the production
+// race-paint function. Render the two banks independently with depth testing.
+'use strict';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { chromium } = require('playwright-core');
+const assets = path.resolve(__dirname, '../../Paddock/Resources/Track');
+const read = name => fs.readFileSync(path.resolve(__dirname, name), 'utf8').replaceAll('\r', '');
+const track = read('track.glsl').replaceAll(',TEX_ARG', '').replaceAll(',TEX_PASS', '');
+const base = read('surface.glsl').split('float card(')[0];
+const mesh = fs.readFileSync(path.join(assets, 'Atelier.mesh'));
+const cars = JSON.parse(fs.readFileSync(path.join(assets, 'Atelier.json'), 'utf8'));
+
+const spread=process.argv.includes('--profile');
+const profileKinds=new Set([1,2,3,9,10,11,13,15,17,19]);
+function panels(team) {
+    const entry = (team+2)*16;
+    const [start, count, length, step] = [0,4,8,12].map(x => mesh.readUInt32LE(entry+x));
+    assert(step === 2 || step === 4);
+    const face = start + count*16;
+    const index = [], vertices = [], ids = new Map();
+    for (let i=0; i<length; i+=3) {
+        const abc = [i,i+1,i+2].map(k => start+16*mesh.readUIntLE(face+k*step, step));
+        const kind = mesh.readInt16LE(abc[0]+12)%32;
+        if (spread?!profileKinds.has(kind):(kind!==2 && kind!==3 && kind!==13)) continue;
+        for (const at of abc) {
+            assert.equal(mesh.readInt16LE(at+12)%32, kind);
+            if (!ids.has(at)) {
+                ids.set(at, ids.size);
+                for (let k=0; k<6; k++) vertices.push(mesh.readInt16LE(at+k*2));
+                vertices.push(kind, 0); // Use the 16-byte mobile vertex stride.
+            }
+            index.push(ids.get(at));
+        }
+    }
+    assert(ids.size>7500 && index.length%3===0);
+    const encode = a => Buffer.from(a.buffer).toString('base64');
+    return {v:encode(new Int16Array(vertices)), i:encode(new Uint32Array(index))};
+}
+
+function setup({source,spread}) {
+    const canvas = document.createElement('canvas');
+    const W=canvas.width=spread?2480:1280, H=canvas.height=spread?600:560;
+    const gl = canvas.getContext('webgl2',{preserveDrawingBuffer:true,antialias:true,alpha:false});
+    if (!gl) throw Error('WebGL2 required');
+    function check(label) {
+        const error=gl.getError();
+        if (error!==gl.NO_ERROR || gl.isContextLost())
+            throw Error(label+' WebGL error 0x'+error.toString(16));
+    }
+    const pg = gl.createProgram();
+    function add(type, body) {
+        const shader=gl.createShader(type);
+        gl.shaderSource(shader,'#version 300 es\nprecision highp float;\nprecision highp int;\n'+body);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(pg, shader);
+    }
+    add(gl.VERTEX_SHADER, `
+        layout(location=0) in vec3 xyz;
+        layout(location=1) in vec3 normal;
+        layout(location=2) in float material;
+        uniform vec3 view;
+        out vec3 p; out vec3 n; flat out float kind;
+        void main(){
+            p=xyz/8000.; n=normal/32767.; kind=material;
+            float depth=p.z*view.x;
+            float y=view.y*(p.y-.598)-view.z*(depth-.354);
+            gl_Position=vec4(view.x*(p.x-.527)/1.122,y/.491,-.60*(depth*view.y+p.y*view.z),1.);
+            if(${spread})gl_Position=vec4(view.x*(p.x+.215)/2.79,y/.675,-.6*depth,1.);
+        }`);
+    add(gl.FRAGMENT_SHADER, `
+        in vec3 p; in vec3 n; flat in float kind; out vec4 color;
+        uniform float team;
+        uniform vec3 primary, secondary, accent;
+        uniform highp sampler2D atlas;
+        #define READ(uv) texture(atlas,(uv)/2048.)
+        `+source+`
+        void main(){
+            vec3 norm=normalize(n);
+            vec3 ink=circuitInk(p,norm,kind,team,0.,true,primary,secondary,accent);
+            if(team==3. && kind==2. && p.x>-.645 && p.x<.896 && abs(p.z)>.323 && p.y>.362)
+                ink=rbShoulder(p,norm,ink,length(fwidth(p)));
+            color=vec4(ink,1.);
+        }`);
+    gl.linkProgram(pg);
+    if (!gl.getProgramParameter(pg,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pg));
+    gl.useProgram(pg);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(.121,.127,.151,1);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    [0,1,2].forEach(k => {
+        gl.enableVertexAttribArray(k);
+        gl.vertexAttribPointer(k,k===2?1:3,gl.SHORT,false,16,k*6);
+    });
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    for (const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
+        gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+    for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+        gl.texParameteri(gl.TEXTURE_2D,filter,gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+    const at=k=>gl.getUniformLocation(pg,k);
+    gl.uniform1i(at('atlas'),0);
+    const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+    const board=document.createElement('canvas');
+    board.width=spread?W:W*2; board.height=H*2;
+    const ctx=board.getContext('2d');
+    check('init');
+    window.proof=async function({team,car,v,i,atlas}) {
+        const img=await createImageBitmap(new Blob([decode(atlas)],{type:'image/png'}),
+            {premultiplyAlpha:'none',colorSpaceConversion:'none'});
+        if(img.width!==4096||img.height!==3072) throw Error(car.code+' plate');
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+        img.close();
+        check(car.code+' plate');
+        for (const [k,c] of [['primary',car.base],['secondary',car.second],['accent',car.trim]])
+            gl.uniform3fv(at(k),c.match(/../g).map(x=>parseInt(x,16)/255));
+        gl.uniform1f(at('team'),team);
+        const tri=decode(i);
+        gl.bufferData(gl.ARRAY_BUFFER,decode(v),gl.STATIC_DRAW);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,tri,gl.STATIC_DRAW);
+        check(car.code+' mesh');
+        const sizes=[];
+        for(const side of [-1,1]) for(const angle of spread?[0]:[0,58]) {
+            const rad=angle*Math.PI/180;
+            gl.uniform3f(at('view'),side,Math.cos(rad),Math.sin(rad));
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.drawElements(gl.TRIANGLES,tri.length/4,gl.UNSIGNED_INT,0);
+            check(car.code+' draw '+side+'/'+angle);
+            const x=side<0||spread?0:W, y=spread?(side<0?0:H):(angle===0?0:H);
+            ctx.drawImage(canvas,x,y);
+            const pix=ctx.getImageData(x,y,W,H).data;
+            // Audi has charcoal ink on aluminium. Measure its unclipped
+            // silver plus red fields, instead of assuming white lettering.
+            let light=0, red=0, shadow=0;
+            for(let p=0;p<pix.length;p+=4){
+                const lo=Math.min(pix[p],pix[p+1],pix[p+2]);
+                const hi=Math.max(pix[p],pix[p+1],pix[p+2]);
+                if(lo>(car.code==='R26'?116:197)) light++;
+                if(pix[p]>125&&pix[p]>pix[p+1]+62&&pix[p]>pix[p+2]+62) red++;
+                if(hi<30) shadow++;
+            }
+            if(car.code==='R26'&&(red<1000||shadow<1000)) throw Error('R26 missing red or black');
+            sizes.push(light);
+        }
+        return {sizes,image:board.toDataURL('image/webp',.97).split(',')[1]};
+    };
+}
+
+async function main() {
+    const dir=process.argv[2] && fs.realpathSync(process.argv[2]);
+    if(dir) assert.equal(path.basename(dir),'audit');
+    const options=require('./render-options.cjs');
+    if(process.env.ATELIER_NATIVE_GPU==='1' && process.env.ATELIER_VULKAN==='1' && process.platform==='win32')
+        options.args=[...options.args.filter(arg=>!arg.startsWith('--use-angle=')),'--use-angle=vulkan'];
+    const browser=await chromium.launch(options);
+    try {
+        const page=await browser.newPage({offline:true, serviceWorkers:'block'});
+        page.on('console', m=>{if(m.type()==='error'||m.text().includes('GL_INVALID')) console.error(m.text());});
+        await page.evaluate(setup,{source:base+'\n'+track,spread});
+        for(const [team,car] of cars.entries()){
+            const code=car.code.replaceAll(' ','-');
+            if(spread && code!=='W17')continue;
+            const plate=path.join(assets,code+'.png');
+            const item={team,car,atlas:fs.readFileSync(plate).toString('base64'),...panels(team)};
+            const row=await page.evaluate(x=>window.proof(x),item);
+            assert(row.sizes.every(q=>q>1000),code+' missing light pigment');
+            if(dir){
+                const out=path.join(dir,(spread?'Profile-':'Banks-')+code+'.webp');
+                assert(!fs.existsSync(out)||fs.lstatSync(out).isFile());
+                fs.writeFileSync(out,Buffer.from(row.image,'base64'));
+            }
+            console.log(code,...row.sizes);
+        }
+        assert.equal(cars.length,11);
+    } finally {
+        await browser.close();
+    }
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -17,6 +17,9 @@ def surface_deck(root, code):
     if 'crown' in deck:
         from forebody_crown import validate
         validate(deck)
+    if 'returnFilm' in deck:
+        from forebody_deck import validate
+        validate(deck)
     return deck
 
 
@@ -32,6 +35,12 @@ def installed(root, code, deck=None):
         fields = [data['installed'], deck['crown']['groups']['1']['master']]
         fields.extend(stamp[name] for name in sorted(stamp))
         data['installed'] = sha256(''.join(fields).encode('ascii')).hexdigest()
+    if 'returnFilm' in deck:
+        from forebody_deck import validate
+        validate(deck)
+        stamp = deck['returnFilm']['authors']
+        fields = [data['installed'], *(stamp[name] for name in sorted(stamp))]
+        data['installed'] = sha256(''.join(fields).encode('ascii')).hexdigest()
     return data
 
 
@@ -40,4 +49,7 @@ def refine(scene, root, code, view, mark, deck):
     if 'crown' in deck and not view.startswith('mix'):
         from forebody_crown import apply
         assert apply(scene, code) == deck['crown']['groups']['1'], (code, view)
+    if 'returnFilm' in deck and not view.startswith('mix'):
+        from forebody_deck import apply
+        assert apply(scene, code) == deck['returnFilm']['groups']['1'], (code, view)
     return scene

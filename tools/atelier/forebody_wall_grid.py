@@ -140,7 +140,12 @@ def pigment_call():
     return """    if(mat==17.){
         if(z>.685)return shelfTint(team);
         if(n.z*side<.06)return carbon;
-        vec2 st=wingUV(p,team);
+        vec3 printAt=p;
+        if(team==0.){
+            float low=1.-smoothstep(.207,.221,y);
+            printAt.xy+=mix(vec2(.033,-.007),vec2(.029,-.015),low);
+        }
+        vec2 st=wingUV(printAt,team);
         vec3 word=PLATE(vec2(side>0.?2736.:2072.,2280.),vec2(656.,360.),st);
         return wingPigment(p,team,word);
     }"""

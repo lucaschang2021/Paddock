@@ -1,4 +1,4 @@
-"""Removable silver film for the W17 cowling and the two shoulder rails."""
+"""Registered Bahrain side graphics for the W17, including both end plates."""
 from pathlib import Path
 from hashlib import sha256
 import bpy
@@ -48,6 +48,16 @@ def airbox_field(c,x,z,h):
     return c.mul(w(x,.138,.819,.009),w(h,.752,.993,.01),w(z,.027,.257,.008))
 
 
+# Developed W17 side bands. x, width at the lower edge, width on top,
+# developed length on the skin and additional chordwise sweep (metres).
+FOIL_RUNS = (
+    (.817, .080, .089, .225, -.014),
+    (.672, .111, .118, .254, -.028),
+    (.478, .163, .161, .287, -.043),
+    (.253, .158, .179, .309, -.040),
+    (.010, .212, .256, .325, -.020),
+)
+
 class SideInk(Coat):
     """Develop the signed W17 transfers in vehicle metres before fitting the foils."""
     def __init__(self, key):
@@ -74,58 +84,90 @@ class SideInk(Coat):
             apply(mul(a,support),'faf9f7',white,name+' / positive')
 
         if key=='Shoulder':
-            # Outboard skin only. Carry the underlying uninterrupted turquoise
-            # ribbon through the area the obsolete white ink used to cover.
-            pod=mul(w(x,-.173,1.193,.027),step(.312,.349,z),step(.206,.244,h))
-            waterline=plus(-.092,x,add(.453,mul(.114,step(-.055,-.348,x))))
-            belt=sub(.057,mul(.034,step(-.168,.296,x)))
-            lift=mul(.026,step(.165,.779,x),step(1.3,.886,x))
-            belt=mul(add(belt,lift),step(1.169,.72,x))
-            t=sub(h,add(waterline,lift))
-            cover=mul(pod,step(.0055,.003,t))
-            apply(cover,'0f1014',black,'Gloss graphite')
-            water=mul(cover,step(.00095,-.00095,t),step(-.00085,.00085,add(t,belt)))
-            apply(water,'039b96',(.299,.283,.336,.165,.368),'Continuous teal')
-            print_mark('petronastext',.320,.333,.772,.101,.048,pod)
+            # The Bahrain side profile is registered to the two wheel hubs.
+            # Reconstruct five individual silver islands, with a narrow
+            # black inset and a strip of turquoise converging at the rear.
+            pod=mul(w(x,-.464,1.127,.009),step(.328,.349,z),step(.199,.254,h))
+            fall=step(.49,1.078,x)
+            turn=step(-.104,-.321,x)
+            high=plus(-.080,x,add(.460,mul(.132,turn)))
+            high=sub(high,mul(.019,fall))
+            high=add(high,mul(.036,step(.094,.714,x),step(1.06,.719,x)))
+            belt=mul(add(.028,mul(.035,step(.234,-.121,x))),step(1.079,.783,x))
+            t=sub(h,high)
+            # Develop the silver across the shoulder rather than terminating
+            # a transfer on a triangle whose tangent happens to face up.
+            # Blend height and lateral depth in a single projection. Using
+            # a second ramp at the tangent produces a kink seen from above.
+            tangent=plus(plus(-.180,x,-.130),x,.677)
+            runout=sub(h,plus(-.065,x,.460))
+            d=plus(.702,runout,mul(.790,sub(tangent,z)))
+            # Blend into the factory intake single stripe on the top face.
+            # The hand-off runs through the broad silver field, never at
+            # constant X across the metallic stripe and the bare substrate.
+            lane=plus(.91,d,x)
+            turn_in=mul(step(.613,.666,z),step(-.307,-.243,x))
+            handoff=maximum(turn_in,step(-.094,-.047,lane))
+            t=add(t,mul(.164,step(.642,.516,z),step(-.126,-.318,x)))
+            outside=mul(pod,handoff,step(.668,.638,h))
+            heel=mul(w(x,.456,.958,.012),w(z,.213,.364,.019),step(.613,.587,h))
+            outside=maximum(outside,heel)
+            apply(outside,'0d1016',(.344,.213,.185,.169,.141),'Black side ground')
+            water=mul(outside,step(.0010,-.0010,t),step(-.001,.001,add(t,belt)))
+            apply(water,'008881',(.326,.224,.159,.182,.269),'Turquoise / tapered ribbon')
 
-            # The cockpit rail is a separate surface. It pinches in at the
-            # trailing end. Maintain one baseline on both sides of the car.
-            rail=mul(w(z,.278,.401,.012),w(h,.564,.734,.014),w(x,-.055,.661,.021))
-            apply(rail,'101114',black,'Cowl return')
-            centre=plus(-.041,step(.18,.623,x),.381)
-            width=mul(.48,sub(centre,z))
-            vertical=add(add(.640,width),mul(.76,sub(h,.640)))
-            print_mark('teamviewer',.338,.640,.473,.055,.017,rail,vertical)
+            # aft-most to forward-most. Each station describes the lower
+            # centre, width and shear along the developed surface.
+            inner=plus(-.041,step(.13,.596,x),.404)
+            bright=0.
+            for centre,foot,run,head,lean in FOIL_RUNS:
+                height=mul(1./(head-.008),sub(d,.008))
+                width=plus(height,run-foot,foot)
+                loc=plus(lean,height,centre)
+                flow=plus(-.91,d,sub(loc,x))
+                edge=sub(self.calc('ABSOLUTE',flow),mul(.5,width))
+                if centre==FOIL_RUNS[-1][0]:
+                    edge=sub(mul(-1.,flow),mul(.5,width))
+                inset=maximum(maximum(sub(.007,t),sub(d,head)),sub(inner,z))
+                radius=.019
+                a,b=maximum(0.,add(radius,edge)),maximum(0.,add(radius,inset))
+                outside_dist=self.calc('SQRT',plus(a,a,mul(b,b)))
+                corner=add(sub(outside_dist,radius),
+                           self.calc('MINIMUM',maximum(add(radius,edge),add(radius,inset)),0.))
+                bright=maximum(bright,step(.001,-.001,corner))
+            apply(mul(outside,bright),'747d8c',(.325,.226,.142,.173,.599),'Five brushed foils')
+            print_mark('petronastext',.361,.365,.722,.094,.021,pod)
+
+            # The line of type sits immediately below the top tangent.
+            # Compensate the small change in lateral depth along the rail.
+            rail=mul(w(z,.279,.412,.009),w(h,.565,.731,.012),w(x,-.045,.665,.012))
+            apply(rail,'0e1015',(.328,.207,.153,.171,.098),'Cowl return')
+            centre=plus(-.038,step(.18,.623,x),.375)
+            vertical=add(plus(.35,sub(centre,z),.656),mul(.84,sub(h,.656)))
+            print_mark('teamviewer',.370,.656,.475,.049,.028,rail,vertical)
         else:
-            # Restrict the film to the convex face. Leave spine, emergency
-            # markings, number, and foil constellation undisturbed.
             cap=airbox_field(self,x,z,h)
-            apply(cap,'101114',black,'Engine lacquer')
-            # Roll the print onto the airbox wall, blending height with
-            # distance from the spine to avoid stretching across the crown.
-            fall=step(.499,.914,x)
-            apex=plus(-.069,fall,.132)
-            dh=plus(.084,fall,sub(h,.911))
-            v=plus(.585,sub(apex,z),mul(.620,dh))
+            apply(cap,'0e1015',(.307,.235,.189,.139,.132),'Engine lacquer')
+            # The panes and word must remain on the vertical inlet wall.
+            # The front airbox and the removable cowl share this station.
+            v=plus(.136,sub(.116,z),mul(.90,sub(h,.924)))
             side=self.calc('SIGN',y)
-            # Centre the complete lock-up, including the four panes, on
-            # the same station. Keep the coloured squares off the intake step.
-            dx=sub(x,plus(-.035,side,.620))
-            ms,_=self.label('ms',dx,y,v,0.,0.,.270,.049)
+            dx=sub(x,plus(-.044,side,.355))
+            ms,_=self.label('ms',dx,y,v,0.,0.,.307,.055)
+            cap=mul(cap,step(.054,.076,z))
             apply(mul(ms,cap),'faf9f7',white,'Microsoft / positive')
             u=mul(side,dx)
-            corona=mul(cap,w(u,.146,.206,.0009),w(v,-.027,.027,.0009))
-            a=step(.1755,.1765,u)
+            corona=mul(cap,w(u,.165,.240,.0008),w(v,-.035,.035,.0008))
+            a=step(.202,.203,u)
             b=step(-.0005,.0005,v)
             squares=self.mix(b,self.mix(a,'ffb900','00a4ef'),self.mix(a,'7fba00','f25022'))
-            bars=maximum(w(u,.174,.178,.0005),w(v,-.0025,.0025,.0005))
+            bars=maximum(w(u,.200,.205,.0005),w(v,-.0023,.0023,.0005))
             apply(mul(corona,sub(1.,bars)),squares,white,'Microsoft / panes')
-            print_mark('solera',.603,.799,.278,.036,.078,cap)
-            # Paired motif at the far end of SOLERA.
-            dx=mul(side,sub(x,.603))
-            ymark=plus(.078,sub(x,.603),h)
-            twin,_=self.label('solera',dx,1.,ymark,.282,.799,.278,.036)
-            apply(mul(cap,twin,w(dx,-.19,-.142,.001)),'faf9f7',white,'SOLERA / tail')
+            print_mark('solera',.569,.796,.291,.036,.012,cap)
+            dx=mul(side,sub(x,.569))
+            ymark=plus(.012,sub(x,.569),h)
+            twin,_=self.label('solera',dx,1.,ymark,.296,.796,.291,.036)
+            apply(mul(cap,twin,w(dx,-.205,-.146,.001)),'faf9f7',white,'SOLERA / tail')
         for p,q in zip(end.inputs,[base,*film]):
             wire(g,q,p)
         self.layout(end)
@@ -277,6 +319,165 @@ class Transfer(Coat):
         self.layout(end)
 
 
+# The bridge, vanes and both sets of end plates have independent
+# material slots. Register on the visible wall, leaving the reverse,
+# horizontal wing elements, carbon weave and hardware unchanged.
+GRID_TAG = 'W17 / Bahrain side registration'
+FACES = {'Nose': ('amg', 'einhell'), 'Arch': ('amd', 'nu'),
+         'Floor': ('signify',), 'Foreplane': ('iwc', 'ms'),
+         'Aft': ('snapdragon', 'crowdstrike', 'petronastext', 'primax')}
+
+
+class FacePrint(Coat):
+    def __init__(self, key):
+        g=self.g=bpy.data.node_groups.new(GRID_TAG+' / '+key,'ShaderNodeTree')
+        g['Application']=identity()
+        for direct in ('INPUT','OUTPUT'):
+            for j,k in enumerate(TARGET):
+                g.interface.new_socket(name=k,in_out=direct,
+                    socket_type='NodeSocketFloat' if j else 'NodeSocketColor')
+        start,end=g.nodes.new('NodeGroupInput'),g.nodes.new('NodeGroupOutput')
+        base,*film=list(start.outputs)[:6]
+        add,sub,mul,step,w,plus=self.add,self.sub,self.mul,self.ramp,self.window,self.plus
+        x,y,h=self.xyz(self.node('TexCoord','Vehicle metres').outputs['Object'])
+        z=self.calc('ABSOLUTE',y)
+        side=self.calc('SIGN',y)
+        nx,ny,nh=self.xyz(self.node('NewGeometry','Side normal').outputs['Normal'])
+        across=self.calc('ABSOLUTE',ny)
+
+        def lay(mask,colour,params,title):
+            nonlocal base,film
+            base=self.mix(mask,base,colour,label=title)
+            film=[plus(mask,sub(v,f),f) for f,v in zip(film,params,strict=True)]
+
+        def rect(a,b,lo,hi,limit):
+            return mul(w(x,a,b,.004),w(h,lo,hi,.002),limit)
+
+        def word(name,X,H,W,D,climb,limit,dye='f7f7f4'):
+            a,_=self.label(name,x,y,h,-X,H,W,D,rake=-climb)
+            lay(mul(a,limit),dye,white,name+' / one positive')
+
+        black=(.321,.261,.227,.167,.118)
+        white=(.323,.224,.165,.185,.023)
+        if key=='Nose':
+            # Register the slanted rear edge to the cockpit. The narrow
+            # turquoise line above the aluminium panel stays uninterrupted.
+            u=mul(-1.,x)
+            flank=step(.124,.168,z)
+            panel=rect(-1.479,-.672,.444,.642,flank)
+            shelf=plus(.012,sub(u,1.14),h)
+            split=step(-.0013,.0013,sub(u,plus(1.02,sub(h,.506),.822)))
+            stock=mul(panel,split,w(shelf,.507,.604,.0015))
+            lay(panel,'0e1014',black,'Black tub')
+            lay(stock,'b0b4bb',(.301,.287,.274,.156,.617),'Silver / AMG tongue')
+            pin=mul(panel,step(.877,.939,u),w(shelf,.614,.648,.0015))
+            lay(pin,'038e88',(.298,.277,.205,.144,.343),'AMG / cyan return')
+            word('amg',-1.130,.558,.339,.034,-.005,flank,'07090a')
+            # Preserve the silver nose spine above the curved black chin.
+            flank=mul(step(.069,.078,z),step(.25,.48,across))
+            ledge=plus(-.345,sub(u,2.60),.274)
+            lip=mul(rect(-2.804,-2.488,.169,.335,flank),w(sub(h,ledge),-.046,.047,.002))
+            lay(lip,'111318',black,'Chin / clear backing')
+            word('einhell',-2.670,.266,.207,.036,-.344,flank)
+        elif key=='Floor':
+            outside=step(.709,.743,z)
+            body=rect(-.891,-.43,.212,.316,outside)
+            lay(body,'101116',(.343,.242,.152,.203,.095),'Bargeboard')
+            word('signify',-.671,.279,.309,.073,-.003,outside)
+        elif key=='Foreplane':
+            outside=mul(w(z,.592,.697,.015),step(.617,.842,across))
+            panel=rect(-2.759,-2.194,.116,.325,outside)
+            lay(panel,'101116',black,'Endplate outer face')
+            word('iwc',-2.412,.269,.232,.078,0.,outside)
+            # A separate horizontal transfer on each bank, with the
+            # coloured pane always to the left of the Latin word.
+            dx=sub(x,plus(-.040,side,-2.506))
+            ms,_=self.label('ms',dx,y,h,0.,.166,.236,.043)
+            lay(mul(ms,outside),'faf9f7',white,'Endplate / Microsoft')
+            u=mul(side,dx)
+            pane=mul(outside,w(u,.128,.194,.0008),w(h,.134,.198,.0008))
+            a,b=step(.1605,.1615,u),step(.1655,.1665,h)
+            squares=self.mix(b,self.mix(a,'ffb900','00a4ef'),self.mix(a,'7fba00','f25022'))
+            bars=self.calc('MAXIMUM',w(u,.159,.163,.0004),w(h,.164,.168,.0004))
+            lay(mul(pane,sub(1.,bars)),squares,white,'Endplate / panes')
+        elif key=='Aft':
+            outside=mul(step(.405,.463,z),step(.52,.75,across))
+            lay(rect(1.889,2.449,.648,.895,outside),'101115',black,'Rear endplate')
+            word('snapdragon',2.173,.849,.424,.077,.005,outside)
+            word('crowdstrike',2.178,.739,.393,.055,.005,outside)
+            tab=mul(w(z,.338,.438,.009),step(.62,.83,across))
+            lay(rect(2.129,2.400,.342,.456,tab),'101115',black,'Lower endplate')
+            word('petronastext',2.269,.416,.130,.022,.01,tab)
+            word('primax',2.271,.382,.119,.023,.01,tab)
+        else:
+            assert key=='Arch'
+            wall=step(.263,.286,z)
+            lay(rect(-.314,-.041,.691,.807,wall),'101116',black,'Halo saddle')
+            word('amd',-.211,.766,.138,.035,.158,wall)
+            foot=step(.050,.025,z)
+            lay(rect(-.893,-.705,.654,.742,foot),'101116',black,'Centre post')
+            word('nu',-.816,.695,.081,.041,0.,foot)
+
+        for p,q in zip(end.inputs,[base,*film]):
+            wire(g,q,p)
+        self.layout(end)
+
+
+def panels(sc):
+    carriers={}
+    for ob in sc.objects:
+        if 'Original finish' not in ob:continue
+        mat=ob.active_material
+        key=mat.get('Finish')
+        if key not in FACES:continue
+        assert not mat.library
+        carriers[mat]=key
+    assert set(carriers.values())==set(FACES)
+    return carriers
+
+
+def registration(sc,groups=None):
+    if groups is None:groups={}
+    for mat,key in panels(sc).items():
+        if GRID_TAG in mat:
+            assert mat[GRID_TAG]==identity()
+            continue
+        t=mat.node_tree
+        p,=[n for n in t.nodes if n.type=='BSDF_PRINCIPLED']
+        if key not in groups:groups[key]=FacePrint(key).g
+        q=t.nodes.new('ShaderNodeGroup')
+        q.node_tree=groups[key]
+        q.label=GRID_TAG
+        q.width=276.
+        q.location=p.location
+        p.location.x+=340.
+        for n in t.nodes:
+            if n.type=='OUTPUT_MATERIAL':n.location.x+=340.
+        for name in TARGET:
+            socket=p.inputs[name]
+            assert socket.is_linked,(key,name)
+            wire(t,socket.links[0].from_socket,q.inputs[name])
+            wire(t,q.outputs[name],socket)
+        mat[GRID_TAG]=identity()
+    sc[GRID_TAG]=identity()
+    check_panels(sc)
+
+
+def check_panels(sc):
+    assert sc[GRID_TAG]==identity()
+    for mat,key in panels(sc).items():
+        assert mat[GRID_TAG]==identity()
+        t=mat.node_tree
+        p,=[n for n in t.nodes if n.type=='BSDF_PRINCIPLED']
+        q,=[n for n in t.nodes if n.label==GRID_TAG]
+        assert q.node_tree['Application']==identity()
+        dies=[n for n in q.node_tree.nodes if n.type=='TEX_IMAGE']
+        assert sorted(n.label for n in dies)==sorted(FACES[key])
+        assert all(n.image and not n.image.is_missing for n in dies)
+        for k in TARGET:
+            assert q.inputs[k].is_linked and p.inputs[k].links[0].from_node==q
+
+
 def apply(sc,code,groups=None):
     if groups is None:groups={}
     assert TAG not in sc
@@ -315,6 +516,7 @@ def apply(sc,code,groups=None):
         mat[TAG]=identity()
     assert set(total)==set(sections(code)),(code,sc.name,total)
     sc[TAG]=identity()
+    registration(sc, groups)
     assert total==check(sc,code)
     return total
 
@@ -322,6 +524,7 @@ def apply(sc,code,groups=None):
 def check(sc,code):
     total={}
     assert sc[TAG]==identity()
+    check_panels(sc)
     for ob in sc.objects:
         if 'Original finish' not in ob:continue
         mat=ob.active_material
