@@ -142,16 +142,9 @@ final class RadarFlowTests: XCTestCase {
         }
         if presence == "trio" {
             let app = XCUIApplication()
-            app.launchArguments = ["-ephemeral-radar", "-AppleLanguages", "(zh-Hans)"]
-            app.launchEnvironment["PADDOCK_API_BASE_URL"] = "https://" + host
-            app.launch()
-            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "feature-"))
-                .firstMatch.waitForExistence(timeout: 60))
-            // Start the web journey from Home, as on the paired phone.
-            // No injected callback, and no pre-existing Paddock return breadcrumb.
-            XCUIDevice.shared.press(.home)
-            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 6) ||
-                          app.state == .runningBackgroundSuspended)
+            // A fresh simulator has the pinned reader installed, but no
+            // running Paddock scene, XCTest launch environment or return link.
+            XCTAssertEqual(app.state, .notRunning)
             try visit("/?event=90ae0b87-455d-4d0b-9bfa-391b5707c75a", "Milan", primary: "Allianz MiCo",
                       expecting: ["F1 FanFest", "2027.02.18", "2027.02.20", "预约待确认",
                                   "免费入场", "暂无已核实的预约入口", "在「围场实测」中查看纪念卡"], booking: false)
@@ -166,6 +159,7 @@ final class RadarFlowTests: XCTestCase {
                 XCTFail("The public link is outside the visible Safari window")
                 return
             }
+            XCTAssertEqual(app.state, .notRunning)
             let origin = safari.coordinate(withNormalizedOffset: .zero)
             let center = origin.withOffset(CGVector(dx: area.midX - bounds.minX,
                                                     dy: area.midY - bounds.minY))
@@ -191,15 +185,17 @@ final class RadarFlowTests: XCTestCase {
                     for hostApp in [safari, springboard] {
                         guard let snapshot = try? hostApp.snapshot() else { continue }
                         var target = false, options = 0
-                        @MainActor func inspect(_ node: any XCUIElementSnapshot) {
+                        @MainActor func inspect(_ node: any XCUIElementSnapshot, inPrompt: Bool = false) {
                             guard node.elementType != .webView else { return }
+                            let prompt = inPrompt || node.elementType == .alert || node.elementType == .sheet
                             let text = node.label
                             if text.contains("围场") || text.contains("Paddock") || text.contains("圍場") {
                                 if text.localizedCaseInsensitiveContains("open") ||
-                                    text.contains("打开") || text.contains("打開") { target = true }
+                                    text.contains("打开") || text.contains("打開") ||
+                                    (prompt && text.contains("围场实测")) { target = true }
                             }
                             if node.elementType == .button && actions.contains(text) { options += 1 }
-                            for child in node.children { inspect(child) }
+                            for child in node.children { inspect(child, inPrompt: prompt) }
                         }
                         inspect(snapshot)
                         let marker = "HANDOFF_UI safari=\(hostApp === safari) target=\(target) options=\(options)"
@@ -215,7 +211,7 @@ final class RadarFlowTests: XCTestCase {
                     if !confirmed { RunLoop.current.run(until: Date().addingTimeInterval(0.4)) }
                 } while !confirmed && Date() < limit
             }
-            guard app.wait(for: .runningForeground, timeout: 15) else {
+            guard app.wait(for: .runningForeground, timeout: 45) else {
                 let frame = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
                                           uniformTypeIdentifier: "public.png")
                 frame.name = "Mobile-Handoff-Blocked.png"
@@ -230,12 +226,12 @@ final class RadarFlowTests: XCTestCase {
                 return
             }
             let preview = app.buttons["event-slab-preview"].firstMatch
-            XCTAssertTrue(preview.waitForExistence(timeout: 30))
+            XCTAssertTrue(preview.waitForExistence(timeout: 90))
             let reached = Date()
             XCTAssertFalse(app.buttons["collect-now"].exists)
             preview.tap()
             let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
-            XCTAssertTrue(face.waitForExistence(timeout: 12))
+            XCTAssertTrue(face.waitForExistence(timeout: 25))
             XCTAssertTrue(face.label.contains("F1 FanFest") && face.label.contains("Allianz MiCo"))
             XCTAssertFalse(app.buttons["share-keepsake"].exists)
             let proof = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
@@ -243,7 +239,7 @@ final class RadarFlowTests: XCTestCase {
             proof.name = "Mobile-Native-Preview.png"
             proof.lifetime = .keepAlways
             add(proof)
-            print("MOBILE_TO_APP tap_to_detail_xctest_ms=\(Int(reached.timeIntervalSince(tapped) * 1000))")
+            print("MOBILE_TO_APP tap_to_detail_xctest_ms=\(Int(reached.timeIntervalSince(tapped) * 1000)) cold_start=true")
         }
         if presence != "munich" {
             try visit("/?event=" + singapore, "Singapore", primary: "B1 Atrium",
