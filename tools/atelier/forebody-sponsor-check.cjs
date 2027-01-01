@@ -162,7 +162,6 @@ async function main() {
         await page.evaluate(setup,{source:base+'\n'+track,spread});
         for(const [team,car] of cars.entries()){
             const code=car.code.replaceAll(' ','-');
-            if(spread && code!=='W17')continue;
             const plate=path.join(assets,code+'.png');
             const item={team,car,atlas:fs.readFileSync(plate).toString('base64'),...panels(team)};
             const row=await page.evaluate(x=>window.proof(x),item);

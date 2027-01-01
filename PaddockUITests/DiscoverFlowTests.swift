@@ -290,6 +290,11 @@ final class DiscoverFlowTests: XCTestCase {
             checkTrackPrint("front", title: "正面", in: app)
         }
         let cameras = app.scrollViews["atelier-print-views"]
+        let side = app.buttons["atelier-print-choice-side"]
+        for _ in 0..<3 where !side.isHittable { cameras.swipeLeft(velocity: .slow) }
+        XCTAssertTrue(side.isHittable)
+        side.tap()
+        checkTrackPrint("side", title: "侧面", in: app, capture: "Atelier-Track-PrintSide")
         let angle = app.buttons["atelier-print-choice-angle"]
         for _ in 0..<3 where !angle.isHittable { cameras.swipeLeft(velocity: .slow) }
         XCTAssertTrue(angle.isHittable)
@@ -463,7 +468,10 @@ final class DiscoverFlowTests: XCTestCase {
         next.tap()
         waitForCar("W17", in: app)
         let views = app.scrollViews["atelier-views"]
-        for (index, name) in [(4, "Cockpit"), (5, "Front")] {
+        // Keep both the live W17 side and the decoded side print as evidence.
+        let profile = app.buttons["atelier-view-1"]
+        for _ in 0..<3 where !profile.isHittable { views.swipeRight(velocity: .slow) }
+        for (index, name) in [(1, "Side"), (4, "Cockpit"), (5, "Front")] {
             let button = app.buttons["atelier-view-\(index)"]
             for _ in 0..<3 where !button.isHittable { views.swipeLeft(velocity: .slow) }
             XCTAssertTrue(button.isHittable)

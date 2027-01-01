@@ -1,0 +1,134 @@
+"""Rebuild linked camera books for the SideMarks edition without editing sources.
+
+Invoke with Blender, the Forebody library root, the current working directory
+and a book name. Use the original camera builders, including their open/save
+checks, against one fixed staging slot on the same volume. Reopen the installed
+book before accepting it. Never write through an old snapshot or change a mesh.
+"""
+from pathlib import Path
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from forebody_side_marks import baseline, ed, safe
+
+
+def publish(book, ledger, build, verify):
+    root = ed.root
+    stage = safe(root/'.SideMarks.next.blend')
+    report = safe(root/'Checks'/'.SideMarks.next.json')
+    original, record = baseline(book), baseline(ledger)
+    assert ed.read(record)['sha256'] == ed.digest(original)
+    # These books already include a previous shoulder registration.
+    # Before changing them, verify both the scene and its own receipt.
+    approved = {
+        'MCL40-Surface': ('51e0757b5535ca11c12ab846e4e2e36159b2873c8705c386cb75ab70ddba3adc',
+                          'c16e95f89205671e63051fcae588010072eb44a9654709a698a8c2d128d91895'),
+        'AMR26-Surface': ('788a8a1d5da4ce3c057522cc774d2f34ba40a5d903483f840097dc94c8f45ac8',
+                          'b8521da0dce57b5561ed7b53adfa8f1e9cde841956a4e002d86356b9324365aa'),
+        'FW48-Outrigger': ('272a2163c0fc896625452ef77087818ff9ad8a42c2759d5fc2b46e548376f473',
+                           'fb4f3d33ccd3c061fe3e942d843a808e3828f8cfd182309464b0f31d9e3b0ad8'),
+        'Sakhir': ('01f45a7807a0fa3b20502699e3b0ec59409b600e1dceb5ce8e84cdda4013729c',
+                   'bdfc6068a54bd2da859b268fe3e3e392cec070a8d8f633d81f369869cd7e7afc'),
+    }
+    expected = ed.digest(book), ed.digest(ledger)
+    assert ed.read(ledger)['sha256'] == expected[0]
+    if not (book.samefile(original) and ledger.samefile(record)):
+        assert expected == approved[book.stem]
+    prior = safe(root/'.SideMarks.prev.blend')
+    previous = safe(root/'Checks'/'.SideMarks.prev.json')
+    assert not prior.exists() and not previous.exists()
+    assert not stage.exists() and not report.exists()
+    try:
+        build(stage, report)
+        result = ed.read(report)
+        assert result['file'] == stage.name and result['sha256'] == ed.digest(stage)
+        result['file'] = book.name
+        report.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=1)+'\n',
+                          encoding='utf8')
+        assert ed.read(report) == result
+        assert expected == (ed.digest(book), ed.digest(ledger))
+        os.link(book, prior)
+        os.link(ledger, previous)
+        os.replace(stage, book)
+        try:
+            os.replace(report, ledger)
+            verify()
+            assert ed.read(ledger) == result and ed.digest(book) == result['sha256']
+        except BaseException:
+            os.replace(prior, book)
+            if not ledger.samefile(previous):
+                os.replace(previous, ledger)
+            raise
+        print('Reopened linked book', book.name, result['sha256'], flush=True)
+    finally:
+        for tmp in (stage, report, prior, previous):
+            if safe(tmp).is_file():
+                tmp.unlink()
+
+
+def planform(folder, code):
+    import forebody_planform_studio as study
+    assert code in ('R26', 'MAC-26', 'A526')
+    index = ed.root/'Checks/NoseStudies.json'
+    old, current = ed.read(baseline(index)), ed.read(index)
+    assert old['refs'] == current['refs']
+    for car, row in old['cars'].items():
+        fresh = current['cars'][car]
+        assert dict(row, record=ed.digest(ed.root/'Checks'/(car+'-Planform.json'))) == fresh
+    book, ledger = study.paths(code)
+
+    def build(stage, report):
+        sources = study.proof(code)
+        meta, fitted = study.binder.packet(code)
+        study.setup(code, meta, fitted, folder)
+        rows = study.inspect(code, meta)
+        study.write_reopen(stage, code)
+        assert rows == study.inspect(code, meta) and sources == study.proof(code)
+        registry = {k: meta[k] for k in ('code', 'source', 'jobs', 'net', 'shift', 'sectors')}
+        data = dict(code=code, sources=sources, views=rows, file=stage.name,
+                    sha256=ed.digest(stage), registry=registry)
+        with report.open('x', encoding='utf8') as f:
+            json.dump(data, f, indent=1, ensure_ascii=False, allow_nan=False)
+
+    publish(book, ledger, build, lambda: study.run(code, 'verify', folder))
+
+
+def run(name):
+    assert __debug__
+    if name.endswith('-Planform'):
+        return planform(Path(ed.args[3]).resolve(strict=True), name.removesuffix('-Planform'))
+    if name in ('FW48-Outrigger', 'VCARB-03-Casings'):
+        import forebody_wingcase_pass as camera
+        camera.use(name.rsplit('-', 1)[0])
+    elif name == 'Sakhir':
+        import forebody_sakhir_pass as camera
+    elif name == 'A526-Horns':
+        import forebody_alpine_studio as camera
+    elif name == 'Lineup':
+        import forebody_lineup as camera
+    else:
+        assert name == 'Matched'
+        import forebody_matched as camera
+
+    key = 'REGISTER' if name == 'Lineup' else 'NOTE'
+    book, ledger = safe(camera.BOOK), safe(getattr(camera, key))
+    assert book.stem == name
+    options = (camera.CARS,) if name in ('Lineup', 'Matched') else ()
+
+    def build(stage, report):
+        camera.BOOK = stage
+        setattr(camera, key, report)
+        try:
+            camera.run('publish', *options)
+        finally:
+            camera.BOOK = book
+            setattr(camera, key, ledger)
+
+    publish(book, ledger, build, lambda: camera.run('verify', *options))
+
+
+if __name__ == '__main__':
+    run(ed.args[2])

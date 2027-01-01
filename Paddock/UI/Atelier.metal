@@ -2833,6 +2833,12 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
                  team==7.?.693:team==8.?.642:team==9.?.758:.782;
         float u=side*(x+cx);
         if(team==0.)y-=.006;
+        if(team==4.&&y<.299){
+            // The clear span between the floor stays is 314 mm. Keep
+            // the symbol-free word on the outer face of the lower tab.
+            u=side*(x+.752)*(.358/.286);
+            y=clamp(.254+(y-.252)*(.061/.048),.207,.295);
+        }
         if(team==7.&&x<-.804)u=side*(x+.881)+.224;
         if(team==10.&&y<.247&&x>-.53)u=side*(x+.421)-.361;
         if(team==10.&&y<.246&&u>.20)return carbon;
@@ -2861,6 +2867,12 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
         else if(y>.604)sidePlatePoint=float2(2.219,.719)+(p.xy-float2(2.178,.739))*float2(1.06,.982);
         else if(y>.400&&y<.491)sidePlatePoint=float2(2.256,.4095)+(p.xy-float2(2.269,.416))*float2(.969,1.04);
         else if(y>.307&&y<=.400)sidePlatePoint=float2(2.255,.372)+(p.xy-float2(2.271,.382))*float2(.957,.970);
+    }
+    if(team==2.&&mat==1.&&x> -1.312&&x<-.762&&y>.426&&y<.546){
+        // Keep the last D away from the front tyre. Both source sheets
+        // contain a positive orbit to the left of the same wordmark.
+        float centre=side>0.?1.050:1.0445;
+        sidePlatePoint=float2(-centre,.497)+(p.xy-float2(-1.002,.507))*float2(1.079,1.083);
     }
     float2 pos=float2(1901.5,815.)-sidePlatePoint*730.;
     if(p.z>0.)pos.x=4096.-pos.x;
