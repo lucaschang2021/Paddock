@@ -255,6 +255,16 @@ struct DropEvent: Identifiable, Codable, Hashable {
 
     var lastCivilDate: String? { endDate ?? knownUntilDate }
 
+    /// One-tap, self-reported attendance needs a known local event window.
+    /// A last-day-only announcement is not evidence that it has opened.
+    func canCollectNow(at time: Date) -> Bool {
+        guard canPreviewSlab, lifecycle == .scheduled, knownUntilDate == nil,
+              let zone = TimeZone(identifier: timeZoneID) else { return false }
+        let days = startDate.flatMap { Self.localDays(first: $0, last: endDate, zone: zone) }
+        guard let first = startsAt ?? days?.start, let end = endsAt ?? days?.end else { return false }
+        return first <= time && time < end
+    }
+
     var keepsakeUnlockDate: Date? {
         guard !isSample, lifecycle == .scheduled else { return nil }
         if let endsAt { return endsAt }

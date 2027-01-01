@@ -32,6 +32,7 @@ struct PaddockHome: View {
     var loadedIndex = true
     var refreshDetail: (UUID) async -> Void = { _ in }
     var checkBooking: @MainActor (DropEvent) async -> BookingCheck = { _ in .unavailable }
+    var confirmVisit: @MainActor (DropEvent) async -> Bool = { _ in false }
     @Environment(\.modelContext) private var context
     @Namespace private var zoom
     @State private var tab = PaddockTab.discover
@@ -119,7 +120,7 @@ struct PaddockHome: View {
                 if let event = library.first(where: { $0.id == route.id }) {
                     let current = event.isCurrent(in: listedIDs)
                     let detail = EventDestination(event: event, garage: garage, current: current, entrance: route.entrance,
-                                                  checkBooking: checkBooking) {
+                                                  checkBooking: checkBooking, confirmVisit: confirmVisit) {
                         guard path.last == route else { return }
                         path.removeLast()
                     }
@@ -175,6 +176,7 @@ private struct EventDestination: View {
     let current: Bool
     let entrance: Entrance
     let checkBooking: @MainActor (DropEvent) async -> BookingCheck
+    let confirmVisit: @MainActor (DropEvent) async -> Bool
     let close: () -> Void
     @State private var readingEvent = false
 
@@ -185,7 +187,8 @@ private struct EventDestination: View {
                   let record = garage.attendance?.first(where: { $0.eventID == event.id }) {
             KeepsakeInspector(event: record.cardEvent ?? event, record: record, onClose: close) { readingEvent = true }
         } else {
-            DropDetailSheet(event: event, garage: garage, current: current, checkBooking: checkBooking, onClose: close)
+            DropDetailSheet(event: event, garage: garage, current: current, checkBooking: checkBooking,
+                            confirmVisit: confirmVisit, onClose: close)
         }
     }
 }

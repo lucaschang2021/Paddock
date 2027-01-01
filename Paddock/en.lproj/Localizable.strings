@@ -292,3 +292,7 @@
 "本地存档" = "Saved copy";
 "云端订阅已失效，请重新配对" = "Push subscription expired. Please pair again.";
 "已移出活动列表，仅显示上次保存的信息" = "Removed from listings. Showing your last saved copy.";
+"我已到场，领取纪念卡" = "I’m here · Collect my card";
+"正在核对活动" = "Checking event";
+"按举办地时间记录本次到场，仅保存在本机。" = "This visit uses the venue’s local time and is saved only on this device.";
+"暂时无法确认活动仍在进行，请刷新后重试。" = "Couldn’t confirm the event is still running. Refresh and try again.";

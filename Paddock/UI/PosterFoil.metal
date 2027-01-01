@@ -203,6 +203,282 @@ static float3 diffract(float coordinate, float3 light, float facet) {
     return 0.14 + 0.86 * bands * (1.5 - 0.5 * bands);
 }
 
+// BEGIN PRESS OPTICS
+// Positions, radii and screening in card-width units. Only the incident
+// light changes. The engraving cannot swim across a flat photograph.
+static float3 pressLight(float3 sensor) {
+    // A short acceleration normal to the screen has no roll or pitch. Use
+    // the filtered pulse to move the strip light and let it ease back.
+    float impulse = saturate(sensor.z - length(sensor.xy));
+    return float3(sensor.xy + float2(0.39, -0.22) * impulse, sensor.z);
+}
+
+static float beam(float x, float width) {
+    float d = x / width;
+    return exp(-d * d);
+}
+
+static float incision(float x, float radius, float aa) {
+    float blur = max(aa, 0.00001);
+    return (1.0 - smoothstep(radius - blur, radius + blur, abs(x))) * min(1.0, 1.5 * radius / blur);
+}
+
+static float3 burnish(float3 ink, float3 tint, float power) {
+    return ink + (1.0 - ink) * tint * saturate(power);
+}
+
+// A graded screen of individual foiled dots on the two flanks of the trophy.
+static float3 crownPress(float2 p, float3 ink, float relief, float3 light, float aa) {
+    float2 q = float2(abs(p.x - 0.5), (p.y - 0.67) / 1.586);
+    float r = length(q);
+    float a = atan2(q.y, q.x + 0.0001);
+    float ring = floor(r * 94.0) + 0.5;
+    float2 cell = float2(r * 94.0 - ring, fract(a * ring) - 0.5);
+    float gate = smoothstep(0.206, 0.267, q.x) * window(p.y, 0.068, 0.932, 0.155);
+    float envelope = beam(r - 0.373, 0.045) + 0.81 * beam(r - 0.476, 0.037);
+    float radius = (0.112 + 0.256 * envelope) * smoothstep(0.268, 0.325, r);
+    float screen = incision(length(cell), radius, 60.0 * aa) * (0.40 + 0.60 * envelope);
+    float line = incision(abs(r - 0.425) - 0.004, 0.00065, aa) * 0.61;
+    float axis = (p.x - 0.5) - light.x * 0.49 + light.y * 0.23;
+    float turn = a + 0.44 + 0.67 * light.y - 1.25 * light.x * (p.x < 0.5 ? -1.0 : 1.0);
+    float flash = beam(turn + 3.2 * (r - 0.428), 0.29) + 0.34 * beam(axis, 0.19);
+    float3 gold = float3(1.0, 0.77, 0.42);
+    float3 spectrum = diffract(2.18 * r - 0.48 * a + 0.08, light, 0.0);
+    float3 leaf = mix(float3(0.40, 0.92, 0.79), gold, smoothstep(0.374, 0.453, r));
+    leaf = mix(leaf, spectrum, 0.084 + 0.31 * saturate(flash) + 0.45 * light.z);
+    leaf = mix(leaf, float3(1.0, 0.96, 0.82), 0.41 * beam(turn, 0.092));
+    float press = gate * max(screen, line) * (0.47 + (0.47 + 0.50 * light.z) * flash);
+    float ridge = axis + 0.028 * sin(18.0 * p.y);
+    float bronze = saturate(1.8 * (ink.r - ink.b) + 0.76 * relief + 0.19 * luma(ink));
+    float glint = (0.42 + 0.58 * light.z) * (0.66 * beam(ridge, 0.10) + 0.49 * beam(ridge - 0.11, 0.026));
+    float3 polished = burnish(ink, float3(1.0, 0.87, 0.59), bronze * glint);
+    return burnish(polished, leaf, press);
+}
+
+// Shanghai. The grooved vermilion sun is occluded by the ivory skyline.
+// Porcelain and red enamel each have a different, achromatic clear coat.
+static float3 shanghaiPress(float2 p, float3 ink, float relief, float3 light, float aa) {
+    float2 q = (p - float2(0.707, 0.267)) * float2(1.0, 0.63052);
+    float r = length(q);
+    float red = smoothstep(0.152, 0.346, ink.r - ink.g);
+    float disc = (1.0 - smoothstep(0.126, 0.133, r)) * red;
+    float groove = incision(fract(r * 159.0) - 0.5, 0.125, aa * 110.0);
+    float edge = incision(r - 0.124, 0.0014, aa);
+    float2 normalized = q / max(0.001, r);
+    float angle = 0.63 + 1.52 * light.x - 0.74 * light.y;
+    float flash = beam(dot(normalized, float2(cos(angle), sin(angle))), 0.32);
+    float3 leaf = float3(1.0, 0.703, 0.30);
+    float3 outInk = burnish(ink, leaf, disc * (max(groove * 0.71, edge) * (0.38 + 0.56 * flash) + 0.18 * flash));
+    float axis = p.x - 0.49 + 0.25 * (p.y - 0.5) - 0.53 * light.x + 0.19 * light.y;
+    float china = window(p.y, 0.021, 0.581, 0.086) * (1.0 - red);
+    float ridge = beam(axis, 0.156) + 0.3 * beam(axis + 0.185, 0.028);
+    float porcelain = smoothstep(0.32, 0.65, luma(ink));
+    float exposure = 0.54 * china * porcelain * ridge * (0.49 + 0.51 * relief);
+    float glaze = window(p.y, 0.405, 0.863, 0.061) * saturate(0.51 * red + 0.65 * relief);
+    float strokeAxis = p.x + p.y * 0.48 - 0.8 - 0.51 * light.x - 0.25 * light.y;
+    float shine = (0.40 + 0.60 * light.z) * (0.18 * beam(strokeAxis, 0.091) + 0.34 * beam(strokeAxis + 0.084, 0.023));
+    return burnish(outInk, float3(1.0, 0.94, 0.83), exposure + glaze * shine);
+}
+
+// Night Watch. The emitting LED ink and its red reflections stay saturated.
+// A strip-light travels over the brushed gantry and the wet starting box.
+static float3 gridPress(float2 p, float3 ink, float relief, float3 light, float aa) {
+    float shield = 1.0 - smoothstep(0.06, 0.31, ink.r - ink.g);
+    float axis = p.x - 0.52 - 0.51 * light.x + 0.21 * light.y;
+    float glint = beam(axis + 0.21 * (p.y - 0.26), 0.136);
+    float housing = window(p.y, 0.0, 0.598, 0.070) * saturate(1.28 * relief + 0.68 * luma(ink));
+    float lamp = housing * (0.31 * glint + 0.35 * beam(axis - 0.18, 0.021));
+    float road = window(p.y, 0.572, 0.974, 0.076);
+    float ripples = 0.5 + 0.5 * cos(798.0 * p.y + 2.1 * sin(21.0 * p.x));
+    float sweep = axis - (p.x - 0.5) * (p.y - 0.61) * 1.92 + 0.17 * light.y;
+    float beamOnRoad = 0.32 * beam(sweep, 0.117) + 0.17 * beam(sweep + 0.15, 0.031);
+    float wet = road * saturate(1.17 * relief + luma(ink) + 0.10 * ripples) * beamOnRoad;
+    float checks = window(p.y, 0.796, 0.835, 0.006) * smoothstep(0.122, 0.29, luma(ink));
+    float ruled = incision(fract((p.x + p.y * 0.63) * 135.0) - 0.5, 0.17, 90.0 * aa);
+    float metalInk = checks * (0.31 + 0.39 * ruled) * beam(axis + p.y * 0.11, 0.252);
+    float power = (0.48 + 0.52 * light.z) * (lamp + wet) + metalInk;
+    return burnish(ink, float3(0.76, 0.88, 1.0), shield * power);
+}
+
+// Silverstone. A matching pair of engine-turned chapters and an independent
+// reflection around each centre-lock hub. Rubber and green lacquer stay dark.
+static float3 silverstonePress(float2 p, float3 ink, float relief, float3 light, float aa) {
+    float2 q = float2(min(p.x, 1.0 - p.x) + 0.042, (p.y - 0.416) / 1.586);
+    float r = length(q);
+    float a = atan2(q.y, q.x);
+    float side = p.x < 0.5 ? 1.0 : -1.0;
+    float phase = a + 0.81 + 0.96 * light.x * side - 0.59 * light.y;
+    float roll = beam(phase + 2.5 * (r - 0.215), 0.23);
+    float gate = (1.0 - smoothstep(0.29, 0.389, p.y)) * (1.0 - smoothstep(0.245, 0.299, q.x));
+    float radius = r + 0.012 * cos(18.0 * a + 31.0 * r);
+    float counter = r + 0.012 * cos(18.0 * a - 31.0 * r);
+    float face = incision(fract(radius * 112.0) - 0.5, 0.096, aa * 91.0);
+    float back = incision(fract(counter * 112.0) - 0.5, 0.083, aa * 91.0);
+    float lathe = max(face, 0.58 * back) * window(r, 0.165, 0.335, 0.022);
+    float minor = incision(fract(a * 28.648 + 0.5) - 0.5, 0.076, aa * 112.0);
+    float major = incision(fract(a * 5.7296 + 0.5) - 0.5, 0.024, aa * 25.0);
+    float ticks = max(minor * window(r, 0.128, 0.145, 0.003), major * window(r, 0.110, 0.145, 0.003));
+    float rims = incision(abs(r - 0.151) - 0.0032, 0.00084, aa);
+    float plate = gate * max(0.71 * lathe, max(rims, ticks)) * (0.48 + 0.75 * roll);
+    float3 gilt = mix(float3(0.82, 0.49, 0.17), float3(1.0, 0.92, 0.65), 0.18 + 0.77 * roll);
+    float3 outInk = burnish(ink, gilt, plate);
+    float2 hub = (p - float2(p.x < 0.5 ? 0.156 : 0.804, 0.647)) * float2(1.586, 1.0);
+    float wheel = 1.0 - smoothstep(0.102, 0.12, length(hub));
+    float ray = hub.x * side - 0.41 * hub.y - 0.10 * light.x + 0.079 * light.y;
+    float axis = p.x + 0.17 * p.y - 0.59 - 0.5 * light.x + 0.23 * light.y;
+    float chrome = mix(beam(axis, 0.158), beam(ray, 0.036), wheel);
+    float silver = smoothstep(0.085, 0.47, luma(ink));
+    float mask = window(p.y, 0.348, 0.881, 0.058) * (1.0 - 0.79 * smoothstep(0.013, 0.07, ink.g - ink.r));
+    float exposure = saturate(0.75 * relief + 0.65 * silver) * (0.39 + 0.61 * silver);
+    return burnish(outInk, float3(1.0, 0.88, 0.68), mask * exposure * (0.76 * chrome + 0.20 * beam(axis - 0.17, 0.05)));
+}
+
+// A single precision die for the apex prints. The event determines the
+// bend, screen ruling, track centre and register before the phone moves.
+static float3 apexPress(float2 p, float3 sensor, float3 trim, float design, float aa) {
+    float3 light = pressLight(sensor);
+    float x = trim.y > 0.5 ? 1.0 - p.x : p.x;
+    float y = (p.y - 0.442) / 1.586;
+    float shift = 0.045 + trim.x * 0.062;
+    float bend = 0.281 + 0.056 * trim.z;
+    float curve = y + shift * sin(6.1 * (x - bend) + 0.14 + 0.79 * trim.z);
+    float2 q = float2(min(x - bend, 0.0), curve);
+    float r = length(q);
+    float path = min(x - bend, 0.0);
+    float arc = atan2(path, abs(curve) + 0.0001) * r + max(x - bend, 0.0);
+    float distance = r - (0.224 + 0.041 * trim.y);
+    float frequency = 79.0 + 22.0 * trim.x;
+    float2 cell = fract(float2(distance, arc) * frequency + 0.5) - 0.5;
+    float field = beam(distance - 0.063, 0.041) + 0.82 * beam(distance + 0.072, 0.048);
+    float screen = incision(length(cell), 0.086 + 0.283 * field, 0.63 * aa * frequency);
+    float ruling = incision(fract(distance * 153.0) - 0.5, 0.148, aa * 115.0);
+    float track = window(distance, -0.028, 0.012, 0.002);
+    float rail = incision(abs(distance + 0.008) - 0.027, 0.0017, aa);
+    float hairline = incision(abs(distance + 0.008) - 0.032, 0.00066, aa);
+    float axis = p.x + 0.27 * (p.y - 0.5) - 0.5 - light.x * 0.57 + light.y * 0.18;
+    float roll = cos(6.4 * arc + 0.92 * trim.z + 2.6 * light.x - 2.4 * light.y);
+    float flash = 0.84 * beam(axis, 0.163) + 0.53 * beam(roll, 0.31);
+    float3 rose = float3(1.0, 0.12, 0.444);
+    float3 copper = float3(1.0, 0.584, 0.215);
+    float3 base = mix(rose, copper, 0.48 + 0.42 * cos(6.5 * arc - 0.88 + trim.z));
+    float3 spectral = diffract(arc * 0.821 + 2.3 * distance + trim.z + 0.15, light, 0.0);
+    if (design < 0.5) {
+        // Brushed palladium. Alternate exposed squares and opaque ink.
+        float2 tile = float2(distance, arc) * (36.0 + 12.0 * trim.x);
+        float2 box = abs(fract(tile) - 0.5);
+        float even = fract(0.5 * (floor(tile.x) + floor(tile.y)));
+        float face = incision(max(box.x, box.y), 0.41, aa * 37.0);
+        float facet = 0.28 * beam(roll + (box.x - box.y) * 1.62, 0.22);
+        screen = face * mix(0.49 + facet, 0.13 + 0.12 * ruling, step(0.25, even));
+        base = mix(float3(0.124, 0.634, 0.642), float3(0.96, 0.99, 1.0), 0.49 + 0.47 * roll);
+        spectral = mix(base, spectral, 0.32);
+    } else if (design > 1.5) {
+        // Grooved brass. Illuminate the two faces of each ridge in sequence.
+        float curl = distance + 0.0037 * sin(arc * 49.0 + trim.z * 6.0);
+        float stepIndex = curl * (93.0 + 18.0 * trim.x);
+        float stripe = incision(fract(stepIndex) - 0.5, 0.104, aa * 71.0);
+        float glint = beam(roll - 1.67 * distance - 0.095, 0.13);
+        screen = stripe * (0.56 + 0.44 * glint);
+        base = mix(float3(0.81, 0.345, 0.093), float3(1.0, 0.893, 0.577), 0.53 + 0.43 * roll);
+        spectral = mix(base, float3(1.0, 0.964, 0.829), saturate(0.28 * flash + glint));
+    }
+    float3 foil = mix(base, spectral, 0.17 + 0.64 * saturate(0.73 * flash + 0.62 * light.z));
+    float3 edge = mix(float3(0.93, 0.82, 0.68), spectral, 0.42 + 0.38 * light.z);
+    edge = mix(edge, float3(1.0), 0.71 * beam(axis, 0.064));
+    float grain = cos((p.y * 0.63 + x) * 931.0) * cos((p.y * 0.63 - x) * 426.0);
+    float3 stock = float3(0.051, 0.050, 0.065) + 0.011 * grain;
+    float header = smoothstep(0.237, 0.391, abs(p.x - 0.50)) * (1.0 - smoothstep(0.054, 0.169, p.y));
+    float footer = window(p.x, 0.09, 0.91, 0.21) * smoothstep(0.679, 0.804, p.y);
+    float knockout = 1.0 - 0.95 * max(header, footer);
+    stock += base * (0.030 * field + 0.031 * track);
+    float ink = max(field * screen * (0.55 + 0.61 * flash), track * (0.21 + 0.24 * ruling + 0.49 * flash));
+    stock = burnish(stock, foil, ink * knockout);
+    return burnish(stock, edge, max(rail, hairline) * (0.38 + 0.61 * flash) * knockout);
+}
+
+// Commissioned photographs. Their margins are uncoated type stock. Inside
+// the image, a different local response follows each material's relief.
+static float3 eventPress(float2 p, float3 ink, float relief, float3 light, float plate, float aa) {
+    float lum = luma(ink);
+    float scan = 0.48 * light.x - 0.23 * light.y;
+    float3 tint;
+    float coverage;
+    float sweep;
+    if (plate < 11.5) {
+        float wind = p.x - 0.674 - 0.213 * (p.y - 0.32) + 0.052 * sin(6.3 * p.y);
+        float fin = incision(fract(113.0 * wind) - 0.5, 0.12, 78.0 * aa);
+        float metal = smoothstep(0.074, 0.33, lum);
+        coverage = smoothstep(0.406, 0.548, p.x) * saturate(0.55 * relief + 0.73 * metal + 0.18 * fin);
+        sweep = wind - 0.68 * scan;
+        tint = float3(0.549, 1.0, 0.902);
+    } else if (plate < 12.5) {
+        float tape = p.x - 0.145 - 0.29 * (p.y - 0.22);
+        float weave = incision(fract((tape + p.y * 0.94) * 124.0) - 0.5, 0.16, 94.0 * aa);
+        coverage = (1.0 - smoothstep(0.39, 0.62, lum)) * (1.0 - smoothstep(0.44, 0.61, p.x));
+        coverage *= saturate(0.59 * relief + 0.32 * weave + 0.66 * lum);
+        sweep = tape + 0.29 * (p.y - 0.43) - 0.64 * scan;
+        tint = float3(0.718, 0.920, 0.829);
+    } else if (plate < 13.5) {
+        float2 q = (p - float2(0.718, 0.583)) * float2(1.0, 0.903);
+        float cup = window(length(q), 0.049, 0.245, 0.068);
+        float steam = beam(p.x - 0.716 - 0.029 * sin(p.y * 24.0), 0.047) * window(p.y, 0.126, 0.432, 0.09);
+        coverage = saturate(cup * (0.4 + 0.74 * relief + ink.r - ink.b) + steam * 0.57);
+        sweep = q.x - 0.16 * q.y - 0.39 * scan;
+        tint = float3(1.0, 0.654, 0.326);
+    } else if (plate < 14.5) {
+        float fold = p.x - p.y * 0.414 + 0.07 * sin(7.8 * p.y);
+        float threads = incision(fract((p.y - 0.84 * p.x) * 114.0) - 0.5, 0.18, 81.0 * aa);
+        coverage = smoothstep(0.21, 0.66, ink.r) * (1.0 - smoothstep(0.42, 0.67, p.x));
+        coverage *= saturate(0.32 + relief + 0.42 * threads);
+        sweep = fold - scan * 0.46 + light.y * (p.y - 0.5) * 0.29;
+        tint = float3(1.0, 0.464, 0.157);
+    } else if (plate < 15.5) {
+        float papaya = smoothstep(0.08, 0.58, ink.r - ink.b);
+        coverage = smoothstep(0.391, 0.522, p.x) * saturate(0.81 * relief + papaya * 0.59 + 0.17 * lum);
+        sweep = p.x - 0.721 + 0.21 * (p.y - 0.51) - 0.61 * scan;
+        tint = mix(float3(0.89, 0.92, 1.0), float3(1.0, 0.789, 0.414), papaya);
+    } else {
+        float ribs = abs(p.x - 0.22) - 0.087 - (p.y - 0.35) * 0.079;
+        float floorLine = incision(fract(p.y * 81.0) - 0.5, 0.13, 56.0 * aa);
+        coverage = (1.0 - smoothstep(0.441, 0.55, p.x)) * saturate(0.61 * relief + lum * (0.42 + floorLine));
+        sweep = ribs + (p.y - 0.411) * light.y * 0.28 - 0.26 * scan;
+        tint = mix(float3(0.577, 0.95, 1.0), float3(1.0, 0.77, 0.328), smoothstep(0.026, 0.18, ink.r - ink.b));
+    }
+    float shine = 0.52 * beam(sweep, 0.089) + 0.28 * beam(sweep + 0.099, 0.021);
+    return burnish(ink, tint, coverage * shine * (0.41 + 0.59 * light.z));
+}
+
+static float3 photoPress(float2 p, float3 ink, float relief, float3 sensor, float plate, float aa) {
+    float3 light = pressLight(sensor);
+    if (plate < 1.5) return crownPress(p, ink, relief, light, aa);
+    if (plate < 2.5) return shanghaiPress(p, ink, relief, light, aa);
+    if (plate < 3.5) return gridPress(p, ink, relief, light, aa);
+    if (plate < 5.5) return silverstonePress(p, ink, relief, light, aa);
+    return eventPress(p, ink, relief, light, plate, aa);
+}
+// END PRESS OPTICS
+
+[[ stitchable ]] half4 printedStock(float2 pos, SwiftUI::Layer art, float2 size,
+                                   float3 light, float plate, float scale) {
+    half4 pixel = art.sample(pos);
+    if (pixel.a < 0.001h || any(size < 1.0)) return pixel;
+    float3 ink = float3(pixel.rgb) / float(pixel.a);
+    float2 delta = min(float2(1.0), max(size - pos, float2(0.0)));
+    float3 dx = float3(art.sample(pos + float2(delta.x, 0.0)).rgb) - ink;
+    float3 dy = float3(art.sample(pos + float2(0.0, delta.y)).rgb) - ink;
+    float relief = saturate(3.8 * (length(dx) + length(dy)));
+    float aa = 1.05 / (size.x * max(1.0, scale));
+    float3 colour = photoPress(pos / size, ink, relief, light, plate, aa);
+    return half4(half3(saturate(colour)) * pixel.a, pixel.a);
+}
+
+[[ stitchable ]] half4 hairpinStock(float2 pos, half4 pixel, float2 size,
+                                    float3 light, float3 trim, float design, float scale) {
+    if (any(size < 1.0)) return pixel;
+    float aa = 1.05 / (size.x * max(1.0, scale));
+    return half4(half3(saturate(apexPress(pos / size, light, trim, design, aa))) * pixel.a, pixel.a);
+}
+
 // Engine-turned foil under the serial number. The two families of fine
 // engraved curves are fixed to the reverse, with a separate glint on each.
 [[ stitchable ]] half4 reverseStock(float2 position, half4 ink, float2 size, float3 motion,
@@ -286,7 +562,7 @@ static float3 diffract(float coordinate, float3 light, float facet) {
 // A narrow die-cut edge is exposed around the silhouette, not over the
 // tyres or the cockpit. Interior reflections follow silver clear-coat only.
 [[ stitchable ]] half4 vehicleLacquer(float2 pos, SwiftUI::Layer artwork, float width,
-                                      float3 light, float seed) {
+                                      float3 light, float seed, float engraved) {
     half4 pixel = artwork.sample(pos);
     if (width < 1.0) return pixel;
     float radius = clamp(width * 0.0047, 0.66, 2.4);
@@ -303,6 +579,11 @@ static float3 diffract(float coordinate, float3 light, float facet) {
     float shine = exp(-64.0*axis*axis) + 0.44*exp(-1230.0*(axis+0.09)*(axis+0.09));
     float3 hue = diffract(1.7*p.x - 0.53*p.y + seed, light, 0);
     float3 nickel = mix(float3(0.76, 0.81, 0.87), hue, 0.43 + incidence*0.54);
+    if (engraved > 0.5) {
+        // A silver die edge separates the orange body from the colour-changing
+        // printed curve. The earlier ink-wash and lava plates keep their lip.
+        nickel = mix(float3(0.94, 0.82, 0.70), hue, 0.11 + incidence * 0.21);
+    }
     nickel += (1.0 - nickel) * saturate(shine * (0.68 + incidence));
     float3 colour = saturate(float3(pixel.rgb) / max(0.001, a));
     float silver = smoothstep(0.26, 0.8, luma(colour))
@@ -310,7 +591,7 @@ static float3 diffract(float coordinate, float3 light, float facet) {
     float bevel = saturate(a - inner);
     float spec = saturate((0.52*bevel + 0.43*silver*shine) * (0.21 + incidence));
     colour += (1.0 - colour) * nickel * spec;
-    float lip = outer * (1.0 - a) * 0.87;
+    float lip = outer * (1.0 - a) * (engraved > 0.5 ? 0.64 : 0.87);
     return half4(half3(colour*a + nickel*lip), half(a + lip));
 }
 

@@ -28,7 +28,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && (inputs.suite == 'both' || inputs.suite == 'notification' || inputs.suite == 'foreground')
+    if: github.ref == 'refs/heads/codex/phone-keepsake-01' && github.repository == 'lucaschang2021/Paddock' && (inputs.suite == 'both' || inputs.suite == 'notification' || inputs.suite == 'foreground')
     name: iPhone 17 · ${{ matrix.channel }}
     strategy:
       fail-fast: false
@@ -233,7 +233,7 @@ jobs:
           compression-level: 0
 
   cloud:
-    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && (inputs.suite == 'cloud' || inputs.suite == 'mobile')
+    if: github.ref == 'refs/heads/codex/phone-keepsake-01' && github.repository == 'lucaschang2021/Paddock' && (inputs.suite == 'cloud' || inputs.suite == 'mobile')
     name: iPhone 17 · public read-only feed
     runs-on: macos-26
     timeout-minutes: 25
@@ -371,6 +371,7 @@ jobs:
           source, output = base / "attachments", base / "evidence"
           output.mkdir(exist_ok=True)
           expected = {"Cloud-Munich-" + step for step in ("Discover", "Dates", "Booking", "Safari", "Returned")}
+          expected.update("Cloud-Munich-" + step for step in ("Preview", "Visit", "Issued", "Reverse", "Wall"))
           if os.environ["PADDOCK_CLOUD_PRESENCE"] == "both":
               expected.update("Cloud-Singapore-" + step for step in ("Discover", "Dates", "No-Booking"))
           if os.environ["READER_SUITE"] == "mobile":
@@ -415,7 +416,7 @@ jobs:
           compression-level: 0
 
   device:
-    if: github.ref == 'refs/heads/codex/ios-push-14' && github.repository == 'lucaschang2021/Paddock' && inputs.suite == 'device'
+    if: github.ref == 'refs/heads/codex/phone-keepsake-01' && github.repository == 'lucaschang2021/Paddock' && inputs.suite == 'device'
     name: Unsigned iPhone test bundle for the pinned public reader
     runs-on: macos-26
     timeout-minutes: 25

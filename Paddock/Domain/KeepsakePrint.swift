@@ -113,6 +113,7 @@ enum SlabEdition: String, Codable, CaseIterable {
         case "slab-klcc-v2", "slab-klcc-v3": "slab-klcc-v3"
         case "slab-woking-v2", "slab-woking-v3": "slab-woking-v3"
         case "studio-city", "slab-city-v3": "slab-city-v3"
+        case "slab-crown-v4", "slab-shanghai-v4", "slab-start-v4": key
         case "studio-champions", "studio-night", "slab-kit-v2", "slab-munich-v3", "slab-silverstone-v3": key
         default: nil
         }
@@ -181,6 +182,48 @@ enum SlabEdition: String, Codable, CaseIterable {
     }
 }
 
+/// Fixed printing plates shared with printedStock in PosterFoil.metal. An
+/// absent value selects the archived renderer, including for the same photo.
+enum SlabFinish: Int, Codable, CaseIterable {
+    case crown = 1, shanghai = 2, startingGrid = 3, silverstone = 5, apex = 10
+    case airflow = 11, twill = 12, espresso = 13, tifosi = 14, woking = 15, klcc = 16
+
+    static func concept(for asset: String?) -> Self? {
+        switch asset {
+        case "studio-champions": .crown
+        case "studio-city": .shanghai
+        case "studio-night": .startingGrid
+        default: nil
+        }
+    }
+
+    var conceptPhoto: String? {
+        switch self {
+        case .crown: "slab-crown-v4"
+        case .shanghai: "slab-shanghai-v4"
+        case .startingGrid: "slab-start-v4"
+        default: nil
+        }
+    }
+
+    static func finish(for edition: SlabEdition) -> Self? {
+        switch edition {
+        case .silver: .airflow
+        case .kit: .twill
+        case .coffee: .espresso
+        case .monza: .tifosi
+        case .woking: .woking
+        case .klcc: .klcc
+        case .munich: nil
+        case .silverstone: .silverstone
+        }
+    }
+
+    static func finish(for mount: SlabCut.Mount) -> Self? {
+        mount == .lava ? .apex : nil
+    }
+}
+
 /// A stored cut is independent of the network, current catalog and attendance ID.
 /// The entire UUID is also engraved, so even identical colour/shape choices differ.
 struct SlabCut: Codable, Equatable {
@@ -211,6 +254,18 @@ struct SlabCut: Codable, Equatable {
     // Older cuts have neither this photograph key nor a custom grating.
     // Preserve the original pairing by theme for those prints and samples.
     let pair: Pair?
+
+    // This selection is a property of the stored die. Never use the feed
+    // position or issue count, which change on pagination and replay.
+    enum TrackScreen: Int, CaseIterable {
+        case chequered = 0, dots = 1, pinstripe = 2
+    }
+
+    var trackScreen: TrackScreen {
+        if register < 0.30 { return .chequered }
+        if register < 0.70 { return .dots }
+        return .pinstripe
+    }
 
     /// Shear, line density and phase of the diffraction grating. These are
     /// fixed to the cut. Motion changes only its illumination.

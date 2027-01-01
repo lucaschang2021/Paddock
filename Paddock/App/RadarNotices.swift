@@ -358,6 +358,11 @@ final class RadarNotices {
         return present
     }
 
+    func openPilotEvent(_ url: URL, reader: RadarEndpoint) {
+        guard let notice = RadarNotice(pilotLink: url, reader: reader) else { return }
+        inbox.receive(notice)
+    }
+
     func finish(_ request: RadarNoticeInbox.Request, confirmedEvents: [DropEvent]?) {
         inbox.finish(request, confirmedEvents: confirmedEvents)
     }

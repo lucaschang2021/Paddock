@@ -133,6 +133,24 @@ extension Garage {
         attendanceData = try JSONEncoder().encode(records)
     }
 
+    /// Commit only to this reader's live index. Keep the original serial, art,
+    /// notes and photo if another scene already collected while we were away.
+    func collectNow(_ event: DropEvent, at time: Date,
+                    encodePrint: (AttendanceRecord) throws -> Data) throws -> AttendanceRecord? {
+        guard key.hasPrefix("radar|https://"), event.canCollectNow(at: time),
+              let zone = TimeZone(identifier: event.timeZoneID),
+              let current = try JSONDecoder().decode(RadarSnapshot.self, from: editionData)
+                .events.first(where: { $0.id == event.id }), current == event else { return nil }
+        if let existing = attendance?.first(where: { $0.eventID == event.id }) { return existing }
+        var record = AttendanceRecord(eventID: event.id, attendedAt: time, cardEvent: event,
+                                      issueID: UUID(), artworkVersion: 4, renderVersion: 4)
+        record.setDate(time, zone: zone)
+        record.city = CityDirectory.matchedCity(in: event.location)
+        record.printData = try encodePrint(record)
+        try updateMemory(record)
+        return record
+    }
+
     func restoreLegacyMemories(events: [DropEvent]) throws {
         guard let original = attendance else { return }
         let lookup = RadarSnapshot.latest(events)
@@ -477,6 +495,16 @@ final class PaddockStore {
 
     func refreshDetail(_ id: UUID, in context: ModelContext, from client: HTTPFlowTracerClient) async {
         _ = await readDetail(id, in: context, from: client)
+    }
+
+    /// The Web Push tap and the cached poster are never an attendance grant.
+    /// Check again even if this screen has been open since before a cancellation.
+    func confirmVisit(_ displayed: DropEvent, in context: ModelContext, from client: HTTPFlowTracerClient) async -> Bool {
+        guard displayed.canCollectNow(at: .now), events.contains(displayed),
+              let fresh = await readDetail(displayed.id, in: context, from: client),
+              !Task.isCancelled, garage?.key == client.endpoint.cacheKey,
+              fresh == displayed, events.contains(displayed) else { return false }
+        return fresh.canCollectNow(at: .now)
     }
 
     /// Only an explicit tap requests this final check. A failed refresh must

@@ -143,6 +143,11 @@ private struct EditionReader: View {
                         return .unavailable
                     }
                     return result
+                }, confirmVisit: { event in
+                    guard let endpoint,
+                          await store.confirmVisit(event, in: context, from: HTTPFlowTracerClient(endpoint: endpoint))
+                    else { return false }
+                    return RadarNotices.shared.allowsBooking(event, readerKey: endpoint.cacheKey)
                 })
                     .preferredColorScheme(Appearance(rawValue: garage.appearance)?.scheme)
                     .safeAreaInset(edge: .top, spacing: 0) {
@@ -180,6 +185,9 @@ private struct EditionReader: View {
             #endif
             if store.garage == nil || store.refreshedAt == nil { await load() }
             if !Task.isCancelled { await RadarNotices.shared.activate(endpoint) }
+        }
+        .onOpenURL { url in
+            if let endpoint { RadarNotices.shared.openPilotEvent(url, reader: endpoint) }
         }
         .task(id: request) {
             guard let request, let endpoint, endpoint.cacheKey == request.notice.readerKey else { return }

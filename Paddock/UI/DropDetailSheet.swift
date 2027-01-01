@@ -3,7 +3,7 @@ import SwiftData
 import EventKit
 import UIKit
 
-/// A render-only preview. Issuance is still exclusive to MemoryEditor.
+/// A render-only preview. Only explicit attendance creates a personal copy.
 private struct SlabDetailPreview: View {
     let event: DropEvent
     let close: () -> Void
@@ -124,6 +124,7 @@ struct DropDetailSheet: View {
     let garage: Garage
     let current: Bool
     let checkBooking: @MainActor (DropEvent) async -> BookingCheck
+    let confirmVisit: @MainActor (DropEvent) async -> Bool
     let onClose: () -> Void
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var type
@@ -132,6 +133,8 @@ struct DropDetailSheet: View {
     @State private var copied = false
     @State private var editingMemory = false
     @State private var previewingSlab = false
+    @State private var collecting: DropEvent?
+    @State private var souvenir: AttendanceRecord?
     @Namespace private var previewZoom
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var settingReminder = false
@@ -150,6 +153,17 @@ struct DropDetailSheet: View {
         .background { LiveryMist(accent: accent, companion: event.posterInk, immersive: true, showsMark: false) }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $editingMemory) { MemoryEditor(event: event, garage: garage) }
+        .task(id: collecting) {
+            guard let requested = collecting else { return }
+            await collect(requested)
+        }
+        .fullScreenCover(isPresented: Binding(get: { souvenir != nil }, set: { if !$0 { souvenir = nil } })) {
+            if let record = souvenir, let original = record.cardEvent {
+                KeepsakeInspector(event: original, record: record, onClose: { souvenir = nil },
+                                  actionTitle: "完成", closeLabel: "返回") { souvenir = nil }
+                    .modifier(PosterMotionScope())
+            }
+        }
         .onChange(of: mayPreview) { _, available in
             if !available { previewingSlab = false }
         }
@@ -283,6 +297,17 @@ struct DropDetailSheet: View {
                 }
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("toggle-poster")
+                if current && !attended && event.canCollectNow(at: .now) {
+                    Button { collecting = event } label: {
+                        Label(collecting == nil ? "我已到场，领取纪念卡" : "正在核对活动",
+                              systemImage: "rectangle.on.rectangle.angled").frame(minHeight: 44)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .disabled(collecting != nil)
+                    .accessibilityIdentifier("collect-now")
+                    Text("按举办地时间记录本次到场，仅保存在本机。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if event.isSample || attended || (current && event.canRecordAttendance(at: .now)) {
                     Button {
                         editingMemory = true
@@ -291,6 +316,7 @@ struct DropDetailSheet: View {
                             .frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("toggle-attendance")
+                    .disabled(collecting != nil)
                 }
                 if !event.isSample {
                     if current && (reminding || event.reminderTime(now: .now) != nil) {
@@ -393,6 +419,26 @@ struct DropDetailSheet: View {
     }
 
     private var attended: Bool { garage.attendance?.contains { $0.eventID == event.id } == true }
+
+    @MainActor
+    private func collect(_ requested: DropEvent) async {
+        defer { collecting = nil }
+        let retry = "暂时无法确认活动仍在进行，请刷新后重试。"
+        guard await confirmVisit(requested), !Task.isCancelled else {
+            if !Task.isCancelled { message = AppLanguage.text(retry) }
+            return
+        }
+        do {
+            guard let record = try garage.collectNow(requested, at: .now, encodePrint: { record in
+                try JSONEncoder().encode(StudioPrint(event: requested, record: record))
+            }) else { message = AppLanguage.text(retry); return }
+            try context.save()
+            souvenir = record
+        } catch {
+            context.rollback()
+            message = error.localizedDescription
+        }
+    }
     private var reminding: Bool { garage.reminderIDs?.contains(event.id) == true }
 
     @MainActor

@@ -1,5 +1,6 @@
 import Foundation
 import CoreFoundation
+import CryptoKit
 
 /// Only an explicit rejection of a POST proves the enrollment is no longer usable.
 /// A timeout, server error or failed DELETE cannot establish that.
@@ -20,6 +21,22 @@ struct RadarNotice: Equatable, Sendable {
     private(set) var revision: Int
     let readerKey: String
     let opened: Bool
+
+    /// A public Web Push landing page can request navigation, never change
+    /// readers, supply an external URL, set a revision floor or issue a card.
+    /// Only this isolated feed participates. Other builds ignore this scheme.
+    init?(pilotLink url: URL, reader: RadarEndpoint) {
+        guard let host = reader.base.host, reader.base.absoluteString == "https://" + host,
+              SHA256.hash(data: Data(host.utf8)).map({ String(format: "%02x", $0) }).joined()
+                == "55b5d9a8d45851d555f38f552a8936b93b7d5c43435290f694e63d317570804c",
+              let id = UUID(uuidString: url.lastPathComponent),
+              url.absoluteString == "paddock-radar-v1://event/" + id.uuidString.lowercased()
+        else { return nil }
+        eventID = id
+        revision = 1
+        readerKey = reader.cacheKey
+        opened = true
+    }
 
     init?(_ fields: [AnyHashable: Any], readerKey: String, remote: Bool, opened: Bool) {
         guard readerKey.hasPrefix("radar|https://"),

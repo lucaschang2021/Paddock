@@ -195,6 +195,7 @@ final class RadarFlowTests: XCTestCase {
             reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
             XCTAssertFalse(link.exists)
             XCTAssertFalse(app.buttons["toggle-attendance"].exists)
+            XCTAssertFalse(app.buttons["collect-now"].exists)
             capture("Singapore-No-Booking")
             close.tap()
         }
@@ -241,6 +242,46 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["重新连接"].exists)
         capture("Munich-Returned")
         XCTAssertTrue(hasTitle && hasVenue && hasTickets, "The verified ticket page was not confirmed on screen")
+        close.tap()
+        XCTAssertTrue(features.firstMatch.waitForExistence(timeout: 12))
+        let id = "e76a8fbb-9e35-4148-b87f-905d3478c54b"
+        let address = try XCTUnwrap(URL(string: "paddock-radar-v1://event/" + id))
+        app.open(address)
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
+        XCTAssertTrue(lifecycle.waitForExistence(timeout: 30))
+        let preview = app.buttons["event-slab-preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 12))
+        preview.tap()
+        let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+        XCTAssertTrue(face.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["share-keepsake"].exists)
+        capture("Munich-Preview")
+        app.buttons["close-detail"].firstMatch.tap()
+        let collect = app.buttons["collect-now"].firstMatch
+        reveal(collect, in: app)
+        capture("Munich-Visit")
+        let start = Date()
+        collect.tap()
+        XCTAssertTrue(app.buttons["share-keepsake"].waitForExistence(timeout: 30))
+        XCTAssertTrue(face.exists)
+        print("CHECK_IN_UI_MS \(Int(Date().timeIntervalSince(start) * 1000))")
+        capture("Munich-Issued")
+        app.buttons["keepsake-flip"].firstMatch.tap()
+        let flipped = NSPredicate(format: "value == %@", "背面")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: flipped, object: face)], timeout: 7), .completed)
+        capture("Munich-Reverse")
+        app.buttons["keepsake-event-details"].firstMatch.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        XCTAssertFalse(collect.exists)
+        close.tap()
+        app.buttons["tab-wall"].tap()
+        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "keepsake-"))
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 12))
+        XCTAssertEqual(cards.count, 1)
+        XCTAssertTrue(cards.firstMatch.label.contains("Munich"))
+        XCTAssertTrue(app.buttons["monthly-recap"].exists)
+        XCTAssertTrue(app.buttons["season-yearbook"].exists)
+        capture("Munich-Wall")
     }
     #endif
 
@@ -637,6 +678,55 @@ final class RadarFlowTests: XCTestCase {
         attachment.name = "Published-reader"
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    @MainActor
+    func testStudioRapidFlipStress() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ephemeral-edition", "-AppleLanguages", "(zh-Hans)"]
+        app.launchEnvironment["PADDOCK_TEST_REFLECTION"] = "tilt-right"
+        app.launch()
+        let wall = app.buttons["tab-wall"]
+        XCTAssertTrue(wall.waitForExistence(timeout: 15))
+        wall.tap()
+        let studio = app.buttons["open-studio"]
+        reveal(studio, in: app)
+        studio.tap()
+        let proof = app.descendants(matching: .any).matching(identifier: "studio-001").firstMatch
+        let face = app.descendants(matching: .any).matching(identifier: "keepsake-face").firstMatch
+        let flip = app.buttons["keepsake-flip"]
+        let reset = app.buttons["keepsake-reset"]
+        func expectSide(_ side: String) {
+            let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", side), object: face)
+            XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 5), .completed, side)
+            XCTAssertEqual(app.state, .runningForeground)
+        }
+        for _ in 0..<2 {
+            XCTAssertTrue(proof.waitForExistence(timeout: 8))
+            proof.tap()
+            XCTAssertTrue(face.waitForExistence(timeout: 8))
+            expectSide("正面")
+            // Single tap() calls can wait for the app to idle between events.
+            // Multi-taps exercise interruption and reversal during a single turn.
+            for _ in 0..<3 {
+                flip.tap(withNumberOfTaps: 5, numberOfTouches: 1)
+                expectSide("背面")
+                reset.tap()
+                let upright = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: reset)
+                XCTAssertEqual(XCTWaiter.wait(for: [upright], timeout: 5), .completed)
+                expectSide("正面")
+            }
+            let center = face.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            center.press(forDuration: 0.08, thenDragTo: center.withOffset(CGVector(dx: 48, dy: -22)))
+            XCTAssertTrue(reset.isEnabled)
+            flip.tap()
+            expectSide("背面")
+            flip.tap()
+            expectSide("正面")
+            app.buttons["close-detail"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 5))
+        }
     }
 
     @MainActor
