@@ -1892,9 +1892,9 @@ float3 w17ArcSample(float3 p){
 }
 
 float saddleStripe(float deck,float z){
-    // The narrow foil sits above the rail from about 130 mm out. Both
-    // surfaces follow the same mask, including the ends of the pinstripe.
-    return stripe(deck,.004,.0135)*(1.-smoothstep(.144,.169,z));
+    // Taper the turquoise film where it meets the uncovered carbon tube.
+    float halfWidth=.0135-.012*smoothstep(.090,.145,z);
+    return stripe(deck,.003,halfWidth)*(1.-smoothstep(.136,.150,z));
 }
 
 // BEGIN OUTBOARD IMPRESSIONS
@@ -2650,6 +2650,33 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
             dash*=smoothstep(.839,.851,y)*(1.-smoothstep(.867,.879,y))*smoothstep(-.14,.45,n.y);
             coat=mix(coat,float3(.992,.314,.129),dash);
         }
+        // Print on the actual crown before sampling the upright flank.
+        // The body rail datum used on the underside sits 19 mm behind this
+        // saddle. A mark projected with that datum lands under the brow.
+        if(team==0.&&x<-.338&&x>-.614&&y>.804&&n.y>.20){
+            float deck=lead-1.280*z*z;
+            if(z<.151&&deck>-.010&&deck<.050){
+                float band=saddleStripe(deck,z);
+                if(band>0.)return mix(coat,trim,band);
+                float row=deck-.032;
+                float2 st=float2(.5-p.z/.178,.5+row/.022);
+                float ink=PLATE(float2(1514.,2810.),float2(248.,96.),st).r*rect(st);
+                return mix(coat,float3(.95),smoothstep(.084,.686,ink));
+            }
+            if(z>.150&&z<.310){
+                float dx=x+.396;
+                float ridge=.266+dx*(.456-4.62*dx);
+                float along=.910*(dx+.456*(z-.266));
+                float across=.910*(ridge-z);
+                float2 st=float2(.5-side*along/.074,.5+across/.0175);
+                if(rect(st)>0.){
+                    float logo=PLATE(float2(3429.,2996.),float2(176.,46.),st).r;
+                    return mix(coat,float3(.938),smoothstep(.14,.81,logo));
+                }
+                // End the original rail stripe cleanly before the first letter.
+                if(z<.192&&deck>.012&&deck<.065)return coat;
+            }
+        }
         if(onBow(railPoint,team)){
             float3 bowInk=team==0.?w17ArcSample(railPoint):railPoint;
             float4 faceFilm=bowMark(bowInk,n,team,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
@@ -2718,25 +2745,7 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
             return coat;
         }
         if(z<.064&&y<stations.z-.038)return coat;
-        if(team==0.&&lead<.092&&z<.189&&y>stations.z-.062){
-            // A continuous highlight across the saddle, independent of the
-            // change of skin at the post. Measure depth from the swept crown.
-            float sweep=.052*sq(z/.201);
-            float deck=lead-sweep;
-            if(n.y>.22){
-                float band=saddleStripe(deck,z);
-                if(band>0.)return mix(coat,trim,band);
-                if(z<.106&&deck>.0175&&deck<.0455){
-                    // Second CrowdStrike application facing the cockpit.
-                    // Use the existing verified side transfer, not a new decal.
-                    float2 st=float2(.5-p.z/.19,.5+(deck-.0315)/.028);
-                    float ink=PLATE(float2(1514.,2810.),float2(248.,96.),st).r*rect(st);
-                    return mix(coat,float3(.95),smoothstep(.084,.686,ink));
-                }
-            }
-            if(z<.065)return coat;
-        }
-        float arc=.874*z+.69*max(lead,0.);
+        if(team==0.&&lead<.092&&z<.065&&y>stations.z-.062)return coat;
         // Local polar angle follows both bends of the halo. Vertical
         // projection on its own would repeat the sponsor on the inside.
         float2 outside=normalize(float2(lead-.286,p.z)+float2(.00002));
@@ -2778,11 +2787,6 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
                 if(rect(st)<=0.)return coat;
                 float ink=PLATE(float2(1357.5+553.*side,2749.5),float2(133.,97.),st).r;
                 return mix(coat,float3(.931),smoothstep(.09,.73,ink));
-            }
-            if(arc>.310&&arc<.451&&ring>.963&&ring<1.995){
-                float2 st=float2(.5-side*(arc-.394)/.083,.5+(ring-1.538)/.910);
-                float logo=PLATE(float2(3429.,2996.),float2(176.,46.),st).r*rect(st);
-                return mix(coat,float3(.938),smoothstep(.14,.81,logo));
             }
             return coat;
         }

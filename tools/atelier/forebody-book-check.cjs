@@ -71,8 +71,8 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
   };
   const verifyRoof=async()=>{
     await p.locator('#cockpitZones').waitFor({state:'visible'});
-    assert.equal(await p.locator('#cockpitZones button').count(),4);
-    for(const index of [1,2,3,0]){
+    assert.equal(await p.locator('#cockpitZones button').count(),5);
+    for(const index of [1,2,3,4,0]){
       await p.locator('#cockpitZones button').nth(index).click();
       await ready('#stage');
       const sizes=await p.locator('#stage img').evaluateAll(a=>a.map(i=>[i.naturalWidth,i.naturalHeight]));

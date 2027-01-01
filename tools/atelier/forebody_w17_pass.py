@@ -27,7 +27,9 @@ CIRCUIT = ('2dbb652b8a37337f18f7c50e0aaa8033ea1311359de5e298428ace3be77766ba',
            'a0ec6361151fcdc9da3c44bb426c12d8abbfe8cc19ab4faf749f43e67bd6bc46')
 CHEEK = ('f2a932cc011421db7808434f308175e25fc5a3aa0b35ef418af7f7d729068d17',
          '194b79b28934ef45ad0021d0a6fc4ca3d37137114da052fbe46530a3e0cd4fea')
-APPROVED = (FIRST, STUDIO, CIRCUIT, CHEEK)
+CROWN = ('bb366055812c7cad6692270ef1e6bf4e735b1257797bcfd250e97651327ed0fe',
+         '2c686806a3ce7739d4ff392f0247b3c7a8ecf8fcb0538095d246152d190257c1')
+APPROVED = (FIRST, STUDIO, CIRCUIT, CHEEK, CROWN)
 CODE = 'W17'
 
 
@@ -88,7 +90,7 @@ def overhead(deck):
     r = scene.render
     assert (r.resolution_x, r.resolution_y, r.resolution_percentage) == (1920, 1200, 100)
     r.use_border = r.use_crop_to_border = True
-    r.border_min_x, r.border_max_x = .15, .75
+    r.border_min_x, r.border_max_x = .0, .75
     r.border_min_y, r.border_max_y = .15, .85
     r.image_settings.file_format = 'PNG'
     r.filepath = str(output)

@@ -348,7 +348,8 @@ class Transfer(Coat):
 # material slots. Register on the visible wall, leaving the reverse,
 # horizontal wing elements, carbon weave and hardware unchanged.
 GRID_TAG = 'W17 / Bahrain side registration'
-FACES = {'Nose': ('amg', 'einhell'), 'Arch': ('amd', 'bonvoy', 'nu'),
+FACES = {'Nose': ('amg', 'einhell'), 'Arch': ('amd', 'bonvoy', 'crowdstrike', 'nu'),
+         'Weave': ('ineos',),
          'Floor': ('signify',), 'Foreplane': ('iwc', 'ms'),
          'Aft': ('snapdragon', 'crowdstrike', 'petronastext', 'primax')}
 
@@ -461,6 +462,17 @@ class FacePrint(Coat):
             lay(rect(2.129,2.400,.342,.456,tab),'101115',black,'Lower endplate')
             word('petronastext',2.250,.406,.130,.022,.01,tab)
             word('primax',2.252,.372,.119,.023,.01,tab)
+        elif key=='Weave':
+            # The carbon cap lies 7–9 mm above the painted arch. Follow the
+            # cap's measured centre and changing tangent. No other part
+            # sharing this material reaches this small volume.
+            up=mul(w(x,-.453,-.338),w(z,.220,.310),step(.803,.816,h),step(.25,.50,nh))
+            dx=add(x,.396)
+            ridge=plus(dx,plus(-4.62,dx,.456),.266)
+            along=mul(.910,plus(.456,sub(z,.266),dx))
+            across=mul(.910,sub(z,ridge))
+            ineos,_=self.label('ineos',along,y,across,0.,0.,.074,.0175,turn=True)
+            lay(mul(ineos,up),'f7f7f4',white,'INEOS / curved shoulders')
         else:
             assert key=='Arch'
             # The outside face and the crown share an edge, not a projection.
@@ -478,6 +490,21 @@ class FacePrint(Coat):
             top,_=self.label('bonvoy',x,y,span,.126,0.,.128,.025,turn=True)
             ridge=step(.764,.769,plus(.175,station,h))
             lay(mul(top,ridge),'f7f7f4',white,'Marriott Bonvoy / crown')
+            # Register the cockpit-facing transfers on their own upward
+            # tangent. Keep the side lettering, centre star and post intact.
+            deck=sub(add(x,.555),mul(1.28,z,z))
+            up=mul(step(.804,.815,h),step(.20,.39,nh))
+            # The painted lip is a tapered arc wrapping the centre saddle.
+            crown=mul(up,step(.150,.136,z))
+            edge=mul(crown,w(deck,-.012,.051,.002))
+            lay(edge,'0e1014',black,'Inside carbon / clean lip')
+            width=plus(-.012,step(.090,.145,z),.0135)
+            band=sub(width,self.calc('ABSOLUTE',sub(deck,.003)))
+            lay(mul(crown,step(-.0006,.0006,band)),'02b9b1',
+                (.346,.166,.128,.282,.064),'Turquoise arc / outer lip')
+            # The transparent master includes the falcon below the baseline.
+            inside,_=self.label('crowdstrike',y,-1.,sub(.032,deck),0.,0.,.178,.022)
+            lay(mul(inside,edge),'f7f7f4',white,'CrowdStrike / cockpit rim')
             foot=step(.050,.025,z)
             lay(rect(-.893,-.705,.654,.742,foot),'101116',black,'Centre post')
             word('nu',-.802,.685,.087,.044,0.,foot)
@@ -494,6 +521,7 @@ def panels(sc):
         mat=ob.active_material
         key=mat.get('Finish')
         if key not in FACES:continue
+        if key=='Weave' and not ob.name.startswith('Halo '):continue
         assert not mat.library
         carriers[mat]=key
     assert set(carriers.values())==set(FACES)

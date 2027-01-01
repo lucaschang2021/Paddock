@@ -45,7 +45,7 @@ function panels(team) {
 
 function setup({source,spread,saddle}) {
     const canvas = document.createElement('canvas');
-    const W=canvas.width=saddle?1536:spread?2480:1280, H=canvas.height=saddle?640:spread?600:560;
+    const W=canvas.width=saddle?1920:spread?2480:1280, H=canvas.height=saddle?640:spread?600:560;
     const gl = canvas.getContext('webgl2',{preserveDrawingBuffer:true,antialias:true,alpha:false});
     if (!gl) throw Error('WebGL2 required');
     function check(label) {
@@ -77,7 +77,7 @@ function setup({source,spread,saddle}) {
                 // Exact vehicle metres. Keep the outboard skin in front
                 // of the return, even at the vertical inspection angle.
                 y=view.y*(p.y-.838)-view.z*(depth-.178);
-                gl_Position=vec4(view.x*(p.x-.195)/.600,y/.250,-.60*(depth*view.y+p.y*view.z),1.);
+                gl_Position=vec4(view.x*(p.x-.060)/.750,y/.250,-.60*(depth*view.y+p.y*view.z),1.);
             }
         }`);
     add(gl.FRAGMENT_SHADER, `
@@ -158,9 +158,9 @@ function setup({source,spread,saddle}) {
             // Walk eight sections through each mark on the actual mobile
             // mesh, with the wing endplates present on both sides.
             if((spread||saddle)&&car.code==='W17'){
-                const span=saddle?1.2:5.58;
+                const span=saddle?1.5:5.58;
                 const length=saddle?.50:1.35;
-                const center=saddle?.195:-.215;
+                const center=saddle?.060:-.215;
                 const up=saddle?(angle===90?.178:.838):.598;
                 const stripe=(label,X,Y,width,height,slope,min,negative=false)=>{
                     const hits=Array(8).fill(0);
@@ -186,6 +186,7 @@ function setup({source,spread,saddle}) {
                     // of carbon between the upper and outside writing.
                     const mid=.429+side*.064;
                     if(angle===90){
+                        stripe('INEOS',-.396,.266,.061,.032,.456,19);
                         stripe('Marriott Bonvoy',-.128,.283,.123,.022,-.085,35);
                         stripe('crown gap',-.128,.300,.117,.003,-.08,0);
                         stripe('AMD edge',-.128,.312,.150,.012,-.08,18);

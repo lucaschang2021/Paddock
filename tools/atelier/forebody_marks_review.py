@@ -189,9 +189,9 @@ def w17_centres(plate, prior, final, panes, old_ticket, new_ticket, track_panes)
     assert [sha(p) for p in (plate, prior, final, old_ticket, new_ticket)] == [
         '5263f2d7c12a2e7e911727f67e7069e113230b958c24fb91105915cfaee2ef09',
         'd664c1f7ae1f183f83d8d9aa68b69f329bbf6d7103c1ebf128515c3daea43316',
-        '82ca6aa913971f8bc927d4d6557dbc78fa84d75da07c2fe6404e3008c5b7c1a0',
+        '67772b866cb326886ecda20ef1c5f001764ce28386c6c0cdb9c5f1253c90edd6',
         '76fcc6796faafac789189e5bcb55f7673e37fc9fbaa61e835a35fd30b9310c1a',
-        'eaadb4bcc9803d4bf409169918964bbd6c92154766167d5a070f19e74ee22c33']
+        '53ed36cd63aa93f668b754f51ba5a5124c64118829c83c4c28bf32ba4fc2f31c']
     # Centre of crop (y), width, real, circuit before / after, studio before / after.
     rows = [
         ('Snapdragon', 95, 196, (33,122), (37,124), (33,122), (26,113), (22,111)),

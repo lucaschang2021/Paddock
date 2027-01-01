@@ -345,6 +345,7 @@ let overheadIndex=0, showBaseRoof=false;
 function cockpitCompare(stage) {
  const boxes=[
    ['整幅',[0,0,1,1]],
+   ['前弓与内沿',[.040,.182,.267,.778]],
    ['Halo',[.142,.688,.434,.824]],
    ['进气口与机盖',[.358,.445,.814,.779]],
    ['侧箱银色条纹',[.054,.632,.765,.993]],
@@ -361,7 +362,7 @@ function cockpitCompare(stage) {
  stage.innerHTML='<div class="pick"><nav id="cockpitZones" aria-label="俯视部位">'+labels+'</nav>'+
    '<label><input type="checkbox" id="roofOriginal" '+(showBaseRoof?'checked':'')+'> 切回修改前</label></div>'+
    '<div class="pair">'+plate(current.overhead,'01　座舱参考原图')+plate(print,showBaseRoof?'02　修改前模型':'02　修订后模型')+'</div>'+
-   '<p class="caption">看 Halo 上方的 Marriott Bonvoy 和外侧的 AMD，再沿进气口接缝检查 Microsoft。参考图与模型的视角略有区别。两版模型采用同一机位与布光。</p>';
+   '<p class="caption">从前弓内沿的 CrowdStrike 向两侧看，检查两道 INEOS 的走向。再对照 Halo 上方的 Marriott Bonvoy、外侧的 AMD 和进气口接缝旁的 Microsoft。参考图与模型的视角略有区别。两版模型采用同一机位与布光。</p>';
  Array.from($('cockpitZones').children).forEach((button,i)=>button.onclick=()=>{overheadIndex=i;cockpitCompare(stage)});
  $('roofOriginal').onchange=e=>{showBaseRoof=e.target.checked;cockpitCompare(stage)};
  $('links').innerHTML=link(current.overhead,'座舱参考原图')+link(print,'模型俯视原片')+
