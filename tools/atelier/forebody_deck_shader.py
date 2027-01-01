@@ -6,7 +6,7 @@ No render host or Blender import needed. Dimensions stay in body metres.
 import argparse
 from pathlib import Path
 
-from forebody_deck import TEAMS, BADGES, accept, finish
+from forebody_deck import TEAMS, BADGES, accept, finish, keep_seam
 
 
 def val(value):
@@ -60,6 +60,8 @@ class Stock:
             if len(s) != 6 or not all(x in '0123456789abcdef' for x in s):
                 return s
             return 'vec3('+','.join(val(n/255.) for n in bytes.fromhex(s))+')'
+        if label == 'TWG / return':
+            mask = keep_seam(self, 'x', 'h', mask)
         if label == 'Cash App / intake':
             mask = '(pod?1.:0.)*'+mask
         name = 'pod'+str(len(self.lines))

@@ -1844,7 +1844,7 @@ vec3 returnPrint(vec3 p,float team,float mat,vec3 ink,TEX_ARG){
             smoothstep((-0.001),0.001,y));
         // TWG / return
         vec3 pod1=mix(ink,pod0,
-            podStrip(x,(-0.169),0.673,0.003)*podStrip((0.3839*x+h),0.358,0.588,0.002)*(1.-smoothstep((-0.009),0.009,(abs(y)-(((-0.126)*x+(-0.118))*x+0.605))))*smoothstep(0.207,0.232,h));
+            podStrip(x,(-0.169),0.673,0.003)*podStrip((0.3839*x+h),0.358,0.588,0.002)*(1.-smoothstep((-0.009),0.009,(abs(y)-(((-0.126)*x+(-0.118))*x+0.605))))*smoothstep(0.207,0.232,h)*(1.0-podStrip((h-max(min(((-0.2146119)*(x-0.023)+0.566),((-0.3137255)*(x-0.023)+0.566)),((-0.2462006)*(x-0.278)+0.486))),(-0.0026),0.0026,0.00076)));
         return pod1;
     }
     return ink;
