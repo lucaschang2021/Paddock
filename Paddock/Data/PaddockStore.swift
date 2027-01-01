@@ -564,7 +564,11 @@ final class PaddockStore {
             guard current(), var snapshot = lastSnapshot else { return nil }
             let latest = (events + savedEvents).filter { $0.id == id }.compactMap(\.revision).max() ?? 0
             guard let revision = new.revision, revision >= latest else { return nil }
-            if revision == latest { return new }
+            // Persist a same-revision cancellation just like a list or delta
+            // conflict. Other inconsistent details cannot rewrite the listing.
+            if revision == latest && (new.lifecycle != .cancelled || listed.lifecycle == .cancelled) {
+                return new
+            }
             snapshot.saved.removeAll { $0.id == id }
             snapshot.saved.append(new)
             try commit(snapshot, reader: reader, context: context)

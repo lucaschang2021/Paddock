@@ -355,10 +355,16 @@ def booking_entry(
         host = parts.hostname or ""
         if parts.port not in (None, 443) or len(host) > 253:
             return None
-        if announcement and (
-            parts._replace(fragment="") == urlsplit(announcement)._replace(fragment="")
-        ):
-            return None
+        if announcement:
+            source = urlsplit(announcement)
+            if (
+                source.scheme == parts.scheme
+                and source.hostname == host
+                and source.port in (None, 443)
+                and (source.path or "/") == (parts.path or "/")
+                and source.query == parts.query
+            ):
+                return None
     except ValueError:
         return None
     labels = host.split(".")

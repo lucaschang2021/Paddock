@@ -214,8 +214,13 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var verifiedBookingDestination: URL? {
         guard let officialBooking, let destination = Self.bookingDestination(officialBooking) else { return nil }
         if let announcementURL,
-           destination.absoluteString.split(separator: "#").first ==
-            announcementURL.absoluteString.split(separator: "#").first { return nil }
+           announcementURL.port == nil || announcementURL.port == 443,
+           destination.host(percentEncoded: true)?.lowercased() == announcementURL.host(percentEncoded: true)?.lowercased(),
+           destination.query(percentEncoded: true) == announcementURL.query(percentEncoded: true) {
+            let ticket = destination.path(percentEncoded: true)
+            let source = announcementURL.path(percentEncoded: true)
+            if (ticket.isEmpty ? "/" : ticket) == (source.isEmpty ? "/" : source) { return nil }
+        }
         return destination
     }
 

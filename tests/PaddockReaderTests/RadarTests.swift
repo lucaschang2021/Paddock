@@ -1442,6 +1442,27 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(months.filter { $0.id.hasPrefix("2099-") }.flatMap(\.records), [card])
     }
 
+    @MainActor
+    func testSameRevisionCancellationAtTapSurvivesAnOlderListing() async throws {
+        let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let api = try client()
+        let store = PaddockStore()
+        let index = try page([bookable(3)])
+        StubTransport.reply = { _ in (200, [:], index) }
+        await store.refresh(in: db.mainContext, from: api)
+        let shown = try XCTUnwrap(store.events.first)
+        let detail = try JSONSerialization.data(withJSONObject: record(revision: 3, lifecycle: "cancelled"))
+        StubTransport.reply = { _ in (200, [:], detail) }
+        let result = await store.checkBooking(shown, in: db.mainContext, from: api)
+        XCTAssertEqual(result, .changed)
+        XCTAssertEqual(store.events.first?.lifecycle, .cancelled)
+        StubTransport.reply = { _ in (200, [:], index) }
+        let reader = PaddockStore()
+        await reader.refresh(in: db.mainContext, from: api)
+        XCTAssertEqual(reader.events.first?.lifecycle, .cancelled)
+        XCTAssertNil(reader.events.first?.bookingURL)
+    }
+
     func testOnlyHeartbeatCannotCoverPreviousPositiveCursor() {
         var hint = RadarHint()
         let now = Date.now

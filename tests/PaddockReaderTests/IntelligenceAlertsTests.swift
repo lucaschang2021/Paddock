@@ -491,7 +491,8 @@ final class IntelligenceAlertsTests: XCTestCase {
     func testAnnouncementFragmentCannotEnableBookingOrAlert() {
         var event = opened(2)
         event.announcementURL = URL(string: "https://official.invalid/book")
-        for ticket in ["https://official.invalid/book", "https://official.invalid/book#tickets"] {
+        for ticket in ["https://official.invalid/book", "https://official.invalid/book#tickets",
+                       "https://OFFICIAL.invalid:443/book#tickets"] {
             event.officialBooking = ticket
             XCTAssertNil(event.bookingURL)
             XCTAssertTrue(baseline([activity()]).plan([event], watched: [], now: now).isEmpty)

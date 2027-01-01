@@ -150,6 +150,7 @@ async def test_reverification_invalidates_delta_etag_without_duplicate(
     "url",
     [
         ANNOUNCEMENT + "#tickets",
+        "https://ORGANIZER.invalid:443/news#tickets",
         "https://localhost/private",
         "https://127.0.0.1/entry",
         "https://m.xiaohongshu.com/post",
