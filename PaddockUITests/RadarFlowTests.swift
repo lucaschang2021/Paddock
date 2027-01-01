@@ -394,6 +394,22 @@ final class RadarFlowTests: XCTestCase {
         action.tap()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 35))
+        // SpringBoard may foreground Safari while the app is suspended
+        // before the openURL completion. Check the actual ticket, then
+        // resume the same detail so the OS can finish the handoff.
+        guard let firstSeen = stablePage(safari, name: "W50 Live official ticket",
+            required: ["Williams", "W50 Live", "Leake St", "London", "Get Tickets"],
+            forbidden: ["前往官方预约", "允许通知并配对"], ticket: false) else { return }
+        XCTAssertEqual(safari.state, .runningForeground)
+        proof("Safari")
+        let confirmed = Int64(Date().timeIntervalSince1970 * 1000)
+        print("RADAR_TICKET_PAGE first=\(firstSeen) confirmed=\(confirmed)")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        XCTAssertTrue(status.waitForExistence(timeout: 20))
+        reveal(action, in: app)
+        XCTAssertEqual(action.value as? String, "https://www.universe.com/events/w50-live-tickets-SRLPTM")
+        XCTAssertFalse(app.buttons["重新连接"].exists)
         print("RADAR_PUBLIC_SAFARI true")
     }
 
