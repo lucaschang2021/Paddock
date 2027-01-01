@@ -13,6 +13,7 @@ const mesh = fs.readFileSync(path.join(assets, 'Atelier.mesh'));
 const cars = JSON.parse(fs.readFileSync(path.join(assets, 'Atelier.json'), 'utf8'));
 
 const spread=process.argv.includes('--profile');
+const selected=process.argv.find(arg=>arg.startsWith('--car='))?.slice(6);
 const profileKinds=new Set([1,2,3,9,10,11,13,15,17,19]);
 function panels(team) {
     const entry = (team+2)*16;
@@ -143,6 +144,36 @@ function setup({source,spread}) {
                 if(hi<30) shadow++;
             }
             if(car.code==='R26'&&(red<1000||shadow<1000)) throw Error('R26 missing red or black');
+            // A summed white-pixel count won't notice the end of a
+            // transfer disappearing behind a wing, seam or foil star.
+            // Walk eight sections through each mark on the actual mobile
+            // mesh, with the wing endplates present on both sides.
+            if(spread&&car.code==='W17'){
+                const stripe=(label,X,Y,width,height,slope,min,negative=false)=>{
+                    const hits=Array(8).fill(0);
+                    const x0=(.5+side*(X+.215)/5.58)*W;
+                    const half=width*W/11.16+2;
+                    for(let col=Math.floor(x0-half);col<=Math.ceil(x0+half);col++){
+                        const dx=side*((col+.5)/W-.5)*5.58-.215-X;
+                        const segment=Math.floor(8*(dx/width+.5));
+                        if(segment<0||segment>7)continue;
+                        const y0=H*(.5+(.598-Y-slope*dx)/1.35);
+                        const rise=height*H/2.7;
+                        for(let row=Math.ceil(y0-rise-.5); row<y0+rise-.5; row++){
+                            const start=(W*row+col)*4;
+                            const r=pix[start],g=pix[start+1],b=pix[start+2];
+                            if(negative?Math.max(r,g,b)<88:Math.min(r,g,b)>175)hits[segment]++;
+                        }
+                    }
+                    if(Math.min(...hits)<min)throw Error(label+' flank '+side+' '+hits);
+                };
+                stripe('Einhell',-2.585,.304,.226,.030,.365,18);
+                stripe('TeamViewer',.464,.652,.482,.078,-.018,65);
+                stripe('SOLERA',.689+side*.028,.765,.358,.040,-.011,45);
+                stripe('nu',-.802,.685,.089,.042,0,8);
+                stripe('AMG',-1.008,.529,.376,.062,0,45,true);
+                stripe('PETRONAS',.419,.355,.738,.092,-.024,375);
+            }
             sizes.push(light);
         }
         return {sizes,image:board.toDataURL('image/webp',.97).split(',')[1]};
@@ -152,6 +183,7 @@ function setup({source,spread}) {
 async function main() {
     const dir=process.argv[2] && fs.realpathSync(process.argv[2]);
     if(dir) assert.equal(path.basename(dir),'audit');
+    if(selected)assert(cars.some(c=>c.code.replaceAll(' ','-')===selected),'Unknown inspection car');
     const options=require('./render-options.cjs');
     if(process.env.ATELIER_NATIVE_GPU==='1' && process.env.ATELIER_VULKAN==='1' && process.platform==='win32')
         options.args=[...options.args.filter(arg=>!arg.startsWith('--use-angle=')),'--use-angle=vulkan'];
@@ -162,6 +194,7 @@ async function main() {
         await page.evaluate(setup,{source:base+'\n'+track,spread});
         for(const [team,car] of cars.entries()){
             const code=car.code.replaceAll(' ','-');
+            if(selected&&code!==selected)continue;
             const plate=path.join(assets,code+'.png');
             const item={team,car,atlas:fs.readFileSync(plate).toString('base64'),...panels(team)};
             const row=await page.evaluate(x=>window.proof(x),item);

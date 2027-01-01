@@ -740,13 +740,13 @@ vec3 circuitRim(float team,vec3 p,float dx,vec3 trim,TEX_ARG) {
     return mix(black,vec3(.274,.287,.304),stripe(r,.209,.0011));
 }
 
-// Bahrain transfer at identical stations on the left and right walls.
+// Use the yaw-calibrated wrap on both walls, in the same body space.
 vec3 silverRailPrint(vec3 p,vec3 ink,TEX_ARG) {
     float x=p.x,y=p.y,z=abs(p.z),side=sign(p.z);
-    if(x<-.045||x>.665||y<.565||y>.731||z<.279||z>.412)return ink;
+    if(x<-.045||x>.724||y<.565||y>.731||z<.256||z>.412)return ink;
     float edge=.375-.038*smoothstep(.18,.623,x);
-    float height=.84*(y-.656)+.35*(edge-z)+.028*(x-.370);
-    vec2 uv=vec2(side*(x-.370)/.475,height/.049);
+    float height=.84*(y-.656)+.35*(edge-z)+.018*(x-.464);
+    vec2 uv=vec2(side*(x-.464)/.482,height/.052);
     if(rect(uv+.5)<.5)return ink;
     vec2 st=vec2(.5-.111*side+.526*uv.x,(.301-.036*uv.y)/.776+(side<0.?.5:0.));
     float paper=PLATE(vec2(3400.,2280.),vec2(696.,776.),st).r;
@@ -772,31 +772,32 @@ vec3 silverSidePrint(vec3 p,vec3 skin,vec3 dark,TEX_ARG) {
     float x=p.x,y=p.y,z=abs(p.z),side=sign(p.z);
     if(x<-.473||x>1.218||y>.668||z<.194)return skin;
     float pod=silverBand(x,-.464,1.209,.009)*smoothstep(.328,.349,z)*smoothstep(.199,.254,y);
-    float high=.460-.080*x+.132*(1.-smoothstep(-.321,-.104,x))-.019*smoothstep(.49,1.078,x);
-    high+=.036*smoothstep(.094,.714,x)*(1.-smoothstep(.719,1.06,x));
-    float belt=(.028+.035*(1.-smoothstep(-.121,.234,x)))*(1.-smoothstep(.783,1.079,x));
+    float high=.454-.080*x+.159*(1.-smoothstep(-.259,-.010,x))-.019*smoothstep(.49,1.078,x);
+    high+=.041*smoothstep(.089,.756,x)*(1.-smoothstep(.818,1.103,x));
+    float belt=(.029+.050*(1.-smoothstep(-.082,.372,x)))*(1.-smoothstep(.716,1.161,x));
+    belt+=.054*(1.-smoothstep(-.155,-.036,x))-.094*(1.-smoothstep(-.346,-.164,x));
     float tangent=.677+x*(-.130-.180*x);
     float d=.702*(y-.460+.065*x)+.790*(tangent-z);
     float lane=x+.91*d;
-    float turn=smoothstep(.613,.666,z)*smoothstep(-.307,-.243,x);
+    float turn=smoothstep(.595,.629,z)*smoothstep(-.410,-.366,x);
     float handoff=max(turn,smoothstep(-.094,-.047,lane));
-    float t=y-high+.164*(1.-smoothstep(.516,.642,z))*(1.-smoothstep(-.318,-.126,x));
+    float t=y-high+.164*(1.-smoothstep(.487,.623,z))*(1.-smoothstep(-.305,-.111,x));
     float heel=silverBand(x,.456,.958,.012)*silverBand(z,.213,.364,.019)*(1.-smoothstep(.587,.613,y));
     float cover=max(heel,pod*handoff*(1.-smoothstep(.638,.668,y)));
     if(cover>.0001){
         float wet=smoothstep(-.001,.001,t+belt)*(1.-smoothstep(-.001,.001,t));
         float rim=.404-.041*smoothstep(.13,.596,x)-z;
-        float bright=silverIsland(lane,d,t,rim,vec4(.817,.080,.089,.225),-.014,false);
-        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.672,.111,.118,.254),-.028,false));
-        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.478,.163,.161,.287),-.043,false));
-        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.253,.158,.179,.309),-.040,false));
-        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.010,.212,.256,.325),-.020,true));
+        float bright=silverIsland(lane,d,t,rim,vec4(.881,.081,.092,.167),-.035,false);
+        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.729,.115,.131,.211),-.050,false));
+        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.536,.156,.161,.262),-.061,false));
+        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.321,.161,.186,.290),-.059,false));
+        bright=max(bright,silverIsland(lane,d,t,rim,vec4(.088,.192,.236,.322),-.046,true));
         skin=mix(skin,dark,cover);
         skin=mix(skin,vec3(.0,.533,.506),wet*cover);
-        skin=mix(skin,vec3(.455,.490,.549),bright*cover);
+        skin=mix(skin,vec3(.573,.612,.682),bright*cover);
     }
     // Keep only the white print from the old PETRONAS rectangle.
-    vec2 uv=vec2(side*(x-.361)/.722,(y-.365+.021*(x-.361))/.094);
+    vec2 uv=vec2(side*(x-.419)/.738,(y-.355+.024*(x-.419))/.092);
     if(pod>.0&&rect(uv+.5)>.5){
         vec2 q=uv*vec2(.738,.104);
         vec2 r=.999507*q+side*.031411*vec2(q.y,-q.x);
@@ -1293,6 +1294,27 @@ vec4 bowMark(vec3 p,vec3 n,float team,TEX_ARG){
     return vec4(min(vec3(1.),skin/max(.000001,panel)),panel);
 }
 // END FRONT IMPRESSIONS
+
+// The signed bow plate is also used by the white-model library. For the
+// painted W17 only, read its existing CrowdStrike tile at the measured arc
+// station. Keep the height perpendicular to the curved unrolled centre.
+// The front emblem, rear saddle, foot and cockpit-side film stay fixed.
+float w17ArcHeight(float s){
+    return s*(.019252+s*(-.133073+s*(-2.142053+s*4.198916)));
+}
+vec3 w17ArcSample(vec3 p){
+    float z=abs(p.z);
+    if(z<.087||p.y<.749)return p;
+    float pole=-.249667;
+    float axial=pole-p.x;
+    float arc=.286*atan(z,axial);
+    if(arc<.089||arc>.381)return p;
+    float readAt=.193+(arc-.255)*(.184/.231);
+    float theta=readAt/.286;
+    float r=length(vec2(axial,z));
+    float high=p.y+w17ArcHeight(readAt)-w17ArcHeight(arc)+.0019-.005;
+    return vec3(pole-r*cos(theta),high,sign(p.z)*r*sin(theta));
+}
 
 float saddleStripe(float deck,float z){
     // The narrow foil sits above the rail from about 130 mm out. Both
@@ -2037,7 +2059,8 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             coat=mix(coat,vec3(.992,.314,.129),dash);
         }
         if(onBow(railPoint,team)){
-            vec4 faceFilm=bowMark(railPoint,n,team,TEX_PASS);
+            vec3 bowInk=team==0.?w17ArcSample(railPoint):railPoint;
+            vec4 faceFilm=bowMark(bowInk,n,team,TEX_PASS);
             if(faceFilm.a>0.){
                 coat=mix(coat,faceFilm.rgb,faceFilm.a);
                 // On the Alpine, the pink arch blends into the top of
@@ -2074,7 +2097,7 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             vec2 patchTop=vec2(2072.,2984.);
             if(team==0.||team==4.||team==5.){
                 vec4 mark=team==5.?alpineFootFilm():postDatum(team,side,y,false);
-                if(team==0.)mark=vec4(.816,.695,.081,.041);
+                if(team==0.)mark=vec4(.802,.685,.087,.044);
                 vec4 box=postDatum(team,side,y,true);
                 patchTop=box.xy;
                 patchSize=box.zw;
@@ -2132,7 +2155,7 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             // same station as the fairing and keep the roof ink above.
             if(rise<.0205&&z>.277&&n.z*side>-.025){
                 vec3 saddle=p;
-                saddle.x=(x+.211)*1.13768-.128;
+                saddle.x=(x+.126)*1.08276-.128;
                 return railLetters(saddle,vec3(n.xy,side),team,rise,coat,TEX_PASS);
             }
             if(n.y<.932)return coat;
@@ -2253,11 +2276,11 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             return n.y>.37?PLATE(vec2(1548.,2944.),vec2(126.,120.),loc):carbon;
         }
         if(n.z*side<.08)return carbon;
-        float cx=team==0.?.671:team==1.?.649:team==2.?.638:team==3.?.708:
+        float cx=team==0.?.645:team==1.?.649:team==2.?.638:team==3.?.708:
                  team==4.?(y>.299?.796:.696):team==5.?.716:team==6.?.712:
                  team==7.?.693:team==8.?.642:team==9.?.758:.782;
         float u=side*(x+cx);
-        if(team==0.)y-=.006;
+        if(team==0.){y-=.005;u*=.966;}
         if(team==4.&&y<.299){
             // The clear span between the floor stays is 314 mm. Keep
             // the symbol-free word on the outer face of the lower tab.
@@ -2276,7 +2299,9 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
         vec3 printAt=p;
         if(team==0.){
             float low=1.-smoothstep(.207,.221,y);
-            printAt.xy+=mix(vec2(.033,-.007),vec2(.029,-.015),low);
+            vec2 upper=vec2(-2.379,.262)+(p.xy-vec2(-2.374,.275))*vec2(.955,.963);
+            vec2 lower=vec2(-2.477,.151)+(p.xy-vec2(-2.473,.153))*vec2(.963,.942);
+            printAt.xy=mix(upper,lower,low);
         }
         vec2 st=wingUV(printAt,team);
         vec3 word=PLATE(vec2(side>0.?2736.:2072.,2280.),vec2(656.,360.),st);
@@ -2288,10 +2313,10 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
     if(team==0.&&mat==15.){
         // Each rear end-plate face samples its own approved rectangle.
         // The smaller return under the wheel has a changing visible chord.
-        if(y>.775)sidePlatePoint=vec2(2.213,.834)+(p.xy-vec2(2.173,.849))*vec2(.980,1.011);
-        else if(y>.604)sidePlatePoint=vec2(2.219,.719)+(p.xy-vec2(2.178,.739))*vec2(1.06,.982);
-        else if(y>.400&&y<.491)sidePlatePoint=vec2(2.256,.4095)+(p.xy-vec2(2.269,.416))*vec2(.969,1.04);
-        else if(y>.307&&y<=.400)sidePlatePoint=vec2(2.255,.372)+(p.xy-vec2(2.271,.382))*vec2(.957,.970);
+        if(y>.775)sidePlatePoint=vec2(2.213,.834)+(p.xy-vec2(2.225,.842))*vec2(.987,.998);
+        else if(y>.604)sidePlatePoint=vec2(2.219,.719)+(p.xy-vec2(2.234,.717))*vec2(1.044,.982);
+        else if(y>.389&&y<.491)sidePlatePoint=vec2(2.256,.4095)+(p.xy-vec2(2.250,.406))*vec2(.969,1.04);
+        else if(y>.307&&y<=.389)sidePlatePoint=vec2(2.255,.372)+(p.xy-vec2(2.252,.372))*vec2(.957,.970);
     }
     if(team==2.&&mat==1.&&x> -1.312&&x<-.762&&y>.426&&y<.546){
         // Keep the last D away from the front tyre. Both source sheets
@@ -2463,21 +2488,22 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             float drop=crown-y;
             float run=smoothstep(-2.836,-2.763,x)*(1.-smoothstep(-1.996,-1.876,x));
             float roll=smoothstep(-2.696,-2.229,x);
-            float begin=.026-.002*roll;
-            float end=.039+.001*roll;
+            float lettering=smoothstep(-2.774,-2.703,x)*(1.-smoothstep(-2.437,-2.366,x));
+            float begin=mix(.024-.005*roll,.010,lettering);
+            float end=mix(.041+.006*roll,.019,lettering);
             vec3 flank=mix(nose,carbon,smoothstep(end-.001,end+.001,drop));
             float tape=smoothstep(begin-.0012,begin+.0012,drop)*(1.-smoothstep(end-.001,end+.001,drop));
-            tape*=smoothstep(-2.766,-2.692,x)*smoothstep(.061,.072,z);
+            tape*=smoothstep(-2.766,-2.692,x)*smoothstep(.052,.068,z);
             flank=mix(flank,vec3(.008,.737,.698),tape);
             float under=smoothstep(.064,.067,drop)*(1.-smoothstep(.081,.084,drop));
             flank=mix(flank,vec3(.686,.713,.72),under*smoothstep(-2.409,-2.217,x));
             // Both vinyl transfers read forwards on the installed cheek.
             // The separate IWC remains on the wing endplates.
-            float along=x+2.670;
-            float dy=y-.266-.344*along;
+            float along=x+2.585;
+            float dy=y-.304-.365*along;
             if(abs(along)<.123&&abs(dy)<.037&&z>.058){
-                float tx=along*.748;
-                vec2 at=vec2(1901.5-(tx-2.596)*730.,815.-(.273+.287*tx+.751*dy)*730.);
+                float tx=along*.682;
+                vec2 at=vec2(1901.5-(tx-2.596)*730.,815.-(.273+.287*tx+.901*dy)*730.);
                 if(p.z>0.)at.x=4096.-at.x;
                 vec3 mark=PLATE(vec2(0.,p.z>0.?832.:0.),vec2(4096.,832.),at/vec2(4096.,832.));
                 flank=mix(flank,vec3(.965),smoothstep(.787,.966,mark.r));
@@ -2634,14 +2660,14 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
         if(team==0.&&z>.124&&x<-.672&&x> -1.479&&y>.444&&y<.642){
             float u=-x;
             float level=y+.012*(u-1.14);
-            float reveal=smoothstep(-.0013,.0013,u-.822-1.02*(y-.506));
-            float tongue=silverBand(level,.507,.604,.0015)*reveal;
-            float pin=smoothstep(.877,.939,u)*silverBand(level,.614,.648,.0015);
+            float reveal=smoothstep(-.0013,.0013,u-.704-1.02*(y-.481));
+            float tongue=silverBand(level,.481,.577,.0015)*reveal;
+            float pin=smoothstep(.789,.861,u)*silverBand(level,.594,.631,.0015);
             vec3 tub=mix(vec3(.055,.063,.078),vec3(.69,.706,.733),tongue);
             tub=mix(tub,vec3(.012,.557,.533),pin);
-            vec2 signAt=vec2(x+1.130,y-.558-.005*(x+1.130));
-            if(abs(signAt.x)<.17&&abs(signAt.y)<.0175){
-                vec2 origin=vec2(-1.010,.525)+signAt*vec2(1.009,1.);
+            vec2 signAt=vec2(x+1.008,y-.529-.005*(x+1.008));
+            if(abs(signAt.x)<.172&&abs(signAt.y)<.0175){
+                vec2 origin=vec2(-1.010,.525)+signAt*vec2(1.,1.);
                 origin.y-=.0122*signAt.x;
                 vec2 st=vec2(1901.5,815.)-origin*730.;
                 if(side>0.)st.x=4096.-st.x;
@@ -2745,13 +2771,13 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             if(x<.097&&y>.834&&y<.867&&z>.074)coat=trim;
             // One line per sponsor, developed over both sides of the airbox.
             float across=z-.067*(y-.655);
-            float lower=.796-.012*(x-.569)-y;
-            if(x>.138&&x<.819&&y>.752&&y<.993&&z>.027&&z<.257){
+            float lower=.765-.011*(x-.689)-y;
+            if(x>.138&&x<.912&&y>.732&&y<.993&&z>.027&&z<.257){
                 coat=second;
                 float strength=smoothstep(.054,.076,z);
-                float v=.136*(.116-z)+.90*(y-.924);
-                float u=side*(x-.355-.044*side);
-                vec2 mark=vec2(u/.307,v/.055);
+                float v=.136*(.116-z)+.90*(y-.899);
+                float u=side*(x-.429-.047*side);
+                vec2 mark=vec2(u/.317,v/.055);
                 float bank=side<0.?.5:0.;
                 if(rect(mark+.5)>.5){
                     vec2 st=vec2(.558-.016*side+.347*mark.x,
@@ -2759,16 +2785,16 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
                     float sampleInk=PLATE(vec2(3400.,2280.),vec2(696.,776.),st).r;
                     coat=mix(second,vec3(.980,.976,.969),strength*smoothstep(.10,.94,sampleInk));
                 }
-                vec2 pane=vec2(u+.2025,v);
-                if(abs(pane.x)<.0375&&abs(v)<.035){
+                vec2 pane=vec2(u+.226,v);
+                if(abs(pane.x)<.043&&abs(v)<.039){
                     vec3 upper=pane.x<0.?vec3(.949,.314,.133):vec3(.498,.729,0.);
                     vec3 bottom=pane.x<0.?vec3(0.,.643,.937):vec3(1.,.725,0.);
                     float cut=smoothstep(.0015,.0025,abs(pane.x))*smoothstep(.0018,.0028,abs(v));
                     coat=mix(second,v>0.?upper:bottom,cut*strength);
                 }
-                float run=side*(x-.569);
-                vec2 solera=vec2((run>.146?run-.296:run)/.291,lower/.036);
-                if(rect(solera+.5)>.5&&run<.205){
+                float run=side*(x-.689);
+                vec2 solera=vec2((run>.155?run-.311:run)/.306,lower/.038);
+                if(rect(solera+.5)>.5&&run<.212){
                     vec2 st=vec2(.5+.142*side+.364*solera.x,
                                  (.195+.028*solera.y)/.776+bank);
                     float paper=PLATE(vec2(3400.,2280.),vec2(696.,776.),st).r;
@@ -2788,8 +2814,9 @@ vec3 circuitInk(vec3 p,vec3 n,float mat,float team,float dx,bool race,
             }
             // W17. Locate each metallic applique on the reprofiled shell,
             // excluding the spine and the two adjacent wordmarks.
-            if(x>.676&&y>.469&&z>.014&&!(x<.822&&abs(lower)<.022)){
-                if(x<1.507&&y<.894&&z<.32&&!(x<.816&&y>.748)){
+            if(x>.676&&y>.469&&z>.014&&!(x<.912&&abs(lower)<.022)){
+                bool onRail=x<.721&&y>.574&&y<.715&&z>.246;
+                if(x<1.507&&y<.894&&z<.32&&!(x<.911&&y>.736)&&!onRail){
                     float reach=x+.167*z;
                     float ink=coverFoil(p);
                     float band=smoothstep(.721,.758,reach)*smoothstep(.024,.038,z)

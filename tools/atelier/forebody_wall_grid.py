@@ -143,7 +143,9 @@ def pigment_call():
         vec3 printAt=p;
         if(team==0.){
             float low=1.-smoothstep(.207,.221,y);
-            printAt.xy+=mix(vec2(.033,-.007),vec2(.029,-.015),low);
+            vec2 upper=vec2(-2.379,.262)+(p.xy-vec2(-2.374,.275))*vec2(.955,.963);
+            vec2 lower=vec2(-2.477,.151)+(p.xy-vec2(-2.473,.153))*vec2(.963,.942);
+            printAt.xy=mix(upper,lower,low);
         }
         vec2 st=wingUV(printAt,team);
         vec3 word=PLATE(vec2(side>0.?2736.:2072.,2280.),vec2(656.,360.),st);

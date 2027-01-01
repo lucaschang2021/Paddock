@@ -21,6 +21,8 @@ import forebody_silver_paint as silver
 
 FIRST = ('3f380c763fa822b3765df96ce2fdf88fd8b8439373386d58fdfbdebea62553e1',
          '2561553032cfab412e9df30c651e20eb29b10818fa920db448f6d4a15a854968')
+STUDIO = ('8bbb2a15e57ed16440f929be7f91331c8d88b67fc2e1e88006c5670e8cb550f7',
+          'd4206b6f1cdd41d67677cca6f96aa6da5842bf4d0c65a895723eb139e54760ea')
 CODE = 'W17'
 
 
@@ -33,8 +35,27 @@ def check(doc):
     assert silver.GRID_TAG not in bpy.data.scenes[ed.title(CODE, 5)]
 
 
+def proof():
+    """Expose the materials in memory at the actual test-day azimuth."""
+    from forebody_elevation_camera import aim, registered
+    check = ed.read(ed.work/'checks/W17-Elevation.json')
+    photo, job = registered(CODE)
+    assert photo == check['sources']['photo']
+    scene = bpy.data.scenes[ed.title(CODE, 1)]
+    assert aim(scene, job, True, 'OPTIX') == check['rig']
+    scene.cycles.samples = 44
+    output = ed.work/'profile/InkTrack.webp'
+    assert not output.is_symlink() and output.resolve() == output and not output.exists()
+    scene.render.image_settings.file_format = 'WEBP'
+    scene.render.image_settings.quality = 100
+    scene.render.filepath = str(output)
+    print('W17 optical proof', silver.identity(), flush=True)
+    bpy.ops.render.render(write_still=True, scene=scene.name)
+    assert output.stat().st_size > 100000
+
+
 def run(mode):
-    assert __debug__ and mode in ('trial', 'publish', 'verify')
+    assert __debug__ and mode in ('trial', 'publish', 'verify', 'proof')
     book, receipt = safe(ed.path(CODE)), safe(ed.receipt(CODE))
     source, register = baseline(book), baseline(receipt)
     old = ed.read(register)
@@ -42,15 +63,18 @@ def run(mode):
     expected = ed.digest(book), ed.digest(receipt)
     initial = ed.read(receipt)
     assert initial['sha256'] == expected[0]
-    if mode == 'verify' or initial.get('sideMarks', {}).get('author') == ed.digest(Path(__file__)):
+    if mode == 'verify' or (initial.get('sideMarks', {}).get('author') == ed.digest(Path(__file__))
+                            and initial['silver']['packet']['source'] == silver.identity()):
         assert surface_deck(ed.root, CODE) == initial
         assert initial['sideMarks']['parent'] == old['sha256']
         assert initial['sideMarks']['record'] == ed.digest(register)
         open_scene(book)
         check(initial)
+        if mode == 'proof':
+            proof()
         print('Verified side registration', expected[0], flush=True)
         return
-    assert expected == FIRST or (source.samefile(book) and register.samefile(receipt))
+    assert expected in (FIRST, STUDIO) or (source.samefile(book) and register.samefile(receipt))
     revised = deepcopy(initial)
     previous = [safe(book.with_name('.W17-Side.prev.blend')),
                 safe(receipt.with_name('.W17-Side.prev.json'))]
@@ -63,18 +87,23 @@ def run(mode):
         open_scene(book)
         scene_check(CODE, initial)
         mesh = signature(surfaces(CODE))
-        if expected == FIRST:
+        if expected in (FIRST, STUDIO):
             assert initial['sideMarks']['geometry'] == mesh
             assert initial['sideMarks']['parent'] == old['sha256']
             assert initial['sideMarks']['record'] == ed.digest(register)
         revise(CODE, revised, initial)
         groups = {}
         for i in range(1, 5):
-            silver.registration(bpy.data.scenes[ed.title(CODE, i)], groups)
+            silver.registration(bpy.data.scenes[ed.title(CODE, i)], groups, initial['silver']['packet']['source'])
         revised['sideMarks'] = dict(parent=old['sha256'], record=ed.digest(register),
                                     geometry=mesh, author=ed.digest(Path(__file__)))
         assert {k: v for k, v in revised.items() if k not in ('sideMarks', 'silver', 'sha256')} == {
             k: v for k, v in old.items() if k not in ('silver', 'sha256')}
+        if mode == 'proof':
+            check(revised)
+            proof()
+            assert expected == (ed.digest(book), ed.digest(receipt))
+            return
         ed.relative()
         ed.save_staged(stage)
         open_scene(stage)
