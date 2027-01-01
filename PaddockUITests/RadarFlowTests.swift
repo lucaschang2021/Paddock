@@ -48,6 +48,38 @@ final class RadarFlowTests: XCTestCase {
         return (host, presence)
     }
 
+    /// iOS 26 can put the Safari toolbar tutorial in front of both the
+    /// outbound prompt and WebKit. Only close the named native tutorial on
+    /// the disposable simulator. Never tap a button on the external ticket site.
+    @MainActor
+    private func dismissToolbarTip(_ safari: XCUIApplication) -> Bool {
+        let title = NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@",
+                                "View Bookmarks", "Share Menu")
+        let item = safari.descendants(matching: .any).matching(title).firstMatch
+        guard item.exists, !safari.webViews.descendants(matching: .any)
+            .matching(title).firstMatch.exists else { return false }
+        let button = NSPredicate(format:
+            "label BEGINSWITH[c] %@ OR label BEGINSWITH[c] %@ OR identifier CONTAINS[c] %@ OR identifier CONTAINS[c] %@",
+            "Dismiss", "Close", "tipclose", "closebutton")
+        let options = safari.buttons.matching(button).allElementsBoundByIndex
+        let box = item.frame
+        let close = options.filter { choice in
+            let point = choice.frame
+            return point.midX > box.midX && point.midY > box.minY - 40 &&
+                point.midY < box.minY + 65 && choice.isHittable
+        }
+        print("SAFARI_TOOLBAR_TIP named=true close=\(close.count)")
+        if close.count == 1, !safari.webViews.buttons.matching(button).firstMatch.exists {
+            close[0].tap()
+        } else {
+            // Tapping the tutorial's own non-interactive illustration dismisses
+            // some presentations. It may also be a single accessibility button.
+            guard item.isHittable, item.elementType == .button else { return false }
+            item.tap()
+        }
+        return item.waitForNonExistence(timeout: 5)
+    }
+
     /// One web view must match every ticket condition in a single query,
     /// twice. Avoid copying the entire external page into the test process.
     @MainActor
@@ -64,7 +96,11 @@ final class RadarFlowTests: XCTestCase {
         let bounds = safari.frame
         let expiry = Date().addingTimeInterval(90)
         var first: Int64?
+        var nextTipCheck = Date()
         repeat {
+            if first == nil, Date() >= nextTipCheck {
+                nextTipCheck = dismissToolbarTip(safari) ? .distantFuture : Date().addingTimeInterval(6)
+            }
             if safari.state == .runningForeground && target.exists &&
                 !target.frame.intersection(bounds).isEmpty &&
                 !target.descendants(matching: .any).matching(other).firstMatch.exists {
@@ -91,6 +127,7 @@ final class RadarFlowTests: XCTestCase {
         let limit = Date().addingTimeInterval(75)
         var missing = required, shown: [String] = []
         var consecutiveSince: Int64?
+        var checkedTip = false
         repeat {
             if let snapshot = try? web.snapshot(), !snapshot.frame.intersection(bounds).isEmpty {
                 var labels: [String] = []
@@ -108,7 +145,10 @@ final class RadarFlowTests: XCTestCase {
                     if let first = consecutiveSince { return first }
                     consecutiveSince = Int64(Date().timeIntervalSince1970 * 1000)
                 } else { consecutiveSince = nil }
-            } else { consecutiveSince = nil }
+            } else {
+                consecutiveSince = nil
+                if !checkedTip { checkedTip = dismissToolbarTip(safari) }
+            }
             RunLoop.current.run(until: Date().addingTimeInterval(0.45))
         } while Date() < limit
         XCTFail("\(name) unstable. Missing \(missing). Unexpected \(shown)")
@@ -177,30 +217,39 @@ final class RadarFlowTests: XCTestCase {
                 let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
                 let actions = ["Open", "打开", "打開", "Open in App", "在 App 中打开"]
                 let open = NSPredicate(format: "label IN %@", actions)
-                let limit = Date().addingTimeInterval(35)
+                let limit = Date().addingTimeInterval(55)
                 var confirmed = false
+                var closedTip = false
                 var printed = Set<String>()
                 repeat {
                     if app.state == .runningForeground { break }
+                    if !closedTip && dismissToolbarTip(safari) {
+                        closedTip = true
+                        print("SAFARI_TOOLBAR_TIP closed")
+                        continue
+                    }
                     for hostApp in [safari, springboard] {
                         guard let snapshot = try? hostApp.snapshot() else { continue }
-                        var target = false, options = 0
+                        var target = false, options = 0, cancels = 0
                         @MainActor func inspect(_ node: any XCUIElementSnapshot, inPrompt: Bool = false) {
                             guard node.elementType != .webView else { return }
                             let prompt = inPrompt || node.elementType == .alert || node.elementType == .sheet
                             let text = node.label
-                            if text.contains("围场") || text.contains("Paddock") || text.contains("圍場") {
+                            if text.contains("围场实测") {
                                 if text.localizedCaseInsensitiveContains("open") ||
                                     text.contains("打开") || text.contains("打開") ||
                                     (prompt && text.contains("围场实测")) { target = true }
                             }
                             if node.elementType == .button && actions.contains(text) { options += 1 }
+                            if node.elementType == .button && ["Cancel", "取消"].contains(text) {
+                                cancels += 1
+                            }
                             for child in node.children { inspect(child, inPrompt: prompt) }
                         }
                         inspect(snapshot)
-                        let marker = "HANDOFF_UI safari=\(hostApp === safari) target=\(target) options=\(options)"
+                        let marker = "HANDOFF_UI safari=\(hostApp === safari) target=\(target) options=\(options) cancel=\(cancels)"
                         if printed.insert(marker).inserted { print(marker) }
-                        guard target, options == 1 else { continue }
+                        guard target, options == 1, cancels == 1 else { continue }
                         let allow = hostApp.buttons.matching(open)
                         guard allow.count == 1, allow.firstMatch.isHittable,
                               !hostApp.webViews.buttons.matching(open).firstMatch.exists else { continue }
