@@ -1,4 +1,4 @@
-"""Rebind two registered sponsor finishes without editing links, meshes or clay.
+"""Register local sponsor finishes without editing links, meshes or clay.
 
 Run from Blender after retaining the signed Surface pair in v1_baseline/SideMarks.
 Only the changed, already-local shader groups may be exchanged. Compare geometry,
@@ -22,9 +22,11 @@ from forebody_installation import surface_deck
 from forebody_enamel import TARGET
 import forebody_rb_register as rb
 import forebody_silver_paint as mb
+import forebody_crown as crown
 
 BASE=before/'SideMarks'
-LAYERS={'RB22':('register',rb),'W17':('silver',mb)}
+LAYERS={'RB22':('register',rb),'W17':('silver',mb),
+        **{code: ('crown', crown) for code in crown.DIES}}
 
 
 def baseline(path):
@@ -36,12 +38,26 @@ def baseline(path):
     return saved
 
 
-def surfaces():
+def surfaces(code):
     """All local positions, polygon boundaries, loop indices, UVs and transforms."""
     result={}
     objects={o for sc in bpy.data.scenes if not sc.library for o in sc.objects
              if not o.library and o.type=='MESH'}
-    for m in {o.data for o in objects if not o.data.library}:
+    meshes = {o.data for o in objects if not o.data.library}
+    if code in crown.DIES:
+        # The removable insert starts linked. Preserve its identity across
+        # object-local slot overrides and include it on both sides of the test.
+        for i in range(1, 5):
+            sc = bpy.data.scenes[ed.title(code, i)]
+            ob, seat = crown.cowling(sc, code)
+            objects.discard(ob)
+            meshes.add(ob.data)
+            key = 'insert/'+sc.name
+            stamp = sha256(ob.data.name.encode())
+            stamp.update(np.ascontiguousarray(ob.matrix_basis, dtype=np.float32))
+            stamp.update(bytes([seat]))
+            result[key] = stamp.hexdigest()
+    for m in meshes:
         stamp=sha256()
         buffers=[(m.vertices,'co',3,np.float32),(m.loops,'vertex_index',1,np.int32),
                  (m.polygons,'loop_total',1,np.int32),(m.polygons,'material_index',1,np.int32)]
@@ -64,6 +80,16 @@ def signature(result):
 
 def revise(code,doc,prior):
     layer,paint=LAYERS[code]
+    if paint is crown:
+        assert layer not in prior and layer not in doc
+        cache = {}
+        groups = {}
+        for i in range(1, 5):
+            scene = bpy.data.scenes[ed.title(code, i)]
+            groups[str(i)] = paint.apply(scene, code, cache, ed.replace)
+        doc[layer] = dict(authors=paint.authors(), groups=groups)
+        paint.validate(doc)
+        return
     name=Path(paint.__file__).name
     sheet=doc[layer]
     assert sheet['authors'][name]==prior[layer]['authors'][name]
@@ -113,7 +139,7 @@ def revise(code,doc,prior):
 
 def examine(code,doc,geometry):
     scene_check(code,doc)
-    actual=surfaces()
+    actual=surfaces(code)
     if isinstance(geometry,dict):
         different=[k for k in actual.keys()|geometry.keys() if actual.get(k)!=geometry.get(k)]
         assert not different,(len(geometry),len(actual),len(different),different[:8])
@@ -122,7 +148,10 @@ def examine(code,doc,geometry):
     layer,paint=LAYERS[code]
     for i in range(1,5):
         sc=bpy.data.scenes[ed.title(code,i)]
-        result=paint.check(sc,code) if code=='W17' else paint.inspect(sc)
+        if paint is crown:
+            result = paint.inspect(sc, code)
+        else:
+            result=paint.check(sc,code) if code=='W17' else paint.inspect(sc)
         assert result==doc[layer]['groups'][str(i)]
     assert paint.TAG not in bpy.data.scenes[ed.title(code,5)]
     assert not any(x.is_missing for x in (*bpy.data.images,*bpy.data.libraries))
@@ -158,7 +187,7 @@ def run(code,mode):
     assert current==old and ed.digest(ledger)==ed.digest(record)
     open_scene(path)
     scene_check(code,current)
-    geom=surfaces()
+    geom=surfaces(code)
     revise(code,current,old)
     current['sideMarks']=dict(parent=old['sha256'],record=ed.digest(record),geometry=signature(geom),
                               author=ed.digest(Path(__file__)))
