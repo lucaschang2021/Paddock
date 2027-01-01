@@ -715,14 +715,22 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["collect-now"].exists)
         shot("Pending")
         close.tap()
-        app.open(try XCTUnwrap(URL(string: "paddock-radar-v1://event/" + williams)))
-        XCTAssertTrue(lifecycle.waitForExistence(timeout: 30))
+        // The production pilot URL scheme is intentionally rejected on
+        // loopback. Return via the same public directory used by the reader.
+        XCTAssertTrue(lifecycle.waitForNonExistence(timeout: 15))
+        let london = app.buttons["grid-" + williams].firstMatch
+        for _ in 0..<3 where !london.isHittable { app.swipeDown() }
+        reveal(london, in: app)
+        XCTAssertTrue(london.label.contains("26 Leake Street"))
+        london.tap()
+        XCTAssertTrue(lifecycle.waitForExistence(timeout: 25))
         reveal(link, in: app)
         XCTAssertEqual(link.value as? String, "https://www.universe.com/events/w50-live-tickets-SRLPTM")
         link.tap()
-        XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-            .wait(for: .runningForeground, timeout: 30))
-        print("RADAR_BOOKING_HANDOFF true")
+        let accepted = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+            .wait(for: .runningForeground, timeout: 30)
+        print("RADAR_BOOKING_HANDOFF \(accepted)")
+        XCTAssertTrue(accepted)
     }
 
     @MainActor
