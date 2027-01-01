@@ -402,17 +402,17 @@ jobs:
                   if not key or pathlib.Path(name).name != name:
                       continue
                   if key == "Cloud-Munich-Safari" and (base/"cloud-booking-accepted").is_file():
-                      stamp = re.search(r"Cloud-Munich-Safari-" + "-".join([r"([0-9]{13})"]*5), label)
+                      stamp = re.search(r"Cloud-Munich-Safari-" + "-".join([r"([0-9]{13})"]*4), label)
                       if not stamp:
                           raise SystemExit("Missing ticket confirmation time")
-                      reached, returned, foreground, title, venue = map(int, stamp.groups())
+                      reached, returned, foreground, first = map(int, stamp.groups())
                       accepted = int((base/"cloud-booking-accepted").read_text())
                       tapped = int((base/"cloud-booking-tapped").read_text())
-                      if reached < accepted or not tapped <= returned <= foreground <= title <= venue <= reached:
+                      if reached < accepted or not tapped <= returned <= foreground <= first <= reached:
                           raise SystemExit("Invalid external handoff order")
                       print(f"PUBLIC_TICKET_PAGE tap_to_xctest_ms={reached-tapped} accepted_to_xctest_ms={reached-accepted}")
                       print(f"SAFARI_UI_MS tap_to_gesture_return={returned-tapped} return_to_foreground={foreground-returned} "
-                            f"foreground_to_title={title-foreground} title_to_venue={venue-title} venue_to_tickets={reached-venue}")
+                            f"foreground_to_complete={first-foreground} confirm_again={reached-first}")
                   png = (source / name).read_bytes()
                   if not png.startswith(b"\x89PNG\r\n\x1a\n"):
                       raise SystemExit("Expected original PNG bytes")

@@ -48,6 +48,53 @@ final class RadarFlowTests: XCTestCase {
         return (host, presence)
     }
 
+    /// Require two complete, consecutive, visible snapshots of a single tab.
+    /// A title from one navigation and a ticket action from another cannot pass.
+    @MainActor
+    private func stablePage(_ safari: XCUIApplication, name: String, required: [String],
+                            forbidden: [String], ticket: Bool) -> Int64? {
+        guard safari.wait(for: .runningForeground, timeout: 40) else {
+            XCTFail("Safari did not present " + name)
+            return nil
+        }
+        let web = safari.webViews.firstMatch
+        let bounds = safari.frame
+        let limit = Date().addingTimeInterval(75)
+        var missing = required, shown: [String] = []
+        var consecutiveSince: Int64?
+        repeat {
+            if let snapshot = try? web.snapshot(), !snapshot.frame.intersection(bounds).isEmpty {
+                var labels: [String] = []
+                @MainActor func collect(_ node: any XCUIElementSnapshot) {
+                    labels.append(node.label)
+                    if let value = node.value as? String { labels.append(value) }
+                    for child in node.children { collect(child) }
+                }
+                collect(snapshot)
+                let content = labels.joined(separator: " ").split(whereSeparator: { $0.isWhitespace })
+                    .joined(separator: " ")
+                missing = required.filter { !content.localizedCaseInsensitiveContains($0) }
+                if ticket {
+                    if !labels.contains(where: { $0.localizedCaseInsensitiveContains("Formula 1") &&
+                        $0.localizedCaseInsensitiveContains("Munich") }) {
+                        missing.append("Munich ticket title")
+                    }
+                    if !["Get tickets", "Tickets kaufen"].contains(where: {
+                        content.localizedCaseInsensitiveContains($0)
+                    }) { missing.append("ticket action") }
+                }
+                shown = forbidden.filter { content.contains($0) }
+                if missing.isEmpty && shown.isEmpty {
+                    if let first = consecutiveSince { return first }
+                    consecutiveSince = Int64(Date().timeIntervalSince1970 * 1000)
+                } else { consecutiveSince = nil }
+            } else { consecutiveSince = nil }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+        } while Date() < limit
+        XCTFail("\(name) unstable. Missing \(missing). Unexpected \(shown)")
+        return nil
+    }
+
     /// Real iOS Safari, using public URLs only. No notification permission or
     /// credentials. Stop after confirming the public ticket page.
     @MainActor
@@ -59,42 +106,8 @@ final class RadarFlowTests: XCTestCase {
 
         let action = "前往官方预约"
         func confirm(_ name: String, required: [String], forbidden: [String], ticket: Bool = false) {
-            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 40))
-            // Read a single web view atomically. Safari can keep the preceding
-            // tab in its accessibility hierarchy during a cross-tab animation.
-            let web = safari.webViews.firstMatch
-            let limit = Date().addingTimeInterval(65)
-            var missing = required, shown: [String] = []
-            var consecutive = 0
-            repeat {
-                if web.exists, let snapshot = try? web.snapshot() {
-                    var labels: [String] = []
-                    @MainActor func collect(_ node: any XCUIElementSnapshot) {
-                        labels.append(node.label)
-                        if let value = node.value as? String { labels.append(value) }
-                        for child in node.children { collect(child) }
-                    }
-                    collect(snapshot)
-                    let content = labels.joined(separator: " ").split(whereSeparator: { $0.isWhitespace })
-                        .joined(separator: " ")
-                    missing = required.filter { !content.localizedCaseInsensitiveContains($0) }
-                    if ticket && !["Get tickets", "Tickets kaufen"].contains(where: { content.localizedCaseInsensitiveContains($0) }) {
-                        missing.append("ticket action")
-                    }
-                    shown = forbidden.filter { content.contains($0) }
-                    consecutive = missing.isEmpty && shown.isEmpty ? consecutive + 1 : 0
-                    if consecutive == 2 { break }
-                } else {
-                    consecutive = 0
-                }
-                RunLoop.current.run(until: Date().addingTimeInterval(0.45))
-            } while Date() < limit
-            guard consecutive == 2 else {
-                XCTFail("Mobile-\(name) unstable. Missing \(missing). Unexpected \(shown)")
-                return
-            }
-            // WebKit accessibility may precede the first painted Safari frame.
-            XCTAssertFalse(web.frame.intersection(safari.frame).isEmpty, "Web content is off-screen on " + name)
+            guard stablePage(safari, name: "Mobile-" + name, required: required,
+                             forbidden: forbidden, ticket: ticket) != nil else { return }
             let frame = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
                                       uniformTypeIdentifier: "public.png")
             frame.name = "Mobile-" + name + ".png"
@@ -331,25 +344,14 @@ final class RadarFlowTests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 45))
         let foreground = Int64(Date().timeIntervalSince1970 * 1000)
-        // Safari initially exposes a Start Page web view while resolving a URL.
-        // Verify public ticket content by text. No interaction with the ticket site.
-        let landed = safari.webViews.descendants(matching: .any)
-        let title = landed.matching(NSPredicate(format:
-            "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "Formula 1", "Munich")).firstMatch
-        let ticket = landed.matching(NSPredicate(format:
-            "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "Get tickets", "Tickets kaufen")).firstMatch
-        let place = landed.matching(NSPredicate(format: "label CONTAINS[c] %@", "Pineapple Park")).firstMatch
-        let hasTitle = title.waitForExistence(timeout: 50)
-        let titleSeen = Int64(Date().timeIntervalSince1970 * 1000)
-        let hasVenue = place.waitForExistence(timeout: 12)
-        let venueSeen = Int64(Date().timeIntervalSince1970 * 1000)
-        let hasTickets = ticket.waitForExistence(timeout: 12)
+        guard let first = stablePage(safari, name: "Munich ticket page",
+            required: ["Formula 1", "Munich", "Pineapple Park"],
+            forbidden: ["前往官方预约", "允许通知并配对"], ticket: true) else { return }
         let pageConfirmed = Int64(Date().timeIntervalSince1970 * 1000)
         XCTAssertEqual(safari.state, .runningForeground)
-        // Independent wall times for the gesture, system handoff and three
-        // accessibility lookups. These are upper bounds on visible content.
-        capture("Munich-Safari-\(pageConfirmed)-\(returned)-\(foreground)-\(titleSeen)-\(venueSeen)")
-        print("PUBLIC_TICKET_PAGE title=\(hasTitle) venue=\(hasVenue) tickets=\(hasTickets)")
+        // Upper bounds on the first complete and the confirmed ticket page.
+        capture("Munich-Safari-\(pageConfirmed)-\(returned)-\(foreground)-\(first)")
+        print("PUBLIC_TICKET_PAGE stable_snapshots=2 validation_ms=\(pageConfirmed - first)")
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
         XCTAssertTrue(close.waitForExistence(timeout: 12))
@@ -357,7 +359,6 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertEqual(link.value as? String, "https://feverup.com/m/595215/en")
         XCTAssertFalse(app.buttons["重新连接"].exists)
         capture("Munich-Returned")
-        XCTAssertTrue(hasTitle && hasVenue && hasTickets, "The verified ticket page was not confirmed on screen")
         close.tap()
         XCTAssertTrue(features.firstMatch.waitForExistence(timeout: 12))
         let id = "e76a8fbb-9e35-4148-b87f-905d3478c54b"
