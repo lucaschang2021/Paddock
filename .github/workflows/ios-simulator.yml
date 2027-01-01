@@ -397,7 +397,8 @@ jobs:
               for item in case["attachments"]:
                   name = item["exportedFileName"]
                   label = item.get("suggestedHumanReadableName") or name
-                  key = next((s for s in expected if s in label or s in name), None)
+                  optional = {"Mobile-Handoff-Blocked"} if os.environ["READER_SUITE"] == "mobile" else set()
+                  key = next((s for s in expected | optional if s in label or s in name), None)
                   if not key or pathlib.Path(name).name != name:
                       continue
                   if key == "Cloud-Munich-Safari" and (base/"cloud-booking-accepted").is_file():
@@ -416,7 +417,7 @@ jobs:
                   if not png.startswith(b"\x89PNG\r\n\x1a\n"):
                       raise SystemExit("Expected original PNG bytes")
                   (output / (key + ".png")).write_bytes(png)
-                  expected.remove(key)
+                  expected.discard(key)
           if expected:
               raise SystemExit("Missing public readback captures: " + ", ".join(sorted(expected)))
           PY

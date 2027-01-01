@@ -125,23 +125,54 @@ final class RadarFlowTests: XCTestCase {
             let tapped = Date()
             nativeLink.tap()
             if !app.wait(for: .runningForeground, timeout: 1) {
-                // The simulator can surface the system open prompt as a sheet
-                // or alert. Only confirm the explicitly named Paddock target.
-                let open = NSPredicate(format: "label IN %@", ["Open", "打开", "打開"])
-                let prompt = safari.descendants(matching: .any)
-                    .matching(NSPredicate(format: "elementType == %d OR elementType == %d",
-                                          XCUIElement.ElementType.alert.rawValue,
-                                          XCUIElement.ElementType.sheet.rawValue)).firstMatch
-                if prompt.waitForExistence(timeout: 6) {
-                    let labels = [prompt.label] + prompt.staticTexts.allElementsBoundByIndex.map(\.label)
-                    XCTAssertTrue(labels.contains { $0.contains("围场") || $0.contains("Paddock") },
-                                  "Unrecognized app handoff prompt")
-                    let allow = prompt.buttons.matching(open).firstMatch
-                    XCTAssertTrue(allow.isHittable, "Expected the app-open action")
-                    allow.tap()
-                }
+                // Safari's compact presentation can belong to SpringBoard or
+                // an untyped native container. Never authorize from web content.
+                let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                let actions = ["Open", "打开", "打開", "Open in App", "在 App 中打开"]
+                let open = NSPredicate(format: "label IN %@", actions)
+                let limit = Date().addingTimeInterval(16)
+                var confirmed = false
+                repeat {
+                    if app.state == .runningForeground { break }
+                    for hostApp in [safari, springboard] {
+                        guard let snapshot = try? hostApp.snapshot() else { continue }
+                        var target = false, options = 0
+                        @MainActor func inspect(_ node: any XCUIElementSnapshot) {
+                            guard node.elementType != .webView else { return }
+                            let text = node.label
+                            if text.contains("围场") || text.contains("Paddock") || text.contains("圍場") {
+                                if text.localizedCaseInsensitiveContains("open") ||
+                                    text.contains("打开") || text.contains("打開") { target = true }
+                            }
+                            if node.elementType == .button && actions.contains(text) { options += 1 }
+                            for child in node.children { inspect(child) }
+                        }
+                        inspect(snapshot)
+                        guard target, options == 1 else { continue }
+                        let allow = hostApp.buttons.matching(open)
+                        guard allow.count == 1, allow.firstMatch.isHittable,
+                              !hostApp.webViews.buttons.matching(open).firstMatch.exists else { continue }
+                        allow.firstMatch.tap()
+                        confirmed = true
+                        break
+                    }
+                    if !confirmed { RunLoop.current.run(until: Date().addingTimeInterval(0.4)) }
+                } while !confirmed && Date() < limit
             }
-            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+            guard app.wait(for: .runningForeground, timeout: 15) else {
+                let frame = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
+                                          uniformTypeIdentifier: "public.png")
+                frame.name = "Mobile-Handoff-Blocked.png"
+                frame.lifetime = .keepAlways
+                add(frame)
+                for screen in [safari, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+                    let candidates = screen.buttons.matching(NSPredicate(
+                        format: "label CONTAINS[c] 'open' OR label CONTAINS '打开' OR label CONTAINS '打開'"))
+                    print("HANDOFF_DIAG safari=\(screen === safari) open=\(candidates.count) alerts=\(screen.alerts.count) sheets=\(screen.sheets.count)")
+                }
+                XCTFail("The isolated Paddock app did not enter the foreground after the Safari action")
+                return
+            }
             let preview = app.buttons["event-slab-preview"].firstMatch
             XCTAssertTrue(preview.waitForExistence(timeout: 30))
             let reached = Date()
