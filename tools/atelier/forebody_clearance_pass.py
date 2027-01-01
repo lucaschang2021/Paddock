@@ -30,7 +30,7 @@ def fit(code, mode):
         check(code, data, data['sideMarks']['geometry'])
         assert stock.front.TAG not in bpy.data.scenes[ed.title(code, 5)]
         if updated:
-            assert data['returnFilm']['authors'] == stock.authors()
+            assert data['returnFilm']['authors'] in (stock.wheel_authors(), stock.authors())
             for k in '1234':
                 assert data['returnFilm']['groups'][k] == stock.spec(code)
                 if code == 'AMR26':

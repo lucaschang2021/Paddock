@@ -1757,9 +1757,9 @@ vec3 returnPrint(vec3 p,float team,float mat,vec3 ink,TEX_ARG){
         vec3 pod1=mix(ink,pod0,
             podStrip(x,0.049,0.824,0.003)*podStrip(h,0.208,0.477,0.002));
         vec3 inked=pod1;
-        vec2 q=p.xy-vec2(0.44,0.325);
+        vec2 q=p.xy-vec2(0.382,0.35);
         q.y-=0.0*q.x;
-        q/=vec2(0.729,0.208);
+        q/=vec2(0.745,0.22);
         float mask=smoothstep((-0.007),0.007,(abs(y)-(((-0.312)*x+0.158)*x+0.565)));
         if(mask<.0001||max(abs(q.x),abs(q.y))>.526)return inked;
         vec2 origin=vec2(0.441,0.345)+q*vec2(0.751,0.239);

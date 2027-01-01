@@ -24,6 +24,12 @@ def publish(book, ledger, build, verify):
     # These books already include a previous shoulder registration.
     # Before changing them, verify both the scene and its own receipt.
     approved = {
+        'A526-Surface': ('ee90d39799fba9a6c1e333a465051f22f6bb18a05cddce5ee6dabb04b7572290',
+                         'f77d21365665d707e6437705498406be90cd096ef51d85915858110227fdc5d7'),
+        'A526-Horns': ('150c5942ff7410310cfcc492f508d2ae9afb8f5e48c63b894f496ed72f70f763',
+                       '7f1f607a9de2a87850924946fe619863057ed554a9dc626847a0b48b727877b0'),
+        'A526-Planform': ('282b728e22ecd2919a02e1359c74b72020d061ec2f90b9e238ed9174ee054546',
+                          '011f145de59e24d85d8a1f38f8c3a1a35f72a2300f386d6252408b2f7f0e3ef3'),
         'MCL40-Surface': ('51e0757b5535ca11c12ab846e4e2e36159b2873c8705c386cb75ab70ddba3adc',
                           'c16e95f89205671e63051fcae588010072eb44a9654709a698a8c2d128d91895'),
         'AMR26-Surface': ('788a8a1d5da4ce3c057522cc774d2f34ba40a5d903483f840097dc94c8f45ac8',
