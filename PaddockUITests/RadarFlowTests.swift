@@ -212,11 +212,16 @@ final class RadarFlowTests: XCTestCase {
                 dialog.name = "Mobile-First-Response.png"
                 dialog.lifetime = .deleteOnSuccess
                 add(dialog)
-                // Safari's compact presentation can belong to SpringBoard or
-                // an untyped native container. Never authorize from web content.
+                // On the verified public pilot Safari can nest its compact
+                // Open-in prompt inside the WebView accessibility subtree.
+                // Require the exact app name and both system actions together.
                 let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
                 let actions = ["Open", "打开", "打開", "Open in App", "在 App 中打开"]
                 let open = NSPredicate(format: "label IN %@", actions)
+                let cancel = NSPredicate(format: "label IN %@", ["Cancel", "取消"])
+                let question = NSPredicate(format:
+                    "label CONTAINS %@ AND (label CONTAINS[c] %@ OR label CONTAINS %@ OR label CONTAINS %@)",
+                    "围场实测", "open", "打开", "打開")
                 let limit = Date().addingTimeInterval(55)
                 var confirmed = false
                 var closedTip = false
@@ -229,30 +234,24 @@ final class RadarFlowTests: XCTestCase {
                         continue
                     }
                     for hostApp in [safari, springboard] {
-                        guard let snapshot = try? hostApp.snapshot() else { continue }
-                        var target = false, options = 0, cancels = 0
-                        @MainActor func inspect(_ node: any XCUIElementSnapshot, inPrompt: Bool = false) {
-                            guard node.elementType != .webView else { return }
-                            let prompt = inPrompt || node.elementType == .alert || node.elementType == .sheet
-                            let text = node.label
-                            if text.contains("围场实测") {
-                                if text.localizedCaseInsensitiveContains("open") ||
-                                    text.contains("打开") || text.contains("打開") ||
-                                    (prompt && text.contains("围场实测")) { target = true }
-                            }
-                            if node.elementType == .button && actions.contains(text) { options += 1 }
-                            if node.elementType == .button && ["Cancel", "取消"].contains(text) {
-                                cancels += 1
-                            }
-                            for child in node.children { inspect(child, inPrompt: prompt) }
-                        }
-                        inspect(snapshot)
+                        let allow = hostApp.buttons.matching(open)
+                        let decline = hostApp.buttons.matching(cancel)
+                        let options = allow.count
+                        let cancels = decline.count
+                        let named = hostApp.descendants(matching: .any).matching(question)
+                        let target = named.firstMatch.exists
                         let marker = "HANDOFF_UI safari=\(hostApp === safari) target=\(target) options=\(options) cancel=\(cancels)"
                         if printed.insert(marker).inserted { print(marker) }
                         guard target, options == 1, cancels == 1 else { continue }
-                        let allow = hostApp.buttons.matching(open)
-                        guard allow.count == 1, allow.firstMatch.isHittable,
-                              !hostApp.webViews.buttons.matching(open).firstMatch.exists else { continue }
+                        // Do not use a generic interruption handler or tap
+                        // coordinates guessed from a previously captured screen.
+                        let yes = allow.firstMatch.frame, no = decline.firstMatch.frame
+                        guard safari.state == .runningForeground, app.state == .notRunning,
+                              bounds.contains(CGPoint(x: yes.midX, y: yes.midY)),
+                              abs(yes.midY - no.midY) < 28, yes.midX > no.midX,
+                              allow.firstMatch.isEnabled, allow.firstMatch.isHittable,
+                              decline.firstMatch.isHittable, named.firstMatch.exists else { continue }
+                        print("HANDOFF_PROMPT matched verified viewer and paired controls")
                         allow.firstMatch.tap()
                         confirmed = true
                         break
