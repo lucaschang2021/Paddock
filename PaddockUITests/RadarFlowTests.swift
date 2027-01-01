@@ -641,6 +641,90 @@ final class RadarFlowTests: XCTestCase {
         print("MUSE_TICKET_HANDOFF \(safari.state == .runningForeground)")
     }
 
+    // Public organizer facts projected by the isolated Worker. This is a
+    // loopback replay on a clean simulator, never a physical push claim.
+    @MainActor
+    func testRadarPublicBatch() async throws {
+        continueAfterFailure = false
+        let base = "https://127.0.0.1:19443"
+        let app = launch(base, replay: true)
+        let festival = "90ae0b87-455d-4d0b-9bfa-391b5707c75a"
+        let casa = "6c646648-1312-8028-a66e-449172cdd43d"
+        let williams = "4fe16460-38eb-85ed-a6e4-0293e082fd3e"
+        let link = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
+        let lifecycle = app.descendants(matching: .any).matching(identifier: "event-lifecycle").firstMatch
+        let close = app.buttons["close-detail"].firstMatch
+        func card(_ id: String) -> XCUIElement { app.buttons["feature-" + id].firstMatch }
+        func shot(_ label: String) {
+            let a = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+            a.name = "Radar-" + label + ".png"
+            a.lifetime = .keepAlways
+            add(a)
+        }
+        XCTAssertTrue(card(festival).waitForExistence(timeout: 65))
+        XCTAssertFalse(card(williams).exists)
+        XCTAssertFalse(card(casa).exists)
+        shot("Before")
+        struct Commit: Decodable { let committed: Int64; let seq: Int }
+        func publish() async throws -> Commit {
+            var request = URLRequest(url: try XCTUnwrap(URL(string: base + "/test/publish")))
+            request.httpMethod = "POST"
+            request.timeoutInterval = 30
+            let (data, response) = try await URLSession.shared.data(for: request)
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+            return try JSONDecoder().decode(Commit.self, from: data)
+        }
+        let first = try await publish()
+        XCTAssertEqual(first.seq, 3)
+        let visible = card(williams)
+        guard visible.waitForExistence(timeout: 40) else {
+            shot("Missing")
+            XCTFail("The source batch did not appear in Discover")
+            return
+        }
+        let measured = Int64(Date().timeIntervalSince1970 * 1000) - first.committed
+        print("RADAR_XCTEST_VISIBLE_MS \(measured)")
+        let duplicate = try await publish()
+        XCTAssertEqual(first.committed, duplicate.committed)
+        for field in ["W50 Live", "26 Leake Street", "London", "2027-02-11", "2027-02-28",
+                      "已公布", "可预约", "提供预约入口"] {
+            XCTAssertTrue(visible.label.contains(field), "Missing \(field) on \(visible.label)")
+        }
+        XCTAssertEqual(app.buttons.matching(identifier: "feature-" + williams).count, 1)
+        XCTAssertTrue(visible.isHittable)
+        shot("London")
+        visible.tap()
+        XCTAssertTrue(lifecycle.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["collect-now"].exists)
+        reveal(link, in: app)
+        XCTAssertEqual(link.value as? String, "https://www.universe.com/events/w50-live-tickets-SRLPTM")
+        shot("Ticket")
+        close.tap()
+        let target = app.buttons["grid-" + casa].firstMatch
+        reveal(target, in: app)
+        XCTAssertEqual(app.buttons.matching(identifier: "grid-" + casa).count, 1)
+        for field in ["Casa F1", "Automobile Club Milano", "2027-02-17", "2027-02-20", "预约状态待公布"] {
+            XCTAssertTrue(target.label.contains(field), "Missing \(field) on \(target.label)")
+        }
+        XCTAssertFalse(target.label.contains("提供预约入口"))
+        shot("Directory")
+        target.tap()
+        XCTAssertTrue(lifecycle.waitForExistence(timeout: 20))
+        reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
+        XCTAssertFalse(link.exists)
+        XCTAssertFalse(app.buttons["collect-now"].exists)
+        shot("Pending")
+        close.tap()
+        app.open(try XCTUnwrap(URL(string: "paddock-radar-v1://event/" + williams)))
+        XCTAssertTrue(lifecycle.waitForExistence(timeout: 30))
+        reveal(link, in: app)
+        XCTAssertEqual(link.value as? String, "https://www.universe.com/events/w50-live-tickets-SRLPTM")
+        link.tap()
+        XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+            .wait(for: .runningForeground, timeout: 30))
+        print("RADAR_BOOKING_HANDOFF true")
+    }
+
     @MainActor
     func testReviewedBookingReplay() async throws {
         try await verifyReplay(pushes: false)

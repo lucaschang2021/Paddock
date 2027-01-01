@@ -5,7 +5,7 @@ on:
       suite:
         type: choice
         description: Isolated simulator checks or an unsigned iPhone test bundle
-        options: [both, notification, foreground, cloud, mobile, device]
+        options: [both, notification, foreground, cloud, mobile, device, radar]
         default: both
       public_feed:
         type: string
@@ -234,6 +234,84 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.channel == 'notification' && 'Paddock-native-preview' || 'Paddock-foreground-preview' }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+
+  radar:
+    if: github.ref == 'refs/heads/codex/phone-keepsake-01' && github.repository == 'lucaschang2021/Paddock' && inputs.suite == 'radar'
+    name: iPhone 17 · verified public batch replay on loopback
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - *select_iphone
+      - *prepare_metal
+      - name: Compile native reader and isolated tests
+        run: |
+          set -euo pipefail
+          python3 scripts/check_xcode_sources.py
+          xcodebuild -quiet -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            'OTHER_SWIFT_FLAGS=$(inherited) -DMUSE_INTEGRATION' build-for-testing
+      - name: Verify the public snapshots, real SSE listener and ticket handoff
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$UDID" -b
+          "$(brew --prefix openssl@3)/bin/openssl" req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 \
+            -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+            -addext 'extendedKeyUsage=serverAuth' \
+            -keyout "$RUNNER_TEMP/radar.key" -out "$RUNNER_TEMP/radar.crt"
+          xcrun simctl keychain "$UDID" add-root-cert "$RUNNER_TEMP/radar.crt"
+          python3 -I -B integration/radar/reader.py "$RUNNER_TEMP/radar.crt" "$RUNNER_TEMP/radar.key" &
+          pid=$!
+          trap 'kill -TERM "$pid" 2>/dev/null || true' EXIT
+          server=https://127.0.0.1:19443
+          curl --retry 5 --retry-connrefused --cacert "$RUNNER_TEMP/radar.crt" -fsS "$server/health/ready"
+          xcodebuild -project Paddock.xcodeproj -scheme Paddock -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/build" \
+            -parallel-testing-enabled NO -only-testing:PaddockUITests/RadarFlowTests/testRadarPublicBatch \
+            -resultBundlePath "$RUNNER_TEMP/preview/reader.xcresult" test-without-building
+          curl --cacert "$RUNNER_TEMP/radar.crt" -fsS "$server/test/evidence" | \
+            python3 -c 'import json,sys; r=json.load(sys.stdin); print(r); assert {"index1","index3","sse3","batch","detail-4fe16460-38eb-85ed-a6e4-0293e082fd3e"} <= set(r)'
+          data="$(xcrun simctl get_app_container "$UDID" app.paddock.ios data)/tmp"
+          for name in HINT_3 DELTA_READ STORE_3_1 BOOKING_TAP BOOKING_VERIFIED BOOKING_ACCEPTED; do
+            value="$(cat "$data/arrival-$name")"
+            [[ "$value" =~ ^[0-9]{13}$ ]]
+            echo "IOS_RADAR_$name $value"
+          done
+          [[ ! -e "$data/arrival-BOOKING_REJECTED" ]]
+      - name: Extract only local replay screenshots
+        if: always() && !cancelled()
+        run: |
+          set -euo pipefail
+          result="$RUNNER_TEMP/preview/reader.xcresult"
+          test -d "$result" || exit 0
+          xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/attachments"
+          python3 - <<'PY'
+          import json,os,pathlib
+          base=pathlib.Path(os.environ["RUNNER_TEMP"])
+          source=base/"attachments"
+          dest=base/"evidence"
+          dest.mkdir(exist_ok=True)
+          for case in json.loads((source/"manifest.json").read_text()):
+              for item in case["attachments"]:
+                  name=item["exportedFileName"]
+                  label=item.get("suggestedHumanReadableName") or name
+                  if pathlib.Path(name).name!=name: continue
+                  for step in ("Before","London","Ticket","Directory","Pending","Missing"):
+                      if "Radar-"+step not in label: continue
+                      image=(source/name).read_bytes()
+                      if image.startswith(b"\x89PNG\r\n\x1a\n"):
+                          (dest/(step+".png")).write_bytes(image)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && !cancelled()
+        with:
+          name: Paddock-radar-preview
           path: ${{ runner.temp }}/evidence
           if-no-files-found: ignore
           retention-days: 1

@@ -1,0 +1,89 @@
+{
+  "items": [
+    {
+      "id": "4fe16460-38eb-85ed-a6e4-0293e082fd3e",
+      "title": "W50 Live: Williams, 50 Years of F1 Racing",
+      "revision": 1,
+      "kind": "other",
+      "lifecycle": "scheduled",
+      "organizer": "Atlassian Williams F1 Team",
+      "activity_category": "team_fan_event",
+      "summary": "票务安排及可选场次请以主办方最新公告为准。",
+      "region": "United Kingdom",
+      "location": "26 Leake Street, Waterloo, London, United Kingdom",
+      "venue": "26 Leake Street, Waterloo",
+      "time_zone": "Europe/London",
+      "start_date": "2027-02-11",
+      "end_date": "2027-02-28",
+      "known_until_date": null,
+      "booking_status": "open",
+      "booking_url": "https://www.universe.com/events/w50-live-tickets-SRLPTM",
+      "last_verified_at": "2027-01-01T14:31:39.748Z",
+      "official_announcement_url": "https://www.williamsf1.com/w50live",
+      "sources": [
+        {
+          "source_id": "organizer",
+          "source_url": "https://www.williamsf1.com/w50live",
+          "observed_at": "2027-01-01T14:31:39.748Z"
+        }
+      ]
+    },
+    {
+      "id": "6c646648-1312-8028-a66e-449172cdd43d",
+      "title": "Casa F1",
+      "revision": 1,
+      "kind": "other",
+      "lifecycle": "scheduled",
+      "organizer": "Formula 1",
+      "activity_category": "team_fan_event",
+      "summary": "票务安排及可选场次请以主办方最新公告为准。",
+      "region": "Italy",
+      "location": "Automobile Club Milano, Milan, Italy",
+      "venue": "Automobile Club Milano",
+      "time_zone": "Europe/Rome",
+      "start_date": "2027-02-17",
+      "end_date": "2027-02-20",
+      "known_until_date": null,
+      "booking_status": "unknown",
+      "booking_url": null,
+      "last_verified_at": "2027-01-01T14:31:39.434Z",
+      "official_announcement_url": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+      "sources": [
+        {
+          "source_id": "organizer",
+          "source_url": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+          "observed_at": "2027-01-01T14:31:39.434Z"
+        }
+      ]
+    },
+    {
+      "id": "90ae0b87-455d-4d0b-9bfa-391b5707c75a",
+      "title": "F1 FanFest",
+      "revision": 1,
+      "kind": "other",
+      "lifecycle": "scheduled",
+      "organizer": "Formula 1",
+      "activity_category": "team_fan_event",
+      "summary": "官方已公布免费入场，参与方式及安排请以主办方最新公告为准。",
+      "region": "Italy",
+      "location": "Allianz MiCo, Milan, Italy",
+      "venue": "Allianz MiCo",
+      "time_zone": "Europe/Rome",
+      "start_date": "2027-02-18",
+      "end_date": "2027-02-20",
+      "known_until_date": null,
+      "booking_status": "unknown",
+      "booking_url": null,
+      "last_verified_at": "2027-01-01T09:45:03Z",
+      "official_announcement_url": "https://corp.formula1.com/22-drivers-11-teams-f1s-biggest-ever-season-opener-in-milan-tickets-for-f1-the-show-go-live-on-thursday-10-december/",
+      "sources": [
+        {
+          "source_id": "organizer",
+          "source_url": "https://corp.formula1.com/22-drivers-11-teams-f1s-biggest-ever-season-opener-in-milan-tickets-for-f1-the-show-go-live-on-thursday-10-december/",
+          "observed_at": "2027-01-01T08:19:35Z"
+        }
+      ]
+    }
+  ],
+  "next_cursor": null
+}
