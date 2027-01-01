@@ -187,6 +187,20 @@ struct DropEvent: Identifiable, Codable, Hashable {
         publishedLifecycle == .scheduled && !hasFinished(at: Self.displayDate)
     }
 
+    /// Keep the organizer's short note separate from ticket availability.
+    /// It is display-only and cannot authorize a link, reminder or check-in.
+    var verifiedParticipationNote: String? {
+        guard (revision ?? 0) > 0, acceptsEntry, verifiedAt != nil,
+              bookingStatus == nil || bookingStatus == "unknown",
+              bookingChannel.isEmpty, officialBooking == nil,
+              let announcementURL, sources.contains(where: { $0.sourceURL == announcementURL })
+        else { return nil }
+        let note = summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !note.isEmpty, note.count <= 96, !note.contains(where: \.isNewline),
+              !note.contains("://"), !note.localizedCaseInsensitiveContains("www.") else { return nil }
+        return note
+    }
+
     var bookingURL: URL? {
         // A source's channel can point to an announcement or a social profile.
         // Only the dedicated booking URL may be used for a ticket action.

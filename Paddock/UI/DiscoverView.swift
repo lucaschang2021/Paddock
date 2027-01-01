@@ -247,6 +247,8 @@ struct DiscoverView: View {
                 Label("提供预约入口", systemImage: "arrow.up.right.square")
             } else if event.acceptsEntry, !event.bookingChannel.isEmpty, DropEvent.webURL(event.bookingChannel) == nil {
                 Text(event.displayBookingChannel)
+            } else if let note = event.verifiedParticipationNote {
+                Text(verbatim: note).lineLimit(type.isAccessibilitySize ? nil : 3)
             } else if event.acceptsEntry, event.bookingStatus == nil || event.bookingStatus == "unknown" {
                 Text("参与方式待公布")
             }

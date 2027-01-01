@@ -406,6 +406,53 @@ final class RadarTests: XCTestCase {
         }
     }
 
+    func testOfficialEntryNoteExplainsFreeAdmissionWithoutCreatingABooking() async throws {
+        var row = record()
+        row["start_date"] = "2099-02-18"
+        row["end_date"] = "2099-02-20"
+        row["time_zone"] = "Europe/Rome"
+        row["official_announcement_url"] = source["source_url"]
+        row["last_verified_at"] = "2026-12-01T06:03:00Z"
+        row["booking_status"] = "unknown"
+        row["summary"] = "  官方公布免费入场。预约方式待确认。  "
+        let payload = try page([row])
+        StubTransport.reply = { _ in (200, [:], payload) }
+        let items = try await client().events()
+        var event = try XCTUnwrap(items.first)
+        XCTAssertEqual(event.verifiedParticipationNote, "官方公布免费入场。预约方式待确认。")
+        XCTAssertEqual(event.bookingText, "预约状态待公布")
+        XCTAssertNil(event.bookingURL)
+        XCTAssertFalse(event.canRecordAttendance(at: Date(timeIntervalSince1970: 1_800_000_000)))
+        event.publishedLifecycle = .cancelled
+        XCTAssertNil(event.verifiedParticipationNote)
+        event.publishedLifecycle = .scheduled
+        event.bookingStatus = "closed"
+        XCTAssertNil(event.verifiedParticipationNote)
+        event.bookingStatus = "unknown"
+        event.announcementURL = URL(string: "https://example.invalid/unrelated")
+        XCTAssertNil(event.verifiedParticipationNote)
+        event.announcementURL = event.sources.first?.sourceURL
+        event.verifiedAt = nil
+        XCTAssertNil(event.verifiedParticipationNote)
+    }
+
+    func testEntryNoteKeepsLongCopyAndLinksOffTheDiscoveryCard() async throws {
+        for note in ["", "访问 https://example.invalid", "WWW.example.invalid",
+                     "第一段\n第二段", String(repeating: "场", count: 97)] {
+            var row = record()
+            row["start_date"] = "2099-02-18"
+            row["official_announcement_url"] = source["source_url"]
+            row["last_verified_at"] = "2026-12-01T06:03:00Z"
+            row["summary"] = note
+            let payload = try page([row])
+            StubTransport.reply = { _ in (200, [:], payload) }
+            let items = try await client().events()
+            let event = try XCTUnwrap(items.first)
+            XCTAssertNil(event.verifiedParticipationNote)
+            XCTAssertNil(event.bookingURL)
+        }
+    }
+
     func testCanonicalFactsAndNullableFields() async throws {
         var row = record()
         row["booking_url"] = "https://example.invalid/official"

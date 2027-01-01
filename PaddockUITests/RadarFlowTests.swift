@@ -293,7 +293,7 @@ final class RadarFlowTests: XCTestCase {
 
         if presence == "trio" {
             let festival = "90ae0b87-455d-4d0b-9bfa-391b5707c75a"
-            open(festival, "Milan", fields: ["F1 FanFest", "Milan", "Allianz MiCo", "Italy"],
+            open(festival, "Milan", fields: ["F1 FanFest", "Milan", "Allianz MiCo", "Italy", "免费入场"],
                  date: "2027-02-18 — 2027-02-20", bookable: false)
             XCTAssertTrue(app.buttons["写入日历"].isEnabled)
             reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
