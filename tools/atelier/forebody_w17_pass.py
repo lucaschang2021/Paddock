@@ -23,6 +23,9 @@ FIRST = ('3f380c763fa822b3765df96ce2fdf88fd8b8439373386d58fdfbdebea62553e1',
          '2561553032cfab412e9df30c651e20eb29b10818fa920db448f6d4a15a854968')
 STUDIO = ('8bbb2a15e57ed16440f929be7f91331c8d88b67fc2e1e88006c5670e8cb550f7',
           'd4206b6f1cdd41d67677cca6f96aa6da5842bf4d0c65a895723eb139e54760ea')
+CIRCUIT = ('2dbb652b8a37337f18f7c50e0aaa8033ea1311359de5e298428ace3be77766ba',
+           'a0ec6361151fcdc9da3c44bb426c12d8abbfe8cc19ab4faf749f43e67bd6bc46')
+APPROVED = (FIRST, STUDIO, CIRCUIT)
 CODE = 'W17'
 
 
@@ -74,7 +77,7 @@ def run(mode):
             proof()
         print('Verified side registration', expected[0], flush=True)
         return
-    assert expected in (FIRST, STUDIO) or (source.samefile(book) and register.samefile(receipt))
+    assert expected in APPROVED or (source.samefile(book) and register.samefile(receipt))
     revised = deepcopy(initial)
     previous = [safe(book.with_name('.W17-Side.prev.blend')),
                 safe(receipt.with_name('.W17-Side.prev.json'))]
@@ -87,7 +90,7 @@ def run(mode):
         open_scene(book)
         scene_check(CODE, initial)
         mesh = signature(surfaces(CODE))
-        if expected in (FIRST, STUDIO):
+        if expected in APPROVED:
             assert initial['sideMarks']['geometry'] == mesh
             assert initial['sideMarks']['parent'] == old['sha256']
             assert initial['sideMarks']['record'] == ed.digest(register)

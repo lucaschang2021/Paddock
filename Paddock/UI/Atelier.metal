@@ -2214,20 +2214,23 @@ float3 sfOuter(float3 p,float3 substrate) {
 }
 
 // BEGIN COVER REGISTRATION
-// Each bank keeps its own source image. Project the existing transfer
-// once in the slanted tangent plane, keeping it off the narrow dorsal fin.
+// Preserve the thin fin on both banks. The caller provides elevation
+// and the measured allowance at the join with the rounded cowling.
 float3 bankTransfer(float3 p,float3 coat,float4 die,float rake,float4 plate,bool colour,texture2d<float> atlas, texture2d<float> probe, texture3d<float> contact, texture2d<float> fogImage, texture3d<float> displayLook, texture3d<float> carField, texture3d<float> opticalResponse, float4 rayPixel, texture2d<float> visibilityCone){
     float span=abs(p.z);
-    if(span<.024)return coat;
+    if(span<.003)return coat;
     float run=p.x-die.x;
-    float s=.85*p.y-.527*span;
+    float s=p.y;
     float2 uv=float2(run,s-die.y+rake*run)/die.zw;
     if(rect(uv+.5)<.5)return coat;
     float2 pos=float2(1901.5,815.)-(plate.xy+uv*plate.zw)*730.;
     if(p.z>0.)pos.x=4096.-pos.x;
     float3 stamp=PLATE(float2(0.,p.z>0.?832.:0.),float2(4096.,832.),pos/float2(4096.,832.));
-    float edge=smoothstep(.024,.037,span);
+    float edge=smoothstep(.003,.007,span);
     if(colour){
+        // Keep the four points. Papaya directly outside the mark also
+        // passes a saturation test at the corner of the packed atlas.
+        edge*=1.-smoothstep(.527,.548,abs(uv.x)+abs(uv.y));
         float vivid=max(stamp.r,max(stamp.g,stamp.b))-min(stamp.r,min(stamp.g,stamp.b));
         return mix(coat,stamp,edge*smoothstep(.024,.19,vivid));
     }
@@ -2238,6 +2241,12 @@ float3 bankTransfer(float3 p,float3 coat,float4 die,float rake,float4 plate,bool
 float3 bankPrint(float3 p,float team,float3 coat,texture2d<float> atlas, texture2d<float> probe, texture3d<float> contact, texture2d<float> fogImage, texture3d<float> displayLook, texture3d<float> carField, texture3d<float> opticalResponse, float4 rayPixel, texture2d<float> visibilityCone){
     float x=p.x,y=p.y;
     if(x<.148||x>1.36||y<.553||y>1.016)return coat;
+    float span=abs(p.z);
+    // The mobile fin and its coarser fillet share fewer rings. Limit
+    // the displacement on this transition so individual strokes do
+    // not bend sharply at triangle boundaries. Preserve the die centre.
+    float shoulder=clamp(span,.090,.220);
+    float3 chart=float3(x,y-.10*span,p.z);
     if(team==2.){
         float whiteInk=smoothstep(.094,.140,min(coat.g,coat.b));
         if(x>.156&&x<.485&&y>.911&&y<.996)
@@ -2250,21 +2259,27 @@ float3 bankPrint(float3 p,float team,float3 coat,texture2d<float> atlas, texture
         }
         // The star comes first on either bank. Keep both glyph sets upright.
         float ahead=p.z>0.?1.:0.;
-        coat=bankTransfer(p,coat,float4(.833+.092*ahead,.532,.403,.098),-.027,
+        chart.x-=.033*(shoulder-.155);
+        chart.y+=.045*(span-.130);
+        coat=bankTransfer(chart,coat,float4(.806+.157*ahead,.750,.399,.108),-.035,
                           float4(.822,.765,.448,.098),false,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone); // geminiword
-        coat=bankTransfer(p,coat,float4(1.105-.450*ahead,.530+.018*ahead,.112,.125),-.027,
+        coat=bankTransfer(chart,coat,float4(1.119-.469*ahead,.746,.157,.135),-.035,
                           float4(1.153,.755,.128,.118),true,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone); // gemini
-        coat=bankTransfer(p,coat,float4(.344,.733,.286,.069),-.006,
-                          float4(.321,.954,.313,.065),false,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone); // allwyn
+        // The intake uses just the type, excluding the circular device.
+        float3 intake=float3(x,.85*y-.527*span,p.z);
+        if(span>.024)coat=bankTransfer(intake,coat,float4(.351,.751,.317,.095),-.006,
+                          float4(.27131+.09938*ahead,.954,.21362,.065),false,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone); // allwyn
     }else if(team==5.){
         if(x>.540&&x<1.055&&y>.718&&y<.895){
             float paper=smoothstep(.070,.105,coat.r)*smoothstep(.531,.601,coat.b);
             coat=mix(coat,float3(.04706,.25882,.60392),paper);
         }
-        coat=bankTransfer(p,coat,float4(.720,.566,.462,.157),-.115,
+        chart.x+=.033*(shoulder-.155);
+        coat=bankTransfer(chart,coat,float4(.767,.809,.493,.179),-.035,
                           float4(.798,.806,.492,.151),false,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone); // eni
     }else if(team==6.){
-        if((x>.526&&x<1.345&&y>.643&&y<.742)||(x>.815&&x<1.026&&y>.739&&y<.900)){
+        if((x>.526&&x<1.345&&y>.643&&y<.742)||(x>.815&&x<1.026&&y>.739&&y<.900)||
+           (x>.515&&x<.840&&y>.719&&y<.779)){
             float hi=.869-min(0.,x-.907)*.09574-max(0.,x-.907)*.31759;
             float lo=.802-min(0.,x-.848)*.05837-max(0.,x-.848)*.36383;
             float band=smoothstep(-.001,.001,hi-y)*smoothstep(-.001,.001,y-lo);
@@ -2273,9 +2288,11 @@ float3 bankPrint(float3 p,float team,float3 coat,texture2d<float> atlas, texture
             float3 stock=mix(blue,float3(.06275,.43137,.87059),band);
             coat=mix(coat,stock,smoothstep(.098,.141,coat.r));
         }
-        coat=bankTransfer(p,coat,float4(.891,.474,.711,.093),-.030,
+        chart.x-=.039*(shoulder-.155);
+        chart.y+=.075*smoothstep(1.025,1.203,x)*(shoulder-.090);
+        coat=bankTransfer(chart,coat,float4(.904,.674,.768,.090),-.025,
                           float4(.937,.694,.794,.086),false,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone); // atlword
-        coat=bankTransfer(p,coat,float4(.891,.609,.165,.135),-.030,
+        coat=bankTransfer(chart,coat,float4(.891,.805,.198,.132),-.027,
                           float4(.919,.818,.191,.145),false,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone); // atlassian
     }
     return coat;
@@ -3072,13 +3089,16 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
             flank=mix(flank,float3(.008,.737,.698),tape);
             float under=smoothstep(.064,.067,drop)*(1.-smoothstep(.081,.084,drop));
             flank=mix(flank,float3(.686,.713,.72),under*smoothstep(-2.409,-2.217,x));
-            // Both vinyl transfers read forwards on the installed cheek.
-            // The separate IWC remains on the wing endplates.
-            float along=x+2.585;
-            float dy=y-.304-.365*along;
-            if(abs(along)<.123&&abs(dy)<.037&&z>.058){
-                float tx=along*.682;
-                float2 at=float2(1901.5-(tx-2.596)*730.,815.-(.273+.287*tx+.901*dy)*730.);
+            // Sample only the word following the square at the left of
+            // the master. Undo the plate's 16 degree rotation on both
+            // banks. Leave clearance for the endplate in a true profile.
+            float along=x+2.593;
+            float dy=y-.298-.365*along;
+            if(abs(along)<.1217&&abs(dy)<.022&&z>.069){
+                float tx=along*.47498+(p.z>0.?.02279:-.02279);
+                float ty=dy*.574074;
+                float2 inkPos=float2(.961262*tx-.275637*ty,.275637*tx+.961262*ty);
+                float2 at=float2(1901.5,815.)-(float2(-2.596,.273)+inkPos)*730.;
                 if(p.z>0.)at.x=4096.-at.x;
                 float3 mark=PLATE(float2(0.,p.z>0.?832.:0.),float2(4096.,832.),at/float2(4096.,832.));
                 flank=mix(flank,float3(.965),smoothstep(.787,.966,mark.r));

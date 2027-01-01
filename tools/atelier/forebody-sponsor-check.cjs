@@ -167,7 +167,7 @@ function setup({source,spread}) {
                     }
                     if(Math.min(...hits)<min)throw Error(label+' flank '+side+' '+hits);
                 };
-                stripe('Einhell',-2.585,.304,.226,.030,.365,18);
+                stripe('Einhell',-2.593,.298,.243,.027,.365,22);
                 stripe('TeamViewer',.464,.652,.482,.078,-.018,65);
                 stripe('SOLERA',.689+side*.028,.765,.358,.040,-.011,45);
                 stripe('nu',-.802,.685,.089,.042,0,8);

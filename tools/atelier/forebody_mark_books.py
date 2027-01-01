@@ -43,10 +43,34 @@ def publish(book, ledger, build, verify):
         'Sakhir': ('01f45a7807a0fa3b20502699e3b0ec59409b600e1dceb5ce8e84cdda4013729c',
                    'bdfc6068a54bd2da859b268fe3e3e392cec070a8d8f633d81f369869cd7e7afc'),
     }
+    # These are the accepted first impressions at the measured lens.
+    # A second plate must match both its scene and its exact receipt.
+    measured = {
+        'R26-Planform': ('d05dfc807f4cc733d176e7653bae9bd38e182f178136dbcc44d073ca4d553bc2',
+                          'a0fc87f33d6d43598895fed9420c6372c1f0e2bb702d138afaf338660c91bf5d'),
+        'MAC-26-Planform': ('2bcdc4316be8c7bfce5b6ac95eb762fdfe6cf9f8e609fbee3d3ad74a0be0286a',
+                             'f9aaa666598f3cf3e88b7f17380998c9f1d52287f0b079de22ec1b7082fcc5c1'),
+        'MCL40-Surface': ('6f052592a23bb87ef0eb1c4b3e4229a92211f6d62b5b8bd1695f7b262d533cc2',
+                           '6e96be4e8d3e423c93baa980de4e4d572fa452358d7d3361306aef75d66882b4'),
+        'A526-Surface': ('e739e0dd02d37b07e59d3792706318b238395e4059839c23d4cc8ebbd79a62aa',
+                          '0a06e45bc9de1cb19dcdd8f57c176ac6516bcf205e905837da185ee6c2ce26c5'),
+        'FW48-Surface': ('38b01480d2ff95d8b23a68a5050941922de1dc66114d81cfc75a2b5f26e1d42f',
+                          'f3e70c951a682b6ed234a39bea59965c20585534c834262c0fb8ca31576d8ffa'),
+        'FW48-Outrigger': ('366bcb226f17e04911f75ae5116b4bac8d8372105e4ec5d69c7bc899bbe0fd13',
+                            'ed522e208975535d3ea6f8877cf628c04d923186e4901b7610add3e9af58e9b4'),
+        'A526-Planform': ('62276092f44f155f7f947b70d11209483686e445919ed0d99df80bc964d6e6fd',
+                           '33d44246a01603782a4679b6cd41852f7923d0979ee6e00144732049a322cfdf'),
+        'A526-Horns': ('e71615997b94c3db5f52989b4345ad453725d74eeb6c9ff6550b2099acd9ed58',
+                        '6eed2a12662f685d8365c8f704d4d3e6c8c08cbe7efb1b5110edaabc476fc1d6'),
+        'Lineup': ('3001d3f5a9b916bf3a1fe3711c5d99739fd44ce2d3860e0bbf869178a1fd2a9d',
+                    'c558aaee8f25be97b322374b21f45317e779eb224257cbd47dca400f367c3dd7'),
+        'Matched': ('1cbb34cb89ddcf9a6821e8d216f1258dc16f4b54ce92593ea193ac20bce43677',
+                     'fdfc09b49a1ab53c16767a0547059fda401ed212ff769be86a14a0ab3dc1811b'),
+    }
     expected = ed.digest(book), ed.digest(ledger)
     assert ed.read(ledger)['sha256'] == expected[0]
     if not (book.samefile(original) and ledger.samefile(record)):
-        assert expected == approved[book.stem]
+        assert expected in (approved.get(book.stem), measured.get(book.stem))
     prior = safe(root/'.SideMarks.prev.blend')
     previous = safe(root/'Checks'/'.SideMarks.prev.json')
     assert not prior.exists() and not previous.exists()

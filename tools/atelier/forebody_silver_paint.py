@@ -406,7 +406,16 @@ class FacePrint(Coat):
             tape=mul(sheet,step(.001,-.001,sub(drop,finish)),step(-.001,.001,sub(drop,start)))
             lay(carbon,'111318',black,'Chin / clear backing')
             lay(tape,'02bcb2',(.271,.222,.162,.151,.291),'Chin / continuous return')
-            word('einhell',-2.585,.304,.227,.030,-.365,flank)
+            # On the test car, the black cheek carries just the type,
+            # pixels 62..219 of the master. Re-centre the type on each
+            # side before following the chin. Exclude the square device.
+            run = add(x,2.593)
+            length = .243
+            delta = sub(run,mul(side,length*31/157))
+            letter = plus(-.353,run,sub(h,.285))
+            a,_ = self.label('einhell',delta,y,letter,0.,0.,length*219/157,.064)
+            bounds = w(run,-length/2-.0001,length/2+.0001,.0003)
+            lay(mul(a,bounds,flank),'f7f7f4',white,'einhell / word only')
         elif key=='Floor':
             outside=step(.709,.743,z)
             body=rect(-.891,-.43,.212,.316,outside)
@@ -487,7 +496,7 @@ def arc_inputs(group):
     return slots
 
 
-def outer_arc(sc,register=False):
+def outer_arc(sc,register=False,previous=None):
     import forebody_brow_paint as bow
     layer=bow.group(bow.rail.arch(sc))
     def press(tree):
@@ -506,6 +515,19 @@ def outer_arc(sc,register=False):
         for port,prior,new in zip(slots,(.193,-1./.184,.5+.0019/.0288),settings,strict=True):
             assert abs(port.default_value-prior)<.00001
             port.default_value=new
+        copy[BOW_TAG]=identity()
+        node.node_tree=copy
+        layer.node_tree=parent
+    if register and node.node_tree[BOW_TAG]!=identity():
+        # A revised nose may not alter the already measured arc. Recheck
+        # the UV controls and rebind only this scene's local group.
+        assert previous and node.node_tree[BOW_TAG]==previous
+        assert not layer.node_tree.library and not node.node_tree.library
+        assert all(abs(port.default_value-target)<.00001
+                   for port,target in zip(arc_inputs(node.node_tree),settings,strict=True))
+        parent=layer.node_tree.copy()
+        node=press(parent)
+        copy=node.node_tree.copy()
         copy[BOW_TAG]=identity()
         node.node_tree=copy
         layer.node_tree=parent
@@ -536,7 +558,7 @@ def outer_arc(sc,register=False):
 
 
 def registration(sc,groups=None,previous=None):
-    outer_arc(sc,True)
+    outer_arc(sc,True,previous)
     if groups is None:groups={}
     for mat,key in panels(sc).items():
         if GRID_TAG in mat:
