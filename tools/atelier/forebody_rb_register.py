@@ -97,6 +97,40 @@ def graph():
     return g
 
 
+def release_session(tree):
+    """Remove the GP projection before registering our die in all six channels.
+
+    The session print reaches the top of the inlet. It extends beyond the
+    bounds of the stock (side-view) decal, so simply clearing a taller band
+    would also wipe the diamond screens. Resolve it at the source instead.
+    """
+    from forebody_enamel import Coat,wire
+    old=[n for n in tree.nodes if n.label=='Oracle • downwash']
+    if not old:
+        return
+    obsolete,=old
+    assert obsolete.type=='TEX_IMAGE'
+    # The same coverage drives colour, metallic, coat and roughness.
+    link,=obsolete.outputs['Alpha'].links
+    assert link.to_node.type=='MATH' and link.to_node.operation=='MULTIPLY'
+    gate=link.to_socket
+    tree.links.remove(link)
+    gate.default_value=0.
+    tree.nodes.remove(obsolete)
+
+    # The second 'l' on the inboard rail also projected a white sliver on
+    # the outer shoulder. Stop that transfer in the valley between skins.
+    text,=[n for n in tree.nodes if n.label=='Red Bull • shoulder']
+    alpha=text.outputs['Alpha']
+    target,=[link.to_socket for link in alpha.links]
+    c=Coat.__new__(Coat)
+    c.g=tree
+    position=c.node('TexCoord','Inboard print • m').outputs['Object']
+    _,width,_=c.xyz(position)
+    mask=c.ramp(.382,.361,c.calc('ABSOLUTE',width))
+    wire(tree,c.mul(mask,alpha),target)
+
+
 def apply(sc,cache=None):
     from forebody_enamel import wire, TARGET
     from forebody_rb_paint import shoulders
@@ -106,6 +140,7 @@ def apply(sc,cache=None):
     for mat in shoulders(sc):
         if TAG in mat:continue
         tree=mat.node_tree
+        release_session(tree)
         varnish,=[n for n in tree.nodes if n.label==LAYER]
         paint=tree.nodes.new('ShaderNodeGroup')
         paint.node_tree=cache[TAG]
@@ -135,6 +170,8 @@ def inspect(sc):
         q,=[n for n in mat.node_tree.nodes if n.label==TAG]
         layer,=[n for n in mat.node_tree.nodes if n.label==LAYER]
         assert mat[TAG]==q.node_tree['Application']==sc[TAG]
+        assert not any(n.label=='Oracle • downwash' for n in mat.node_tree.nodes)
+        assert sum(n.label=='ORACLE / positive' for n in q.node_tree.nodes)==1
         assert len(q.inputs)==len(q.outputs)==6
         for channel in q.inputs:
             assert channel.is_linked and layer.inputs[channel.name].links[0].from_node==q
