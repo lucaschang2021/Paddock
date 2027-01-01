@@ -80,7 +80,30 @@ def current(root, width):
     return Image.open(path).convert('RGB')
 
 
-def board(root, width):
+def track_frames(root, real):
+    """No 2D pose correction. Both Blender scenes shared the measured lens."""
+    audit = root/'latest/audit'
+    log = root/'latest/checks'
+    base = root/'shared/v1_baseline/SideMarks'
+    old = read(log/'W17-Elevation.json')
+    final = read(log/'Matched-W17.json')
+    assert old['rig'] == final['rig'] and old['rig']['width'] == 3600
+    assert final['sources']['elevation'] == stamp(log/'W17-Elevation.json')
+    assert old['sources']['current'] == final['sources']['baseline'] == stamp(base/'W17-Surface.blend')
+    assert stamp(audit/old['file']) == old['sha256']
+    assert stamp(audit/final['file']) == final['sha256']
+    assert final['sources']['tool'] == stamp(Path(__file__).with_name('forebody_marks_camera.py'))
+    scene = Path(read(base/'snapshot.json')['W17-Surface.blend']['path'])
+    assert final['sources']['current'] == stamp(scene)
+    x, y, w, h = old['cells'][2]
+    assert (w, h) == (3600, 900)
+    with Image.open(audit/old['file']) as sheet, Image.open(audit/final['file']) as current:
+        assert current.size == (w, h)
+        frames = sheet.crop((x, y, x+w, y+h)), current
+        return (real, *(f.convert('RGB').resize(real.size, Image.Resampling.LANCZOS) for f in frames))
+
+
+def board(root, width, matched=False):
     base = root/'shared/v1_baseline/SideMarks'
     prior = base/'W17-side.jpg'
     assert stamp(prior) == read(base/'snapshot.json')[prior.name]['sha256']
@@ -88,7 +111,7 @@ def board(root, width):
     with Image.open(ref) as atlas:
         assert atlas.size == (1200,1500)
         real = atlas.crop((0,300,1200,600)).convert('RGB')
-    frames = (real, align(Image.open(prior).convert('RGB')), align(current(root,width)))
+    frames = track_frames(root, real) if matched else (real, align(Image.open(prior).convert('RGB')), align(current(root,width)))
     im = Image.new('RGB', (1280,1080), '#111416')
     draw = ImageDraw.Draw(im)
     win = Path(os.environ.get('WINDIR', 'C:/Windows'))/'Fonts'
@@ -97,9 +120,9 @@ def board(root, width):
         font = ImageFont.truetype(str(win/('msyhbd.ttc' if bold else 'msyh.ttc')), size)
         draw.text((x,y), text, font=font, fill=colour, anchor=anchor)
 
-    label(40,18,'W17   /   奔驰侧面涂装',30,'#f5f6f5',True)
+    label(40,18,'W17   /   奔驰侧面涂装' + ('　·　实拍机位' if matched else '　·　应用正侧'),30,'#f5f6f5',True)
     label(1240,32,'PADDOCK     /     2026',16,'#61dccc',True,'ra')
-    boxes = ['巴林测试实拍','初版模型','调整后模型' + ('  ·  试样' if width else '')]
+    boxes = ['巴林测试实拍','调整前模型','调整后模型' + ('  ·  试样' if width else '')]
     for i, (row, title) in enumerate(zip(frames, boxes)):
         top = 75 + 316*i
         draw.line((40,top,1240,top), fill='#3b4445')
@@ -109,7 +132,9 @@ def board(root, width):
         for hub in HUBS:
             x = round(hub.real)+40
             draw.line((x,top+303,x,top+309), fill='#61dccc', width=2)
-    label(40,1031,'以前后轮心对齐。模型图只做整体缩放、旋转和平移，保留车身轮廓和商标的实际相对位置。',16,'#b4bfbe')
+    line = ('按巴林实拍的前后轮心标定，偏离正侧约 9.4°。两版模型共用相机、快门与灯光。保留比赛版 63 号。'
+            if matched else '以两轮轮心对齐。正侧模型与实拍方向相差约 9.4°，判断标志位置请参看赛道机位。')
+    label(40,1031,line,16,'#b4bfbe')
     return im
 
 
@@ -117,12 +142,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root',type=Path)
     parser.add_argument('--trial',type=int,default=0)
+    parser.add_argument('--track', action='store_true')
     args = parser.parse_args()
+    assert not (args.track and args.trial)
     root = args.root.resolve(strict=True)
     directory = root/'latest/audit'
     assert __debug__ and root.name == 'paddock_atelier' and directory.resolve(strict=True)==directory
-    path = directory/'W17-Register.jpg'
-    frame = board(root,args.trial)
+    path = directory/('W17-Track.jpg' if args.track else 'W17-Register.jpg')
+    frame = board(root,args.trial,args.track)
     pending = path.with_suffix('.pending')
     assert not path.is_symlink() and not pending.is_symlink()
     with pending.open('xb') as f:

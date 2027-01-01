@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="Paddock / Registration">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>涂装复核 · Paddock 2026</title>
+<style>
+:root{color-scheme:light;--paper:#f5f5f4;--ink:#18191b;--faint:#626367;--line:#d7d7d5;--red:#d40816}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei UI",sans-serif}
+button,select,input{font:inherit;color:inherit;cursor:pointer}button,select{background:none;border:0;padding:9px 11px;border-radius:7px;font-weight:600}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #008fc1;outline-offset:3px}
+a{color:inherit;text-underline-offset:4px}button:hover{background:#e5e5e4}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+header,main,footer{width:min(100% - 6vw,1510px);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:22px;min-height:77px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font:italic 900 22px Arial;letter-spacing:-1px}
+.brand::before{display:block;content:"";width:19px;height:17px;margin-left:2px;background:linear-gradient(90deg,var(--red) 64%,transparent 64% 77%,var(--red) 77%);transform:skew(-22deg)}
+.mono,.tag{font:600 12px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.09em;font-variant-numeric:tabular-nums}
+.tag{color:var(--red);font-size:15px;letter-spacing:.02em}
+header .mono,footer,.caption,small{color:var(--faint)}
+nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header nav{margin-left:auto}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,3vw,40px);font-weight:750;letter-spacing:-.04em}
+h2{font-size:20px;font-weight:700;letter-spacing:-.025em}h2 span{margin-right:14px}
+.intro,.lead,.rowhead,.tools{display:flex;gap:10px 24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.intro{padding:25px 0 15px}.intro p,.rowhead p,.lead p{color:var(--faint)}.intro p{font-size:14px}
+section{padding:16px 0 23px;border-top:1px solid var(--line)}
+#folios{padding:0 0 14px;gap:6px}.photo #folios{display:none}
+.rowhead{margin-bottom:11px}.rowhead p{font-size:14px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;min-width:0}
+.frame{width:100%;background:#181a1e;overflow:hidden;position:relative;border-radius:6px;aspect-ratio:var(--ratio)}
+.frame img{display:block;position:absolute;max-width:none;height:auto}
+.frame b{position:absolute;top:12px;left:12px;padding:5px 10px;font-size:12px;letter-spacing:.08em;line-height:1.5;border-radius:4px;background:#1d1d20de;color:#fff;pointer-events:none}
+.frame b.now{background:var(--red)}.shot{display:block;cursor:zoom-in}.shot:hover{outline:2px solid var(--faint);outline-offset:2px}
+#teams{display:flex;overflow:auto;gap:6px;margin:0;padding:15px 1px;scrollbar-width:thin}#teams button{flex:none;min-width:112px;text-align:left}
+#teams button .mono{display:block;letter-spacing:.04em;margin-top:3px;opacity:.78}#teams button img{display:block;width:98px;height:53px;object-fit:cover;border-radius:4px;margin-bottom:6px}
+.lead{padding:14px 0 18px}.tools{border-top:1px solid var(--line);padding:12px 0}select{max-width:100%;border:1px solid var(--line)}
+#stage{padding:0 0 20px}.links{display:flex;gap:12px 22px;flex-wrap:wrap;margin:14px 0;font-size:14px}
+#over{position:absolute;inset:0;clip-path:inset(0 0 0 var(--cut))}#over b{left:auto;right:12px}
+#bar{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:white}
+#bar:after{content:'↔';display:grid;place-items:center;position:absolute;top:48%;transform:translate(-46%,-50%);background:white;color:black;font:bold 24px Arial;width:38px;height:38px;border-radius:100%}
+#slider{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y}
+#stage:focus-within .swipe{outline:3px solid #008fc1}
+.raw{display:block;background:#202125;border-radius:6px;overflow:hidden}.raw img,video{width:100%;height:auto;display:block}
+.stacked{display:grid;gap:16px}.caption{display:block;font-size:13px;line-height:1.65;margin:10px 0}
+#stage>video{max-height:74vh;background:#161719;border-radius:6px}
+footer{border-top:1px solid var(--line);padding:18px 0 35px;font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+[hidden]{display:none!important}.photo header nav,.photo footer,.photo #detail{display:none}.photo header{min-height:57px}.photo .intro{padding:14px 0}.photo .intro h1{font-size:30px}.photo section{padding:12px 0 18px}
+@media(max-width:850px){header{flex-wrap:wrap;gap:8px 14px;padding:14px 0}header nav{order:3;width:100%;margin-left:0}header .mono{font-size:10px}.pair{grid-template-columns:1fr}
+h2{font-size:17px}.frame b{font-size:10px;top:6px;left:6px;padding:4px 7px}.intro{padding-top:18px}button,select{font-size:14px;padding:9px}.tools{align-items:stretch}nav{gap:3px}.rowhead p{font-size:13px}#teams button{min-width:100px;font-size:13px}#teams button img{width:84px;height:48px}}
+@media(prefers-color-scheme:dark){body:not(.photo){--paper:#151516;--ink:#fafafa;--line:#38383a;--faint:#b9b9ba;--red:#f13339;color-scheme:dark}body:not(.photo) button:hover:not([aria-pressed=true]){background:#2b2b2e}}
+.comparison{width:min(100%,1180px);margin:0 auto}.pick{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:var(--paper);border-top:1px solid var(--line);padding:10px 0}
+.pick label{display:flex;align-items:center;gap:7px;cursor:pointer}.pick input{accent-color:var(--red);width:16px;height:16px}
+.aligned{cursor:crosshair;background:#0b0b0b;user-select:none}.aligned img{transform-origin:top left;pointer-events:none}
+.point .aligned i,.point .aligned em{position:absolute;background:#fff;box-shadow:0 0 0 1px #0007;pointer-events:none}
+.point .aligned i{height:100%;left:var(--x);width:1px}.point .aligned em{width:100%;top:var(--y);height:1px}
+.comparison .caption{margin:6px 0;font-weight:600;color:var(--ink)}.comparison figure+figure{margin-top:14px}
+.rowhead a,.rowhead p a{margin-left:12px;font-weight:650;color:var(--ink)}.photo .rowhead a{display:none}
+@media(min-width:851px){.comparison{width:min(100%,var(--fit,1180px))}}
+.locate{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;padding-bottom:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.locate label{display:flex;align-items:center;gap:10px;font-weight:600}.locate select{font-weight:500;font-size:14px;padding:6px 9px}
+.aligned .rule,.aligned .tick{pointer-events:none;position:absolute;top:0;bottom:0}
+.aligned .rule{border-left:1px dashed #6ff2dc;filter:drop-shadow(0 0 1px #000)}
+.aligned .tick{width:0;filter:drop-shadow(0 0 1px #000)}
+.aligned .tick:before,.aligned .tick:after{content:'';position:absolute;left:-6px;border:6px solid transparent}
+.aligned .tick:before{top:0;border-top:9px solid white}.aligned .tick:after{bottom:0;border-bottom:9px solid white}
+.aligned .level,.aligned .alt{position:absolute;left:0;right:0;pointer-events:none;filter:drop-shadow(0 0 1px #000)}
+.aligned .level{border-top:1px dashed #6ff2dc99}.aligned .alt{height:0}
+.aligned .alt:before,.aligned .alt:after{content:'';position:absolute;top:-6px;border:6px solid transparent}
+.aligned .alt:before{left:0;border-left:9px solid white}.aligned .alt:after{right:0;border-right:9px solid white}
+.aligned.mute :is(.rule,.tick,.level,.alt){display:none}
+.locate label input{accent-color:var(--red);margin:0;width:16px;height:16px}
+.locate [role=status]{font-size:13px;line-height:1.5}
+#registerTable{font-variant-numeric:tabular-nums;font-size:14px;border-top:1px solid var(--line);margin:4px 0 12px}
+#registerTable summary{cursor:pointer;padding:11px 0;font-size:13px;font-weight:600}
+#registerTable table{width:100%;max-width:860px;table-layout:fixed;border-collapse:collapse}
+#registerTable th,#registerTable td{padding:7px 0;text-align:left;border-bottom:1px solid var(--line)}
+#registerTable tr>*:first-child{width:37%;padding-right:7px}
+#registerTable td{white-space:nowrap}
+#registerTable button{color:var(--ink);overflow-wrap:anywhere;white-space:normal;font-size:inherit;font-weight:560;text-align:left;border:0;border-radius:0;padding:4px 0;background:transparent}
+#registerTable button:hover{text-decoration:underline}
+@media(max-width:565px){#registerTable{font-size:12px}#registerTable tr>*:first-child{width:34%}}
+@media(max-width:365px){#registerTable td{white-space:normal}}
+</style>
+</head>
+<body>
+<header><div class="brand">Paddock</div><nav id="route" aria-label="模式"><button id="home">重点对照</button><button id="browse">逐车检查</button></nav><span class="mono">ATELIER &nbsp; / &nbsp; 2026</span></header>
+<main>
+<div id="highlights"><div class="intro"><h1>车身商标位置复核</h1><p>相同机位和布光　·　点击图片可查看原片</p></div><nav id="folios" aria-label="对照分组" hidden></nav><div id="rows"></div></div>
+<div id="detail" hidden>
+<div id="teams" aria-label="车队"></div>
+<div class="lead"><h1 id="car"></h1><p id="note"></p></div>
+<div class="tools"><nav id="modes" aria-label="查看方式"></nav><nav><select id="cam" aria-label="机位"></select><button id="fit">全幅</button></nav></div>
+<div id="stage"></div><div id="links" class="links"></div>
+</div></main>
+<footer><span>实拍与模型分别标注。测试与比赛涂装可能随场次变化。</span><span class="mono" aria-label="收录车辆数" id="counter"></span></footer>
+<script>
+'use strict';
+const cars=__CARS__;
+const $=id=>document.getElementById(id);
+const cameras={side:'正侧',cockpit:'座舱俯视',feature:'斜侧',survey:'斜俯视'};
+const detailNames={pair:'前后对照',slide:'滑动对照',ref:'实拍对齐',roof:'座舱对照',profile:'全车漆层',bank:'侧箱漆层',film:'移动灯光'};
+const first=[
+ ['RB22','survey',[.237,.365,.675,.750],'侧箱上沿的第二行 ORACLE 已清除，蓝色菱纹保留。'],
+ ['W17','side',[.187,.326,.604,.618],'PETRONAS 移到青绿带下，TeamViewer 与 AMD 分开。']
+];
+if(cars.some(c=>c.code==='MCL40'))first.push(
+ ['MCL40','side',[.511,.397,.720,.531],'在前胎和侧箱之间为 DP WORLD 的末字母留出空间。'],
+ ['AMR26','side',[.478,.423,.680,.592],'Cognizant 收进两根支架之间，保留上方 Circle8 的位置。']
+);
+const pages=[['商标位置',first,'车身商标位置复核']];
+const curves=[
+ ['FW48','feature',[.484,0,.994,.432],'顺着引擎盖展开 ATLASSIAN，让 Gulf 圆标避开侧箱上沿。'],
+ ['MCL40','feature',[.014,.002,.914,.545],'把彩星放回 Gemini 前方，去掉进气口旁多出的 Cisco 笔画。','Gemini · Cisco'],
+ ['A526','feature',[.131,.033,.936,.925],'接好 eni 图案，将 BWT 留在侧箱外壁，露出完整的内侧蓝漆。'],
+ ['VCARB-03','cockpit',[.210,.586,.872,.995],'清掉肩部多出的绿色弧线和通道里的白字。']
+];
+const inner=[
+ ['VF-26','cockpit',[.143,.017,.797,.419],'去掉内侧的黑色竖笔，保留接缝与红线。'],
+ ['R26','cockpit',[.259,.014,.686,.348],'去掉凹面上多余的黑字，保留红银分界。'],
+ ['MAC-26','cockpit',[.048,.637,.665,.998],'去掉重复的字标，接回原有的 5 毫米细线。'],
+ ['SF-26','cockpit',[.156,.622,.573,.996],'去掉白漆上的黑色残印，保留三色线。']
+];
+for(const info of [['曲面衔接',curves,'引擎盖与侧箱曲面'],['内侧漆面',inner,'侧箱内侧与车身收边']]){
+ if(info[1].every(([code,cam])=>cars.some(c=>c.code===code&&c.views[cam])))pages.push(info);
+}
+const stories=pages.flatMap(p=>p[1]);
+let current=cars[0], mode='pair', view=Object.keys(current.views)[0], full=false;
+const ico=(c)=>'<span class="tag">'+c.code+'</span>'+c.title+'　'+c.focus;
+function image(pair,k,cut,flag=true,alt=(k?'修改后':'修改前')){
+ const [a,b,x,y]=cut;
+ const css='width:'+100/(x-a)+'%;top:'+(-100*b/(y-b))+'%;left:'+(-100*a/(x-a))+'%';
+ return '<img decoding="async" alt="'+alt+'" style="'+css+'" src="'+pair[k]+'">'+(flag?'<b class="'+(k?'now':'')+'">'+(k?'修改后':'修改前')+'</b>':'');
+}
+function ratio(pair,cut){return (cut[2]-cut[0])*pair[2]/((cut[3]-cut[1])*pair[3]);}
+function frame(pair,k,cut){
+ return '<a class="shot frame" target="_blank" rel="noopener" href="'+pair[k]+'" style="--ratio:'+ratio(pair,cut)+'">'+image(pair,k,cut)+'</a>';
+}
+function twin(pair,cut){return '<div class="pair">'+frame(pair,0,cut)+frame(pair,1,cut)+'</div>'}
+function crop(car,cam){
+ const a=stories.find(r=>r[0]===car.code&&r[1]===cam);
+ if(a)return a[2];
+ return {side:[.169,.327,.632,.636],feature:[.032,.075,.965,.856],cockpit:[.115,.082,.952,.904]}[cam];
+}
+function show(which=0){
+ const [,rows,heading]=pages[which];
+ document.querySelector('#highlights h1').textContent=heading;
+ const tabs=$('folios');
+ tabs.hidden=pages.length===1;
+ for(const [i,btn] of Array.from(tabs.children).entries())select(btn,i===which);
+ $('rows').innerHTML=rows.map(([code,view,cut,label,focus])=>{
+   const c=cars.find(r=>r.code===code);
+   return '<section><div class="rowhead"><h2>'+ico({...c,focus:focus||({MCL40:'DP WORLD',AMR26:'Cognizant'})[c.code]||c.focus})+'</h2><p>'+label+'<a href="#'+code+'">对照实拍</a></p></div>'+twin(c.views[view],cut)+'</section>';
+ }).join('');
+}
+function select(btn,on){btn.setAttribute('aria-pressed',String(on))}
+function link(path,title){return '<a href="'+path+'" target="_blank" rel="noopener">'+title+'</a>'}
+function raw(path,alt){return '<a class="raw" target="_blank" rel="noopener" href="'+path+'"><img src="'+path+'" alt="'+alt+'"></a>'}
+let zone=0, original=false, badge=-1, studio=false;
+const onTrack=()=>current.pose&&!studio;
+const targets=()=>onTrack()?(current.pose.marks??current.marks?.map(([n,y,w,[r]])=>[n,y,w,[r]])):current.marks;
+const scopes=['整车','尾翼','引擎盖','侧箱','前轮后方','前翼'];
+const readable=(n,axis=0)=>{
+  if(Math.abs(n)<.5)return '约在同一位置';
+  return (axis?(n<0?'偏高':'偏低'):(n<0?'偏后':'偏前'))+'约 '+Math.round(Math.abs(n))+' 像素';
+};
+function readingTable(items,stage){
+  if(!items.every(row=>row[4]?.length===3))return;
+  const details=document.createElement('details');
+  details.id='registerTable';
+  const line=document.createElement('summary');
+  line.textContent='查看 '+items.length+' 处商标的位置读数';
+  const table=document.createElement('table');
+  table.innerHTML='<thead><tr><th>商标</th><th>前后偏差</th><th>高低偏差</th></tr></thead>';
+  const body=document.createElement('tbody');
+  const shift=(v,axis)=>{
+    if(Math.abs(v)<.5)return '≈ 0';
+    return (axis?(v<0?'高 ':'低 '):(v<0?'后 ':'前 '))+Math.round(Math.abs(v));
+  };
+  for(const [i,[name,,,across,up]] of items.entries()){
+    const tr=document.createElement('tr');
+    const title=document.createElement('th'),btn=document.createElement('button');
+    title.scope='row';btn.textContent=name;
+    btn.setAttribute('aria-label','放大检查 '+name);
+    btn.onclick=()=>{
+      badge=i;register(stage);
+      $('badge').focus({preventScroll:true});
+      $('badge').scrollIntoView({block:'nearest'});
+    };
+    title.appendChild(btn);tr.appendChild(title);
+    for(const [axis,[x,a,b]] of [across,up].entries()){
+      const cell=document.createElement('td');
+      cell.textContent=shift(a-x,axis)+' → '+shift(b-x,axis);
+      tr.appendChild(cell);
+    }
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+  const para=document.createElement('p');
+  para.className='caption';
+  para.textContent='修改前 → 修订后，均相对巴林实拍，单位为原图像素。根据可见边界估读，读图误差约几像素。数值四舍五入，点击名称可放大对照。'+
+    (current.code==='W17'?'Microsoft 横向取四色图标中心。Einhell 需为正侧机位的前翼端板留出间隙。':
+     current.code==='AMR26'?'Cognizant 位于两根支架之间，避开后侧支架。':
+     current.code==='MCL40'?'DP WORLD 末字母与前胎之间保留间隙。':'');
+  details.append(line,para,table);
+  stage.querySelector('.locate').after(details);
+}
+let guides=true;
+function sponsorTools(stage, spot, prev, v, t) {
+  const items=targets();
+  if(!items?.length)return;
+  const row=document.createElement('div');
+  row.className='locate';
+  const label=document.createElement('label');
+  label.textContent='定位商标 ';
+  const select=document.createElement('select');
+  select.id='badge';
+  select.add(new Option('选择商标',''));
+  items.forEach(([k],i)=>select.add(new Option(k,i)));
+  select.value=spot?String(badge):'';
+  label.appendChild(select); row.appendChild(label);
+  select.onchange=()=>{
+    badge=select.value===''?-1:Number(select.value);
+    register(stage);
+    $('badge').focus({preventScroll:true});
+  };
+  if(spot){
+    const [name,,,[real,old,now],vertical]=spot;
+    const diff=x=>readable(x-real);
+    const toggle=document.createElement('label');
+    const show=document.createElement('input');
+    show.type='checkbox';show.checked=guides;show.id='showGuides';
+    show.onchange=()=>{
+      guides=show.checked;
+      stage.querySelectorAll('.aligned').forEach(e=>e.classList.toggle('mute',!guides));
+    };
+    toggle.append(show,'标线');row.appendChild(toggle);
+    const note=document.createElement('span');
+    note.setAttribute('role','status');
+    note.textContent=old===undefined?'虚线指示实拍商标的大致中心。移动指针可同时检查两图。':'水平位置　修改前'+diff(old)+'，修订后'+diff(now)+'。'+
+      (vertical?'高度　修改前'+readable(vertical[1]-vertical[0],1)+'，修订后'+readable(vertical[2]-vertical[0],1)+'。':
+      name.startsWith('nu')?'正侧相机与实拍有偏角，前脚的位置请以赛道机位为准。':'');
+    row.appendChild(note);
+  }
+  stage.querySelector('.pick').after(row);
+  readingTable(items,stage);
+  if(!spot)return;
+  const [name,,width,values,vertical]=spot;
+  const [real]=values;
+  const x0=Math.max(0,Math.min(1200-width,real-width/2));
+  const axis=x=>100*(x-x0)/width+'%';
+  const marks=[real,values[prev?1:2]];
+  stage.querySelectorAll('.aligned').forEach((el,k)=>{
+    el.classList.toggle('mute',!guides);
+    const line=document.createElement('span');
+    line.className='rule';
+    line.style.left=axis(real);
+    el.appendChild(line);
+    if(marks[k]===undefined)return;
+    const tick=document.createElement('span');
+    tick.className='tick';
+    tick.style.left=axis(marks[k]);
+    el.appendChild(tick);
+    if(vertical){
+      const at=val=>100*(val-v)/t+'%';
+      const level=document.createElement('span'),alt=document.createElement('span');
+      level.className='level';alt.className='alt';
+      level.style.top=at(vertical[0]);
+      alt.style.top=at(vertical[k===0?0:prev?1:2]);
+      el.append(level,alt);
+    }
+  });
+  if(values.length===1)return;
+  const help=document.createElement('p');
+  help.className='caption';
+  help.textContent='虚线对准实拍中心，白色三角指向各图的商标中心。'+
+    (name.startsWith('Microsoft')?'取四色图标中心。':'按可见图案边界人工估读，误差约几像素。')+
+    '读数以 1200 像素宽的原图为准。';
+  $('sync').after(help);
+}
+function register(stage){
+  const s=current.shot, [a,b,x,y]=s.matrix, [r,ry]=s.rear, [f,fy]=s.front;
+  const h=s.height, length=f-r;
+  const regions=[[0,0,1200,h],[0,0,320,h*.92],[r-6,0,length*.61,h*.59],
+                 [r+length*.14,h*.32,length*.69,h*.56],[f-length*.54,h*.30,length*.55,h*.60],
+                 [f-45,h*.29,1245-f,h*.71]];
+  const spot=targets()?.[badge];
+  const [u,v,w,t]=spot?[
+    Math.max(0,Math.min(1200-spot[2],spot[3][0]-spot[2]/2)),
+    Math.max(0,Math.min(h-spot[2]*.43,spot[1]-spot[2]*.215)),
+    spot[2],spot[2]*.43]:regions[zone];
+  const angle=Math.atan2(b,a), scale=Math.hypot(a,b);
+  const pos=(px,py,width)=>'left:'+100*(px-u)/w+'%;top:'+100*(py-v)/t+'%;width:'+100*width/w+'%';
+  const fig=(caption,source,css)=>'<figure><figcaption class="caption">'+caption+'</figcaption>'+
+    '<div class="frame aligned" style="--ratio:'+w/t+'"><img draggable="false" decoding="async" src="'+source+
+    '" alt="'+caption+'" style="'+css+'"><i></i><em></em></div></figure>';
+  const matched=onTrack();
+  const prev=original&&!!(matched||current.views.side);
+  const [image,cx,cy,cw]=matched?current.pose.plates[prev?0:1]:[prev?current.views.side[0]:current.photo];
+  const modelPose=matched?pos(-cx/3,-cy/3,cw/3):pos(x,y,1920*scale)+';transform:rotate('+angle+'rad)';
+  const angleNote=matched?'赛道机位相对正侧偏转约 '+Math.abs(current.pose.yaw)+'°，两版共用相机、布光和快门。':'展厅为正侧视角。实拍有偏角，靠近车身中线的部件会显得前后错开。';
+  stage.innerHTML='<div class="pick"><nav id="zones" aria-label="放大部位">'+scopes.map((z,i)=>
+    '<button aria-pressed="'+(!spot&&zone===i)+'">'+z+'</button>').join('')+'</nav>'+
+    (current.pose?'<label>机位<select id="lens"><option value="track">跟随实拍</option><option value="studio" '+(studio?'selected':'')+'>应用正侧</option></select></label>':'')+
+    (matched||current.views.side?'<label><input type="checkbox" id="before" '+(prev?'checked':'')+'> 切回修改前</label>':'')+'</div>'+
+    '<div class="comparison" id="sync">'+fig('01　巴林测试实拍',s.src,pos(0,-s.top,1200))+
+    fig((prev?'02　修改前模型':'02　修订后模型')+(matched?'　·　赛道机位':'　·　应用正侧'),image,modelPose)+'</div>'+
+    '<p class="caption">前后轮心对齐。'+angleNote+' 移动鼠标或轻触图片，两张图会同步标出同一点。</p>';
+  sponsorTools(stage,spot,prev,v,t);
+  const panes=matched?current.pose.panes:current.panes;
+  if(panes&&!spot){
+    const offsets=panes.map(([real,old,now],k)=>
+      (k?'前翼':'引擎盖')+'约 '+Math.round(Math.abs(old-real))+' → '+Math.round(Math.abs(now-real))+' 像素');
+    const readout=document.createElement('p');
+    readout.className='caption';
+    readout.textContent='Microsoft 四色图标与 1200 像素宽实拍的水平偏差（初版 → 修订版）　'+offsets.join('，')+'。'+(matched?'':'这组读数包含机位偏角造成的偏差。');
+    stage.appendChild(readout);
+  }
+  $('links').innerHTML=link(s.src,'巴林实拍原图')+link(image,matched&&prev?'赛道原版图（最下行）':'模型侧照')+link(current.art,'车队侧视参考')+
+    (current.register?link(matched?current.matched:current.register,matched?'奔驰赛道对照':'奔驰正侧对照'):'')+(current.profile?link(current.profile,'左右两侧漆层'):'')+
+    link(current.model,'Blender 工程');
+  Array.from($('zones').children).forEach((b,i)=>b.onclick=()=>{zone=i;badge=-1;register(stage)});
+  if($('lens'))$('lens').onchange=e=>{
+    studio=e.target.value==='studio';
+    if(studio&&!current.views.side)original=false;
+    register(stage);
+    $('lens').focus({preventScroll:true});
+  };
+  if($('before'))$('before').onchange=e=>{original=e.target.checked;register(stage)};
+  const box=$('sync');
+  box.style.setProperty('--fit','min(1180px,max(590px,'+(37*w/t)+'vh))');
+  function cursor(e){
+    const rect=e.currentTarget.getBoundingClientRect();
+    box.style.setProperty('--x',100*(e.clientX-rect.left)/rect.width+'%');
+    box.style.setProperty('--y',100*(e.clientY-rect.top)/rect.height+'%');
+    box.classList.add('point');
+  }
+  for(const el of box.querySelectorAll('.aligned')){
+    el.onpointerdown=el.onpointermove=cursor;
+    el.onpointerleave=e=>{if(e.pointerType==='mouse')box.classList.remove('point')};
+  }
+}
+let overheadIndex=0, showBaseRoof=false;
+function cockpitCompare(stage) {
+ const boxes=[
+   ['整幅',[0,0,1,1]],
+   ['Halo',[.142,.688,.434,.824]],
+   ['进气口与机盖',[.358,.445,.814,.779]],
+   ['侧箱银色条纹',[.054,.632,.765,.993]],
+ ];
+ const labels=boxes.map(([title],index)=>'<button aria-pressed="'+(overheadIndex===index)+'">'+title+'</button>').join('');
+ const print=current.views.cockpit[showBaseRoof?0:1];
+ const crop=boxes[overheadIndex][1];
+ const plate=(src,title)=>{
+   const pair=[src,src,1200,750];
+   return '<figure><figcaption class="caption">'+title+'</figcaption>'+
+      '<a class="shot frame" target="_blank" rel="noopener" href="'+src+'" style="--ratio:'+ratio(pair,crop)+'">'+
+      image(pair,0,crop,false,title)+'</a></figure>';
+ };
+ stage.innerHTML='<div class="pick"><nav id="cockpitZones" aria-label="俯视部位">'+labels+'</nav>'+
+   '<label><input type="checkbox" id="roofOriginal" '+(showBaseRoof?'checked':'')+'> 切回修改前</label></div>'+
+   '<div class="pair">'+plate(current.overhead,'01　座舱参考原图')+plate(print,showBaseRoof?'02　修改前模型':'02　修订后模型')+'</div>'+
+   '<p class="caption">看 Halo 上方的 Marriott Bonvoy 和外侧的 AMD，再沿进气口接缝检查 Microsoft。参考图与模型的视角略有区别。两版模型采用同一机位与布光。</p>';
+ Array.from($('cockpitZones').children).forEach((button,i)=>button.onclick=()=>{overheadIndex=i;cockpitCompare(stage)});
+ $('roofOriginal').onchange=e=>{showBaseRoof=e.target.checked;cockpitCompare(stage)};
+ $('links').innerHTML=link(current.overhead,'座舱参考原图')+link(print,'模型俯视原片')+
+    link(current.saddle,'两侧漆层 · 正侧、53°、正俯')+link(current.model,'Blender 工程');
+}
+function scene(){
+ const stage=$('stage'), pair=current.views[view], cut=full?[0,0,1,1]:crop(current,view);
+ for(const el of $('modes').children) select(el,el.dataset.view===mode);
+ $('cam').hidden=$('fit').hidden=!(mode==='pair'||mode==='slide');
+ $('fit').textContent=full?'细节':'全幅';
+ $('links').innerHTML=link(pair[0],'修改前模型')+link(pair[1],'修改后模型')+link(current.model,'Blender 工程')+(current.clip?link(current.clip,'查看灯光短片'):'');
+ if(mode==='pair') stage.innerHTML=twin(pair,cut);
+ if(mode==='slide'){
+    stage.innerHTML='<div class="frame swipe" style="--cut:50%;--ratio:'+ratio(pair,cut)+'">'+image(pair,0,cut)+'<div id="over">'+image(pair,1,cut)+'</div><i id="bar"></i><input aria-label="拖动分界查看修改前后" id="slider" type="range" min="0" max="1000" value="500"></div>';
+    $('slider').oninput=e=>e.target.parentElement.style.setProperty('--cut',e.target.value/10+'%');
+ }
+  if(mode==='ref')register(stage);
+ if(mode==='roof')cockpitCompare(stage);
+ if(mode==='profile')stage.innerHTML=raw(current.profile,'车身与前后翼两侧的涂装')+'<small class="caption">从两侧检查字标的顺序和位置。这里显示移动端网格的车漆，暂时隐藏轮胎、悬架和灯光。最终遮挡以完整模型为准。</small>';
+ if(mode==='bank')stage.innerHTML=raw(current.banks,'两侧正投影与 58° 俯视')+'<small class="caption">上排为两侧正投影，下排为同侧 58° 俯视。仅显示展厅网格的侧箱和引擎盖等漆层，隐藏车轮、Halo 与灯光，便于辨认残笔。使用 WebGL 检查共享着色代码。</small>';
+ if(mode==='film')stage.innerHTML='<video controls playsinline preload="metadata" loop muted poster="'+current.thumb+'" src="'+current.clip+'"></video>';
+}
+function choose(c){
+ if(current!==c){badge=-1;original=false}
+ current=c;
+ if(mode==='roof'&&!c.overhead)mode='ref';
+ $('modes').querySelector('[data-view="roof"]').hidden=!c.overhead;
+ for(const el of $('teams').children)select(el,el.dataset.code===c.code);
+ $('car').textContent=c.title+' '+c.code;
+ $('note').textContent=c.note;
+ view=Object.keys(c.views)[0];
+ $('cam').innerHTML=Object.keys(c.views).map(k=>'<option value="'+k+'">'+cameras[k]+'</option>').join('');
+ scene();
+}
+function route(detail){
+ $('highlights').hidden=detail;$('detail').hidden=!detail;
+ select($('home'),!detail);select($('browse'),detail);
+ if(detail){choose(current)}else{$('stage').replaceChildren()}
+}
+$('home').onclick=()=>{if(location.hash)history.replaceState(null,'',location.pathname+location.search);route(false)};
+$('browse').onclick=()=>route(true);
+$('cam').onchange=e=>{view=e.target.value;scene()};
+$('fit').onclick=()=>{full=!full;scene()};
+for(const car of cars){
+ const btn=document.createElement('button');btn.dataset.code=car.code;
+ btn.innerHTML='<img loading="lazy" src="'+car.thumb+'" alt="">'+car.title+'<span class="mono">'+car.code+'</span>';
+ btn.onclick=()=>{if(location.hash)history.replaceState(null,'','#'+car.code);choose(car)};$('teams').appendChild(btn);
+}
+for(const [key,title] of Object.entries(detailNames)){
+ if(!cars[0].banks&&['profile','bank'].includes(key))continue;
+ if(key==='film'&&!cars[0].clip)continue;
+ const b=document.createElement('button');b.textContent=title;b.dataset.view=key;b.onclick=()=>{mode=key;scene()};$('modes').appendChild(b);
+}
+$('counter').textContent=('0'+cars.length).slice(-2)+' CARS';
+if(location.search==='?plate')document.body.classList.add('photo');
+function follow(){
+  const [target,spot]=location.hash.slice(1).split('/');
+  const c=cars.find(t=>target===t.code);
+  if(c){
+    current=c;mode=spot==='cockpit'&&c.overhead?'roof':'ref';studio=false;original=false;zone=0;
+    overheadIndex=0;showBaseRoof=false;
+    badge=spot&&mode==='ref'?targets().findIndex(([name])=>encodeURIComponent(name)===spot):-1;
+    route(true);
+    (mode==='roof'?$('cockpitZones'):badge<0?document.querySelector('#teams [aria-pressed=true]'):$('badge')).scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  else route(false);
+}
+pages.forEach(([label],i)=>{
+ const b=document.createElement('button');
+ b.textContent=label;b.onclick=()=>show(i);
+ $('folios').appendChild(b);
+});
+show();follow();
+window.addEventListener('hashchange',follow);
+</script>
+</body></html>
