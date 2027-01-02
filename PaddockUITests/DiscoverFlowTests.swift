@@ -446,7 +446,23 @@ final class DiscoverFlowTests: XCTestCase {
             if code != "W17" { next.tap() }
             XCTAssertTrue(app.staticTexts[code].waitForExistence(timeout: 10), code)
             waitForCar(code, in: app)
-            keepScreen("Atelier-Track-" + code.replacingOccurrences(of: " ", with: "-"))
+            let trackName = "Atelier-Track-" + code.replacingOccurrences(of: " ", with: "-")
+            keepScreen(trackName)
+            // W17 has a side/print pair below. R26 records both sides of
+            // its bodywork selector in inspectR26Sidepods. The other nine
+            // need the same side preset to check the actual Metal lettering.
+            if code != "W17" && code != "R26" {
+                let side = app.buttons["atelier-view-1"]
+                let strip = app.scrollViews["atelier-views"]
+                for _ in 0..<3 where !side.isHittable { strip.swipeRight(velocity: .slow) }
+                XCTAssertTrue(side.isHittable, code)
+                side.tap()
+                XCTAssertTrue(side.isSelected, code)
+                waitForCar(code, in: app, collection: "赛道版")
+                keepScreen(trackName + "-Side")
+                app.buttons["atelier-reset"].tap()
+                waitForCar(code, in: app, collection: "赛道版")
+            }
             if code == "RB22" || code == "VF-26" {
                 let intake = code == "RB22" ? "redbull-intake" : "haas-intake"
                 inspectTrackKit(code, id: intake, names: ("原版进气口", "巴林短翼"),
