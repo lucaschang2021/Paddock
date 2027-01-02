@@ -81,6 +81,29 @@ final class RadarFlowTests: XCTestCase {
         return item.waitForNonExistence(timeout: 5)
     }
 
+    /// A grid button can be hittable through a strip above the tab bar.
+    /// Frame the entire poster and its facts before capturing or tapping.
+    @MainActor
+    private func frameDirectoryCard(_ row: XCUIElement, in app: XCUIApplication) {
+        reveal(row, in: app)
+        let screen = app.frame
+        let usable = screen.inset(by: UIEdgeInsets(top: 58, left: 0, bottom: 92, right: 0))
+        for _ in 0..<6 {
+            let box = row.frame
+            if box.width > screen.width * 0.3, box.height > box.width,
+               usable.contains(box), row.isHittable {
+                print("DISCOVER_CARD top=\(Int(box.minY)) bottom=\(Int(box.maxY)) viewport=\(Int(screen.height))")
+                return
+            }
+            let travel = min(screen.height * 0.42, max(80, abs(box.midY - usable.midY)))
+            let upwards = box.midY >= usable.midY
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: upwards ? 0.72 : 0.22))
+            let end = start.withOffset(CGVector(dx: 0, dy: upwards ? -travel : travel))
+            start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTFail("Expected a fully visible public event card above the tab bar")
+    }
+
     /// One web view must match every ticket condition in a single query,
     /// twice. Avoid copying the entire external page into the test process.
     @MainActor
@@ -98,12 +121,16 @@ final class RadarFlowTests: XCTestCase {
         // Never reuse that launch-time rectangle after a toolbar/tip change.
         let expiry = Date().addingTimeInterval(125)
         var first: Int64?
-        var nextTipCheck = Date()
+        let started = Date()
+        var passes = 0
+        var queryMS = 0
         var printed = Set<String>()
         repeat {
-            if first == nil, Date() >= nextTipCheck {
-                nextTipCheck = dismissToolbarTip(safari) ? .distantFuture : Date().addingTimeInterval(6)
-            }
+            // The ticket check is read-only. No app-opening prompt needs a tap
+            // here. Searching the whole Safari tree for a toolbar lesson on
+            // every load also stalls while a large page is being constructed.
+            let began = Date()
+            passes += 1
             var visible = false
             if safari.state == .runningForeground && target.exists {
                 let bounds = safari.frame
@@ -120,8 +147,13 @@ final class RadarFlowTests: XCTestCase {
                 if printed.insert(marker).inserted { print(marker) }
                 visible = inView && !target.descendants(matching: .any).matching(other).firstMatch.exists
             }
+            queryMS += Int(Date().timeIntervalSince(began) * 1000)
             if visible && safari.state == .runningForeground {
-                if let first { return first }
+                if let first {
+                    let total = Int(Date().timeIntervalSince(started) * 1000)
+                    print("TICKET_QUERY passes=\(passes) queries_ms=\(queryMS) total_ms=\(total)")
+                    return first
+                }
                 first = Int64(Date().timeIntervalSince1970 * 1000)
             } else { first = nil }
             RunLoop.current.run(until: Date().addingTimeInterval(1))
@@ -483,7 +515,7 @@ final class RadarFlowTests: XCTestCase {
             }
             if !centered(card) {
                 card = app.buttons["grid-" + id].firstMatch
-                reveal(card, in: app)
+                frameDirectoryCard(card, in: app)
             }
             XCTAssertTrue(card.isHittable, "Expected the reviewed Discover card")
             XCTAssertFalse(app.buttons["重新连接"].exists)
