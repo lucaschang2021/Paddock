@@ -372,6 +372,60 @@ final class RadarFlowTests: XCTestCase {
         print("MOBILE_TICKET tap_to_xctest_ms=\(Int(-tapped.timeIntervalSinceNow * 1000))")
     }
 
+    /// Replay just the public destination of each automatically published
+    /// notice. Never fabricate a receipt, acknowledge a click or pair a device.
+    @MainActor
+    func testPublicNoticeDestinations() throws {
+        let (host, _) = try approvedPilot()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        let action = "前往官方预约"
+        func capture(_ name: String) {
+            let image = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
+                                      uniformTypeIdentifier: "public.png")
+            image.name = "Mobile-" + name + ".png"
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        func visit(_ id: String, _ name: String, _ fields: [String], bookable: Bool) throws {
+            let url = try XCTUnwrap(URL(string: "https://" + host + "/?event=" + id))
+            let started = Int64(Date().timeIntervalSince1970 * 1000)
+            safari.open(url)
+            let result = stablePage(safari, name: name, required: fields + (bookable ? [action] : []),
+                                    forbidden: ["允许通知并配对", "暂时找不到这条活动"] +
+                                        (bookable ? [] : [action, "开放预约"]), ticket: false)
+            let seen = try XCTUnwrap(result)
+            let actions = safari.webViews.firstMatch.descendants(matching: .link)
+                .matching(NSPredicate(format: "label CONTAINS %@", action))
+            XCTAssertEqual(actions.count, bookable ? 1 : 0)
+            if bookable { XCTAssertTrue(actions.firstMatch.isHittable) }
+            print("PUBLIC_NOTICE_PAGE \(name) open_to_xctest_ms=\(seen - started)")
+            capture(name)
+        }
+        try visit("d042143d-4946-86c2-a6b4-4438c88ee7da", "Watch", [
+            "F1 The Show Official Watch Party", "Allianz MiCo", "Milan", "2027 年 2 月 18 日",
+            "门票尚未开售", "F1 Unlocked", "预登记不保证入场"], bookable: false)
+        try visit("6c646648-1312-8028-a66e-449172cdd43d", "Casa", [
+            "Casa F1", "Milan", "Automobile Club Milano", "2027.02.17", "2027.02.20",
+            "预约待确认", "暂无已核实的预约入口"], bookable: false)
+        try visit("4fe16460-38eb-85ed-a6e4-0293e082fd3e", "London", [
+            "W50 Live: Williams, 50 Years of F1 Racing", "London", "26 Leake Street, Waterloo",
+            "2027.02.11", "2027.02.28", "开放预约"], bookable: true)
+        let book = safari.webViews.firstMatch.descendants(matching: .link)
+            .matching(NSPredicate(format: "label CONTAINS %@", action)).firstMatch
+        guard book.isHittable else {
+            XCTFail("No immediately usable W50 booking")
+            return
+        }
+        let tap = Int64(Date().timeIntervalSince1970 * 1000)
+        book.tap()
+        let first = try XCTUnwrap(stablePage(safari, name: "Universe", required: [
+            "Williams", "W50 Live", "Leake St", "London", "Get Tickets"],
+            forbidden: [action, "允许通知并配对"], ticket: false))
+        let confirmed = Int64(Date().timeIntervalSince1970 * 1000)
+        print("PUBLIC_NOTICE_UNIVERSE tap_to_xctest_ms=\(first-tap) confirm_again_ms=\(confirmed-first)")
+        capture("Universe")
+    }
+
     /// An opt-in, read-only check of the signed public projection. No fixture,
     /// simulated clock, push authorization, live-stream override or order flow.
     @MainActor
