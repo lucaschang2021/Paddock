@@ -67,10 +67,23 @@ def publish(book, ledger, build, verify):
         'Matched': ('1cbb34cb89ddcf9a6821e8d216f1258dc16f4b54ce92593ea193ac20bce43677',
                      'fdfc09b49a1ab53c16767a0547059fda401ed212ff769be86a14a0ab3dc1811b'),
     }
+    # Accepted flank proofs before the GR join and the two cockpit marks.
+    spacing = {
+        'VF-26-Surface': ('614aef1669623ac215705bdbce757b1c57658a83733550a1fb962d1339483f6d',
+                          '7db74db784d9de47b0ed94f5a3267eaaba1578798e98f8dc6072741408ce40f4'),
+        'SF-26-Surface': ('9af302e217b9706884d75ff42585b9b3368df55f1952eed02a50db019d5b24d4',
+                          '3c97f699a55f29fa6d9c24d7a2a88c8e800e87726b6e63d0ba02031d196fa5e5'),
+        'Sakhir': ('5e801bfa7f4006697ee041112212f6baeeaaf64497c11dad0583700b37aa1727',
+                   '889fa1804580edd04e394f2f4a6902750138b7169cbd1b9c8e92886596d14918'),
+        'Lineup': ('244cae91c73b28e77c7b329f1aaaf379a55d72b7390c7aa6be0aad9bccdef05c',
+                   '0d94154588cf796accb7a9de4381c180ab43d828e06a21bb807eacdd8915f1d8'),
+        'Matched': ('159c168239c02da3a3a6f3b1d0b261e9a3d03363e0dfecb7d284f2a4397f5db4',
+                    '2d106ac1548e0dfb8aad8be9272416e9d0775f01fdd183f444f2fe1d60edcfec'),
+    }
     expected = ed.digest(book), ed.digest(ledger)
     assert ed.read(ledger)['sha256'] == expected[0]
     if not (book.samefile(original) and ledger.samefile(record)):
-        assert expected in (approved.get(book.stem), measured.get(book.stem))
+        assert expected in (approved.get(book.stem), measured.get(book.stem), spacing.get(book.stem))
     prior = safe(root/'.SideMarks.prev.blend')
     previous = safe(root/'Checks'/'.SideMarks.prev.json')
     assert not prior.exists() and not previous.exists()

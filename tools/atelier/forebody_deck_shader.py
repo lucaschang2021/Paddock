@@ -126,6 +126,53 @@ def stencil(car, ops, register):
 {DIES[car]}"""
 
 
+def lettering():
+    """Use the same station, centres and masks as the optical proofs.
+
+    Read the near-side source at either bank. Its GR was baked after
+    rotating both originals together with the sloping engine cover.
+    """
+    import math
+    from forebody_lettering import DIES, window, position
+    lines = ["""vec3 letterPrint(vec3 p,float team,float mat,vec3 ink,TEX_ARG){
+    float x=p.x,h=p.y,y=-p.z;
+    if(h<.59||h>1.05)return ink;"""]
+    for car, dies in DIES.items():
+        c = Stock()
+        vf = car == 'VF-26'
+        body = '(mat==3.||mat==13.)' if vf else 'mat==3.'
+        white = vector(*(i/255. for i in bytes.fromhex('f2f2f1' if vf else 'f5f5f2')))
+        field, height = window(c, car, 'x', 'y', 'h')
+        lines.extend((f'    if(team=={TEAMS[car]}.&&{body})'+'{ // '+car,
+                      f'        float clean={field};',
+                      '        if(clean<.0001)return ink;',
+                      f'        float level={height};',
+                      '        vec3 pigment='+white+';'))
+        for die in dies:
+            u, v = position(c, 'sign(y)', 'x', 'level', die)
+            a, b, w, h = die.source
+            rgb = vector(*(k/255. for k in bytes.fromhex(die.ink)))
+            lines.append('        { // '+die.name)
+            lines.append(f'            vec2 q=vec2({u},{v});')
+            lines.append(f'            vec2 donor={vector(a,b)}+q*{vector(w,h)};')
+            if vf:
+                lines.append('            donor.y-='+val(math.tan(math.radians(11.6))*w)+'*q.x;')
+            lines.extend(('            vec2 st=(vec2(1901.5,815.)-730.*donor)/vec2(4096.,832.);',
+                          '            float green=PLATE(vec2(0.),vec2(4096.,832.),st).g;'))
+            if vf:
+                bound = 'donor.x' if die.name == 'G' else '-donor.x'
+                cut = '1.047,1.054' if die.name == 'G' else '-1.044,-1.037'
+                lines.append(f'            float gate=smoothstep({cut},{bound})*podStrip(q.y,-.49,.49,.009);')
+                lines.append('            gate*=smoothstep(.618,.622,donor.y);')
+            else:
+                lines.append('            float gate=podStrip(q.y,-.49,.49,.009)*smoothstep(.283,.291,abs(y));')
+            lines.extend(('            gate*=podStrip(q.x,-.48,.48,.009);',
+                          f'            pigment=mix(pigment,{rgb},gate*(1.-smoothstep(.11,.92,green)));',
+                          '        }'))
+        lines.extend(('        return mix(ink,pigment,clean);', '    }'))
+    return '\n'.join([*lines, '    return ink;', '}'])
+
+
 def source():
     lines = [START, """float podStrip(float q,float a,float b,float w){
     return smoothstep(a-w,a+w,q)*(1.-smoothstep(b-w,b+w,q));
@@ -164,7 +211,7 @@ vec3 returnPrint(vec3 p,float team,float mat,vec3 ink,TEX_ARG){
         else:
             lines.append('        return '+result+';')
         lines.append('    }')
-    return '\n'.join([*lines, '    return ink;', '}', END])
+    return '\n'.join([*lines, '    return ink;', '}', lettering(), END])
 
 
 def main():

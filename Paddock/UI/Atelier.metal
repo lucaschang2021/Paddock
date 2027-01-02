@@ -640,7 +640,22 @@ bool cameraSleeve(float team,float span) {
     return false;
 }
 
+// The body and its return share the same side elevation. The seat bed
+// receives no lateral artwork. The inner pod walls lie 142–195 mm from
+// centre at the cockpit, well inside the shoulder and outer transfer.
+bool seatBed(float3 p,float mat) {
+    return mat==1.&&p.x>-.654&&p.x<.168&&abs(p.z)<.188&&p.y>.265&&p.y<.49;
+}
+bool podLiner(float3 p,float3 n,float mat,float team) {
+    if(mat!=2.||p.x<-.647||p.x>.18||p.y<.21||p.y>.696)return false;
+    float z=abs(p.z);
+    // Retain the two separately wrapped transfers above the W17 seat.
+    if(team==0.&&p.x>-.404&&p.x<.063&&p.y>.571&&z>.166)return false;
+    return z<.173||(z<.208&&n.z*sign(p.z)<-.19);
+}
+
 float circuitFinish(float3 p,float3 dye,float3 primary,float mat,float recipe,float team,float race) {
+    if(race>.5&&seatBed(p,mat))return 17.;
     float high=max(max(dye.r,dye.g),dye.b);
     float low=min(min(dye.r,dye.g),dye.b);
     if(race>.5&&(mat==3.||mat==4.)&&p.x>.022&&p.x<.198&&abs(p.z)<.182&&p.y>.788&&p.y<1.012){
@@ -1077,6 +1092,7 @@ float3 vfReturn(float3 p,float mat,float3 coat){
     return mix(coat,float3(.909804,.905882,.894118),mask);
 }
 float3 localFilm(float3 p,float3 colour,float mat,float team,float id,float3 reference) {
+    if(seatBed(p,mat))return float3(.05,.462,.023);
     if(team==8.&&mat==2.&&vfPedestal(p)>.5)return float3(.118,.361,.057);
     if(team==6.&&mat==3.&&id==19.&&p.x>.044&&p.x<.264&&p.y>.794&&p.y<1.&&abs(p.z)<.159){
         float wave=.5+.5*cos(p.x*433.323125);
@@ -1434,7 +1450,9 @@ float3 silverShoulders(float3 p,float3 n,float3 pigment,float3 base,float3 secon
         if(x<-.251){
             // The two readers face each other. Reverse both axes together
             // so neither side prints Signify as a mirror image.
-            float2 st=float2(.5+(z-.214)/.157,.5-side*(x+.322)/.046);
+            // The seat pad masks the inboard end at 157 mm.
+            // Keep the roundel and descender on the 170–260 mm shelf.
+            float2 st=float2(.5+(z-.216)/.107,.5-side*(x+.322)/.032);
             float symbol=PLATE(float2(3752.,2595.),float2(338.,72.),st).r*rect(st);
             float3 face=mix(base,second,smoothstep(.133,.792,symbol));
             float wrap=x+.266+.024*smoothstep(.167,.257,z);
@@ -2463,6 +2481,65 @@ float3 returnPrint(float3 p,float team,float mat,float3 ink,texture2d<float> atl
     }
     return ink;
 }
+float3 letterPrint(float3 p,float team,float mat,float3 ink,texture2d<float> atlas, texture2d<float> probe, texture3d<float> contact, texture2d<float> fogImage, texture3d<float> displayLook, texture3d<float> carField, texture3d<float> opticalResponse, float4 rayPixel, texture2d<float> visibilityCone){
+    float x=p.x,h=p.y,y=-p.z;
+    if(h<.59||h>1.05)return ink;
+    if(team==8.&&(mat==3.||mat==13.)){ // VF-26
+        float clean=podStrip(x,0.562,1.568,0.003)*podStrip((0.205*x+h),0.864,1.144,0.002)*smoothstep((-0.001),0.001,(h-((-0.042)*max(0.0,(x-1.28))+0.624)))*(1.-smoothstep(0.29,0.31,abs(y)));
+        if(clean<.0001)return ink;
+        float level=((-0.205)*max(0.0,(x-1.251))*(1.-smoothstep(0.974,1.111,(0.205*x+h)))+(0.205*x+h));
+        float3 pigment=float3(0.9490196,0.9490196,0.945098);
+        { // R
+            float2 q=float2((sign(y)*(x-1.089)+0.214)*1.7331023,((-0.097)*(1.-smoothstep((-0.197),0.025,(sign(y)*(x-1.089)+0.214)*1.7331023))*(1.-smoothstep((-0.438),0.035,(level-1.002)*4.6728972))+(level-1.002)*4.6728972));
+            float2 donor=float2(0.818,0.854)+q*float2(0.492,0.212);
+            donor.y-=0.1009931*q.x;
+            float2 st=(float2(1901.5,815.)-730.*donor)/float2(4096.,832.);
+            float green=PLATE(float2(0.),float2(4096.,832.),st).g;
+            float gate=smoothstep(-1.044,-1.037,-donor.x)*podStrip(q.y,-.49,.49,.009);
+            gate*=smoothstep(.618,.622,donor.y);
+            gate*=podStrip(q.x,-.48,.48,.009);
+            pigment=mix(pigment,float3(0.8117647,0.0039216,0.1568627),gate*(1.-smoothstep(.11,.92,green)));
+        }
+        { // G
+            float2 q=float2(((-0.241)*(1.-smoothstep((-0.249),0.102,(sign(y)*(x-1.089)+(-0.181))*1.5267176))*(1.-smoothstep((-0.542),0.044,(level-0.986)*4.784689))+(sign(y)*(x-1.089)+(-0.181))*1.5267176),(0.145*smoothstep((-0.493),(-0.365),(level-0.986)*4.784689)*(1.-smoothstep((-0.367),(-0.061),(level-0.986)*4.784689))+(level-0.986)*4.784689));
+            float2 donor=float2(1.285,0.757)+q*float2(0.512,0.212);
+            donor.y-=0.1050985*q.x;
+            float2 st=(float2(1901.5,815.)-730.*donor)/float2(4096.,832.);
+            float green=PLATE(float2(0.),float2(4096.,832.),st).g;
+            float gate=smoothstep(1.047,1.054,donor.x)*podStrip(q.y,-.49,.49,.009);
+            gate*=smoothstep(.618,.622,donor.y);
+            gate*=podStrip(q.x,-.48,.48,.009);
+            pigment=mix(pigment,float3(0.0470588,0.0470588,0.0627451),gate*(1.-smoothstep(.11,.92,green)));
+        }
+        return mix(ink,pigment,clean);
+    }
+    if(team==1.&&mat==3.){ // SF-26
+        float clean=(podStrip(x,0.201,0.446,0.003)*podStrip(h,0.619,0.708,0.002)+podStrip(x,(-0.096),0.142,0.003)*podStrip(h,0.625,0.696,0.002))*podStrip(abs(y),0.222,0.403,0.005);
+        if(clean<.0001)return ink;
+        float level=h;
+        float3 pigment=float3(0.9607843,0.9607843,0.9490196);
+        { // ibm
+            float2 q=float2((sign(y)*(x-0.326)+0.0)*4.8543689,(level-0.662)*11.9047619);
+            float2 donor=float2(0.333,0.678)+q*float2(0.176,0.064);
+            float2 st=(float2(1901.5,815.)-730.*donor)/float2(4096.,832.);
+            float green=PLATE(float2(0.),float2(4096.,832.),st).g;
+            float gate=podStrip(q.y,-.49,.49,.009)*smoothstep(.283,.291,abs(y));
+            gate*=podStrip(q.x,-.48,.48,.009);
+            pigment=mix(pigment,float3(0.0941176,0.2470588,0.5137255),gate*(1.-smoothstep(.11,.92,green)));
+        }
+        { // zyn
+            float2 q=float2((sign(y)*(x-0.02)+0.0)*5.9171598,(level-0.663)*16.6666667);
+            float2 donor=float2(0.002,0.659)+q*float2(0.148,0.051);
+            float2 st=(float2(1901.5,815.)-730.*donor)/float2(4096.,832.);
+            float green=PLATE(float2(0.),float2(4096.,832.),st).g;
+            float gate=podStrip(q.y,-.49,.49,.009)*smoothstep(.283,.291,abs(y));
+            gate*=podStrip(q.x,-.48,.48,.009);
+            pigment=mix(pigment,float3(0.0901961,0.0901961,0.1058824),gate*(1.-smoothstep(.11,.92,green)));
+        }
+        return mix(ink,pigment,clean);
+    }
+    return ink;
+}
 // End forebody_deck.py
 
 float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
@@ -2471,6 +2548,13 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
     float side=sign(p.z);
     float x=p.x,y=p.y,z=abs(p.z);
     float4 stations=circuitStations(team);
+    if(race&&seatBed(p,mat))return carbon;
+    if(race&&podLiner(p,n,mat,team)){
+        if(team==0.)return second;
+        if(team==3.)return returnTint(team);
+        if(team==10.&&p.z<0.)return second;
+        return base;
+    }
     // Rolled air intake. Exclude the pedestal and the driver's mirror.
     // Read the fold in chassis axes. A526 and FW48 curve away from the
     // mean plane, while the VCARB fold has two x values near its crown.
@@ -2925,7 +3009,22 @@ float3 circuitInk(float3 p,float3 n,float mat,float team,float dx,bool race,
     float3 coat=PLATE(float2(0.,p.z>0.?832.:0.),float2(4096.,832.),pos/float2(4096.,832.));
     if(mat==15.)return coat;
     if(race)coat=returnPrint(p,team,mat,coat,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+    if(race&&(team==1.||team==8.))coat=letterPrint(p,team,mat,coat,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
     if((mat==3.||mat==13.)&&(team==2.||team==5.||team==6.))coat=bankPrint(p,team,coat,atlas,probe,contact,fogImage,displayLook,carField,opticalResponse,rayPixel,visibilityCone);
+    // A grazing view sees the rear of the opposite bank. The flange at
+    // 153 mm and the inner shelf at 200–340 mm carry no ORACLE foil.
+    // The narrowest exposed edge of the outer die is beyond 400 mm.
+    if(race&&team==3.&&(mat==2.||mat==3.||mat==13.)&&z<.390&&x>-.366&&x<.704){
+        float lane=y+.231*x;
+        float inner=podStrip(lane,.338,.509,.006)*(1.-smoothstep(.363,.390,z));
+        float pale=smoothstep(.084,.15,min(coat.r,coat.g));
+        float3 navy=mix(float3(.0392,.0627,.1765),float3(.0745,.1451,.3882),smoothstep(.242,.584,y));
+        coat=mix(coat,navy,inner*pale);
+        // ROKT is on the 325–335 mm rail only. From overhead the
+        // recessed wall and the narrow spine used to show stray strokes.
+        if(mat==3.&&x>-.151&&x<.088&&y>.639&&y<.72&&z<.310)
+            coat=mix(coat,float3(.0745,.1255,.3216),pale*(1.-smoothstep(.294,.310,z)));
+    }
     // The RB22 shoulder rises into the same side projection as the two
     // transfers on the inner rail. Do not print a second L, or a fragment
     // of the camera-side word, on the outer shoulder. Preserve the blue

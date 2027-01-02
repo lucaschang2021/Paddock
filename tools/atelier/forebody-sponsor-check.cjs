@@ -83,11 +83,17 @@ function setup({source,spread,saddle}) {
     add(gl.FRAGMENT_SHADER, `
         in vec3 p; in vec3 n; flat in float kind; out vec4 color;
         uniform float team;
+        uniform bool identify;
         uniform vec3 primary, secondary, accent;
         uniform highp sampler2D atlas;
         #define READ(uv) texture(atlas,(uv)/2048.)
         `+source+`
         void main(){
+            if(identify){
+                bool liner=kind==2.&&abs(p.z)<.168&&p.x>-.6&&p.x<.11&&p.y>.245&&p.y<.674;
+                color=vec4(kind==13.?1.:0.,kind==3.?1.:0.,liner?1.:0.,1.);
+                return;
+            }
             vec3 norm=normalize(n);
             vec3 ink=circuitInk(p,norm,kind,team,0.,true,primary,secondary,accent);
             if(team==3. && kind==2. && p.x>-.645 && p.x<.896 && abs(p.z)>.323 && p.y>.362)
@@ -132,7 +138,7 @@ function setup({source,spread,saddle}) {
         gl.bufferData(gl.ARRAY_BUFFER,decode(v),gl.STATIC_DRAW);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,tri,gl.STATIC_DRAW);
         check(car.code+' mesh');
-        const sizes=[];
+        const sizes=[], checks=[];
         for(const side of [-1,1]) for(const angle of saddle?[0,53,90]:spread?[0]:[0,58]) {
             const rad=angle*Math.PI/180;
             gl.uniform3f(at('view'),side,Math.cos(rad),Math.sin(rad));
@@ -153,6 +159,76 @@ function setup({source,spread,saddle}) {
                 if(hi<30) shadow++;
             }
             if(car.code==='R26'&&(red<1000||shadow<1000)) throw Error('R26 missing red or black');
+            // Measure the projected shoulder and the recessed wall separately.
+            // An elevation hides the far bank, so also test 58 degrees,
+            // with the tub removed. A second, backwards OR used to appear here.
+            if(!spread&&!saddle&&car.code==='RB22'){
+                const ink=Array(8).fill(0);
+                let inner=0,rail=0;
+                for(let col=0;col<W;col++){
+                    const X=side*((col+.5)/W-.5)*2.244+.527;
+                    const section=Math.floor((X+.302)/.12);
+                    if(section<0||section>7)continue;
+                    for(let row=0;row<H;row++){
+                        const n=(W*row+col)*4;
+                        if(Math.min(pix[n],pix[n+1],pix[n+2])<175)continue;
+                        if(angle===0){
+                            const height=.598+(.5-(row+.5)/H)*.982;
+                            if(Math.abs(height+.225*X-.427)<.075)ink[section]++;
+                        }else{
+                            if(row>=382&&row<502)ink[section]++;
+                            if(X<.078&&row<211)inner++;
+                            if(X>-.14&&X<.077&&row>214&&row<270)rail++;
+                        }
+                    }
+                }
+                if(Math.min(...ink)<470||(angle===58&&(inner>15||rail<420)))
+                    throw Error('RB22 '+side+'/'+angle+' ORACLE '+ink+' inner '+inner+' ROKT '+rail);
+            }
+            // Check the join on the actual fin, not the unrolled source.
+            // A white slit between G and R used to pass the colour totals.
+            if(spread && car.code==='VF-26'){
+                let links=0, foot=0, bowl=0;
+                for(let row=0;row<H;row++){
+                    const h=.598+(.5-(row+.5)/H)*1.35;
+                    if(h<.60 || h>1.02)continue;
+                    for(let col=0;col<W-3;col++){
+                        const X=side*((col+.5)/W-.5)*5.58-.215;
+                        const run=1.089-side*(X-1.089);
+                        const v=h+.205*X;
+                        if(run<.65||run>1.49||v<.91||v>1.089)continue;
+                        const n=(W*row+col)*4;
+                        const red=i=>pix[i]>135&&pix[i+1]<90&&pix[i+2]<96;
+                        if(run<.91&&red(n))bowl++;
+                        if(Math.max(pix[n],pix[n+1],pix[n+2])>=53)continue;
+                        if(run>1.21)foot++;
+                        if(run>.976&&run<1.145&&(red(n+4)||red(n+8)||red(n+12)))links++;
+                    }
+                }
+                if(links<60 || foot<1200 || bowl<2900)
+                    throw Error('VF-26 GR '+side+' join/foot/bowl '+[links,foot,bowl]);
+            }
+            if(spread && car.code==='SF-26'){
+                for(const [name,mid,radius,span] of [['IBM',.326,.108,.168],['ZYN',.020,.091,.139]]){
+                    let lo=1,hi=-1,bottom=1,top=-1,area=0;
+                    for(let col=0;col<W;col++){
+                        const X=side*((col+.5)/W-.5)*5.58-.215;
+                        if(Math.abs(X-mid)>radius)continue;
+                        for(let row=0;row<H;row++){
+                            const h=.598+(.5-(row+.5)/H)*1.35;
+                            const n=(W*row+col)*4;
+                            if(h>.615&&h<.621&&Math.min(pix[n],pix[n+1],pix[n+2])<184)
+                                throw Error(name+' reaches tricolore '+side);
+                            if(h<.621||h>.703||pix[n]>125||pix[n+1]>146)continue;
+                            lo=Math.min(lo,X); hi=Math.max(hi,X); area++;
+                            bottom=Math.min(bottom,h); top=Math.max(top,h);
+                        }
+                    }
+                    if(area<650||hi-lo<span||Math.abs((lo+hi)*.5-mid)>.005||
+                       Math.abs((top+bottom)*.5-.661)>.005)
+                        throw Error(name+' rail '+side+' '+[lo,hi,bottom,top,area]);
+                }
+            }
             // A summed white-pixel count won't notice the end of a
             // transfer disappearing behind a wing, seam or foil star.
             // Walk eight sections through each mark on the actual mobile
@@ -205,9 +281,51 @@ function setup({source,spread,saddle}) {
                 stripe('AMG',-1.008,.529,.376,.062,0,45,true);
                 stripe('PETRONAS',.419,.355,.738,.092,-.024,375);
             }
+            // Separate ID pass on the very same triangles. A white ridge
+            // above GR is the top of the fin, not a break in the ink.
+            if(!spread&&!saddle&&angle===58&&(car.code==='VF-26'||car.code==='MCL40')){
+                gl.uniform1i(at('identify'),1);
+                gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+                gl.drawElements(gl.TRIANGLES,tri.length/4,gl.UNSIGNED_INT,0);
+                gl.uniform1i(at('identify'),0);
+                check(car.code+' material pass');
+                const map=document.createElement('canvas');
+                map.width=W; map.height=H;
+                const read=map.getContext('2d');
+                read.drawImage(canvas,0,0);
+                const ids=read.getImageData(0,0,W,H).data;
+                if(car.code==='VF-26'){
+                    const ink=i=>pix[i+1]>100?0:pix[i]>125?2:Math.max(pix[i],pix[i+1],pix[i+2])<72?1:0;
+                    const join=[0,0,0];
+                    let missing=0;
+                    for(let row=3;row<260;row++)for(let col=0;col<W;col++){
+                        const X=side*((col+.5)/W-.5)*2.244+.527;
+                        if(X<.60||X>1.56)continue;
+                        const n=4*(row*W+col), step=W*4;
+                        if(ids[n]<118||ids[n+step+1]<118)continue;
+                        const before=ink(n-2*step);
+                        if(!before||before!==ink(n+3*step))continue;
+                        join[before]++;
+                        if(!ink(n)&&!ink(n+step))missing++;
+                    }
+                    if(join[1]<103||join[2]<69||missing>2)
+                        throw Error('GR seam '+side+' '+[...join.slice(1),missing]);
+                    checks.push('GR seam '+side+' '+[...join.slice(1),missing]);
+                }else{
+                    // The return below the cockpit rim used to show VELO
+                    // again, reversed. Only papaya should be visible here.
+                    let inside=0,wrong=0;
+                    for(let n=0;n<ids.length;n+=4)if(ids[n+2]>247){
+                        inside++;
+                        if(pix[n]<235||pix[n+1]<83||pix[n+1]>120||pix[n+2]>23)wrong++;
+                    }
+                    if(inside<300||wrong>4)throw Error('MCL40 liner '+side+' '+[inside,wrong]);
+                    checks.push('MCL40 liner '+side+' '+[inside,wrong]);
+                }
+            }
             sizes.push(light);
         }
-        return {sizes,image:board.toDataURL('image/webp',.97).split(',')[1]};
+        return {sizes,checks,image:board.toDataURL('image/webp',.97).split(',')[1]};
     };
 }
 
@@ -236,7 +354,7 @@ async function main() {
                 assert(!fs.existsSync(out)||fs.lstatSync(out).isFile());
                 fs.writeFileSync(out,Buffer.from(row.image,'base64'));
             }
-            console.log(code,...row.sizes);
+            console.log(code,...row.sizes,...row.checks);
         }
         assert.equal(cars.length,11);
     } finally {
