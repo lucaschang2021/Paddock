@@ -69,6 +69,36 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
    });
    assert(height.every(d=>Math.abs(d)<.28),'mark alignment '+height);
   };
+  const verifyOverlay=async()=>{
+    const toggle=p.locator('#overlayToggle');
+    const check=async alpha=>{
+      await verifyHands();
+      const data=await p.evaluate(()=>{
+        const [a,b]=Array.from(document.querySelectorAll('#sync .frame'));
+        const rect=node=>['x','y','width','height'].map(k=>node.getBoundingClientRect()[k]);
+        const first=rect(a),second=rect(b);
+        return {d:first.map((k,i)=>Math.abs(k-second[i])),
+          alpha:Number(getComputedStyle(b.querySelector('img')).opacity),
+          positive:first[2]>0&&first[3]>0,
+          address:location.hash,clip:document.documentElement.scrollWidth-innerWidth};
+      });
+      assert(data.positive&&Math.max(...data.d)<.1&&data.address.endsWith('/overlay'),JSON.stringify(data));
+      assert.equal(data.alpha,alpha);
+      assert(data.clip<=0,'overflow '+data.clip);
+      assert.equal(await p.locator('#opacityBar output').textContent(),Math.round(alpha*100)+'%');
+    };
+    if(await toggle.getAttribute('aria-pressed')!=='true')await toggle.click();
+    await check(.5);
+    await p.locator('#onlyPhoto').click();await check(0);
+    await p.locator('#onlyCar').click();await check(1);
+    await p.locator('#opacity').press('ArrowLeft');await check(.99);
+    await p.check('#before');await check(.99);
+    assert.equal(await p.locator('#onlyCar').textContent(),'修改前');
+    await p.uncheck('#before');
+    await toggle.click();await verifyHands();
+    assert(!(await p.locator('#opacityBar').isVisible()));
+    assert(!p.url().endsWith('/overlay'));
+  };
   const verifyRoof=async()=>{
     await p.locator('#cockpitZones').waitFor({state:'visible'});
     assert.equal(await p.locator('#cockpitZones button').count(),5);
@@ -87,7 +117,10 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
   };
   await p.goto(url+'#W17/cockpit');
   await verifyRoof();
-  await p.goto(url+'#W17/TeamViewer');
+  await p.goto(url+'#W17/TeamViewer/overlay');
+  await p.waitForSelector('#sync.overlay');
+  await verifyOverlay();
+  assert(p.url().endsWith('#W17/TeamViewer'));
   await p.waitForFunction(()=>document.querySelector('#badge')?.value==='4');
   await verifyHands();
   await p.goto(url+'#W17');
@@ -107,6 +140,7 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
   assert.equal(await p.locator('#sync .aligned.mute').count(),0);
   for(const lens of ['studio','track']){
    await p.selectOption('#lens',lens);await verifyHands();
+   assert.equal(await p.locator('#overlayToggle').isVisible(),lens==='track');
    for(const index of [4,2,7,11,1,8,12,9,3,13,10,5,6,0]){
     await p.selectOption('#badge',String(index));await verifyHands();
     const deltas=async()=>p.evaluate(()=>{
@@ -168,6 +202,7 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
          assert(await p.evaluate(()=>!document.querySelector('.locate').innerText.includes('NaN')));
        }
      }
+     await verifyOverlay();
      for(const z of [5,4,1,2,0]){await p.locator('#zones button').nth(z).click();await verifyHands()}
      await p.locator('[data-view=profile]').click();await ready('#stage');
      await p.locator('[data-view=bank]').click();await ready('#stage');
@@ -183,6 +218,7 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
   await p.locator('#registerTable summary').click();
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.selectOption('#badge','7');await verifyHands();
+  await verifyOverlay();
   assert.equal(await p.locator('#sync .tick').count(),2);
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.locator('[data-view=roof]').click();await verifyRoof();

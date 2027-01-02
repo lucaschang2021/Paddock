@@ -82,6 +82,18 @@ h2{font-size:17px}.frame b{font-size:10px;top:6px;left:6px;padding:4px 7px}.intr
 #registerTable button:hover{text-decoration:underline}
 @media(max-width:565px){#registerTable{font-size:12px}#registerTable tr>*:first-child{width:34%}}
 @media(max-width:365px){#registerTable td{white-space:normal}}
+.comparison.overlay{display:grid;grid-template-columns:minmax(0,1fr);isolation:isolate}
+.overlay figure{grid-area:1/1}.comparison.overlay figure+figure{margin-top:0}
+.overlay figcaption,.overlay figure:first-child .aligned>*:not(img),.overlay.is-photo figure:last-child :is(.tick,.alt){visibility:hidden}
+.overlay figcaption{position:absolute;width:1px;height:1px;overflow:hidden}
+.overlay figure:last-child .aligned{background:transparent}
+.overlay figure:last-child img{opacity:var(--opacity,.5)}
+#opacityBar{display:flex;align-items:center;gap:12px;width:min(100%,640px);margin:5px auto 10px;font-size:13px}
+#opacityBar input{flex:1 1 80px;min-width:60px;margin:0;height:34px;accent-color:var(--red);touch-action:pan-y}
+#opacityBar button{padding:8px 4px;white-space:nowrap}
+#opacityBar output{font-variant-numeric:tabular-nums;display:inline-block;text-align:right;width:4ch}
+#overlayToggle{border:1px solid var(--line);padding:6px 11px}
+@media(max-width:365px){#opacityBar{gap:5px}#opacityBar button{font-size:12px}}
 </style>
 </head>
 <body>
@@ -207,6 +219,49 @@ function readingTable(items,stage){
   stage.querySelector('.locate').after(details);
 }
 let guides=true;
+let overlay=false, strength=50;
+function sideOverlay(stage,spot,prev) {
+  if(!onTrack())return;
+  const box=$('sync');
+  const toggle=document.createElement('button');
+  toggle.id='overlayToggle';
+  toggle.textContent='原图叠看';
+  toggle.setAttribute('aria-controls','sync opacityBar');
+  stage.querySelector('.locate label').after(toggle);
+  const label=prev?'修改前':'修订后';
+  const bar=document.createElement('div');
+  bar.id='opacityBar';
+  bar.innerHTML='<button type="button" id="onlyPhoto">实拍</button>'+
+    '<input id="opacity" type="range" aria-label="模型不透明度" min="0" max="100" step="1">'+
+    '<button type="button" id="onlyCar">'+label+'</button><output for="opacity"></output>';
+  box.before(bar);
+  const slider=$('opacity');
+  function adjust(value) {
+    strength=value;
+    box.classList.toggle('is-photo',value===0);
+    slider.value=String(value);
+    slider.setAttribute('aria-valuetext','实拍 '+(100-value)+'%，'+label+'模型 '+value+'%');
+    bar.querySelector('output').textContent=value+'%';
+    box.style.setProperty('--opacity',value/100);
+  }
+  function showOverlay(){
+    box.classList.toggle('overlay',overlay);
+    bar.hidden=!overlay;
+    select(toggle,overlay);
+    $('trackingHint').textContent=overlay?
+      '拖动滑杆检查轮廓和商标重合度。点击两端文字可单独看实拍或模型，百分比表示模型的不透明度。':
+      '移动鼠标或轻触图片，两张图会同步标出同一点。';
+    // The anchor describes the selected subject. Opening it always
+    // starts with the approved model, even when inspecting the baseline.
+    const hash='#'+current.code+(spot?'/'+encodeURIComponent(spot[0]):'')+(overlay?'/overlay':'');
+    if(location.hash!==hash)history.replaceState(null,'',hash);
+  }
+  toggle.onclick=()=>{overlay=!overlay;if(overlay)adjust(50);showOverlay()};
+  slider.oninput=()=>adjust(slider.valueAsNumber);
+  $('onlyPhoto').onclick=()=>adjust(0);
+  $('onlyCar').onclick=()=>adjust(100);
+  adjust(strength);showOverlay();
+}
 function sponsorTools(stage, spot, prev, v, t) {
   const items=targets();
   if(!items?.length)return;
@@ -306,8 +361,9 @@ function register(stage){
     (matched||current.views.side?'<label><input type="checkbox" id="before" '+(prev?'checked':'')+'> 切回修改前</label>':'')+'</div>'+
     '<div class="comparison" id="sync">'+fig('01　巴林测试实拍',s.src,pos(0,-s.top,1200))+
     fig((prev?'02　修改前模型':'02　修订后模型')+(matched?'　·　赛道机位':'　·　应用正侧'),image,modelPose)+'</div>'+
-    '<p class="caption">前后轮心对齐。'+angleNote+' 移动鼠标或轻触图片，两张图会同步标出同一点。</p>';
+    '<p class="caption">前后轮心对齐。'+angleNote+' <span id="trackingHint">移动鼠标或轻触图片，两张图会同步标出同一点。</span></p>';
   sponsorTools(stage,spot,prev,v,t);
+  sideOverlay(stage,spot,prev);
   const panes=matched?current.pose.panes:current.panes;
   if(panes&&!spot){
     const offsets=panes.map(([real,old,now],k)=>
@@ -419,11 +475,12 @@ for(const [key,title] of Object.entries(detailNames)){
 $('counter').textContent=('0'+cars.length).slice(-2)+' CARS';
 if(location.search==='?plate')document.body.classList.add('photo');
 function follow(){
-  const [target,spot]=location.hash.slice(1).split('/');
+  const [target,spot,style]=location.hash.slice(1).split('/');
   const c=cars.find(t=>target===t.code);
   if(c){
     current=c;mode=spot==='cockpit'&&c.overhead?'roof':'ref';studio=false;original=false;zone=0;
     overheadIndex=0;showBaseRoof=false;
+    overlay=spot==='overlay'||style==='overlay';strength=50;
     badge=spot&&mode==='ref'?targets().findIndex(([name])=>encodeURIComponent(name)===spot):-1;
     route(true);
     (mode==='roof'?$('cockpitZones'):badge<0?document.querySelector('#teams [aria-pressed=true]'):$('badge')).scrollIntoView({block:'nearest',inline:'nearest'});
