@@ -1,11 +1,14 @@
 // node tools/atelier/forebody-viewer-check.cjs <local/Paddock-Track.html>
-// Test only live cars. No album, sidecar reports, screenshots or server required.
+// Default test uses only live cars. Add --album on the installed exhibition
+// to verify all 110 prints, car-specific gallery links and 11 movies too.
+// Use --desktop to repeat this with the launcher's actual isolation rules.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {createHash} = require('node:crypto');
+const desktop = process.argv[3] === '--desktop';
 const runtime = path.join(require('node:os').homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node');
 const {chromium} = require(require.resolve('playwright-core', {paths: [__dirname, runtime]}));
 const assets = path.resolve(__dirname, '../../Paddock/Resources/Track');
@@ -72,13 +75,82 @@ function catalogue() {
     });
 }
 
+// Optional end-to-end check of the *installed* viewer. Test the photo actually
+// decoded in the loupe, not just the base64 array or source directory.
+async function inspectPrints(page, car, source, proofs) {
+    const code = car.code.replaceAll(' ', '-');
+    const gallery = page.locator('#gallery');
+    const choices = page.locator('#printAngles button');
+    await page.locator('#prints').click();
+    await gallery.waitFor({state: 'visible'});
+    for (const [mix, views] of [
+        [false, ['hero', 'front', 'cockpit', 'feature', 'side', 'angle', 'survey']],
+        [true, ['mix1', 'mix2', 'mix3']]
+    ]) {
+        if (await page.locator('#printAngles').getAttribute('aria-label') !== (mix ? '车队特调' : '样片视角')) {
+            await page.locator('#paintPhotos').click();
+        }
+        for (const [idx, view] of views.entries()) {
+            const key = code+'-'+view+'.jpg';
+            const row = proofs[key];
+            await choices.nth(idx).click();
+            const print = await page.locator('#still').evaluate(async el => {
+                await el.decode();
+                const s = el.currentSrc, head = 'data:image/jpeg;base64,';
+                if (!s.startsWith(head)) throw Error('Non-embedded photograph');
+                const bytes = Uint8Array.from(atob(s.slice(head.length)), x => x.charCodeAt(0));
+                const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+                return {hash: Array.from(sum, n => n.toString(16).padStart(2,'0')).join(''),
+                        size:[el.naturalWidth, el.naturalHeight]};
+            });
+            assert.equal(print.hash, row.mobile, key+' old photograph');
+            assert.deepEqual(print.size, row.size, key);
+            assert.equal(await page.locator('#albumLink').getAttribute('href'),
+                'Forebody/Photos.html#'+code+'/'+view, key+' old album');
+            if (mix) assert.equal(await page.locator('#playMotion').isVisible(), false, key);
+        }
+        if (!mix) {
+            const key = code+'-light.mp4';
+            const movie = path.join(assets, 'Stills', key);
+            const local = pathToFileURL(movie).href;
+            const installed = await page.locator('#sweep-'+code).getAttribute('data-file');
+            assert.equal(new URL(installed, source).href, local, key+' old light sweep');
+            assert.equal(digest(fs.readFileSync(movie)), proofs[key].mobile, key);
+            await require('./motion-check.cjs')(page, {size:proofs[key].size, code:car.code, local, installed});
+            if (desktop && ['W17','RB22'].includes(code)) {
+                const [popup] = await Promise.all([page.waitForEvent('popup'), page.locator('#albumLink').click()]);
+                try {
+                    const target = new URL('Forebody/Photos.html#'+code+'/survey', source).href;
+                    await popup.waitForURL(target);
+                    const image = await popup.locator('#shot').evaluate(async el => {
+                        await el.decode();
+                        return [el.currentSrc.split('/').pop(), el.naturalWidth, el.naturalHeight,
+                            typeof window.atelierWindow, typeof window.atelierCapture, typeof window.atelierPalettes];
+                    });
+                    const key = code+'-survey.jpg';
+                    assert.deepEqual(image,[key,...proofs[key].size,'undefined','undefined','undefined']);
+                    console.log('Verified isolated desktop gallery',key);
+                } finally {
+                    await popup.close();
+                    await page.bringToFront();
+                }
+            }
+        }
+    }
+    await page.locator('#closePrint').click();
+    await gallery.waitFor({state:'hidden'});
+    console.log('Verified installed prints and seek', code);
+}
+
 async function test(page, cars, source) {
+    const proofs = desktop || process.argv[3] === '--album' ?
+        JSON.parse(fs.readFileSync(new URL('Forebody/Checks/Mobile.json', source), 'utf8')).assets : null;
     const errors = [], fronts = new Set(), checked = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 240)) });
     page.on('request', r => { if (/^(https?|wss?):/i.test(r.url())) errors.push(r.url()) });
     page.setDefaultTimeout(120000);
-    await page.goto(source);
+    if (page.url() !== source) await page.goto(source);
     if (process.env.ATELIER_DRIVE_PASS === 'installed' && process.env.ATELIER_BODY_PASS === 'surface') {
         assert.equal(await page.locator('#albumLink').getAttribute('href'), 'Forebody/Photos.html');
     }
@@ -136,6 +208,7 @@ async function test(page, cars, source) {
     for (const car of cars) {
         await page.locator('#teams').selectOption(car.id);
         await page.waitForFunction(id => document.querySelector('canvas:not([aria-busy])')?.dataset.plate === id, car.id);
+        if (proofs) await inspectPrints(page, car, source, proofs);
         const kit = car.kit;
         for (const id of new Set(Object.values(kits).flatMap(k => [k.on, k.off]))) {
             assert.equal(await page.locator(id).isVisible(), id === kit?.on || id === kit?.off, car.code + ' ' + id);
@@ -213,14 +286,34 @@ async function test(page, cars, source) {
 }
 
 (async () => {
-    assert(process.argv.length === 3, 'Pass the path to a local Paddock-Track.html');
+    assert(process.argv.length === 3 || (process.argv.length === 4 && (desktop || process.argv[3] === '--album')),
+        'Pass the path to a local Paddock-Track.html [--album|--desktop]');
     const source = pathToFileURL(path.resolve(process.argv[2]));
     assert(!source.host && fs.statSync(source).isFile(), 'Expected a local file');
     const cars = catalogue();
-    const browser = await chromium.launch(require('./render-options.cjs'));
+    const root = path.dirname(path.resolve(process.argv[2]));
+    const host = desktop && require(path.join(root, 'Source/tools/atelier/desktop.cjs'));
+    const opts = desktop ? host.launchOptions(root) : require('./render-options.cjs');
+    opts.headless = true;
+    opts.args = opts.args.filter(x => x !== '--start-maximized');
+    if (desktop) assert.equal(process.env.ATELIER_SERIES,'track');
+    const start = Date.now();
+    const browser = await chromium.launch(opts);
     try {
-        const page = await browser.newPage({offline: true, serviceWorkers: 'block', reducedMotion: 'reduce',
-            colorScheme: 'light', viewport: {width: 720, height: 580}});
+        const viewport = {offline: true, serviceWorkers: 'block', reducedMotion: 'reduce',
+            colorScheme: 'light', viewport: {width: 720, height: 580}};
+        const page = desktop ? await host.openStudio(browser, root, viewport) : await browser.newPage(viewport);
+        if (desktop) {
+            const renderer = await page.locator('canvas').evaluate(c => {
+                const gl = c.getContext('webgl2'), info = gl.getExtension('WEBGL_debug_renderer_info');
+                return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unreported';
+            });
+            console.log('Desktop ready in', (Date.now()-start)/1000, 's', renderer);
+            if (opts.args.includes('--use-angle=vulkan') && renderer !== 'unreported') {
+                assert.match(renderer,/Vulkan/i);
+                assert.doesNotMatch(renderer,/SwiftShader/i);
+            }
+        }
         await test(page, cars, source.href);
     } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exitCode = 1 });

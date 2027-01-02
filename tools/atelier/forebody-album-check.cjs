@@ -7,8 +7,11 @@ const {chromium}=require(require.resolve('playwright-core',{paths:[__dirname,run
 const [file,option]=process.argv.slice(2), uri=pathToFileURL(path.resolve(file)).href;
 const options=require('./render-options.cjs');
 options.args=['--disable-gpu','--disable-background-networking','--no-first-run'];
+const book=path.join(path.dirname(file),'SideMarks.html');
 const codes=['W17','SF-26','MCL40','RB22','AMR26','A526','FW48','VCARB-03','VF-26','R26','MAC-26'];
 
+const guide=fs.existsSync(book)?fs.readFileSync(book,'utf8'):'';
+const linked=guide.includes('content="Paddock / Registration"')&&codes.every(c=>guide.includes('"code": "'+c+'"'));
 const names=['front','angle','hero','side','cockpit','feature','survey','mix1','mix2','mix3'];
 (async()=>{
  const browser=await chromium.launch(options);
@@ -29,6 +32,7 @@ const names=['front','angle','hero','side','cockpit','feature','survey','mix1','
     const box=img.getBoundingClientRect(),area=id('stage').getBoundingClientRect();
     return {box:[box.left,box.top,box.width,box.height],area:[area.left,area.top,area.width,area.height],
        screen:[document.documentElement.scrollWidth,innerWidth],car:id('pick').value,uri:img.currentSrc,raw:id('original').href,
+       marks:id('sponsors').hidden?'':id('sponsors').href,
        src:id('review').href,nose:id('noses').hidden?'':id('noses').href,film:id('motion').hidden?'':id('motion').href,
        selected:document.querySelector('#strip [aria-current=true] img').currentSrc,
        ok:img.naturalWidth===1920&&Math.abs(box.width/box.height-img.naturalWidth/img.naturalHeight)<.002&&
@@ -37,6 +41,7 @@ const names=['front','angle','hero','side','cockpit','feature','survey','mix1','
    });
    assert(item.ok&&item.car===code&&item.uri===item.selected&&item.raw===item.uri,JSON.stringify(item));
    assert(item.src.includes('Mobile.html#'+code+'/'));
+   assert.equal(item.marks,linked?new URL('SideMarks.html#'+code,uri).href:'');
    if(['R26','MAC-26','A526'].includes(code)){
     assert(item.nose.endsWith('Noses.html#'+code));assert(fs.statSync(fileURLToPath(item.nose)).size>6000);
    }else assert(!item.nose);

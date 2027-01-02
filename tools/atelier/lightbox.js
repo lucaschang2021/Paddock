@@ -1,6 +1,7 @@
 // Embedded into the standalone viewer. The two sets share one loupe. Viewing a still
 // does not reset framing or any team's saved paint.
 const gallery=$('#gallery'),table=$('#lightTable'),still=$('#still');
+const registeredAlbum=$('#albumLink')?.getAttribute('href')==='Forebody/Photos.html';
 const held=new Map();
 let magnification=1,tx=0,ty=0,shot=0;
 let paintStudy=false,lastAngle=0,lastPaint=0;
@@ -56,7 +57,11 @@ function showPhoto(i,paints=false){
     const body=photoBody(car,paintStudy?null:printKeys[shot]);
     if(body)$('#printFinish').textContent+=body;
     const book=$('#albumLink');
-    if(book){
+    if(book&&registeredAlbum){
+        const code=car.code.replaceAll(' ','-');
+        const view=paintStudy?'mix'+(shot+1):printKeys[shot];
+        book.href='Forebody/Photos.html#'+code+'/'+view;
+    }else if(book){
         const survey=!paintStudy&&printKeys[shot]==='survey';
         book.textContent=survey?'看复审':'摄影册';
         book.href=survey?'Track/Review.html#'+car.id+'/survey':

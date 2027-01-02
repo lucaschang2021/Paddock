@@ -11,6 +11,14 @@ set "BLENDER_USER_RESOURCES=%ENGINE%\Blender"
 set "BLENDER_USER_CONFIG=%ENGINE%\Blender\config"
 set "CUDA_CACHE_PATH=%ENGINE%\Cache\Cuda"
 set "OPTIX_CACHE_PATH=%ENGINE%\Cache\Optix"
+rem Reuse the existing D: workspace only for this launcher and its children.
+if not defined ATELIER_WORK_ROOT if exist "D:\codex_work\paddock_atelier\cache\temp\" set "ATELIER_WORK_ROOT=D:\codex_work\paddock_atelier"
+if defined ATELIER_WORK_ROOT if exist "%ATELIER_WORK_ROOT%\cache\temp\" (
+    set "TEMP=%ATELIER_WORK_ROOT%\cache\temp"
+    set "TMP=%ATELIER_WORK_ROOT%\cache\temp"
+    set "CUDA_CACHE_PATH=%ATELIER_WORK_ROOT%\cache\CUDA"
+    set "OPTIX_CACHE_PATH=%ATELIER_WORK_ROOT%\cache\OptiX"
+)
 set "PYTHONDONTWRITEBYTECODE=1"
 set "PYTHONNOUSERSITE=1"
 set "PYTHONUTF8=1"

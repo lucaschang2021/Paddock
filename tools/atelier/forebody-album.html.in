@@ -59,11 +59,11 @@ h1{display:flex;align-items:baseline;gap:12px;font-size:clamp(21px,2vw,34px);lin
 .thumb[aria-current=true] img{outline-color:var(--tint)}
 .thumb[aria-current=true]{font-weight:700;color:white}
 #pick,.mobileStep{display:none}
-#motion[hidden],#noses[hidden]{display:none}
-#noses{font-size:inherit;color:#f3f4f6;text-decoration:underline;text-underline-offset:3px;margin-left:1em;white-space:nowrap}
-#noses:hover{color:white}
-@media(max-width:680px){#noses{margin-left:.65em}}
-#noses:not([hidden]){display:inline-block}
+#motion[hidden],#noses[hidden],#sponsors[hidden]{display:none}
+#noses,#sponsors{font-size:inherit;color:#f3f4f6;text-decoration:underline;text-underline-offset:3px;margin-left:1em;white-space:nowrap}
+#noses:hover,#sponsors:hover{color:white}
+@media(max-width:680px){#noses,#sponsors{margin-left:.65em}}
+#noses:not([hidden]),#sponsors:not([hidden]){display:inline-block}
 footer{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--quiet);padding-top:16px;gap:10px;line-height:1.5}
 #immersive{display:none;z-index:2;position:absolute;top:max(16px,env(safe-area-inset-top));right:20px;gap:6px}
 #immersive button{background:#18191ce0}
@@ -121,7 +121,7 @@ footer{display:flex;align-items:center;justify-content:space-between;font-size:1
 <section id="main">
 <div class="caption">
 <div><div class="row"><select id="pick" aria-label="切换车队"></select><h1><span id="team"></span><i id="code"></i></h1></div>
-<p aria-live="polite"><span id="label"></span><span class="meta" id="meta"></span><a id="noses" aria-label="对照实拍与展车鼻锥" hidden>展车鼻锥 ↗</a></p></div>
+<p aria-live="polite"><span id="label"></span><span class="meta" id="meta"></span><a id="sponsors" aria-label="商标位置与实拍对齐" hidden>商标对照 ↗</a><a id="noses" aria-label="对照实拍与展车鼻锥" hidden>展车鼻锥 ↗</a></p></div>
 <div class="tools"><a id="motion" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24"><path d="m7 5 12 7-12 7z"/></svg><span class="tiny">扫光</span></a>
 <button class="round" id="zoom" aria-label="放大细看" title="点击图片放大，拖动查看细节" aria-pressed="false"><svg><use href="#plus"/></svg></button>
 <button class="round" id="expand" aria-label="全屏" title="全屏  F"><svg><use href="#arrows"/></svg></button></div></div>
@@ -221,6 +221,8 @@ function update(){
  $('original').href=src;
  const section=({front:'NoseLip',side:'NoseRoot',cockpit:'Hoop',feature:'Camera'})[key]||'Track';
  $('review').href='Mobile.html#'+code+'/'+section;
+ $('sponsors').hidden=!index.marks;
+ if(index.marks)$('sponsors').href='SideMarks.html#'+code;
  $('noses').hidden=!hasShow;
  if(!$('noses').hidden)$('noses').href='Noses.html#'+code;
  $('motion').hidden=!index.lights;

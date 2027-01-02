@@ -213,7 +213,8 @@ if sys.argv[1] not in ('--check-metal','--metal-only'):
         album='Forebody/Photos.html' if installed else 'Track/Track.html'
         html=html.replace('<button id="compareCoats"', f'<a id="albumLink" target="_blank" rel="noopener" href="{album}">摄影册</a><button id="compareCoats"',1)
     html = insert_comparison(html,stills)
-    html = insert_film(html,stills,embedded=True,track=TRACK)
+    local_grid = os.environ.get('ATELIER_LOCAL_GRID') if TRACK and installed else None
+    html = insert_film(html,stills,embedded=True,track=TRACK,library=local_grid)
     browser_plate=plate
     for token in ('IBL_ARG','IBL_PASS','FIELD_ARG','FIELD_PASS','LOOK_ARG','LOOK_PASS'):
         browser_plate=browser_plate.replace(','+token,'')

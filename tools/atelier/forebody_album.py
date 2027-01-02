@@ -58,7 +58,11 @@ def make(root, motion):
             name=key+'-light.mp4'
             assert movies[name]['mobile']==signature(STILLS/name)
             assert movies[name]['frames']==141
-    payload=dict(folder=folder,views=VIEWS,fleet=fleet,lights=motion,source=signature(manifest))
+    book = root/'SideMarks.html'
+    guide = book.read_text(encoding='utf8') if book.is_file() else ''
+    marks = 'content="Paddock / Registration"' in guide and all(
+        f'"code": "{key}"' in guide for key in fleet)
+    payload=dict(folder=folder,views=VIEWS,fleet=fleet,lights=motion,marks=marks,source=signature(manifest))
     raw=json.dumps(payload,ensure_ascii=False,separators=(',',':'),allow_nan=False)
     assert '<' not in raw and '>' not in raw
     return (HERE/'forebody-album.html.in').read_text(encoding='utf8').replace('@@ALBUM@@',raw).encode('utf8')

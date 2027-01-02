@@ -1,5 +1,8 @@
 """Shared controls for viewing real Cycles frames on the same subject."""
 from base64 import b64encode
+from hashlib import sha256
+import os
+from urllib.parse import quote
 import json
 from pathlib import Path
 
@@ -8,7 +11,34 @@ KEYS = ('enamel','satin','metal','pearl','flip','chrome')
 ROOT = Path(__file__).resolve().parent
 
 
-def insert_film(template, folder, embedded=False, track=False):
+def checked_clips(folder, library):
+    """Resolve the installed exhibition's current photos and movies together.
+
+    Track/Sweeps belongs to the earlier track build. A staged HTML file
+    can live on scratch storage, so resolve links from the final location.
+    Keep the portable package's original clip convention unchanged.
+    """
+    library = Path(library).resolve(strict=True)
+    ledger = library/'Forebody/Checks/Mobile.json'
+    declared = json.loads(ledger.read_bytes())['assets']
+    actual = {p.name: p for p in folder.iterdir() if p.suffix in ('.jpg', '.mp4')}
+    if actual.keys() != declared.keys() or len(actual) != 121:
+        raise ValueError('Unverified Forebody album')
+    clips = {}
+    for name, path in actual.items():
+        if path.is_symlink() or not path.is_file() or sha256(path.read_bytes()).hexdigest() != declared[name]['mobile']:
+            raise ValueError('Mismatched photo or movie: '+name)
+        if path.suffix == '.mp4':
+            if not name.endswith('-light.mp4') or declared[name]['frames'] != 141:
+                raise ValueError(name)
+            clips[name] = quote(Path(os.path.relpath(path, library)).as_posix())
+    if len(clips) != 11:
+        raise ValueError('Expected one light sweep per car')
+    return clips
+
+
+def insert_film(template, folder, embedded=False, track=False, library=None):
+    clips = checked_clips(folder, library) if track and library else None
     path=folder/'W17-motion.mp4'
     if not (any(folder.glob('*-light.mp4')) if track else path.is_file()):
         return template
@@ -23,10 +53,9 @@ def insert_film(template, folder, embedded=False, track=False):
             if not key.replace('-','').isalnum():
                 raise ValueError(movie)
             if track:
-                # Large desktop proofs remain at their original resolution.
-                # Read the selected local clip only when play is requested.
+                url = clips[movie.name] if clips else f'Track/Sweeps/{key}.mp4'
                 strips.append(f'<script type="application/octet-stream" id="sweep-{key}" '
-                              f'data-file="Track/Sweeps/{key}.mp4"></script>')
+                              f'data-file="{url}"></script>')
                 continue
             strips.append(f'<script type="application/octet-stream" id="sweep-{key}">'+
                           b64encode(movie.read_bytes()).decode()+'</script>')

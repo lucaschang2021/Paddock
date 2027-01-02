@@ -9,17 +9,17 @@ module.exports=async function verifyFilm(page,sweep=null){
         assert.equal(await page.locator('#playMotion').getAttribute('aria-label'),'检漆短片');
         assert((await page.locator('#motion strong').textContent()).includes(sweep.code));
         const expectedKey=sweep.code.replaceAll(' ','-');
-        const correct=await movie.evaluate((v,{key,local})=>{
+        const correct=await movie.evaluate((v,{key,local,installed})=>{
             const link=document.getElementById('sweep-'+key);
             if(!link)return false;
             if(local){
-                const file='Track/Sweeps/'+key+'.mp4';
+                const file=installed||('Track/Sweeps/'+key+'.mp4');
                 return link.dataset.file===file && link.textContent==='' &&
                     v.getAttribute('src')===file && v.currentSrc===local;
             }
             return !link.dataset.file && link.textContent.length>0 &&
                 v.getAttribute('src')==='data:video/mp4;base64,'+link.textContent;
-        },{key:expectedKey,local:sweep.local});
+        },{key:expectedKey,local:sweep.local,installed:sweep.installed});
         assert(correct,'Playing another car’s light pass');
     }
     const data=await movie.evaluate(async (v,seconds)=>{

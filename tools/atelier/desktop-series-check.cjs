@@ -55,14 +55,37 @@ async function testBindings(root,paintFile){
     // Only palette calls and rejected foreign-window requests are exercised.
     const handlers={},source=pathToFileURL(locations(root).viewer).href;
     const frame={url:()=>source},foreign={frame:{url:()=>source}};
-    let route;
+    let route,popup;
     const page={
-        on(){},once(){},mainFrame:()=>frame,route:(_,fn)=>{route=fn},
+        on(event,fn){if(event==='popup')popup=fn},
+        once(){},mainFrame:()=>frame,route:(_,fn)=>{route=fn},
         exposeBinding:(name,fn)=>{handlers[name]=fn},goto:url=>assert.equal(url,source),
         waitForSelector:selector=>assert.equal(selector,'canvas[data-ready=true]')
     };
     await openStudio({newPage:opts=>{assert(opts.offline);return page}},root,{},paintFile);
-    const allows=url=>route({request:()=>({url:()=>url}),continue:()=>true,abort:()=>false});
+    const allows=(url,type='document',origin=frame)=>route({
+        request:()=>({url:()=>url,resourceType:()=>type,frame:()=>origin}),continue:()=>true,abort:()=>false});
+    const opens=url=>{
+        let closed=false;
+        popup({url:()=>url,close:async()=>{closed=true}});
+        return !closed;
+    };
+    const book=path.join(root,'Forebody','Checks','Mobile.json');
+    const album=path.join(root,'Forebody','Photos.html'),href=pathToFileURL(album).href;
+    assert(!opens(href+'?foreign'));assert(!opens('https://example.invalid'));
+    assert(!allows(href));assert(!allows(href,'media'));
+    if(track&&fs.existsSync(book)&&fs.existsSync(album)){
+        const index=JSON.parse(fs.readFileSync(album,'utf8').match(/^const index=(.+);$/m)[1]);
+        if(index.lights){
+            assert(opens(href+'#W17/hero'));
+            for(const car of grid){
+                const clip=new URL(index.folder+stem(car)+'-light.mp4',href).href;
+                assert(allows(clip,'media'));
+                assert(!allows(clip));assert(!allows(clip,'script'));
+                assert(!allows(clip,'media',foreign.frame));assert(!allows(clip+'?more','media'));
+            }
+        }
+    }else assert(!opens(href));
     assert(allows(source));assert(!allows(source+'?series='+other));assert(!allows('https://example.invalid'));
     assert.throws(()=>handlers.atelierPalettes(foreign));
     await assert.rejects(handlers.atelierWindow(foreign,null));
