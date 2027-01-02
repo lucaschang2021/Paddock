@@ -34,7 +34,11 @@ final class AtelierMaterialTests: XCTestCase {
                       "point.y-alpineRailLift(point)",
                       "railPoint=railDatum(p,team)",
                       "if(onBow(railPoint,team))returnbowFilm(railPoint,team,colour)",
-                      "faceFilm=bowMark(railPoint,n,team,",
+                      "bowInk=team==0.?w17ArcSample(railPoint):railPoint;",
+                      "faceFilm=bowMark(bowInk,n,team,",
+                      "if(race&&seatBed(p,mat))returncarbon;",
+                      "if(race&&podLiner(p,n,mat,team))",
+                      "coat=letterPrint(p,team,mat,coat,",
                       "!cockpitReturn(p)&&!onBow(railDatum(p,team),team)",
                       "topReflectance=fitted",
                       "circuitMeasured?480.5+dyeIndex:240.5",
@@ -346,6 +350,25 @@ final class AtelierMaterialTests: XCTestCase {
             } else if (i == 5) {
                 float2 edge = float2(.175f,.388f) + .066f * float2(.219846204f,.975534544f);
                 proof = float4(rbSideFilm(float3(edge,-.52f)), rbSideFilm(float3(.175f,.388f,.21f)));
+            } else if (i == 6) {
+                // W17 at 255 mm along the arch. The decal centre in the
+                // atlas is at 193 mm. Both readers must keep their side.
+                float3 left = w17ArcSample(float3(-.42932115f,.81849207f,-.22253176f));
+                float3 right = w17ArcSample(float3(-.42932115f,.81849207f,.22253176f));
+                proof = float4(left, right.z);
+            } else if (i == 7) {
+                float3 nose = float3(-.519f,.841f,.051f);
+                float3 foot = float3(-.79f,.681f,.114f);
+                float3 rim = float3(-.322f,.615f,.185f);
+                float3 inward = float3(0.f,0.f,-1.f);
+                proof = float4(distance(w17ArcSample(nose),nose), distance(w17ArcSample(foot),foot),
+                               podLiner(rim,inward,2.f,2.f) ? 1.f : 0.f,
+                               podLiner(rim,inward,2.f,0.f) ? 1.f : 0.f);
+            } else if (i == 8) {
+                float3 bed = float3(-.317f,.378f,.143f);
+                float3 shell = float3(-.317f,.378f,.264f);
+                proof = float4(seatBed(bed,1.f) ? 1.f : 0.f, seatBed(bed,2.f) ? 1.f : 0.f,
+                               seatBed(shell,1.f) ? 1.f : 0.f, seatBed(bed,11.f) ? 1.f : 0.f);
             }
             result[3*i+2] = as_type<uint4>(proof);
             result[3*i+1] = uint4(as_type<uint>(fitted.x), as_type<uint>(fitted.y), as_type<uint>(fitted.z), 1u);
@@ -420,7 +443,13 @@ final class AtelierMaterialTests: XCTestCase {
         let protected: [Float] = [0.94, 0.05, 0.36, 0.36]
         let centre: [Float] = [0.167, 0.385, 0.167, 0.385]
         let boundary: [Float] = [0.182409, 0.451744, 0.175, 0.388]
+        let arch: [Float] = [-0.47298043, 0.82608540, -0.17868159, 0.17868159]
+        let limits: [Float] = [0, 0, 1, 0]
+        let bed: [Float] = [1, 0, 0, 0]
         for i in 0..<4 {
+            XCTAssertEqual(Float(bitPattern: results[20][i]), arch[i], accuracy: 0.00010, "W17 arch \(i)")
+            XCTAssertEqual(Float(bitPattern: results[23][i]), limits[i], "Bow, foot and cockpit rim \(i)")
+            XCTAssertEqual(Float(bitPattern: results[26][i]), bed[i], "Seat boundary \(i)")
             XCTAssertEqual(Float(bitPattern: results[14][i]), centre[i], accuracy: 0.00001, "RB22 side centre \(i)")
             XCTAssertEqual(Float(bitPattern: results[17][i]), boundary[i], accuracy: 0.00001, "RB22 edge or inlet \(i)")
             XCTAssertEqual(Float(bitPattern: results[8][i]), indigo[i], accuracy: 0.00025, "RB22 screen \(i)")
