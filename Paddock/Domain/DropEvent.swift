@@ -76,7 +76,7 @@ struct DropEvent: Identifiable, Codable, Hashable {
     let location: String
     let bookingStartTime: Date?
     let bookingChannel: String
-    let posterURL: String
+    var posterURL: String
     let accentHex: String
     let summary: String
 
@@ -250,6 +250,16 @@ struct DropEvent: Identifiable, Codable, Hashable {
               }) else { return nil }
         return url
     }
+    /// A publisher may refresh the cover and renew the ticket check without
+    /// changing the event revision. Never relax equality for dates, venue,
+    /// lifecycle, sources, the booking destination or the archived print.
+    func hasSameVisitFacts(as displayed: DropEvent) -> Bool {
+        var comparable = self
+        comparable.posterURL = displayed.posterURL
+        comparable.bookingValidUntil = displayed.bookingValidUntil
+        return comparable == displayed
+    }
+
     var remotePosterURL: URL? {
         guard !isSample, lifecycle == .scheduled else { return nil }
         return Self.artworkDestination(posterURL, announcement: announcementURL)

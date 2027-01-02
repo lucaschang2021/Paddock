@@ -80,7 +80,17 @@ final class KeepsakePrintTests: XCTestCase {
         XCTAssertNil(reader.attendance)
         XCTAssertThrowsError(try reader.collectNow(event, at: start) { _ in throw CocoaError(.fileWriteUnknown) })
         XCTAssertNil(reader.attendance)
+        var refreshed = event
+        refreshed.posterURL = "https://example.org/cover.jpg"
+        refreshed.bookingValidUntil = end
+        XCTAssertNotEqual(refreshed, event)
+        XCTAssertTrue(refreshed.hasSameVisitFacts(as: event))
+        var changedOffer = refreshed
+        changedOffer.officialBooking = "https://example.org/other-offer"
+        XCTAssertFalse(changedOffer.hasSameVisitFacts(as: event))
+        reader.editionData = try snapshot([[refreshed]])
         let first = try XCTUnwrap(reader.collectNow(event, at: start) { _ in bytes })
+        XCTAssertEqual(first.cardEvent, event)
         XCTAssertEqual(first.localDate, "2027-02-18")
         XCTAssertNotNil(first.issueID)
         let second = try XCTUnwrap(reader.collectNow(event, at: end.addingTimeInterval(-1)) { _ in

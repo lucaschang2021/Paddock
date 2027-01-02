@@ -447,8 +447,9 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 20))
         XCTAssertEqual(status.value as? String, "已公布")
         XCTAssertFalse(app.buttons["collect-now"].exists)
+        XCTAssertTrue(action.isHittable, "W50 ticket must be visible without scrolling")
+        XCTAssertTrue(app.buttons["写入日历"].isHittable)
         proof("London")
-        reveal(action, in: app)
         XCTAssertEqual(action.value as? String, "https://www.universe.com/events/w50-live-tickets-SRLPTM")
         proof("Ticket")
         action.tap()
@@ -529,6 +530,13 @@ final class RadarFlowTests: XCTestCase {
             card.tap()
             XCTAssertTrue(lifecycle.waitForExistence(timeout: 15))
             XCTAssertEqual(lifecycle.value as? String, "已公布")
+            if bookable {
+                XCTAssertTrue(link.isHittable, "Expose the verified booking in the first screen")
+                XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "booking-link").count, 1)
+                XCTAssertTrue(app.buttons["写入日历"].isHittable)
+            } else {
+                XCTAssertFalse(link.exists, "A poster or announcement is not a booking")
+            }
             if presence == "trio" {
                 let official = app.descendants(matching: .any).matching(identifier: "event-official-artwork").firstMatch
                 let proof = app.descendants(matching: .any).matching(identifier: "event-preview-artwork").firstMatch
@@ -689,7 +697,6 @@ final class RadarFlowTests: XCTestCase {
         let close = app.buttons["close-detail"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 45))
         let link = app.descendants(matching: .any).matching(identifier: "booking-link").firstMatch
-        reveal(link, in: app)
         guard link.isEnabled, link.isHittable,
               link.value as? String == "https://feverup.com/m/595215/en" else {
             XCTFail("Missing current official Munich ticket action")

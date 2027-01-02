@@ -148,7 +148,8 @@ extension Garage {
         guard key.hasPrefix("radar|https://"), event.canCollectNow(at: time),
               let zone = TimeZone(identifier: event.timeZoneID),
               let current = try JSONDecoder().decode(RadarSnapshot.self, from: editionData)
-                .events.first(where: { $0.id == event.id }), current == event else { return nil }
+                .events.first(where: { $0.id == event.id }),
+              current.hasSameVisitFacts(as: event), current.canCollectNow(at: time) else { return nil }
         if let existing = attendance?.first(where: { $0.eventID == event.id }) { return existing }
         var record = AttendanceRecord(eventID: event.id, attendedAt: time, cardEvent: event,
                                       issueID: UUID(), artworkVersion: 4, renderVersion: AttendanceRecord.visitDayVersion)
@@ -554,13 +555,14 @@ final class PaddockStore {
     /// The Web Push tap and the cached poster are never an attendance grant.
     /// Check again even if this screen has been open since before a cancellation.
     func confirmVisit(_ displayed: DropEvent, in context: ModelContext, from client: HTTPFlowTracerClient) async -> Bool {
-        guard displayed.canCollectNow(at: .now), events.contains(displayed),
-              var fresh = await readDetail(displayed.id, in: context, from: client),
+        func stillListed() -> Bool {
+            events.first { $0.id == displayed.id }?.hasSameVisitFacts(as: displayed) == true
+        }
+        guard displayed.canCollectNow(at: .now), stillListed(),
+              let fresh = await readDetail(displayed.id, in: context, from: client),
               !Task.isCancelled, garage?.key == client.endpoint.cacheKey,
-              events.contains(displayed) else { return false }
-        // A renewed ticket verification alone does not change an occurrence.
-        fresh.bookingValidUntil = displayed.bookingValidUntil
-        return fresh == displayed && fresh.canCollectNow(at: .now)
+              stillListed() else { return false }
+        return fresh.hasSameVisitFacts(as: displayed) && fresh.canCollectNow(at: .now)
     }
 
     /// Only an explicit tap requests this final check. A failed refresh must
@@ -610,7 +612,11 @@ final class PaddockStore {
                 suspended.officialBooking = nil
                 suspended.bookingStatus = new.bookingStatus
                 suspended.bookingValidUntil = new.bookingValidUntil
-                guard suspended == new else { return nil }
+                // A cover refresh must not defeat a ticket withdrawal. Keep
+                // the list's cover and let the next normal read refresh it.
+                var removal = new
+                removal.posterURL = listed.posterURL
+                guard suspended == removal else { return nil }
                 snapshot.saved.removeAll { $0.id == id }
                 snapshot.saved.append(suspended)
                 try commitBookingWithdrawal(snapshot, reader: reader, context: context)

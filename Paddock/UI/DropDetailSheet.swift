@@ -143,6 +143,7 @@ struct DropDetailSheet: View {
     private var planned: Bool { garage.planned.contains(event.id) }
     private var mayPreview: Bool { current && event.canPreviewSlab }
     private var inCalendar: Bool { garage.calendarEntries.contains(event.id) }
+    private var directBooking: URL? { current && !event.isSample ? event.bookingURL : nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -342,9 +343,8 @@ struct DropDetailSheet: View {
                         Text("内置示例活动 · 时间与预约信息仅供体验").font(.caption).foregroundStyle(.secondary)
                     } else {
                         if current && event.acceptsEntry && !event.bookingChannel.isEmpty && DropEvent.webURL(event.bookingChannel) == nil { Text(event.displayBookingChannel) }
-                        if current, let url = event.bookingURL {
-                            BookingButton(event: event, url: url, check: checkBooking)
-                                .buttonStyle(.glassProminent)
+                        if let url = directBooking {
+                            Text(verbatim: url.host() ?? "").foregroundStyle(.secondary)
                         } else {
                             Text("暂无可用预约入口").foregroundStyle(.secondary)
                         }
@@ -371,7 +371,9 @@ struct DropDetailSheet: View {
     }
 
     private var actionBar: some View {
-        GlassEffectContainer(spacing: 8) {
+        let ticket = directBooking
+        let compactCalendar = ticket != nil && !type.isAccessibilitySize
+        return GlassEffectContainer(spacing: 8) {
             let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
                 if event.isSample { Button {
@@ -381,16 +383,26 @@ struct DropDetailSheet: View {
                     Label(copied ? "已复制" : "复制预约信息", systemImage: copied ? "checkmark" : "doc.on.doc")
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .glassEffect(.regular.interactive(), in: .capsule)
-                } }
+                } } else if let ticket {
+                    BookingButton(event: event, url: ticket, check: checkBooking)
+                        .buttonStyle(.glassProminent)
+                        .layoutPriority(1)
+                }
                 Button {
                     guard !saving, !inCalendar else { return }
                     saving = true
                     Task { await addToCalendar() }
                 } label: {
-                    Label(inCalendar ? "已写入日历" : (saving ? "写入中" : "写入日历"),
-                          systemImage: inCalendar ? "checkmark" : "calendar.badge.plus")
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .glassEffect(.regular.tint(accent.opacity(0.35)).interactive(), in: .capsule)
+                    let calendar = Label(inCalendar ? "已写入日历" : (saving ? "写入中" : "写入日历"),
+                                         systemImage: inCalendar ? "checkmark" : "calendar.badge.plus")
+                    if compactCalendar {
+                        calendar.labelStyle(.iconOnly)
+                            .frame(width: 48, height: 48)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                    } else {
+                        calendar.frame(maxWidth: .infinity, minHeight: 48)
+                            .glassEffect(.regular.tint(accent.opacity(0.35)).interactive(), in: .capsule)
+                    }
                 }
                 .disabled(!current || saving || inCalendar || event.occurrence == nil)
             }

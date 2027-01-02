@@ -1517,6 +1517,9 @@ final class RadarTests: XCTestCase {
         row.removeValue(forKey: "booking_valid_until")
         row["booking_url"] = NSNull()
         row["booking_status"] = "unknown"
+        // The publisher replaced its photo in the same response. Withdrawal
+        // must still take effect before another list refresh.
+        row["poster_url"] = "https://example.org/updated.jpg"
         var mismatched = row
         mismatched["venue"] = "Unrelated room"
         let conflict = try JSONSerialization.data(withJSONObject: mismatched)
@@ -1530,6 +1533,7 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(withdrawn, .changed)
         XCTAssertEqual(store.events.first?.revision, 2)
         XCTAssertEqual(store.events.first?.bookingText, "预约状态待公布")
+        XCTAssertEqual(store.events.first?.posterURL, shown.posterURL)
         XCTAssertNil(store.events.first?.bookingURL)
         XCTAssertEqual(garage.planned, [shown.id])
         StubTransport.reply = { _ in throw URLError(.notConnectedToInternet) }
@@ -1572,6 +1576,11 @@ final class RadarTests: XCTestCase {
         StubTransport.reply = { _ in (200, [:], renewal) }
         let eligible = await store.confirmVisit(shown, in: db.mainContext, from: api)
         XCTAssertTrue(eligible)
+        row["poster_url"] = "https://example.org/new-photo.jpg"
+        let replacement = try JSONSerialization.data(withJSONObject: row)
+        StubTransport.reply = { _ in (200, [:], replacement) }
+        let refreshedArt = await store.confirmVisit(shown, in: db.mainContext, from: api)
+        XCTAssertTrue(refreshedArt)
         row["venue"] = "Changed venue"
         let moved = try JSONSerialization.data(withJSONObject: row)
         StubTransport.reply = { _ in (200, [:], moved) }
