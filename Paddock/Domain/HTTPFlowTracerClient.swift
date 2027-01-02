@@ -429,7 +429,7 @@ private struct WireEvent: Decodable {
 
     let activity_category, organizer, region, venue, booking_url, booking_status: String?
     let drivers: [String]?
-    let last_verified_at: Date?
+    let last_verified_at, booking_valid_until: Date?
 
     let coordinates: EventCoordinates?
     let pricing: EventPricing?
@@ -457,7 +457,8 @@ private struct WireEvent: Decodable {
                          startsAt: starts_at, endsAt: ends_at, attributions: attributions, activityCategory: activity_category,
                          organizer: organizer, region: region, venue: venue, drivers: drivers, officialBooking: booking_url,
                          bookingStatus: booking_status, verifiedAt: last_verified_at, coordinates: coordinates, pricing: pricing,
-                         announcementURL: official_announcement_url.flatMap(DropEvent.webURL))
+                         announcementURL: official_announcement_url.flatMap(DropEvent.webURL),
+                         bookingValidUntil: booking_valid_until)
     }
 
     private static func isCivilDate(_ text: String) -> Bool {

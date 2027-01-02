@@ -731,6 +731,16 @@ final class RadarTests: XCTestCase {
             let entry = try XCTUnwrap(updated.first)
             XCTAssertEqual(entry.bookingURL?.absoluteString,
                            ["open", "waitlist", "reopened"].contains(status) ? "https://example.invalid/verified" : nil)
+            if status == "announced" {
+                XCTAssertEqual(entry.bookingText, "预约尚未开放")
+                var withdrawn = entry
+                withdrawn.publishedLifecycle = .postponed
+                XCTAssertEqual(withdrawn.bookingText, "预约状态待公布")
+                XCTAssertNil(withdrawn.bookingURL)
+                withdrawn.publishedLifecycle = .cancelled
+                XCTAssertEqual(withdrawn.bookingText, "预约已关闭")
+                XCTAssertNil(withdrawn.bookingURL)
+            }
         }
         for text in ["请前往官网", "前往 https://example.invalid/tickets", "http://example.invalid", "javascript:alert(1)", "https://name@site.invalid/"] {
             XCTAssertNil(DropEvent.webURL(text))
@@ -1440,6 +1450,134 @@ final class RadarTests: XCTestCase {
         let months = MemoryChapter.months(garage.attendance ?? [], sample: false)
         XCTAssertEqual(months.map(\.id), ["2099-01"])
         XCTAssertEqual(months.filter { $0.id.hasPrefix("2099-") }.flatMap(\.records), [card])
+    }
+
+    @MainActor
+    func testTicketDeadlineSurvivesOfflineRelaunchAndAFullReadCanRenewIt() async throws {
+        let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = db.mainContext
+        let api = try client()
+        let store = PaddockStore()
+        var row = bookable(2)
+        row["booking_valid_until"] = "2098-12-30T18:00:00.125Z"
+        let first = try page([row])
+        StubTransport.reply = { _ in
+            (200, ["ETag": "one", "X-Paddock-Live": "events-v1", "X-Paddock-Base-Seq": "7"], first)
+        }
+        await store.refresh(in: context, from: api)
+        let shown = try XCTUnwrap(store.events.first)
+        let deadline = try XCTUnwrap(store.nextBookingCutoff)
+        XCTAssertNotNil(shown.bookingURL)
+        store.expireBookings(in: context, at: deadline.addingTimeInterval(-0.001))
+        XCTAssertNotNil(store.events.first?.bookingURL)
+        store.expireBookings(in: context, at: deadline)
+        XCTAssertNil(store.events.first?.bookingURL)
+        XCTAssertNil(store.nextBookingCutoff)
+        XCTAssertEqual(store.events.first?.bookingText, "预约入口待确认")
+        XCTAssertEqual(store.events.first?.revision, 2)
+        let saved = try XCTUnwrap(store.garage?.editionData)
+        let snapshot = try JSONDecoder().decode(RadarSnapshot.self, from: saved)
+        XCTAssertNil(snapshot.lastFullRead)
+        XCTAssertNil(snapshot.pages.first?.tag)
+        XCTAssertEqual(snapshot.changeSequence, 7)
+        XCTAssertNil(snapshot.events.first?.bookingURL)
+        let oldTap = await store.checkBooking(shown, in: context, from: api)
+        XCTAssertEqual(oldTap, .changed)
+        StubTransport.reply = { _ in throw URLError(.notConnectedToInternet) }
+        let reopened = PaddockStore()
+        await reopened.refresh(in: context, from: api)
+        XCTAssertNil(reopened.events.first?.bookingURL)
+        row["booking_valid_until"] = "2098-12-31T22:00:00Z"
+        let revised = try page([row])
+        StubTransport.reply = { request in
+            XCTAssertEqual(request.url?.path, "/api/v1/events")
+            XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+            return (200, [:], revised)
+        }
+        await reopened.refresh(in: context, from: api, incremental: true)
+        XCTAssertEqual(reopened.events.first?.bookingURL, shown.bookingURL)
+        XCTAssertGreaterThan(try XCTUnwrap(reopened.nextBookingCutoff), deadline)
+    }
+
+    @MainActor
+    func testSameRevisionTicketWithdrawalPersistsWithoutChangingVenueOrPlan() async throws {
+        let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = db.mainContext
+        let api = try client()
+        let store = PaddockStore()
+        var row = bookable(2)
+        row["booking_valid_until"] = "2098-12-30T18:00:00.125Z"
+        let first = try page([row])
+        StubTransport.reply = { _ in (200, [:], first) }
+        await store.refresh(in: context, from: api)
+        let shown = try XCTUnwrap(store.events.first)
+        let garage = try XCTUnwrap(store.garage)
+        garage.planned = [shown.id]
+        try context.save()
+        row.removeValue(forKey: "booking_valid_until")
+        row["booking_url"] = NSNull()
+        row["booking_status"] = "unknown"
+        var mismatched = row
+        mismatched["venue"] = "Unrelated room"
+        let conflict = try JSONSerialization.data(withJSONObject: mismatched)
+        StubTransport.reply = { _ in (200, [:], conflict) }
+        let invalid = await store.checkBooking(shown, in: context, from: api)
+        XCTAssertEqual(invalid, .unavailable)
+        XCTAssertEqual(store.events.first, shown)
+        let detail = try JSONSerialization.data(withJSONObject: row)
+        StubTransport.reply = { _ in (200, [:], detail) }
+        let withdrawn = await store.checkBooking(shown, in: context, from: api)
+        XCTAssertEqual(withdrawn, .changed)
+        XCTAssertEqual(store.events.first?.revision, 2)
+        XCTAssertEqual(store.events.first?.bookingText, "预约状态待公布")
+        XCTAssertNil(store.events.first?.bookingURL)
+        XCTAssertEqual(garage.planned, [shown.id])
+        StubTransport.reply = { _ in throw URLError(.notConnectedToInternet) }
+        let restored = PaddockStore()
+        await restored.refresh(in: context, from: api)
+        XCTAssertNil(restored.events.first?.bookingURL)
+        XCTAssertEqual(restored.events.first?.lifecycle, .scheduled)
+        XCTAssertEqual(restored.garage?.planned, [shown.id])
+    }
+
+    @MainActor
+    func testExpiredOfferNeverOpensOrAlertsAndARefreshAloneDoesNotBlockAttendance() async throws {
+        let db = try ModelContainer(for: Garage.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let api = try client()
+        let store = PaddockStore()
+        var row = bookable(2)
+        row["booking_valid_until"] = "2001-01-01T00:00:00Z"
+        let expiredPage = try page([row])
+        StubTransport.reply = { _ in (200, [:], expiredPage) }
+        await store.refresh(in: db.mainContext, from: api)
+        let expired = try XCTUnwrap(store.events.first)
+        XCTAssertNil(expired.bookingURL)
+        XCTAssertNil(expired.verifiedBookingDestination)
+        XCTAssertEqual(expired.bookingText, "预约入口待确认")
+        let formatter = ISO8601DateFormatter()
+        let now = Date()
+        row["time_zone"] = "Europe/London"
+        row.removeValue(forKey: "start_date")
+        row.removeValue(forKey: "end_date")
+        row["starts_at"] = formatter.string(from: now.addingTimeInterval(-3600))
+        row["ends_at"] = formatter.string(from: now.addingTimeInterval(3600))
+        row["booking_valid_until"] = formatter.string(from: now.addingTimeInterval(300))
+        let current = try page([row])
+        StubTransport.reply = { _ in (200, [:], current) }
+        await store.refresh(in: db.mainContext, from: api)
+        let shown = try XCTUnwrap(store.events.first)
+        XCTAssertTrue(shown.canCollectNow(at: now))
+        row["booking_valid_until"] = formatter.string(from: now.addingTimeInterval(600))
+        let renewal = try JSONSerialization.data(withJSONObject: row)
+        StubTransport.reply = { _ in (200, [:], renewal) }
+        let eligible = await store.confirmVisit(shown, in: db.mainContext, from: api)
+        XCTAssertTrue(eligible)
+        row["venue"] = "Changed venue"
+        let moved = try JSONSerialization.data(withJSONObject: row)
+        StubTransport.reply = { _ in (200, [:], moved) }
+        let mismatch = await store.confirmVisit(shown, in: db.mainContext, from: api)
+        XCTAssertFalse(mismatch)
+        XCTAssertTrue(store.garage?.attendance?.isEmpty ?? true)
     }
 
     @MainActor

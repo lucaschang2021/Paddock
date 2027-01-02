@@ -108,6 +108,9 @@ struct DropEvent: Identifiable, Codable, Hashable {
     var coordinates: EventCoordinates?
     var pricing: EventPricing?
     var announcementURL: URL?
+    // Optional in older snapshots. The organizer's offer or its verification
+    // can expire before the activity itself.
+    var bookingValidUntil: Date?
 
     var typeTitle: String {
         switch activityCategory {
@@ -124,20 +127,18 @@ struct DropEvent: Identifiable, Codable, Hashable {
     }
 
     var bookingText: String {
-        // A stale "open" on a postponed or cancelled revision cannot be offered
-        // as a live reservation, even if the producer has not cleared its URL.
-        if Self.entryStatuses.contains(bookingStatus ?? "") {
-            if !acceptsEntry {
-                return lifecycle == .postponed ? "预约状态待公布" : "预约已关闭"
-            }
-            if !isSample && bookingURL == nil { return "预约入口待确认" }
+        // A stale sale or presale cannot outlive its occurrence.
+        let actionable = Self.entryStatuses.contains(bookingStatus ?? "")
+        if (actionable || (!isSample && bookingStatus == "announced")) && !acceptsEntry {
+            return lifecycle == .postponed ? "预约状态待公布" : "预约已关闭"
         }
+        if actionable && !isSample && bookingURL == nil { return "预约入口待确认" }
         return Self.bookingText(for: bookingStatus)
     }
 
     static func bookingText(for status: String?) -> String {
         switch status {
-        case "announced": "预约已公布"
+        case "announced": "预约尚未开放"
         case "open": "可预约"
         case "reopened": "重新开放预约"
         case "waitlist": "候补登记"
@@ -212,6 +213,7 @@ struct DropEvent: Identifiable, Codable, Hashable {
 
     // A fragment on the announcement does not establish an independent sale.
     var verifiedBookingDestination: URL? {
+        if let bookingValidUntil, Self.displayDate >= bookingValidUntil { return nil }
         guard let officialBooking, let destination = Self.bookingDestination(officialBooking) else { return nil }
         if let announcementURL,
            announcementURL.port == nil || announcementURL.port == 443,

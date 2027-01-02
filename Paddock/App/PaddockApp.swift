@@ -126,6 +126,7 @@ private struct EditionReader: View {
 
     var body: some View {
         let request = phase == .active && store.garage != nil ? RadarNotices.shared.incoming : nil
+        let bookingCutoff = phase == .active && endpoint != nil ? store.nextBookingCutoff : nil
         let useStream = phase == .active && store.refreshedAt != nil &&
             !RadarNotices.simulatorRehearsal &&
             (store.offersLiveChanges || ProcessInfo.processInfo.environment["PADDOCK_LIVE_HINTS"] == "1"
@@ -198,6 +199,15 @@ private struct EditionReader: View {
             guard phase == .active, stamp != nil, !store.isRefreshing, store.errorMessage == nil,
                   let endpoint, store.garage?.key == endpoint.cacheKey else { return }
             RadarNotices.shared.confirmed(store.events, readerKey: endpoint.cacheKey)
+        }
+        .task(id: bookingCutoff) {
+            guard let bookingCutoff else { return }
+            while bookingCutoff > .now {
+                let wait = min(86_400, max(0, bookingCutoff.timeIntervalSinceNow))
+                do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+            }
+            guard !Task.isCancelled, phase == .active else { return }
+            store.expireBookings(in: context)
         }
         .task(id: useStream) {
             // Don't let a long-lived HTTPS stream contend with the first list read.

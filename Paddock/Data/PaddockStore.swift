@@ -275,6 +275,41 @@ final class PaddockStore {
     @ObservationIgnored private var livePulse = RadarHint()
     private(set) var offersLiveChanges = false
 
+    var nextBookingCutoff: Date? {
+        events.compactMap { $0.officialBooking == nil ? nil : $0.bookingValidUntil }.min()
+    }
+
+    // Hide a timed-out offer even if the stream is healthy but silent.
+    // Leave ETagged pages untouched. The next normal refresh reconciles
+    // the overlay against a fresh list without advancing the change cursor.
+    func expireBookings(in context: ModelContext, at now: Date = .now) {
+        guard let reader = garage, installedData == reader.editionData, var snapshot = lastSnapshot else { return }
+        var expired: [DropEvent] = []
+        for var event in snapshot.events {
+            guard let cutoff = event.bookingValidUntil, cutoff <= now, event.officialBooking != nil else { continue }
+            event.officialBooking = nil
+            expired.append(event)
+        }
+        guard !expired.isEmpty else { return }
+        let ids = Set(expired.map(\.id))
+        snapshot.saved.removeAll { ids.contains($0.id) }
+        snapshot.saved.append(contentsOf: expired)
+        do { try commitBookingWithdrawal(snapshot, reader: reader, context: context) }
+        catch { errorMessage = error.localizedDescription }
+    }
+
+    private func commitBookingWithdrawal(_ original: RadarSnapshot, reader: Garage, context: ModelContext) throws {
+        var snapshot = original
+        snapshot.lastFullRead = nil
+        for index in snapshot.pages.indices { snapshot.pages[index].tag = nil }
+        do { try commit(snapshot, reader: reader, context: context) }
+        catch {
+            // Never leave a stale button enabled if persistence failed.
+            show(snapshot)
+            throw error
+        }
+    }
+
     func coveredByStream(_ endpoint: RadarEndpoint) -> Bool {
         guard errorMessage == nil, garage?.key == endpoint.cacheKey else { return false }
         return livePulse.covers(endpoint.cacheKey, through: lastSnapshot?.changeSequence,
@@ -520,10 +555,12 @@ final class PaddockStore {
     /// Check again even if this screen has been open since before a cancellation.
     func confirmVisit(_ displayed: DropEvent, in context: ModelContext, from client: HTTPFlowTracerClient) async -> Bool {
         guard displayed.canCollectNow(at: .now), events.contains(displayed),
-              let fresh = await readDetail(displayed.id, in: context, from: client),
+              var fresh = await readDetail(displayed.id, in: context, from: client),
               !Task.isCancelled, garage?.key == client.endpoint.cacheKey,
-              fresh == displayed, events.contains(displayed) else { return false }
-        return fresh.canCollectNow(at: .now)
+              events.contains(displayed) else { return false }
+        // A renewed ticket verification alone does not change an occurrence.
+        fresh.bookingValidUntil = displayed.bookingValidUntil
+        return fresh == displayed && fresh.canCollectNow(at: .now)
     }
 
     /// Only an explicit tap requests this final check. A failed refresh must
@@ -564,6 +601,21 @@ final class PaddockStore {
             guard current(), var snapshot = lastSnapshot else { return nil }
             let latest = (events + savedEvents).filter { $0.id == id }.compactMap(\.revision).max() ?? 0
             guard let revision = new.revision, revision >= latest else { return nil }
+            // A publisher outage can suspend just the ticket without an
+            // editorial revision. Only accept a removal here, not a new
+            // destination, title, venue or date from a conflicting detail.
+            if revision == latest, listed.revision == revision, listed.bookingURL != nil,
+               new.lifecycle == .scheduled, new.bookingURL == nil, new.officialBooking == nil {
+                var suspended = listed
+                suspended.officialBooking = nil
+                suspended.bookingStatus = new.bookingStatus
+                suspended.bookingValidUntil = new.bookingValidUntil
+                guard suspended == new else { return nil }
+                snapshot.saved.removeAll { $0.id == id }
+                snapshot.saved.append(suspended)
+                try commitBookingWithdrawal(snapshot, reader: reader, context: context)
+                return suspended
+            }
             // Persist a same-revision cancellation just like a list or delta
             // conflict. Other inconsistent details cannot rewrite the listing.
             if revision == latest && (new.lifecycle != .cancelled || listed.lifecycle == .cancelled) {
