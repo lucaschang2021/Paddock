@@ -221,25 +221,16 @@ struct DropDetailSheet: View {
     private var detailBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if !mayPreview || event.remotePosterURL != nil {
-                    CoverArt(event: event, feature: true)
-                }
+                CoverArt(event: event, feature: true, detail: true, allowPreview: mayPreview)
                 if mayPreview {
                     Button { previewingSlab = true } label: {
-                        VStack(alignment: .leading, spacing: 10) {
-                            if event.remotePosterURL == nil {
-                                let master = StudioPrint(event: event, record: nil)
-                                if previewingSlab { StudioFace(print: master) }
-                                else { StudioProof(edition: master) }
-                            }
-                            HStack {
-                                Label("纪念卡预览", systemImage: "rectangle.on.rectangle.angled")
-                                    .font(.subheadline.weight(.semibold))
-                                Spacer()
-                                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                    .font(.caption.weight(.medium))
-                            }.frame(minHeight: event.remotePosterURL == nil ? 22 : 44)
-                        }.contentShape(.rect)
+                        HStack {
+                            Label("纪念卡预览", systemImage: "rectangle.on.rectangle.angled")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.caption.weight(.medium))
+                        }.frame(minHeight: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .matchedTransitionSource(id: event.id, in: previewZoom)

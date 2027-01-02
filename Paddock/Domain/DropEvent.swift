@@ -250,7 +250,47 @@ struct DropEvent: Identifiable, Codable, Hashable {
               }) else { return nil }
         return url
     }
-    var remotePosterURL: URL? { isSample ? nil : Self.webURL(posterURL) }
+    var remotePosterURL: URL? {
+        guard !isSample, lifecycle == .scheduled else { return nil }
+        return Self.artworkDestination(posterURL, announcement: announcementURL)
+    }
+
+    /// A post or ticket URL cannot authorize an image request. Only accept
+    /// static assets belonging to the official publisher and its own CDN tenant.
+    static func artworkDestination(_ text: String, announcement: URL?) -> URL? {
+        guard text.utf8.count <= 420, let url = webURL(text),
+              let announcement, announcement.scheme == "https",
+              announcement.port == nil, announcement.user == nil, announcement.password == nil,
+              let owner = announcement.host, url.port == nil, url.fragment == nil,
+              url.absoluteString == text, !text.contains(".."), !text.contains("/./"),
+              !text.replacingOccurrences(of: "%20", with: "").contains("%"),
+              !text.contains("\\"), !text.contains("@"),
+              ["jpg", "jpeg", "png", "webp"].contains(url.pathExtension.lowercased())
+        else { return nil }
+        let host = url.host ?? ""
+        let path = url.path(percentEncoded: true)
+        if host == "assets.foleon.com" {
+            guard ["www.formula1.com", "corp.formula1.com"].contains(owner),
+                  path.hasPrefix("/eu-central-1/de-uploads-7e3kk3/51057/"),
+                  url.query == "ext=webp&width=800" else { return nil }
+            return url
+        }
+        if host == "cdn.sanity.io" {
+            guard owner == "www.williamsf1.com", path.hasPrefix("/images/fnx611yr/productionv2/"),
+                  url.query == nil || url.query?.range(
+                    of: #"^(?:rect=[0-9,]+&)?w=[0-9]{3,4}&h=[0-9]{3,4}&auto=format$"#,
+                    options: .regularExpression) != nil else { return nil }
+            return url
+        }
+        guard url.query == nil else { return nil }
+        if host == "media.formula1.com", owner == "www.formula1.com",
+           path.hasPrefix("/image/upload/"), path.contains("/fom-website/") { return url }
+        let directories = ["f1exhibition.com": "/app/uploads/", "www.silverstone.co.uk": "/sites/default/files/",
+                           "www.difc.com": "/media/", "www.f1lasvegasgp.com": "/wp-content/uploads/",
+                           "www.williamsf1.com": "/images/"]
+        guard owner == host, let directory = directories[host], path.hasPrefix(directory) else { return nil }
+        return url
+    }
 
     // Accept a complete backend-provided link. Descriptive booking channels remain text.
     static func webURL(_ text: String) -> URL? {

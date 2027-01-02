@@ -529,6 +529,16 @@ final class RadarFlowTests: XCTestCase {
             card.tap()
             XCTAssertTrue(lifecycle.waitForExistence(timeout: 15))
             XCTAssertEqual(lifecycle.value as? String, "已公布")
+            if presence == "trio" {
+                let official = app.descendants(matching: .any).matching(identifier: "event-official-artwork").firstMatch
+                let proof = app.descendants(matching: .any).matching(identifier: "event-preview-artwork").firstMatch
+                let expectsOfficial = name != "Singapore"
+                let visible = expectsOfficial ? official : proof
+                XCTAssertTrue(visible.waitForExistence(timeout: 12), "Missing expected artwork on \(name)")
+                XCTAssertFalse((expectsOfficial ? proof : official).exists)
+                XCTAssertTrue(app.buttons["event-slab-preview"].exists)
+                capture(name + "-Cover")
+            }
             let timing = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "举办时间，" + date)).firstMatch
             reveal(timing, in: app)
             XCTAssertTrue(app.buttons["写入日历"].exists)

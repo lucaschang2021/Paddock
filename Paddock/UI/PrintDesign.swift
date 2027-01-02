@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import ImageIO
 
 enum Appearance: String, CaseIterable, Identifiable {
     case system, light, dark
@@ -140,9 +141,148 @@ struct AppearanceMenu: View {
     }
 }
 
+private final class PosterRedirectGuard: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+/// Separate from the API client. A poster never receives the user's API
+/// session or notification receipt. One bounded fetch serves every surface.
+private actor PublisherImages {
+    static let shared = PublisherImages()
+    private let cache = NSCache<NSURL, UIImage>()
+    private var pending = [URL: Task<UIImage?, Never>]()
+    private let session: URLSession
+
+    private init() {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        config.httpMaximumConnectionsPerHost = 3
+        config.timeoutIntervalForRequest = 5
+        config.timeoutIntervalForResource = 7
+        session = URLSession(configuration: config, delegate: PosterRedirectGuard(), delegateQueue: nil)
+        cache.totalCostLimit = 24 * 1024 * 1024
+        cache.countLimit = 16
+    }
+
+    func image(for url: URL) async -> UIImage? {
+        if let ready = cache.object(forKey: url as NSURL) { return ready }
+        if let loading = pending[url] { return await loading.value }
+        let loading = Task { [session] in await Self.download(url, session: session) }
+        pending[url] = loading
+        let result = await loading.value
+        pending[url] = nil
+        if let result, let pixels = result.cgImage {
+            cache.setObject(result, forKey: url as NSURL, cost: pixels.bytesPerRow * pixels.height)
+        }
+        return result
+    }
+
+    private static func download(_ url: URL, session: URLSession) async -> UIImage? {
+        let limit = 3 * 1024 * 1024
+        var request = URLRequest(url: url)
+        request.setValue("image/webp,image/jpeg,image/png", forHTTPHeaderField: "Accept")
+        do {
+            let (stream, response) = try await session.bytes(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url == url,
+                  ["image/jpeg", "image/png", "image/webp"].contains(http.mimeType ?? ""),
+                  http.expectedContentLength <= Int64(limit) else { return nil }
+            var bytes = Data()
+            bytes.reserveCapacity(Int(max(0, http.expectedContentLength)))
+            for try await byte in stream {
+                guard bytes.count < limit else { return nil }
+                bytes.append(byte)
+            }
+            guard let src = CGImageSourceCreateWithData(bytes as CFData, nil),
+                  CGImageSourceGetCount(src) == 1, CGImageSourceGetStatus(src) == .statusComplete,
+                  let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+                  let width = props[kCGImagePropertyPixelWidth] as? Int,
+                  let height = props[kCGImagePropertyPixelHeight] as? Int,
+                  (240...8192).contains(width), (120...8192).contains(height),
+                  width * height <= 24_000_000 else { return nil }
+            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                            kCGImageSourceCreateThumbnailWithTransform: true,
+                                            kCGImageSourceShouldCacheImmediately: true,
+                                            kCGImageSourceThumbnailMaxPixelSize: 1280]
+            guard let pixels = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) else { return nil }
+            return UIImage(cgImage: pixels)
+        } catch { return nil }
+    }
+}
+
+/// Resolve only the current publisher URL. Keep layout and ticket actions
+/// available during a slow load, with no flash of an unrelated prior image.
+private struct PublisherArtwork<Fallback: View>: View {
+    let url: URL
+    let wide: Bool
+    let detail: Bool
+    @ViewBuilder let fallback: () -> Fallback
+    @State private var finished: URL?
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if finished == url, image == nil {
+                fallback()
+            } else {
+                Color.secondary.opacity(0.1)
+                    .aspectRatio(wide ? 16.0 / 9.0 : 1, contentMode: .fit)
+                    .overlay {
+                        if finished == url, let image {
+                            Image(uiImage: image).resizable().scaledToFill()
+                                .accessibilityLabel("活动主视觉")
+                                .accessibilityIdentifier("event-official-artwork")
+                                .accessibilityHidden(!detail)
+                        }
+                    }
+                    .clipped()
+            }
+        }
+        .task(id: url) {
+            let loaded = await PublisherImages.shared.image(for: url)
+            guard !Task.isCancelled else { return }
+            image = loaded
+            finished = url
+        }
+    }
+}
+
 struct CoverArt: View {
     let event: DropEvent
     var feature = false
+    var detail = false
+    var allowPreview = true
+
+    var body: some View {
+        if let url = event.remotePosterURL {
+            PublisherArtwork(url: url, wide: feature, detail: detail) { localCover }
+                .clipShape(.rect(cornerRadius: feature ? 14 : 9))
+        } else { localCover }
+    }
+
+    @ViewBuilder private var localCover: some View {
+        if feature && allowPreview && event.canPreviewSlab {
+            StudioFace(print: StudioPrint(event: event, record: nil))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("纪念卡预览")
+                .accessibilityIdentifier("event-preview-artwork")
+                .accessibilityHidden(!detail)
+        } else {
+            LetteredCover(event: event, feature: feature, allowPreview: allowPreview)
+        }
+    }
+}
+
+private struct LetteredCover: View {
+    let event: DropEvent
+    let feature: Bool
+    let allowPreview: Bool
 
     var body: some View {
         Color.clear
@@ -151,7 +291,7 @@ struct CoverArt: View {
                 GeometryReader { geometry in
                     let width = geometry.size.width
                     ZStack(alignment: .bottomLeading) {
-                        EventArtwork(event: event)
+                        EventArtwork(event: event, localOnly: true, allowPreview: allowPreview)
                             .frame(width: width, height: geometry.size.height)
                             .clipped()
                         LinearGradient(colors: [.clear, .black.opacity(0.08), .black.opacity(0.82)],
@@ -186,21 +326,20 @@ struct CoverArt: View {
 struct EventArtwork: View {
     let event: DropEvent
     var relief: String?
+    var localOnly = false
+    var allowPreview = true
     var body: some View {
         if event.isSample {
             Image(event.posterName).resizable().scaledToFill()
-        } else if let url = event.remotePosterURL {
-            AsyncImage(url: url) { phase in
-                if case let .success(image) = phase { image.resizable().scaledToFill() }
-                else { localArtwork }
-            }
+        } else if !localOnly, let url = event.remotePosterURL {
+            PublisherArtwork(url: url, wide: false, detail: false) { localArtwork }
         } else { localArtwork }
     }
 
     /// Use the same reviewed art on square directory covers, plan thumbnails
     /// and the mini bar without running the full interactive foil at grid size.
     @ViewBuilder private var localArtwork: some View {
-        if event.canPreviewSlab, relief == nil {
+        if allowPreview, event.canPreviewSlab, relief == nil {
             let edition = StudioPrint(event: event, record: nil)
             if let asset = edition.direction.asset.flatMap({ SlabEdition.photograph(for: $0) }) {
                 Image(asset).resizable().scaledToFill()

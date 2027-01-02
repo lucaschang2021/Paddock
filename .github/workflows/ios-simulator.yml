@@ -524,6 +524,7 @@ jobs:
               expected.update("Cloud-Singapore-" + step for step in ("Discover", "Dates", "No-Booking"))
           if os.environ["PADDOCK_CLOUD_PRESENCE"] == "trio":
               expected.update("Cloud-Milan-" + step for step in ("Discover", "Dates", "No-Booking", "Preview"))
+              expected.update("Cloud-" + city + "-Cover" for city in ("Munich", "Milan", "Singapore"))
           if os.environ["READER_SUITE"] == "radar":
               expected = {"Radar-Public-"+s for s in ("Discover","Pending","London","Ticket","Safari")}
           if os.environ["READER_SUITE"] == "mobile":

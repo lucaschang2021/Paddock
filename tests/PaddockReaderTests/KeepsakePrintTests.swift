@@ -3,6 +3,47 @@ import XCTest
 @testable import PaddockReader
 
 final class KeepsakePrintTests: XCTestCase {
+    func testEventArtworkIsScopedToTheAnnouncementAndCannotBecomeATrackingLink() throws {
+        let official = try XCTUnwrap(URL(string: "https://f1exhibition.com/munich/"))
+        let photo = "https://f1exhibition.com/app/uploads/2026/01/hero%20munich.jpg"
+        XCTAssertEqual(DropEvent.artworkDestination(photo, announcement: official)?.absoluteString, photo)
+        let cdn = "https://cdn.sanity.io/images/fnx611yr/productionv2/"
+        let hero = cdn + String(repeating: "a", count: 40) + "-2520x1080.jpg?rect=228,0,2064,1080&w=1200&h=628&auto=format"
+        let team = URL(string: "https://www.williamsf1.com/w50live")
+        XCTAssertNotNil(DropEvent.artworkDestination(hero, announcement: team))
+        XCTAssertNil(DropEvent.artworkDestination(hero.replacingOccurrences(of: "fnx611yr", with: "another"), announcement: team))
+        XCTAssertNil(DropEvent.artworkDestination(hero + "&code=secret", announcement: team))
+        XCTAssertNil(DropEvent.artworkDestination(photo, announcement: nil))
+        for bad in [hero, photo + "#code", photo + "?tracking", photo + "/%2e%2e/other.webp",
+                    "https://f1exhibition.com@invalid.example/app/uploads/misleading.jpg",
+                    "https://f1exhibition.com:444/app/uploads/foreign.png",
+                    "https://f1exhibition.com/app/uploads/misleading.svg", "http://127.0.0.1/test.png"] {
+            XCTAssertNil(DropEvent.artworkDestination(bad, announcement: official))
+        }
+    }
+
+    func testArtworkChangeNeverReissuesOrRestylesTheMemory() throws {
+        let id = UUID()
+        let origin = try XCTUnwrap(URL(string: "https://www.silverstone.co.uk/events/club-event"))
+        func listing(_ photo: String) -> DropEvent {
+            DropEvent(id: id, title: "F1 Fan Festival", team: nil, category: .other, location: "London",
+                      bookingStartTime: nil, bookingChannel: "", posterURL: photo, accentHex: "77777D", summary: "",
+                      coverTitle: "", edition: "", timeZoneID: "Europe/London", announcedAt: nil, revision: 1,
+                      attributions: [EventSource(sourceID: "organizer", sourceURL: origin, observedAt: .distantPast)],
+                      announcementURL: origin)
+        }
+        let plain = listing("")
+        var updated = listing("https://www.silverstone.co.uk/sites/default/files/events/hero.webp")
+        XCTAssertNil(plain.remotePosterURL)
+        XCTAssertNotNil(updated.remotePosterURL)
+        XCTAssertEqual(SlabPlan(event: plain), SlabPlan(event: updated))
+        XCTAssertTrue(updated.canPreviewSlab)
+        XCTAssertFalse(updated.canCollectNow(at: .now))
+        updated.publishedLifecycle = .cancelled
+        XCTAssertNil(updated.remotePosterURL)
+        XCTAssertFalse(updated.canPreviewSlab)
+    }
+
     func testLightTracksTheScreenAxesAndPreservesImpulseInEveryOrientation() {
         let v = SIMD3(0.14, -0.18, 0.36)
         XCTAssertEqual(SlabAxes.homeLeft.screen(v), SIMD3(-0.18, -0.14, 0.36))
