@@ -439,6 +439,19 @@ final class PaddockStore {
         } catch { errorMessage = error.localizedDescription }
     }
 
+    /// The next active scene may arrive before the previous one's cancelled
+    /// request has left refresh(). Join an overlapping read, then take its
+    /// place only if it produced neither a usable edition nor an error.
+    func loadOnActivation(in context: ModelContext, from client: HTTPFlowTracerClient) async {
+        let overlap = isRefreshing
+        while isRefreshing && refreshedAt == nil {
+            do { try await Task.sleep(for: .milliseconds(60)) }
+            catch { return }
+        }
+        guard !Task.isCancelled, refreshedAt == nil, !overlap || errorMessage == nil else { return }
+        await refresh(in: context, from: client)
+    }
+
     func refresh(in context: ModelContext, from client: HTTPFlowTracerClient,
                  incremental: Bool = false) async {
         guard !isRefreshing, canRead(client.endpoint) else { return }
@@ -540,6 +553,13 @@ final class PaddockStore {
             #endif
             errorMessage = nil
         } catch {
+            #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+            if Task.isCancelled { ArrivalClock.mark("REFRESH_CANCELLED") }
+            else if error is URLError { ArrivalClock.mark("REFRESH_TRANSPORT") }
+            else if error is RadarError { ArrivalClock.mark("REFRESH_READER") }
+            else if error is DecodingError { ArrivalClock.mark("REFRESH_DECODE") }
+            else { ArrivalClock.mark("REFRESH_OTHER") }
+            #endif
             rememberCooldown(error, endpoint: client.endpoint)
             if !Task.isCancelled {
                 offline = (error as? URLError).map { [.notConnectedToInternet, .networkConnectionLost].contains($0.code) } ?? false

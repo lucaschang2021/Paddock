@@ -448,6 +448,8 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertEqual(status.value as? String, "已公布")
         XCTAssertFalse(app.buttons["collect-now"].exists)
         XCTAssertTrue(action.isHittable, "W50 ticket must be visible without scrolling")
+        let dates = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "举办时间，2027-02-11 — 2027-02-28")).firstMatch
+        XCTAssertTrue(dates.isHittable, "Show the venue-local dates before leaving for Universe")
         XCTAssertTrue(app.buttons["写入日历"].isHittable)
         proof("London")
         XCTAssertEqual(action.value as? String, "https://www.universe.com/events/w50-live-tickets-SRLPTM")
@@ -548,7 +550,7 @@ final class RadarFlowTests: XCTestCase {
                 capture(name + "-Cover")
             }
             let timing = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "举办时间，" + date)).firstMatch
-            reveal(timing, in: app)
+            XCTAssertTrue(timing.isHittable, "Dates or the explicit unknown date belong on the first screen")
             XCTAssertTrue(app.buttons["写入日历"].exists)
             capture(name + "-Dates")
         }

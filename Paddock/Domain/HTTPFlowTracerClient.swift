@@ -326,6 +326,9 @@ struct HTTPFlowTracerClient: FlowTracerClient {
             try Task.checkCancellation()
             do {
                 #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                #if PADDOCK_CLOUD_TEST
+                if url.lastPathComponent == "events" { ArrivalClock.mark("INDEX_ATTEMPT_\(attempt)") }
+                #endif
                 if coldStart { ArrivalClock.mark("COLD_START_\(attempt)") }
                 if fromHint && url.lastPathComponent == "events" {
                     ArrivalClock.mark(attempt == 0 ? "LIST_REQUEST" : "LIST_RETRY")
@@ -336,6 +339,9 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 // Neither a ticket URL nor a withdrawal may come from a redirected resource.
                 if exactDetail && http.url != url { throw RadarError.invalidResponse }
                 #if MUSE_INTEGRATION && targetEnvironment(simulator)
+                #if PADDOCK_CLOUD_TEST
+                if url.lastPathComponent == "events" { ArrivalClock.mark("INDEX_HTTP_\(http.statusCode)") }
+                #endif
                 if coldStart && http.statusCode == 200 { ArrivalClock.mark("COLD_INDEX") }
                 if fromHint && http.statusCode == 200 {
                     ArrivalClock.mark(url.lastPathComponent == "changes" ? "DELTA_READ" : "LIST_READ")
@@ -359,6 +365,11 @@ struct HTTPFlowTracerClient: FlowTracerClient {
                 guard attempt < 2 else { throw RadarError.http(status) }
                 try await sleep(delay)
             } catch let error as URLError {
+                #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+                if url.lastPathComponent == "events" {
+                    ArrivalClock.mark("INDEX_URL_\(error.code.rawValue)")
+                }
+                #endif
                 // No cached page or stream is available on first launch. One
                 // final timeout recovery avoids the five-minute error cadence.
                 // Server denials, cooldowns and certificate errors never enter here.
@@ -512,10 +523,21 @@ struct RadarHint {
 #if MUSE_INTEGRATION && targetEnvironment(simulator)
 // Simulator-only, numeric wall-clock markers. No URLs, user data or event payloads.
 enum ArrivalClock {
+    #if PADDOCK_CLOUD_TEST
+    private static let launch = Int64(Date().timeIntervalSince1970 * 1000)
+    #endif
     static func mark(_ name: String) {
+        #if PADDOCK_CLOUD_TEST
+        // The test deliberately relaunches the app and keeps the first
+        // timestamps for benchmark comparisons. Keep launch traces separate.
+        let trace = FileManager.default.temporaryDirectory.appendingPathComponent("trace-\(launch)-" + name)
+        #endif
         let ms = Int64(Date().timeIntervalSince1970 * 1000)
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("arrival-" + name)
         try? Data(String(ms).utf8).write(to: path, options: .withoutOverwriting)
+        #if PADDOCK_CLOUD_TEST
+        try? Data(String(ms).utf8).write(to: trace, options: .withoutOverwriting)
+        #endif
     }
 }
 #endif

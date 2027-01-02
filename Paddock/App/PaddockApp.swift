@@ -184,7 +184,11 @@ private struct EditionReader: View {
             #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
             ArrivalClock.mark("FIRST_ACTIVE")
             #endif
-            if store.garage == nil || store.refreshedAt == nil { await load() }
+            if let endpoint {
+                await store.loadOnActivation(in: context, from: HTTPFlowTracerClient(endpoint: endpoint))
+            } else if store.garage == nil {
+                await load()
+            }
             if !Task.isCancelled { await RadarNotices.shared.activate(endpoint) }
         }
         .onOpenURL { url in
@@ -271,6 +275,9 @@ private struct EditionReader: View {
     }
 
     @MainActor private func process(_ request: RadarNoticeInbox.Request, from source: RadarEndpoint) async {
+        #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+        ArrivalClock.mark("LINK_CHECK")
+        #endif
         let notices = RadarNotices.shared
         let notice = request.notice
         let client = HTTPFlowTracerClient(endpoint: source)
@@ -295,6 +302,9 @@ private struct EditionReader: View {
             if store.refreshedAt != before, store.errorMessage == nil,
                notice.visibleEvent(in: store.events, currentReader: key) != nil {
                 notices.finish(request, confirmedEvents: store.events)
+                #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+                ArrivalClock.mark("LINK_CONFIRMED")
+                #endif
                 return
             }
             // An older replica may briefly lag the notification. Subsequent attempts
@@ -305,6 +315,9 @@ private struct EditionReader: View {
             }
         }
         notices.finish(request, confirmedEvents: nil)
+        #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+        ArrivalClock.mark("LINK_PARKED")
+        #endif
     }
 
     @MainActor private func load() async {

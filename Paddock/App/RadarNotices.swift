@@ -362,6 +362,9 @@ final class RadarNotices {
 
     func openPilotEvent(_ url: URL, reader: RadarEndpoint) {
         guard let notice = RadarNotice(pilotLink: url, reader: reader) else { return }
+        #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+        ArrivalClock.mark("LINK_VALID")
+        #endif
         inbox.receive(notice)
     }
 

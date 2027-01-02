@@ -820,6 +820,44 @@ final class RadarTests: XCTestCase {
         XCTAssertTrue(store.errorMessage?.contains("429") == true)
     }
 
+    @MainActor
+    func testActivationTakesOverCancelledColdReadWithoutReplayingCompletedRead() async throws {
+        let api = try client()
+        let rows = try page([record()])
+        defer { StubTransport.reply = nil }
+        for status in [0, 200, 403, 429] {
+            let config = ModelConfiguration(isStoredInMemoryOnly: true)
+            let container = try ModelContainer(for: Garage.self, configurations: config)
+            let context = container.mainContext
+            let store = PaddockStore()
+            let started = expectation(description: "First activation suspended during backoff")
+            let gate = AsyncStream<Void>.makeStream()
+            let delayed = HTTPFlowTracerClient(endpoint: api.endpoint, session: api.session) { _ in
+                started.fulfill()
+                for await _ in gate.stream { break }
+            }
+            StubTransport.reply = { _ in throw URLError(.timedOut) }
+            let first = Task { await store.loadOnActivation(in: context, from: delayed) }
+            await fulfillment(of: [started], timeout: 5)
+            var calls = 0
+            StubTransport.reply = { _ in
+                calls += 1
+                return (status == 0 ? 200 : status, [:], rows)
+            }
+            if status == 0 { first.cancel() }
+            // Both activations are on the main actor. The old read hasn't
+            // run its defer yet, even if cancellation woke up the transport.
+            XCTAssertTrue(store.isRefreshing)
+            gate.continuation.finish()
+            await store.loadOnActivation(in: context, from: api)
+            await first.value
+            XCTAssertEqual(calls, 1, "Do not duplicate a successful read or bypass a denial")
+            XCTAssertEqual(store.revisionIndex[id], status <= 200 ? 1 : nil)
+            XCTAssertEqual(store.errorMessage != nil, status > 200)
+            XCTAssertFalse(store.isRefreshing)
+        }
+    }
+
     func testInitialTimeoutRecoversOnceWithoutExtraDetailOrAuthorizationRetries() async throws {
         let api = try client()
         let ok = try page([])

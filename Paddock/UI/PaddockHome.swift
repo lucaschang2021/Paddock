@@ -65,6 +65,9 @@ struct PaddockHome: View {
         tab = .discover
         selectedCity = nil
         path = [DropRoute(event, .notification)]
+        #if MUSE_INTEGRATION && PADDOCK_CLOUD_TEST && targetEnvironment(simulator)
+        ArrivalClock.mark("LINK_ROUTED")
+        #endif
         RadarNotices.shared.consumed(notice)
     }
 

@@ -243,6 +243,10 @@ struct DropDetailSheet: View {
                     Text([event.team?.title, event.typeTitle].compactMap { $0 }.map(AppLanguage.text).joined(separator: "  /  ")).font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text(event.displayTitle).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    if !event.isSample {
+                        Text(verbatim: event.occurrenceText).timingType().fontWeight(.medium)
+                            .accessibilityLabel("举办时间，\(event.occurrenceText)")
+                    }
                     Label(event.location.isEmpty ? AppLanguage.text("地点待公布") : event.displayLocation, systemImage: "mappin.and.ellipse")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -268,7 +272,6 @@ struct DropDetailSheet: View {
                         LabeledContent("当地时区", value: event.timeZoneID.isEmpty ? AppLanguage.text("待公布") : event.timeZoneID)
                         LabeledContent("信息核验", value: AppLanguage.text(event.verifiedAt == nil ? "尚无核验记录" : "已有核验记录"))
                         if let drivers = event.drivers, !drivers.isEmpty { LabeledContent("出席车手", value: drivers.joined(separator: " · ")) }
-                        Text(event.occurrenceText).timingType().accessibilityLabel("举办时间，\(event.occurrenceText)")
                         if inCalendar {
                             Text("系统日历保存的是写入时的活动信息。时间或状态有变时，请核对已保存的日程。")
                                 .font(.footnote).foregroundStyle(.secondary)
