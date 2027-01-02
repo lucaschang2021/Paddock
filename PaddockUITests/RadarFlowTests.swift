@@ -196,6 +196,20 @@ final class RadarFlowTests: XCTestCase {
             confirm(name, required: [primary] + expecting + (booking ? [action] : []),
                     forbidden: ["允许通知并配对"] + (booking ? [] : [action]))
         }
+        // Complete the web-only safety checks first. The first navigation on
+        // a clean simulator can still be presenting Safari's toolbar tutorial.
+        // Never launch the viewer or give it the URL as test input.
+        if presence != "munich" {
+            try visit("/?event=" + singapore, "Singapore", primary: "B1 Atrium",
+                      expecting: ["Bburago F1 Model Cars", "预约待确认", "截至", "2027",
+                                  "暂无已核实的预约入口"], booking: false)
+        }
+        // The pilot is pinned to revision 1. This address must return to the
+        // card and ask for a fresh decision, never continue on to ticketing.
+        try visit("/api/book/" + munich + "?revision=0", "Stale", primary: "原预约入口已变更",
+                  expecting: ["Pineapple Park", "请重新确认当前状态"], booking: true)
+        try visit("/?event=missing", "Missing", primary: "暂时找不到这条活动",
+                  expecting: ["查看全部活动"], booking: false)
         if presence == "trio" {
             let app = XCUIApplication()
             // A fresh simulator has the pinned reader installed, but no
@@ -204,11 +218,16 @@ final class RadarFlowTests: XCTestCase {
             try visit("/?event=90ae0b87-455d-4d0b-9bfa-391b5707c75a", "Milan", primary: "Allianz MiCo",
                       expecting: ["F1 FanFest", "2027.02.18", "2027.02.20", "预约待确认",
                                   "免费入场", "暂无已核实的预约入口", "在「围场实测」中查看纪念卡"], booking: false)
+            if dismissToolbarTip(safari) {
+                print("SAFARI_TOOLBAR_TIP closed before handoff")
+            }
             // Use the deployed anchor, never inject a scheme URL into the app.
             let nativeLink = safari.webViews.firstMatch.descendants(matching: .link)
                 .matching(NSPredicate(format: "label CONTAINS %@", "在「围场实测」中查看纪念卡")).firstMatch
             XCTAssertTrue(nativeLink.waitForExistence(timeout: 12))
             XCTAssertTrue(nativeLink.isHittable)
+            XCTAssertEqual(safari.state, .runningForeground)
+            XCTAssertEqual(safari.alerts.count, 0)
             let bounds = safari.frame
             let area = nativeLink.frame.intersection(bounds)
             guard !area.isEmpty, area.width > 60, area.height >= 12 else {
@@ -305,17 +324,6 @@ final class RadarFlowTests: XCTestCase {
             add(proof)
             print("MOBILE_TO_APP tap_to_detail_xctest_ms=\(Int(reached.timeIntervalSince(tapped) * 1000)) cold_start=true")
         }
-        if presence != "munich" {
-            try visit("/?event=" + singapore, "Singapore", primary: "B1 Atrium",
-                      expecting: ["Bburago F1 Model Cars", "预约待确认", "截至", "2027",
-                                  "暂无已核实的预约入口"], booking: false)
-        }
-        // The pilot is pinned to revision 1. This address must return to the
-        // card and ask for a fresh decision, never continue on to ticketing.
-        try visit("/api/book/" + munich + "?revision=0", "Stale", primary: "原预约入口已变更",
-                  expecting: ["Pineapple Park", "请重新确认当前状态"], booking: true)
-        try visit("/?event=missing", "Missing", primary: "暂时找不到这条活动",
-                  expecting: ["查看全部活动"], booking: false)
         try visit("/?event=" + munich, "Munich", primary: "Pineapple Park",
                   expecting: ["The Formula 1 Exhibition", "2026.07.31", "2027.04.04", "开放预约",
                               "添加到主屏幕"], booking: true)
