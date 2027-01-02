@@ -360,14 +360,15 @@ final class RadarFlowTests: XCTestCase {
             shot.lifetime = .keepAlways
             add(shot)
         }
-        func card(_ id: String, fields: [String], ticket: Bool) -> XCUIElement {
+        func card(_ id: String, fields: [String], ticket: Bool, announced: Bool = false) -> XCUIElement {
             // Use the full directory, independent of the current featured pair.
             let rows = app.buttons.matching(identifier: "grid-" + id)
             let row = rows.firstMatch
             reveal(row, in: app)
             XCTAssertEqual(rows.count, 1)
             let description = row.label
-            for field in fields + ["已公布", ticket ? "可预约" : "预约状态待公布"] {
+            let booking = ticket ? "可预约" : (announced ? "预约尚未开放" : "预约状态待公布")
+            for field in fields + ["已公布", booking] {
                 XCTAssertTrue(description.contains(field), "Missing public field \(field)")
             }
             XCTAssertEqual(description.contains("提供预约入口"), ticket)
@@ -377,6 +378,26 @@ final class RadarFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["重新连接"].exists)
         XCTAssertFalse(app.buttons["feature-silver-arrows"].exists)
         proof("Discover")
+        // The official Watch Party and FanFest overlap at the same venue.
+        // Only the latter spans three days and has confirmed free admission.
+        let party = card("d042143d-4946-86c2-a6b4-4438c88ee7da", fields: [
+            "F1 The Show Official Watch Party", "Allianz MiCo", "2027-02-18"], ticket: false, announced: true)
+        XCTAssertFalse(party.label.contains("2027-02-20"))
+        XCTAssertFalse(party.label.contains("免费入场"))
+        party.tap()
+        XCTAssertTrue(status.waitForExistence(timeout: 20))
+        XCTAssertEqual(status.value as? String, "已公布")
+        reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
+        XCTAssertFalse(action.exists)
+        XCTAssertFalse(app.buttons["collect-now"].exists)
+        proof("Pending")
+        close.tap()
+        XCTAssertTrue(status.waitForNonExistence(timeout: 15))
+        for _ in 0..<3 where !first.isHittable { app.swipeDown() }
+        let festival = card("90ae0b87-455d-4d0b-9bfa-391b5707c75a", fields: [
+            "F1 FanFest", "Allianz MiCo", "2027-02-18", "2027-02-20", "免费入场"], ticket: false)
+        XCTAssertFalse(festival.label.contains("F1 Unlocked"))
+        for _ in 0..<3 where !first.isHittable { app.swipeDown() }
         let pending = card("6c646648-1312-8028-a66e-449172cdd43d", fields: [
             "Casa F1", "Automobile Club Milano", "2027-02-17", "2027-02-20"], ticket: false)
         pending.tap()
@@ -385,7 +406,6 @@ final class RadarFlowTests: XCTestCase {
         reveal(app.staticTexts["暂无可用预约入口"].firstMatch, in: app)
         XCTAssertFalse(action.exists)
         XCTAssertFalse(app.buttons["collect-now"].exists)
-        proof("Pending")
         close.tap()
         XCTAssertTrue(status.waitForNonExistence(timeout: 15))
         for _ in 0..<3 where !first.isHittable { app.swipeDown() }
