@@ -94,6 +94,11 @@ h2{font-size:17px}.frame b{font-size:10px;top:6px;left:6px;padding:4px 7px}.intr
 #opacityBar output{font-variant-numeric:tabular-nums;display:inline-block;text-align:right;width:4ch}
 #overlayToggle{border:1px solid var(--line);padding:6px 11px}
 @media(max-width:365px){#opacityBar{gap:5px}#opacityBar button{font-size:12px}}
+.prints{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.prints figcaption{color:var(--faint);font-size:13px;font-weight:610;margin:0 0 6px}
+.prints figure:last-child figcaption{color:var(--red)}
+#rows:has(.prints) .rowhead{margin-bottom:6px}
+@media(max-width:790px){.prints{grid-template-columns:1fr;gap:10px}.prints .frame{max-width:610px}#rows:has(.prints) .rowhead{gap:4px}}
 </style>
 </head>
 <body>
@@ -155,12 +160,51 @@ function crop(car,cam){
  if(a)return a[2];
  return {side:[.169,.327,.632,.636],feature:[.032,.075,.965,.856],cockpit:[.115,.082,.952,.904]}[cam];
 }
+// Same track window in all three images. Nothing is recentered on a
+// sponsor. Existing prints are referenced at exactly 3:1 source scale.
+const plates=[
+ ['W17','TeamViewer',237,22,443,215,'TeamViewer 移到黑色肩线，PETRONAS 位于青绿带下方。'],
+ ['RB22','ORACLE',269,69,461,182,'侧箱字样随肩线上扬，在斜俯视下也只有一行。'],
+ ['VF-26','GR',190,28,324,140,'G 与 R 相接，红色下笔止于检修口前。'],
+ ['SF-26','IBM',406,63,244,115,'IBM 和 ZYN 分列接缝两侧，保留底部的三色线。'],
+ ['MCL40','DP WORLD',638,99,327,131,'末尾的 D 需要避开前胎，整组字比实拍略靠后。'],
+ ['FW48','Gulf',205,34,363,174,'圆标比实拍稍高，底边没有压住白色折线。'],
+ ['A526','BWT',239,43,416,183,'BWT 略靠前，B 的上沿留在蓝色肩线内。'],
+ ['AMR26','Cognizant',501,100,323,145,'两端字母收进支架之间，字样比实拍更靠前。'],
+ ['R26','Revolut',293,20,464,199,'核对四环、红银分界和侧箱凹面上的笔画。'],
+ ['VCARB-03','VISA',267,57,434,177,'沿白色肩线核对 Cash App 和 VISA。'],
+ ['MAC-26','TWG',329,49,517,187,'核对 TWG 的斜率和前方的凯迪拉克字标。']
+];
+const matchedPage=pages.length;
+if(cars.length===plates.length&&plates.every(([id,n])=>cars.find(c=>c.code===id)?.pose?.marks?.some(m=>m[0]===n)))
+ pages.push(['实拍三联',[],'巴林测试 · 实拍与两版模型']);
+function printRow([code,name,x,y,w,h,caption]){
+ const car=cars.find(c=>c.code===code);
+ const labels=['巴林实拍','修改前','修订后'];
+ const frames=[[car.shot.src,0,car.shot.top,1200],...car.pose.plates];
+ const shots=frames.map(([href,left,top,total],i)=>{
+   const paint=document.body.classList.contains('photo')?'decoding="sync"':'decoding="async" loading="lazy"';
+   const k=i?3:1,css='left:'+(-100*(x+left/k)/w)+'%;top:'+(-100*(y+top/k)/h)+'%;width:'+100*total/(k*w)+'%';
+   return '<figure><figcaption>'+labels[i]+'</figcaption>'+
+     '<a class="shot frame" target="_blank" rel="noopener" style="--ratio:'+w/h+'" href="'+href+'">'+
+     '<img '+paint+' alt="'+code+' '+name+' '+labels[i]+'" style="'+css+'" src="'+href+'"></a></figure>';
+ }).join('');
+ const target='#'+code+'/'+encodeURIComponent(name)+'/overlay';
+ return '<section><div class="rowhead"><h2>'+ico({...car,focus:name})+'</h2><p>'+caption+
+   '<a href="'+target+'">叠看原图</a></p></div><div class="prints">'+shots+'</div></section>';
+}
 function show(which=0){
  const [,rows,heading]=pages[which];
  document.querySelector('#highlights h1').textContent=heading;
  const tabs=$('folios');
  tabs.hidden=pages.length===1;
  for(const [i,btn] of Array.from(tabs.children).entries())select(btn,i===which);
+ const guide=document.querySelector('#highlights .intro p');
+ guide.textContent=which===matchedPage?'三图按同一范围裁切，保留原有位置偏差。':'相同机位和布光　·　点击图片可查看原片';
+ if(which===matchedPage){
+  $('rows').innerHTML=plates.map(printRow).join('');
+  return;
+ }
  $('rows').innerHTML=rows.map(([code,view,cut,label,focus])=>{
    const c=cars.find(r=>r.code===code);
    return '<section><div class="rowhead"><h2>'+ico({...c,focus:focus||({MCL40:'DP WORLD',AMR26:'Cognizant'})[c.code]||c.focus})+'</h2><p>'+label+'<a href="#'+code+'">对照实拍</a></p></div>'+twin(c.views[view],cut)+'</section>';
@@ -213,8 +257,10 @@ function readingTable(items,stage){
   para.className='caption';
   para.textContent='修改前 → 修订后，均相对巴林实拍，单位为原图像素。根据可见边界估读，读图误差约几像素。数值四舍五入，点击名称可放大对照。'+
     (current.code==='W17'?'Microsoft 横向取四色图标中心。Einhell 需为正侧机位的前翼端板留出间隙。':
-     current.code==='AMR26'?'Cognizant 位于两根支架之间，避开后侧支架。':
-     current.code==='MCL40'?'DP WORLD 末字母与前胎之间保留间隙。':'');
+     current.code==='AMR26'?'两根底板支架之间只有 314 毫米。为了让首尾字母露全，Cognizant 在模型上比实拍更靠前。':
+     current.code==='MCL40'?'正侧面看，DP WORLD 的 D 紧邻前胎。为保留间隙，整组字在赛道机位下会稍靠后。':
+     current.code==='FW48'?'Gulf 圆标比照片稍高，避免圆环下缘被白色侧箱折线切开。':
+     current.code==='A526'?'BWT 的 B 靠近侧箱折线。保留标志上方的蓝色收边，字样比实拍稍靠前。':'');
   details.append(line,para,table);
   stage.querySelector('.locate').after(details);
 }
@@ -485,11 +531,18 @@ function follow(){
     route(true);
     (mode==='roof'?$('cockpitZones'):badge<0?document.querySelector('#teams [aria-pressed=true]'):$('badge')).scrollIntoView({block:'nearest',inline:'nearest'});
   }
-  else route(false);
+  else {
+    if(target==='prints'&&pages[matchedPage])show(matchedPage);
+    route(false);
+  }
 }
 pages.forEach(([label],i)=>{
  const b=document.createElement('button');
- b.textContent=label;b.onclick=()=>show(i);
+ b.textContent=label;b.onclick=()=>{
+   if(i===matchedPage)history.replaceState(null,'','#prints');
+   else if(location.hash==='#prints')history.replaceState(null,'',location.pathname+location.search);
+   show(i);
+ };
  $('folios').appendChild(b);
 });
 show();follow();

@@ -16,7 +16,33 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
   assert.equal(await p.locator('#teams button').count(),pass!=='first'?11:2);
   assert.equal(await p.locator('#rows section').count(),pass!=='first'?4:2);
   assert.equal(path.basename(fs.realpathSync(dir)),'audit');
-  const files={'商标位置':'SideMarks.jpg','曲面衔接':'SideCurves.jpg','内侧漆面':'SideChannels.jpg'};
+  const files={'商标位置':'SideMarks.jpg','曲面衔接':'SideCurves.jpg','内侧漆面':'SideChannels.jpg','实拍三联':'SideRegister.jpg'};
+  const verifyPrints=async()=>{
+    await p.locator('#rows img[loading=lazy]').evaluateAll(rows=>rows.forEach(i=>i.loading='eager'));
+    await ready('#rows');
+    const crops=await p.evaluate(()=>{
+      if(document.documentElement.scrollWidth>innerWidth)throw Error('wide prints');
+      return [...document.querySelectorAll('#rows section')].map((row,j)=>{
+        const [code,name,x,y,w,h]=plates[j],c=cars.find(t=>t.code===code);
+        const expected=[[c.shot.src,0,c.shot.top,1200],...c.pose.plates];
+        if(x<0||y<0||x+w>1200||y+h>c.shot.height)throw Error('outside '+code);
+        const triplet=[...row.querySelectorAll('figure .frame')];
+        if(triplet.length!==3)throw Error('missing strip '+code);
+        const width=triplet[0].getBoundingClientRect().width;
+        for(const [i,f] of triplet.entries()){
+          const img=f.querySelector('img'),r=img.getBoundingClientRect(),b=f.getBoundingClientRect();
+          const [src,left,top,total]=expected[i], k=i?3:1;
+          const dx=(x+left/k)*b.width/w,dy=(y+top/k)*b.width/w;
+          if(img.naturalWidth!==total||img.src!==new URL(src,location.href).href||img.src!==f.href||
+            Math.abs(width-b.width)>.1||Math.abs(r.width-b.width*total/(w*k))>.2||
+            Math.abs(b.left-r.left-dx)>.3||Math.abs(b.top-r.top-dy)>.45||
+            b.width<235||r.top>b.top+.1||r.bottom<b.bottom-.2)throw Error(code+' triplet '+i);
+        }
+        return row.querySelector('.rowhead a').hash==='#'+code+'/'+encodeURIComponent(name)+'/overlay';
+      });
+    });
+    assert.equal(crops.length,11);assert(crops.every(Boolean));
+  };
   const shown=new Set();
   let y=0;
   for(const btn of await p.locator('#folios button').all()){
@@ -24,12 +50,42 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
     assert(!fs.existsSync(photo)||fs.lstatSync(photo).isFile());
     await btn.evaluate(el=>el.click());
     await ready('#highlights');
-    for(const link of await p.locator('.rowhead a').all())shown.add(await link.getAttribute('href'));
+    if((await btn.textContent())==='实拍三联')await verifyPrints();
+    else for(const link of await p.locator('.rowhead a').all())shown.add(await link.getAttribute('href'));
     y=await p.locator('#highlights').evaluate(e=>e.getBoundingClientRect().bottom);
     // The last pair can lie below a laptop viewport. Keep the actual
     // capture and the rectangle in the same pixel space in Chromium.
     if(y>p.viewportSize().height)await p.setViewportSize({width:1536,height:Math.ceil(y)+2});
-    await p.screenshot({path:photo,clip:{x:0,y:0,width:1536,height:Math.ceil(y)},quality:96,type:'jpeg'});
+    // Decoded WebPs may have been evicted before Chromium paints the
+    // last row. Inspect the real JPEG in memory before publishing it.
+    const rects=await p.locator('#rows .frame').evaluateAll(frames=>frames.map(el=>{
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return [x,y,width,height];
+    }));
+    let blank;
+    for(let attempt=0;attempt<5;attempt++){
+      await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+      const bytes=await p.screenshot({clip:{x:0,y:0,width:1536,height:Math.ceil(y)},quality:96,type:'jpeg'});
+      blank=await p.evaluate(async({raw,rects})=>{
+        const jpg=await createImageBitmap(new Blob([Uint8Array.from(atob(raw),v=>v.charCodeAt(0))],{type:'image/jpeg'}));
+        const canvas=document.createElement('canvas');canvas.width=32;canvas.height=16;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        const result=[];
+        rects.forEach(([x,y,w,h],i)=>{
+          ctx.drawImage(jpg,x+w*.12,y+h*.21,w*.76,h*.71,0,0,32,16);
+          const data=ctx.getImageData(0,0,32,16).data;
+          let hi=-1,lo=766;
+          for(let j=0;j<data.length;j+=4){
+            const l=data[j]+data[j+1]+data[j+2];
+            hi=Math.max(hi,l);lo=Math.min(lo,l);
+          }
+          if(hi-lo<90)result.push(i);
+        });
+        jpg.close();return result;
+      },{raw:bytes.toString('base64'),rects});
+      if(!blank.length){fs.writeFileSync(photo,bytes);break}
+    }
+    assert.deepEqual(blank,[],path.basename(photo)+' unpainted frames '+blank);
   }
   await p.setViewportSize({width:1536,height:930});
   if(pass!=='first')assert.equal(shown.size,11);
@@ -227,6 +283,15 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
     if(item==='#highlights')await p.locator('#home').click();
     await ready(item);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  if(pass!=='first'){
+    await p.goto(url+'#prints');
+    await p.waitForSelector('#rows .prints');
+    await verifyPrints();
+    await p.locator('.rowhead a').first().click();
+    await p.waitForSelector('#sync.overlay');
+    assert.equal(await p.evaluate(()=>location.hash),'#W17/TeamViewer/overlay');
+    await verifyHands();
   }
   assert.deepEqual(errors,[]);console.log('Local book',Math.ceil(y),'px, desktop and mobile');
  }finally{await browser.close()}
